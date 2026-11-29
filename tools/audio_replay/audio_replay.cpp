@@ -103,7 +103,7 @@ esp_err_t i2s_read(int, void *data, size_t requested, size_t *received, int) {
 bool SourceAdapters::readSD(int32_t *, size_t) { return false; }
 bool SourceAdapters::select(CubinaWire::Mode) { return true; }
 void CommandState::selectMode(CubinaWire::Mode) {}
-void CommandState::repeatModeDemand() {}
+void CommandState::repeatModeDemand(bool) {}
 void CommandState::setReady(bool) {}
 
 struct Row {
@@ -113,6 +113,9 @@ struct Row {
     float agcDb;
     float kickPhase, kickConcentration, kickRise;
     float tb[16];
+    HitDetector::Result hit;
+    bool audible;
+    AudioFeatures::Values features;
 };
 static std::vector<Row> rows;
 void CommandState::publishAudio(const AudioPayload &audio, uint32_t beats) {
@@ -120,6 +123,9 @@ void CommandState::publishAudio(const AudioPayload &audio, uint32_t beats) {
                     newProcessingActive && uiAutoGain ? autoGain.gainDb() : 0.0f,
                     TempoTracker::debugKickPhase, TempoTracker::debugConcentration, debugKickRise, {}});
     std::copy(debugTempoBands, debugTempoBands + 16, rows.back().tb);
+    rows.back().hit = debugHit;
+    rows.back().audible = debugRhythmAudible;
+    rows.back().features = audioFeatures.latest();
 }
 
 // ---- WAV reading (32-bit float stereo, as written by afconvert LEF32) --------
@@ -246,7 +252,7 @@ static double pct(std::vector<double> v, double q) {
 static void usage() {
     std::fprintf(stderr,
         "usage: audio_replay in.wav [--chain-db D] [--target-lufs L | --no-normalize]\n"
-        "                    [--noise-dbfs N] [--bpm TRUE_BPM] [--csv out.csv] [--label NAME]\n"
+        "                    [--noise-dbfs N] [--bpm TRUE_BPM] [--csv out.csv] [--hit-trace hits.csv] [--features-csv f.csv] [--label NAME]\n"
         "                    [--path new|old] [--agc on|off] [--correct HZ] [--gate RMS] [--agc-ref RMS] [--agc-rise MS] [--agc-fall DB_PER_S] [--step SECONDS:DB] [--pad-silence S] [--pcm-lowpass HZ]\n");
 }
 
@@ -258,6 +264,8 @@ int main(int argc, char **argv) {
     double chainDb = 0, targetLufs = -14, noiseDbfs = -96, trueBpm = 0, padSeconds = 0, lowpassHz = 203;
     bool normalize = true;
     const char *csvPath = nullptr;
+    const char *hitTracePath = nullptr; // Per hop, per group: the hit detector's test.
+    const char *featuresPath = nullptr; // Per hop: intensity, presence and their inputs.
     std::string label = wavPath;
     for (int i = 2; i < argc; ++i) {
         std::string a = argv[i];
@@ -268,6 +276,8 @@ int main(int argc, char **argv) {
         else if (a == "--noise-dbfs") noiseDbfs = std::atof(next());
         else if (a == "--bpm") trueBpm = std::atof(next());
         else if (a == "--csv") csvPath = next();
+        else if (a == "--hit-trace") hitTracePath = next();
+        else if (a == "--features-csv") featuresPath = next();
         else if (a == "--label") label = next();
         else if (a == "--agc") uiAutoGain = std::string(next()) == "on";
         else if (a == "--path") uiNewProcessing = std::string(next()) == "new";
@@ -277,7 +287,11 @@ int main(int argc, char **argv) {
         else if (a == "--hit-sigma") uiHitSettings.sigma = float(std::atof(next()));
         else if (a == "--hit-fixed") uiHitSettings.fixedExcess = float(std::atof(next()));
         else if (a == "--hit-keep") uiHitSettings.keepQuantile = float(std::atof(next()));
-        else if (a == "--hit-refractory") uiHitSettings.refractorySeconds = float(std::atof(next()));
+        else if (a == "--hit-rate") uiHitSettings.quantileRate = float(std::atof(next()));
+        else if (a == "--hit-min") uiHitSettings.minExcess = float(std::atof(next()));
+        else if (a == "--hit-max") uiHitSettings.maxExcess = float(std::atof(next()));
+        else if (a == "--hit-refractory") { const float r = float(std::atof(next())); for (float &x : uiHitSettings.refractorySeconds) x = r; } // All groups.
+        else if (a == "--hit-refractory-high") uiHitSettings.refractorySeconds[2] = float(std::atof(next()));
         else if (a == "--hit-stats") uiHitSettings.statsSeconds = float(std::atof(next()));
         else if (a == "--no-arbiter") uiKickPhaseArbiter = false;
         else if (a == "--arb-memory") TempoTracker::ArbiterMemorySeconds = float(std::atof(next()));
@@ -333,7 +347,7 @@ int main(int argc, char **argv) {
         for (int b = 0; b < 16; ++b) std::fprintf(c, ",fft%d", b);
         std::fprintf(c, ",beatCount,beat,attackCount,attackStrength,attackBands,bpm,phase,confidence,flags,agcDb,kickPhase,kickConc,kickRise");
         for (int b = 0; b < 16; ++b) std::fprintf(c, ",tb%d", b);
-        std::fprintf(c, "\n");
+        std::fprintf(c, ",beatInPair,pairConfidence,intensity,presenceLow,presenceMid,presenceHigh\n");
         for (const Row &r : rows) {
             std::fprintf(c, "%.4f,%u,%u,%u", r.t, r.p.volumeRaw, r.p.volumeSm, r.p.sampleAvg);
             for (int b = 0; b < 16; ++b) std::fprintf(c, ",%u", r.p.fftResult[b]);
@@ -341,7 +355,50 @@ int main(int argc, char **argv) {
                          r.p.attackStrength, r.p.attackBands, r.p.tempoBpm100 / 100.0, r.p.tempoPhase,
                          r.p.tempoConfidence, r.p.tempoFlags, r.agcDb, r.kickPhase, r.kickConcentration, r.kickRise);
             for (int b = 0; b < 16; ++b) std::fprintf(c, ",%.3g", r.tb[b]);
-            std::fprintf(c, "\n");
+            std::fprintf(c, ",%u,%u,%u,%u,%u,%u\n", r.p.beatInPair, r.p.pairConfidence, r.p.intensity,
+                         r.p.presence[0], r.p.presence[1], r.p.presence[2]);
+        }
+        std::fclose(c);
+    }
+
+    if (hitTracePath) {
+        // One line per group per hop where the candidate was a local peak
+        // above the statistical threshold, published or not.
+        FILE *c = std::fopen(hitTracePath, "w");
+        std::fprintf(c, "t,group,candidate,threshold,excess,cutoff,published,strength,audible,volumeSm\n");
+        for (const Row &r : rows) {
+            for (unsigned g = 0; g < HitDetector::Groups; ++g) {
+                if (!(r.hit.checked & (1u << g))) continue;
+                std::fprintf(c, "%.4f,%u,%.4f,%.4f,%.4f,%.3f,%u,%.3f,%u,%u\n", r.t, g, r.hit.candidate[g],
+                             r.hit.threshold[g], r.hit.excess[g], r.hit.cutoff[g],
+                             unsigned((r.hit.groups >> g) & 1u), r.hit.groupStrength[g], unsigned(r.audible),
+                             r.p.volumeSm);
+            }
+        }
+        std::fclose(c);
+    }
+
+    if (featuresPath) {
+        // One row per hop. Inputs (silence gate, hit groups, pre-AGC loudness and
+        // the corrected rhythm bands and group tonality AudioFeatures saw) are included so a
+        // host harness can re-run AudioFeatures with other settings.
+        FILE *c = std::fopen(featuresPath, "w");
+        const bool correcting = uiNewProcessing && uiInputCorrectionHz > 0.0f;
+        const float *gain = correcting ? correctionBandGain(uiInputCorrectionHz) : nullptr;
+        std::fprintf(c, "t,audible,hitGroups,levelRms");
+        for (int b = 0; b < 16; ++b) std::fprintf(c, ",b%d", b);
+        std::fprintf(c, ",tonalLow,tonalMid,tonalHigh");
+        std::fprintf(c, ",intensity,target,partLevel,partLowShare,partDensity,partFull,"
+                        "presenceLow,presenceMid,presenceHigh,ratioLow,ratioMid,ratioHigh,volumeSm,agcDb\n");
+        for (const Row &r : rows) {
+            const AudioFeatures::Values &f = r.features;
+            std::fprintf(c, "%.4f,%u,%u,%.4g", r.t, unsigned(f.audible), unsigned(r.hit.groups), f.levelRms);
+            for (int b = 0; b < 16; ++b) std::fprintf(c, ",%.4g", gain ? r.tb[b] * gain[b] : r.tb[b]);
+            std::fprintf(c, ",%.4f,%.4f,%.4f", f.tonality[0], f.tonality[1], f.tonality[2]);
+            std::fprintf(c, ",%.4f,%.4f,%.3f,%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%u,%.2f\n",
+                         f.intensity, f.target, f.part[0], f.part[1], f.part[2], f.part[3],
+                         f.presence[0], f.presence[1], f.presence[2], f.ratio[0], f.ratio[1], f.ratio[2],
+                         r.p.volumeSm, r.agcDb);
         }
         std::fclose(c);
     }

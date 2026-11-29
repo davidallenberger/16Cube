@@ -1,5 +1,6 @@
 #include "SignalAcquisition.cpp"
 #include <cassert>
+#include <utility>
 #include <cstring>
 
 SerialStub Serial;
@@ -150,7 +151,7 @@ static void hitDetectorChecks() {
     const float hop = AudioAnalysis::HopSeconds;
     auto run = [&](float scale, float burstHz, unsigned band, float refractory, unsigned &groups) {
         HitDetector detector;
-        detector.settings.refractorySeconds = refractory;
+        for (float &r : detector.settings.refractorySeconds) r = refractory;
         unsigned count = 0;
         groups = 0;
         const unsigned hops = unsigned(20.0f / hop);
@@ -183,6 +184,9 @@ static void hitDetectorChecks() {
     unsigned fastGroups = 0;
     const unsigned limited = run(1.0f, 8.0f, 1, 0.5f, fastGroups); // 8 Hz bursts, 0.5 s refractory
     assert(limited <= 40);
+    // Defaults (owner, 2026-11-29): no pause in any group.
+    const HitDetector::Settings defaults;
+    for (float r : defaults.refractorySeconds) assert(r == 0.0f);
     puts("Hit detector passed: silence/steady quiet, per-group hits at burst rate, level independence, refractory.");
 }
 
@@ -636,6 +640,24 @@ int main () {
         }
         assert(!calibrationMeter.busy() && calibrationMeter.hops >= 60);
         assert(calibrationMeter.rmsDb() > -60.0f && calibrationMeter.rmsDb() < -30.0f);
+        // NEW bands must include the input correction (applied after the
+        // FFT), so calibrate.py's flatness check can see it; RMS stays raw.
+        // This synthetic tone is unfiltered, so NEW reads it boosted by the
+        // 201 Hz inverse (about +30 dB at 6.4 kHz); OLD reads it as is.
+        const auto measureBand = [&](const char *path) {
+            handleCalibrationCommand(path);
+            handleCalibrationCommand("measure 0.5");
+            toneHz = 6408.7;
+            for (unsigned i = 0; i < 70 && calibrationMeter.busy(); ++i) {
+                hop();
+            }
+            assert(!calibrationMeter.busy());
+            return std::make_pair(calibrationMeter.bandDb(13), calibrationMeter.rmsDb());
+        };
+        const auto oldLevels = measureBand("ab old");
+        const auto newLevels = measureBand("ab new");
+        assert(newLevels.first - oldLevels.first > 25.0f && newLevels.first - oldLevels.first < 35.0f);
+        assert(std::fabs(newLevels.second - oldLevels.second) < 0.5f);
         handleCalibrationCommand("forget");
         handleCalibrationCommand("defaults");
         handleCalibrationCommand("mode anim");

@@ -6,10 +6,17 @@ never part of either firmware. It looks at the whole song at once, so it is a
 stronger (non-real-time) estimate than anything the command board can do.
 Treat it as a reference, not ground truth: check suspicious songs by ear.
 
-    python reference.py song.wav out.json
+    python reference.py song.wav out.json [--beat-this]
+
+--beat-this takes beats and downbeats from beat_this (a neural beat tracker,
+CPJKU; PyTorch, downloads its checkpoint on first use) instead of librosa.
+It is much less prone to locking onto off-beat hi-hats, so its beats are
+not shifted to the kick; the kick fold is still printed as a sanity check.
+The JSON then also has "downbeats" (bar starts) and "beat_source".
 
 Install once into a throwaway environment (not the PlatformIO one):
     python3 -m venv /tmp/ref_venv && /tmp/ref_venv/bin/pip install librosa soundfile
+    /tmp/ref_venv/bin/pip install torch torchaudio einops soxr rotary-embedding-torch beat-this
 """
 import json
 import sys
@@ -41,8 +48,17 @@ def align_to_kick(y, sr, beats):
     return mid, True
 
 
+def beat_this_beats(wav):
+    """Beats and downbeats (seconds) from beat_this, without its DBN."""
+    from beat_this.inference import File2Beats
+    beats, downbeats = File2Beats(checkpoint_path="final0", device="cpu", dbn=False)(wav)
+    return np.asarray(beats, dtype=float), np.asarray(downbeats, dtype=float)
+
+
 def main():
-    wav, out = sys.argv[1], sys.argv[2]
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    use_beat_this = "--beat-this" in sys.argv
+    wav, out = args[0], args[1]
     y, sr = librosa.load(wav, sr=None, mono=True)
     hop = 256  # ~8 ms at 31,250 Hz.
     onset_env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop)
@@ -51,7 +67,16 @@ def main():
     # Dense list (lower peak threshold): "is this hit a real onset at all?"
     dense = librosa.onset.onset_detect(onset_envelope=onset_env, sr=sr, hop_length=hop, units="time",
                                        delta=0.02, wait=3)
-    beats, shifted = align_to_kick(y, sr, np.asarray(beats))
+    downbeats = None
+    if use_beat_this:
+        beats, downbeats = beat_this_beats(wav)
+        # Over 8-beat spans: beat_this times are on a 20 ms frame grid.
+        span = min(8, len(beats) - 1)
+        tempo = 60.0 * span / float(np.median(beats[span:] - beats[:-span])) if span > 0 else 0.0
+        # Diagnostic only: would the kick fold have moved these beats?
+        shifted = align_to_kick(y, sr, beats)[1]
+    else:
+        beats, shifted = align_to_kick(y, sr, np.asarray(beats))
     # Onset strength at each onset, normalized to the song (0..1, 95th pct = 1),
     # so "strong for this song" can be scored separately from every onset.
     frames = librosa.time_to_frames(onsets, sr=sr, hop_length=hop)
@@ -70,6 +95,9 @@ def main():
         "wav": wav,
         "duration": round(float(len(y) / sr), 3),
         "tempo": round(float(np.atleast_1d(tempo)[0]), 2),
+        "beat_source": "beat_this" if use_beat_this else "librosa",
+        # librosa: beats were moved half a beat onto the kick. beat_this: the
+        # kick fold disagrees with its beats (not applied; check by ear).
         "kick_aligned_shift": bool(shifted),
         "beats": [round(float(t), 4) for t in beats],
         "onsets": [round(float(t), 4) for t in onsets],
@@ -77,9 +105,11 @@ def main():
         "onset_strength": [round(float(s / scale), 3) for s in strength],
         "band_onsets": bands,
     }
+    if downbeats is not None:
+        result["downbeats"] = [round(float(t), 4) for t in downbeats]
     with open(out, "w") as f:
         json.dump(result, f)
-    print(f"{wav}: tempo {result['tempo']} BPM, {len(beats)} beats (half-beat shift to kick: {shifted}), {len(onsets)} onsets, "
+    print(f"{wav}: tempo {result['tempo']} BPM, {len(beats)} beats ({result['beat_source']}; kick fold says off-beat: {shifted}), {len(result.get('downbeats', []))} downbeats, {len(onsets)} onsets, "
           f"low/mid/high {len(bands['low'])}/{len(bands['mid'])}/{len(bands['high'])}")
 
 

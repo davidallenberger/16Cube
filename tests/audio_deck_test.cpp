@@ -101,6 +101,10 @@ void Audio::animateAttackMonitor() {
     draw(5);
 }
 
+void Audio::animateAudioDataMonitor() {
+    draw(17);
+}
+
 static void reset(TestDemo::PlaybackOrder order = TestDemo::PlaybackOrder::Sequential) {
     TestDemo::stopPlayback();
     audioDeckBuilt = false;
@@ -133,11 +137,8 @@ int main() {
     using namespace TestDemo;
     assert(audioPlayback().order == PlaybackOrder::Descending);
     reset(PlaybackOrder::Descending);
-    // Each trial plays immediately before its existing routine.
     const char *descendingNames[] = {
         "Audio Shapes", "Frequency Cubes 8 Bands Corner",
-        "PS GEQ",
-        "Freqwave",
     };
     for (const char *name : descendingNames) {
         assert(std::strcmp(currentAudioRoutineName(), name) == 0);
@@ -147,12 +148,13 @@ int main() {
     assert(std::strcmp(frequencyLook, "Frequency Planes") == 0 ||
            std::strcmp(frequencyLook, "Frequency Discs") == 0);
     reset(PlaybackOrder::Descending);
-    play(16);
-    assert(launches == std::vector<unsigned>({16, 15, 14, 13, 12, 11, 10,
-                                              9, 8, 7, 6, 6, 4, 4, 3, 2}));
+    play(15);
+    assert(launches == std::vector<unsigned>({16, 15, 12, 11, 14, 9,
+                                              10, 13, 6, 4, 3, 8, 7, 1, 0}));
     bool seenShapes[2] = {};
     for (unsigned trial = 0; trial < 32; ++trial) {
         reset(PlaybackOrder::Descending);
+        audioShapeLook = -1; // A visit remembers its shape; choose again.
         play(1);
         seenShapes[selectedOctahedron] = true;
     }
@@ -176,9 +178,10 @@ int main() {
     // All patterns are available, selection stays fixed through restarts,
     // and leaving the card releases it for the next visit.
     reset();
-    for (unsigned i = 0; i < 4; ++i) {
+    for (unsigned i = 0; i < 5; ++i) {
         requestNext(Deck::Audio);
     }
+    assert(std::strncmp(currentAudioRoutineName(), "Breathe ", 8) == 0);
     bool patternsSeen[BREATHE_PATTERN_COUNT] = {};
     for (unsigned trial = 0; trial < 200; ++trial) {
         breathePatternSelected = false;
@@ -192,24 +195,17 @@ int main() {
     for (bool seen : patternsSeen) {
         assert(seen);
     }
-    // The Breathe trial follows in table order and keeps the pattern both
-    // ways; leaving the pair on either side releases it.
-    const auto pairPattern = breathePattern;
-    requestNext(Deck::Audio);
-    assert(std::strcmp(currentAudioRoutineName(), "Trial Breathe (sound color)") == 0);
-    assert(breathePatternSelected && breathePattern == pairPattern);
-    requestPrevious();
-    assert(breathePatternSelected && breathePattern == pairPattern);
+    // Leaving Breathe either way releases its pattern; Corner Burst follows.
     requestPrevious();
     assert(!breathePatternSelected);
     requestNext(Deck::Audio);
     currentAudioRoutineName();
     assert(breathePatternSelected);
     requestNext(Deck::Audio);
-    requestNext(Deck::Audio);
     assert(std::strcmp(currentAudioRoutineName(), "Corner Burst") == 0 && !breathePatternSelected);
-    // The Corner Burst pair holds and releases the same way; a routine
-    // without a trial releases at once.
+    requestNext(Deck::Audio);
+    assert(std::strcmp(currentAudioRoutineName(), "Freqwave") == 0);
+    // A routine with a remembered look releases it on leaving.
     const auto walkTo = [](const char *name) {
         for (unsigned i = 0; i < AUDIO_ROUTINE_COUNT; ++i) {
             if (std::strncmp(currentAudioRoutineName(), name, std::strlen(name)) == 0) return;
@@ -217,11 +213,6 @@ int main() {
         }
         assert(false && "card not found");
     };
-    const uint8_t shape = pickCornerBurstShape();
-    requestNext(Deck::Audio);
-    assert(cornerBurstShape == int(shape));
-    requestNext(Deck::Audio);
-    assert(cornerBurstShape < 0);
     walkTo("Frequency ");
     const int look = frequencyPlaneLook;
     assert(look >= 0);
@@ -236,9 +227,9 @@ int main() {
     }
     const unsigned count = enabled.size();
     play(count + 2);
-    // Trial cards sit right after their base routine and reuse its draw ID.
-    const unsigned drawIds[] = {0, 1, 2, 3, 4, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12,
-                                13, 14, 15, 16};
+    // Draw ID per table entry (a trial card would reuse its base routine's).
+    const unsigned drawIds[] = {0, 1, 7, 8, 2, 3, 4, 5, 6, 13, 10, 9, 14, 11,
+                                12, 15, 16, 17};
     static_assert(sizeof(drawIds) / sizeof(drawIds[0]) == AUDIO_ROUTINE_COUNT, "draw ID per card");
     const auto drawIdFor = [&](unsigned index) { return drawIds[index]; };
     for (unsigned i = 0; i < launches.size(); ++i) {
@@ -250,12 +241,12 @@ int main() {
     reset();
     manualFirst = true;
     play(3);
-    assert(launches == std::vector<unsigned>({0, 1, 2}));
+    assert(launches == std::vector<unsigned>({0, 1, 7}));
     assert(durations[0] == 20 && durations[1] == 50);
     reset();
     buttonAtDeadline = true;
     play(3);
-    assert(launches == std::vector<unsigned>({0, 1, 2}));
+    assert(launches == std::vector<unsigned>({0, 1, 7}));
 
     // Hold mode has no deadline; the same button still ends the routine.
     reset();
@@ -290,7 +281,7 @@ int main() {
     assert(audioRoutineRunning()); // A direct experimental call is untimed.
     play(1);
     assert(launches[0] == 1);
-    assert(std::strcmp(currentAudioRoutineName(), "Puddles") == 0 && !waverlyLookSelected);
+    assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0 && !waverlyLookSelected);
 
     reset(PlaybackOrder::Shuffled);
     play(count * 3);
@@ -313,26 +304,26 @@ int main() {
     reset();
     requestNext(Deck::Audio);
     requestNext(Deck::Audio);
-    assert(std::strcmp(currentAudioRoutineName(), "Puddles") == 0);
+    assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0);
     requestPrevious();
     assert(std::strncmp(currentAudioRoutineName(), "Waverly ", 8) == 0);
     requestPrevious();
     assert(std::strcmp(currentAudioRoutineName(), "Julia Volume") == 0);
     requestPrevious();
     assert(std::strcmp(currentAudioRoutineName(), "Audio Shapes") == 0);
-    reset(PlaybackOrder::Descending);
+    // Audio Shapes releases its shape on leaving, so the next visit chooses again.
+    useOctahedron();
     requestNext(Deck::Audio);
-    requestPrevious();
-    assert(std::strcmp(currentAudioRoutineName(), "Audio Shapes") == 0);
+    assert(audioShapeLook < 0);
 
     // Changing order preserves the selected entry rather than jumping to 0.
     reset();
     requestNext(Deck::Audio);
     requestNext(Deck::Audio);
     audioPlayback().order = PlaybackOrder::Shuffled;
-    assert(std::strcmp(currentAudioRoutineName(), "Puddles") == 0);
+    assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0);
     audioPlayback().order = PlaybackOrder::Sequential;
-    assert(std::strcmp(currentAudioRoutineName(), "Puddles") == 0);
+    assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0);
 
     // Selector tests use approved IDs 0 and 2 only: disabled/unlisted ID 1
     // cannot leak in. Empty/single-entry/capacity limits stay well defined.
@@ -400,9 +391,8 @@ void Audio::animateParticleGeqPairedBands() { draw(14); }
 void Audio::animateFunkyPlank() { draw(10); }
 void Audio::freqwave(FreqwaveShape) { draw(13); }
 void Audio::frequencyPlanes(bool) { draw(12); }
-// Audition pair entry points (temporary trial cards).
 Audio::Controls &Audio::controls() { static Controls values; return values; }
-void Audio::cornerBurst(uint8_t, bool) { draw(6); }
-void Audio::bpm(BpmSpatialMode, float, bool) { draw(4); }
+void Audio::cornerBurst(uint8_t) { draw(6); }
+void Audio::bpm(BpmSpatialMode, float) { draw(4); }
 void Audio::frequencyCubes() { draw(15); }
 void Audio::bouncingBalls(BouncingBallsPattern) { draw(9); }

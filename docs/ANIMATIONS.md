@@ -117,25 +117,25 @@ calls outside the managed deck are intentionally untimed development calls.
 
 | Play | Card | Input and spatial idea |
 | --- | --- | --- |
+| (off) | Audio Data Monitor | Disabled 2026-11-29. Diagnostic (v6 data, 2026-11-29): floor half = strong beat (left red, beat 1 or 3) or weak beat (right blue), dim white alternating while unknown, ceiling flash on each predicted beat, pillars = intensity (orange) and presence low/mid/high (red/green/cyan) |
 | 1 | Audio Shapes | 50/50 Cylinder or Octahedron; dedicated kicks recolor the body, BPM changes rotation, volume sizes eight corner cubes |
 | 2 | Frequency Cubes 8 Bands Corner | Merge adjacent FFT pairs into eight regions; grow solid cubes outward from the corner nearest center; size response with release smoothing, full color and minimum one point |
-| 3 | PS GEQ | Equal choice of 4-, 16-, or 32-nozzle same-band clusters; frequency-driven launches, spread, gravity, and short afterimage |
-| 4 | Freqwave | Equal wireframe-box or sphere shell; beat-clock emission, dominant band chooses hue, continuous outward travel at max sample brightness |
-| 5 | Frequency Planes / Discs | Equal shape choice; eight paired bands control area of mirrored horizontal planes or filled discs |
-| 6 | GEQ | Surround bars + center bass sphere (2/3 probability) or inward bars (1/3) |
-| 7 | Funky Plank | Eight merged band lanes, two columns wide around perimeter; discrete ROYGBIV level buckets flow through history |
-| 8 | Bouncing Balls Audio | Rainbow tile groups jump with audio cues; equal Clockwise or OrbitInward pattern selection, retained bounce energy |
-| 9 | Plasmoid Depth Mirror | WLED-inspired strip waveform mapped through mirrored cube depth; volume controls visible fill |
-| 10 | Drift Rose Volume | Shared rose renderer, 80 spokes, volume/midrange fallback changes reach |
-| 11 | Corner Burst | Equal Plane/Sphere/Box front; volume holds crest, sustained fall releases it to travel independently |
-| 12 | Breathe | Equal Sphere, Checkerboard, Diagonal, Helix; shared musical clock controls breathing |
-| 13 | Puddle Peak | Shared qualifying attacks spawn bursts; smoothed volume sizes them |
-| 14 | Puddles | Volume-sized transient shapes without the peak-only policy |
-| 15 | Waverly | Volume-driven opening/closing surfaces; optional midrange fallback; curated moving looks |
-| 16 | Julia Volume | Volume selects closure on the shared fractal parameter path, with effect-local smoothing |
+| 3 | Frequency Planes / Discs | Equal shape choice; eight paired bands control area of mirrored horizontal planes or filled discs |
+| 4 | GEQ | Surround bars + center bass sphere (2/3 probability) or inward bars (1/3) |
+| 5 | PS GEQ | Equal choice of 4-, 16-, or 32-nozzle same-band clusters; frequency-driven launches, spread, gravity, and short afterimage |
+| 6 | Bouncing Balls Audio | Rainbow tile groups jump with audio cues; paired OrbitInward pattern only, retained bounce energy |
+| 7 | Funky Plank | Eight merged band lanes, two columns wide around perimeter; discrete ROYGBIV level buckets flow through history. Dark rows keep a dim rim outline: top and bottom rings and corner columns (sign of life, 2026-11-29). |
+| 8 | Freqwave | Equal wireframe-box or sphere shell; beat-clock emission, dominant band chooses hue, continuous outward travel at max sample brightness. A dim minimal shape stays lit at the center in the last emitted color (sign of life, 2026-11-29). |
+| 9 | Corner Burst | Equal Plane/Sphere/Box front; volume holds crest, sustained fall releases it to travel independently |
+| 10 | Breathe | Equal Sphere, Checkerboard, Diagonal, Helix; shared musical clock controls breathing |
+| 11 | Puddle Peak | Shared qualifying attacks spawn bursts; smoothed volume sizes them |
+| 12 | Plasmoid Depth Mirror | WLED-inspired strip waveform mapped through mirrored cube depth; volume controls visible fill |
+| 13 | Drift Rose Volume | Shared rose renderer, 80 spokes, volume/midrange fallback changes reach |
+| 14 | Waverly | Volume-driven opening/closing surfaces; optional midrange fallback; curated moving looks |
+| 15 | Julia Volume | Volume selects closure on the shared fractal parameter path, with effect-local smoothing |
 
 Attack Monitor remains disabled between Corner Burst and Breathe in descending
-order. Waverly chooses equally among six mechanisms, then equally between
+order. Puddles is disabled (2026-11-28): it spawns on a timer, not on the music. Waverly chooses equally among six mechanisms, then equally between
 Rainbow/Party for the five palette-based mechanisms; Hiphotic uses native hues.
 This is not an equal choice among its eleven named looks. Waverly, Breathe,
 and Planes/Discs remember their selected look through a source restart and

@@ -112,6 +112,50 @@ band; narrowing the kick band did not help (kick precision ~50% at every
 band tried). Next ideas: require the kick's broadband click with the low
 rise, and a real multi-hypothesis beat tracker. Bars/downbeats not started.
 
+### Tempo pass 2 (2026-11-29, NEW only)
+
+New reference: `reference.py --beat-this` takes beats and downbeats from
+beat_this (a neural beat tracker; Mac only, `/tmp/ref_venv`). The librosa
+reference was itself half a beat off for whole sections (Levels 90-135 s,
+Lay Low 135-165 s, In My Place 105-150 s): the old kick fold shifts the
+whole song, not sections. beat_this's beats agree with the 40-100 Hz kick
+in every section. In My Place stays held out (checked, never tuned on).
+
+Replay, NEW path, same chain as before (`--chain-db -34 --pcm-lowpass 203
+--correct 203.2`), scored against beat_this:
+
+| | Levels | Sandstorm | Lay Low | In My Place (held out) |
+|---|---|---|---|---|
+| Predicted beats on a real beat (F), vs librosa | 0.59 | 0.59 | 0.57 | 0.54 |
+| Same replay, vs beat_this | 0.76 | 0.62 | 0.88 | 0.71 |
+| Half a beat off (share of predicted beats) | 9% | 18% | 0% | 11% |
+| Tempo locked (during music) | 47% | 33% | 48% | 65% |
+| BPM right while active | 88% | 91% | 99% | 84% |
+| Idea 1: click gate, best variant (F) | 0.76 | 0.63 | 0.88 | 0.71 |
+| Idea 2: 4-8 s switch hold (F) | 0.78-0.80 | 0.62-0.64 | 0.88 | 0.73 |
+| Idea 2 at `--chain-db -40` (F, before -> after) | 0.64 -> 0.51 | 0.63 -> 0.62 | 0.88 -> 0.88 | 0.71 -> 0.71 |
+
+What it says:
+1. The off-beat problem was mostly the reference. Against beat_this, Lay
+   Low's predicted beats are 100% on the grid; its F is limited by the
+   first ~30 s with no tempo, not by phase.
+2. Idea 1 (kick counts only with a mid/high click): no gain at any
+   threshold, band range or hold (0.3-1.5, bands 4-7/4-10/4-15/11-15).
+   The kick band already lands on the beat wherever there are kicks, and
+   mid/high rises are mostly off-beat hats in these songs.
+3. Idea 2 (stay on the current half-beat hypothesis until the other one
+   wins for N s): +0.02-0.04 at this chain, but -0.13 on Levels at
+   `--chain-db -40`, and a cliff past 8 s. Not reproducible: not kept.
+4. What is left: sections with no kick (intros, breakdowns), where the
+   beat itself is ambiguous; tempo octave jumps (62 <-> 126 BPM on Levels)
+   that land the phase on either beat by chance. Rescaling the phase on
+   BPM changes did not help on average.
+5. Kept: `TempoTracker::Result::beatCount` (whole predicted beats;
+   `beatCount + phase` is the beat position) for the bar-start step. No
+   behavior change: replay numbers identical.
+6. beat_this downbeats are usable on Levels, Lay Low and In My Place
+   (mostly 4 beats per bar), not on Sandstorm (many 1-beat "bars").
+
 ## Unified hit detector (built and flashed 2026-11-20, NEW only)
 
 `command-board/src/HitDetector.h`. One decision for every routine; the
@@ -120,8 +164,10 @@ hits on/off). Three groups (low bands 0-3, mid 4-10, high 11-15). Onset
 strength = mean rise of log band power, so it is independent of level, AGC
 and the treble roll-off: the same song gives the same hits from any
 calibrated source. A hit = a local peak above the group's recent mean + 2x
-deviation AND an average rise of at least 1.4 (natural log, ~6 dB), with a
-100 ms refractory per group. Low-group hits are published as the kick in
+deviation AND an average rise above a cutoff (fixed 1.4, natural log
+~6 dB, until 2026-11-28; now adaptive and bounded, see "Puddle Peak trace"), with a
+no refractory pause (all three groups had 100 ms until 2026-11-28,
+treble only until 2026-11-29). Low-group hits are published as the kick in
 NEW (Audio Shapes' color changes, bass hits); the tempo keeps the dedicated
 kick detector.
 
@@ -143,6 +189,16 @@ Replay (3 songs, vs kick-aligned librosa reference):
 - Render report: Puddle Peak reacts 3.4-4.1x per hit (was 1.9-2.8x) but is
   dark 34-41% of the music (was 12-23%); judge on the cube. Waverly reacts
   more to mid/treble hits. Audio Shapes changes color 16-21/min (was 21-26).
+- **High priority (owner, 2026-11-25). First replay results 2026-11-28 in "Puddle Peak trace" below: neither idea raised recall at the same hit rate on Sandstorm.** Original plan: two replay
+  experiments from `docs/borrowing/BORROWING_INVENTORY.md` 4.3 to raise recall.
+  (1) Score each group by its strongest bands (e.g. mean of the top two) rather
+  than the mean of all: a 10 dB rise in two of four low bands averages about
+  1.15 and misses the 1.4 cutoff. (2) Measure the rise against two hops back
+  (16 ms), optionally against the max of neighboring bands. Test each alone,
+  then together, with `audio_replay` + `score_rhythm.py` on all three songs.
+  Retune the cutoff so hits per minute match today's before comparing recall
+  and precision; looser scoring alone always raises recall. Check breakdowns
+  stay quiet.
 - Not yet: the "on the beat / off the beat" flag per hit (needs a protocol
   bit), and feeding the same onset strength to the tempo tracker.
 
@@ -268,6 +324,8 @@ Replay (3 songs, vs kick-aligned librosa reference):
 - Breathe: a strong "interesting event" triggers a deeper breath.
 - Attacks (step 2): keep a refractory period (owner: it's what keeps
   Puddle Peak from getting busy); use Puddle Peak as the first test bed.
+  2026-11-28: owner kept it for treble only; 2026-11-29: off everywhere
+  for an audition (see "No pause").
 - Attacks (step 2): "interesting event" detection across bass, mid and
   treble, with fewer false positives. Feeds Audio Shapes color and others.
 - Bar position (step 3): today a "bar" is just four beats from an arbitrary
@@ -292,34 +350,137 @@ Replay (3 songs, vs kick-aligned librosa reference):
   (owner: hard to see a difference; keep the existing look).
 - PS GEQ Nova: tried and dropped 2026-11-24.
 
-## Audition pairs (built and flashed 2026-11-20)
+## Audition pairs
 
-Two temporary trial cards, each immediately before its existing routine in
-descending order (2026-11-24; the duplicate "A (now)" cards are gone). Below,
-A means the existing routine and B the trial. A trial and its existing
-routine share the shape/pattern in both directions, so Next and Previous
-change only the trial. Remove a card when it is decided. Code:
-`TestDemoAudio.cpp` (cards), `Audio.cpp`.
+No trial cards are active (2026-11-29). A future trial goes immediately
+before its existing routine in descending order and shares its shape or
+pattern, so Next and Previous change only the trial. Remove a card when it
+is decided. Code: `TestDemoAudio.cpp` (cards), `Audio.cpp`.
 
-1. Corner Burst A / B (fix list item 7). B: launch strength = swell vs the
-   recent volume range (`cornerBurstTrialSwell` 0.5 to launch,
-   `cornerBurstTrialFullSwell` 1.0 for full strength, range memory
-   `cornerBurstTrialRangeRelax` 4 levels/s); bright/thick/fast for big
-   swells; fill discharges on launch and regrows over a beat; the front
-   crosses in ~1 beat; half-beat pause. Replay sweep (3 songs): launches
-   46-51/min (A 65-73), strength p10/50/90 ~0.55/0.8/1.0 (A always 1.0),
-   fill follows volume +0.64-0.70 (A +0.9; lower because of the discharge).
-   Still uses the volume-crest peak; the unified detector replaces it later.
-2. Breathe A / B (item 8, color). B: color from a three-band blend (deep blue
-   lows, amber mids, white highs, by squared share of display level, 300 ms
-   smoothing) instead of the rainbow. Breath timing and depth unchanged.
-3. Frequency Planes A / B (rainbow + lightness colors): dropped 2026-11-24;
-   the owner kept the existing colors and the code is removed.
-4. PS GEQ A / B (liquid): dropped 2026-11-20. B (longer trails, more speed
-   jitter, a small sway) was hard to tell apart; the existing look stays and
-   the code is removed.
-5. PS GEQ Nova: dropped 2026-11-24 after the owner saw the corner-aimed
-   version on the cube ("doesn't work"); the code is removed.
+Decided trials (code removed; see git history):
+0. Audio Shapes B (bar color: shape and corner-cube colors change together
+   once per four beats on the beat clock, or on a kick up to 1/8 beat
+   early): dropped 2026-11-29. Owner: "we just have a problem with precise
+   event detection." Replay: far more regular than now (interval p50 4.0
+   beats vs 5.0-5.8) but on the beat only 49-62% (now 46-63%), because the
+   beat clock sometimes locks to the off-beat and has no bar origin.
+1. Corner Burst B (peak-sized launch, discharging fill, beat-timed crossing,
+   half-beat pause): dropped 2026-11-28. The owner kept the original; little
+   room left to change its value.
+2. Breathe B (three-band blue/amber/white sound color): dropped 2026-11-28;
+   the colors were unattractive and there is little to improve.
+3. Frequency Planes B (rainbow + lightness colors): dropped 2026-11-24.
+4. PS GEQ B (liquid): dropped 2026-11-20; hard to tell apart.
+5. PS GEQ Nova: dropped 2026-11-24 ("doesn't work").
+
+## Owner assessment (2026-11-28)
+
+- Most successful: routines where volume and hits make the response
+  obvious: Drift Rose, Plasmoid, Waverly, and to a lesser extent Julia
+  (its shape is odder).
+- Freqwave and Corner Burst are appreciated and related; they now play next
+  to each other (Freqwave first).
+- The GEQ family is only okay, even the clever ones: a large effort for
+  modest results. Not a priority for more tuning.
+- Audio Shapes color changes: not clearly convincing; owner asked for a
+  beat- or bar-aligned try (trial B above).
+- Puddles disabled (2026-11-28): timer-driven, not tied to the music;
+  Puddle Peak stays.
+- Plasmoid and Drift Rose moved to play just before Waverly.
+
+## Puddle Peak trace (Sandstorm, 2026-11-28)
+
+`audio_replay --hit-trace` logs every hit candidate (each group's local
+onset peak above mean + 2x deviation): its excess over the recent mean, the
+fixed 1.4 cutoff, and whether it published. Puddle Peak spawns one burst per
+frame with any published hit (any group). Sandstorm NEW, 10 s windows:
+
+| Section | Volume | Hits / 10 s | On a strong onset | Cube dark |
+|---|---|---|---|---|
+| 0:20-0:30 (kick enters) | 64 | 85 | 41% | 4% |
+| 0:30-1:20 (first drop) | 68-72 | 33-50 | 67-88% | 1-16% |
+| 1:30-2:00 (breakdown) | 28-56 | 13-23 | 13-100% | 9-71% |
+| 2:30-3:40 (last drop) | 67-73 | 6-15 | 40-67% | 38-71% |
+
+- The last drop is as loud and as busy as the first (about 22 strong onsets
+  per 10 s), but hits fall by more than half and the cube is dark 40-70% of
+  the time. Cause: a sustained bass line now fills low bands 2-3 (about
+  10 dB higher than in the first drop). The low score is the MEAN rise of
+  bands 0-3, so a kick that lifts only bands 0-1 averages smaller; its 90th
+  percentile excess is 1.30-1.38, just under the fixed 1.4. Mid and high
+  fall the same way.
+- 0:20-0:30: low hits on nearly every bass event while the background is
+  still quiet; more hits than strong onsets.
+- Breakdown: few hits, mostly on bass-synth note starts rather than drums.
+- Refractory: the 100 ms per-group pause blocked only about 40 candidates
+  in the whole song. It does not shape what Puddle Peak shows; the cutoff
+  does. Removing it would change almost nothing.
+- Hits land 41% within 0.15 beat of a beat, 39% near the half beat.
+
+Hit-detector experiments (Python copy of `HitDetector` on the replay's
+band input; it reproduces the firmware's 313/135/103 low/mid/high hits as
+321/137/103). Strong onset = top 30% of librosa onset strength, caught
+within 60 ms. At the same hit rate (~150/min) neither idea raises recall:
+
+| Variant | Hits/min | Strong caught | Hits 2:30-3:40 | low/mid/high |
+|---|---|---|---|---|
+| Current: mean, 1 hop, cutoff 1.4 | 149 | 51% | 81 | 321/137/103 |
+| Top-2 bands, cutoff 2.0 | 153 | 49% | 105 | 395/154/29 |
+| Mean, 2 hops back, cutoff 1.8 | 133 | 51% | 78 | 232/121/151 |
+| Mean, 2 hops back, cutoff 1.6 | 197 | 68% | 139 | 313/212/220 |
+
+Top-2 helps the last drop but nearly removes treble hits; two hops back
+mostly adds hits overall. Neither fixes the real problem: one fixed cutoff
+for every section. Next idea: a cutoff relative to the song's recent
+typical excess with a long memory (about 20 s) and bounds, so a denser mix
+does not lose its kicks while breakdowns stay quiet. The earlier per-song
+adaptive percentile adapted in seconds and made breakdowns busy. Only
+Sandstorm was traced; check Levels and Lay Low before changing firmware.
+
+**Adopted 2026-11-28: a bounded adaptive cutoff.** Each group's cutoff is
+the running 85th percentile of its candidates' excess (step 0.04 per
+candidate, about 4 s to adapt), held between 1.0 and 1.6
+(`HitDetector::Settings`; `--hit-fixed 1.4` restores the old rule in the
+replay). Shortening the 1.5 s averaging memory alone (0.5-0.75 s) changed
+almost nothing, because the cutoff, not the threshold, decides; a purely
+statistical rule (no cutoff) fired 330-500 times a minute. Firmware replay
+on four songs (In My Place was not used for tuning), Puddle Peak bursts:
+
+| Song | Bursts/min old -> new | Strong onsets caught | Worst dark busy 8 s | Mean dark busy |
+|---|---|---|---|---|
+| Levels | 76 -> 138 | 54% -> 76% | 54% -> 20% | 25% -> 7% |
+| Sandstorm | 124 -> 162 | 51% -> 65% | 70% -> 31% | 28% -> 13% |
+| Lay Low | 100 -> 143 | 50% -> 66% | 47% -> 34% | 33% -> 20% |
+| In My Place | 239 -> 214 | 66% -> 63% | 46% -> 43% | 11% -> 14% |
+
+Precision (bursts on a librosa onset) is unchanged or better. Near-silent
+windows get slightly more (Levels 0.8 -> 1.4 bursts/s). Sandstorm by
+section, bursts per 10 s (strong onsets): kick entry 68 -> 66 (24), first
+drop 30 -> 32 (33), breakdown 14 -> 19 (4), final drop 11 -> 25 (22); the
+final drop's dark time falls from 52% to 16%, now like the first drop.
+Still open: the kick-entry section fires about 3x per strong onset. Every
+routine using hits sees more of them (Audio Shapes colors, Waverly, Puddle
+Peak); judge on the cube.
+
+**Treble-only pause (owner, 2026-11-28).** Removing the 100 ms per-group
+pause everywhere raised Puddle Peak bursts per minute (counted from
+`--hit-trace` frames) 150 -> 161 Levels, 173 -> 184 Sandstorm,
+150 -> 186 Lay Low, 230 -> 336 In My Place. The growth was almost all
+treble: hi-hat and shaker rolls re-fired every 25-50 ms (In My Place: 442
+treble hits under 100 ms apart). Bass and mid gained only a few double
+hits ~16 ms apart (about one frame). The pause now applies to treble only
+(`refractorySeconds = {0, 0, 0.10}`): 160, 179, 166, 245 bursts/min.
+Affects every hit user: Puddle Peak, Waverly (mid/high reach pulse) and
+Audio Shapes (bass = NEW kick); the tempo uses its own kick detector.
+Replay: `--hit-refractory S` sets all groups, `--hit-refractory-high S`
+treble only.
+
+**No pause (owner, 2026-11-29).** The owner wants to try it busier:
+"bigger = louder, brighter and more filled = louder" (Plasmoid, Waverly)
+reads best, as long as it does not start to look random. All three groups
+now have no pause (160, 184, 186, 336 bursts/min on the four songs above).
+Judge on the cube whether In My Place's treble rolls still read as the
+music; `refractorySeconds[2] = 0.10` restores the treble pause.
 
 ## 1. Audio Shapes
 
@@ -779,6 +940,25 @@ comes from the command-board detectors themselves.
 - Silence: for Puddles, an occasional tiny, dim puddle so the cube isn't
   dead. Puddle Peak going dark in silence is fine (owner).
 
+**Adjourned (owner, 2026-11-29).** After the adaptive cutoff (2026-11-28)
+and removing the refractory pause, the owner judged on the cube that Puddle
+Peak still misses a fair bit, and doubts it can be saved: "maybe we are
+simply not that good at detecting 'anything interesting' in music." It
+stays in the deck as is (no pause, adaptive cutoff); no more tuning for now.
+Where it stands:
+- Replay catches only 63-76% of strong onsets (librosa reference) and still
+  fires about 3x per strong onset in Sandstorm's kick entry. Better
+  precision and recall at the same rate were not found: top-2 bands,
+  two-hop rise and a shorter stats memory all failed (see "Puddle Peak
+  trace").
+- What reads best on the cube is continuous and obvious: bigger = louder,
+  brighter and more filled = louder (Plasmoid, Waverly, Drift Rose). A
+  routine built only on discrete hits looks random when hits are missed.
+- Puddles (timer-driven) is disabled; keep its code, shared with Puddle Peak.
+Reopen only with a new idea, for example: event detection that is clearly
+better in replay (recall well above ~75% at the same rate), or a hybrid
+where volume drives continuous size/fill and hits only add accents.
+
 ## 15. Waverly
 
 **Owner's words (summary):** a cavern: an irregular noise surface mirrored
@@ -862,3 +1042,229 @@ Owner question: does BPM ramp up quickly but down slowly? Code today:
   "slow music" only gets the full slow-down in true silence.
 - To do: measure the slow-down in a replay with silence after music, and on
   hardware with the high-pass gate.
+
+## Song intensity and presence (2026-11-29)
+
+New command-board values in `command-board/src/AudioFeatures.h`, computed every
+hop in `SignalAcquisition.cpp` (global `audioFeatures`; read
+`audioFeatures.latest()`). Not on the wire yet: protocol v6 reserves
+`intensity` and `presence[3]`.
+
+What they are:
+1. **Intensity** (0..1): how big this part of the song is, measured before
+   the AGC. The AGC lifts quiet breakdowns until they look like drops; this
+   value stays low there. Mix of four parts, each against the song's own
+   memory: pre-AGC level (small weight), low-group share (kicks and bass),
+   low+mid hit rate, and fullness (bands at their usual level).
+2. **Presence** (0..1 per group: low 0-3, mid 4-10, high 11-15): how much
+   sustained, pitched sound the group holds. High for pads, vocals, chords
+   and bass lines; low for drums. Mid is the vocal/pad stand-in.
+
+How they were tuned:
+1. `audio_replay --features-csv` writes each hop's inputs and outputs. A
+   scratch harness re-runs `AudioFeatures` on those inputs with other
+   constants (exact: same code, same inputs), so a random search of 5,000
+   settings took about a minute.
+2. Hardware flags: `--no-normalize --chain-db -34 --pcm-lowpass 203
+   --correct 203.2 --gate 0.000061 --path new`.
+3. Trained on Levels, Sandstorm and Lay Low. In My Place was held out and only
+   checked at the end.
+4. Level step: the same song replayed with `--step T:-10` (T = 50, 100, 150 s)
+   and compared with the normal run over the 45 s after the step.
+5. Presence reference: librosa's harmonic/percussive split, both as section
+   means of the harmonic share and as harmonic-only and percussive-only
+   copies of each training song replayed through the hardware chain.
+6. Every constant was checked for robustness: changing any one by -33%/+50%
+   kept every target.
+
+### Intensity per section (median of the section, first 4 s skipped)
+
+`volumeSm` (after the AGC) is shown for comparison: it barely separates the
+sections, intensity does.
+
+Levels:
+
+| Section | s | Intensity | volumeSm |
+|---|---|---|---|
+| intro | 4-20 | 0.75 | 66 |
+| drop 1 | 24-40 | 0.90 | 65 |
+| drop 2 | 52-72 | 0.76 | 65 |
+| breakdown 1 | 84-108 | 0.13 | 44 |
+| drop 3 | 112-128 | 0.62 | 71 |
+| breakdown 2 | 132-144 | 0.17 | 57 |
+| drop 4 | 160-188 | 0.89 | 66 |
+
+Sandstorm:
+
+| Section | s | Intensity | volumeSm |
+|---|---|---|---|
+| intro | 4-12 | 0.24 | 15 |
+| drop 1 | 28-84 | 0.89 | 66 |
+| breakdown | 96-114 | 0.29 | 46 |
+| build (snare roll) | 116-146 | 0.79 | 58 |
+| drop 2 | 148-216 | 0.82 | 69 |
+
+Lay Low (no real breakdown):
+
+| Section | s | Intensity | volumeSm |
+|---|---|---|---|
+| A | 40-82 | 0.67 | 69 |
+| B (lighter) | 86-112 | 0.34 | 68 |
+| A | 120-148 | 0.66 | 69 |
+
+In My Place (held out, never tuned on):
+
+| Section | s | Intensity | volumeSm |
+|---|---|---|---|
+| drum intro | 4-16 | 0.77 | 69 |
+| verse 1 | 32-58 | 0.09 | 64 |
+| chorus 1 | 60-108 | 0.77 | 71 |
+| verse 2 | 136-166 | 0.13 | 57 |
+| chorus 2 | 168-200 | 0.84 | 71 |
+
+### Targets
+
+| Check | Levels | Sandstorm | Lay Low | In My Place |
+|---|---|---|---|---|
+| Drop minus breakdown (median) | 0.74 | 0.56 | - | 0.68 (chorus - verse) |
+| -10 dB step, average move over the next 45 s (worst of 3 step times) | 0.16 | 0.16 | 0.16 | 0.12 |
+| -10 dB step, single worst moment | 0.28 | 0.54 (*) | 0.23 | 0.24 |
+| Time at full (>= 0.98) | 0% | 0% | 0% | 0% |
+| 3 s after the song ends | 0.00 | 0.00 | 0.00 | 0.00 |
+| 90% of a section change | 7-11 s | 4-8 s | - | 9 s |
+
+(*) Sandstorm has a near-silent 2 s gap at 88 s; 10 dB quieter it falls under
+the silence gate, so intensity drops there. That is a real silence.
+
+### Presence
+
+Section correlation with librosa's harmonic share (6 s means):
+
+| Song | Low | Mid | High |
+|---|---|---|---|
+| Levels | 0.52 | 0.77 | 0.64 |
+| Sandstorm | 0.22 | 0.63 | 0.69 |
+| Lay Low | 0.40 | 0.66 | 0.85 |
+| In My Place (held out) | 0.83 | 0.48 | -0.01 |
+
+Harmonic-only vs percussive-only copies (median presence, low/mid/high):
+Levels 0.64/0.26, 0.91/0.19, 0.46/0.34; Sandstorm 0.60/0.12, 0.86/0.15,
+0.43/0.30; Lay Low 0.57/0.20, 0.86/0.45, 0.39/0.27.
+
+In My Place's drum intro: mid 0.14 (vocal verse 2: 0.52; Levels breakdowns
+with pads and vocal: 0.93). Silence: all three reach 0.
+
+### What did not work (kept as a record)
+
+1. Comparing each part with a 60 s plain average: long drops drift to the
+   middle (Sandstorm drops read 0.35-0.5). The memory now rises faster than
+   it falls, so it leans toward the big parts.
+2. A slew-limited (quantile) memory: after a quiet intro it needs 100 s to
+   catch up, so the low share was pegged for most of Sandstorm.
+3. Low-group hit rate as "kicks continuing": `HitDetector` misses many kicks
+   under Sandstorm's sustained bass; the search gave it weight 0.
+4. Fullness from band *shares* of the total, compared with a memory: when
+   the bass leaves, every other share jumps, and after the breakdown they
+   read "below usual" for minutes (a slow swing). Fullness now compares each
+   band's level with its own memory, minus the median change of all bands
+   (a volume change moves every band alike and cancels).
+5. Presence as minimum/mean over 1 s: EDM side-chain ducking dips the pads
+   every beat, so mid presence did not follow the pads at all (correlation
+   about 0). Now: the 3rd quietest of 8 blocks (ignores short ducking), plus
+   tonality (1 - spectral flatness over the group's FFT slots) for mid and
+   high. Tonality is what made mid follow vocals and pads (0.63-0.77).
+6. The rhythm's activity floor as "audible": at -10 dB, quiet passages fall
+   below it (fixed -68 dBFS) and intensity collapsed. The features use the
+   silence gate and hold through dropouts shorter than 0.5 s.
+
+### Findings for other work
+
+1. **High-group hits depend on input level.** With the ADC noise floor
+   modeled (-96 dBFS), 10 dB less input cuts In My Place's high-group hits
+   from 321 to 87 per minute (without noise: 322). Low and mid are
+   unaffected. Intensity counts only low+mid hits for this reason. Worth a
+   look in `HitDetector` (for example the 5% power floor against the noise).
+2. The first ~20 s of a song are the memory's reference, so an intro reads
+   near "typical" (Levels intro 0.75; In My Place drum intro 0.77) until a
+   bigger part arrives.
+3. CPU: about 300 extra fast logs per hop (tonality and fullness). Not
+   measured on the ESP32 yet; check `audioHealth` DSP time on the cube.
+
+## Strong beats (2026-11-29, protocol v6)
+
+Owner decision: ship strong (beats 1 and 3) vs weak (2 and 4) only.
+A four-slot bar tracker found a strong beat 66-94% of the time but put
+beat 1 on beat 3 about as often as on beat 1 (Levels 14% exact, 75% on
+beat 3); beat_this itself reports many 2-beat "bars" there (Levels 24,
+In My Place 39) and mostly 1-beat bars on Sandstorm.
+
+`command-board/src/StrongBeatTracker.h`: per predicted beat, the bass rise
+in the first 100 ms and the midrange change from the previous beat, each
+standardized over recent beats; evidence per beat parity, memory 4 pairs,
+switch margin 0.3. Beats are counted from the current tempo (a remembered
+beat length stuck at double after a half-tempo blip; fixed). Sent only
+while NEW and the tempo is locked (34-64% of music time).
+
+Firmware replay vs beat_this downbeats, strong beat right:
+
+| | Levels | Sandstorm | Lay Low | In My Place (held out) |
+|---|---|---|---|---|
+| Standard chain | 86% | 79% | 99% | 90% |
+| Input -10 dB | 77% | 68% | 99% | 86% |
+
+Render: `AudioFrame::beatInPair()` (0 strong, 1 weak, 255 unknown),
+`pairAngle()` and `pairConfidence`. Next step if wanted: beat 1 vs 3 from
+phrase context (8/16-bar changes, build and drop starts).
+
+## Section scale (2026-11-29, render side, NEW only)
+
+Why: the AGC holds smoothed volume near 60-70 in every section (replay:
+Levels breakdown 53-63 vs drops 62-72), so breakdowns looked as big as
+drops. Section intensity (`AudioFeatures.h`) still separates them: drops
+read about 200-240, breakdowns about 30-65 (0-255).
+
+What: `RemoteInputs::Detail::AudioFrameClock` multiplies volumeRaw,
+volumeSm, volumeAvg and fftResult by `0.45 + 0.55 x min(1, intensity/180)`.
+Drop-level intensity (180+) changes nothing; levels at or below 16 are never
+reduced. `AudioFrame::sectionScale` reports the factor; `unscaled()` returns
+the frame as sent. Intensity now starts each song at its typical value (0.75)
+and returns to its pre-gap value after a short silence, so openings and
+pauses do not read as breakdowns.
+
+Left out (failed a check; read `unscaled()`): Corner Burst (fronts launch
+above a level: dark 5-9% -> 11-14% of music time), Puddle Peak (3-5 points
+darker), Funky Plank (level buckets: dark 0.1% -> 1.1% on Sandstorm).
+
+Proof (render_replay, every enabled routine, Levels, Sandstorm, Lay Low and
+held-out In My Place; scale on vs `--no-section-scale`):
+
+| Check | Result |
+|---|---|
+| Drops (intensity >= 180): lit share on/off | 1.00 for every routine and song |
+| Breakdowns (intensity <= 90): lit share on/off | Frequency Cubes 0.32-0.48, GEQ 0.43-0.59, PS GEQ 0.46-0.63, Plasmoid 0.48-0.73, Planes/Discs 0.59-0.70, Waverly 0.64-0.75, Drift Rose 0.74-0.84, Julia 0.88-0.94, Audio Shapes 0.88-0.95; Breathe, Freqwave, Bouncing Balls ~1.00 (not volume-sized) |
+| Pegged (>= 90% lit) | unchanged (0-1%) |
+| Dark during music | unchanged for every routine |
+| Input 10 dB lower: extra change from the scale | 0.97-1.06 (a breakdown is 0.32-0.95) |
+
+Tests: `audio_frame_test` (scale, floor, unscaled, OLD untouched, switch),
+`audio_features_test` (song start, short gap). Tools: render_replay reads
+the v6 columns and takes `--no-section-scale` and `--set sectionMinimum=`,
+`sectionKnee=`, `sectionFloor=`.
+
+## Shelved (owner, 2026-11-29)
+
+Presence, strong beats, more beat/bar tuning and the drop event are shelved:
+nothing in the routine backlog needs them except Build and Drop (drop event).
+Presence and strong beats stay in protocol v6, sent but unused, so no further
+protocol change is needed; the Audio Data Monitor card is disabled. Hit
+detection is also set aside.
+
+Apotheneum video check (three new clips, light vs each clip's own audio):
+the light follows the tempo grid (pattern changes every 4.0 beats, 2-5x
+stronger than nearby periods; per-beat pulses) and section loudness
+(brightness vs bass level r ~0.45 over 4 s in Enso), not individual hits
+(onset correlation ~0). Video cannot tell live reaction from a show timed to
+the track. Both links map onto data Cubina already has: `beatAngle(N)` /
+`beatPulse(N)` and volume/intensity. Next creative step (after commit):
+Box shaders driven by percent-visible (volume/intensity), beat-stepped
+motion and slow multi-beat sway.

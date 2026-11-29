@@ -173,6 +173,68 @@ int main() {
         corrected.tempoFlags = 0;
         assert(!flagClock.update(corrected, true, 40, 40).spectrumCorrected);
     }
+    // v6 strong beats: the render clock's strong/weak beat follows the command board's,
+    // whatever this clock's own beat count is; unlocked or stale = unknown.
+    {
+        AudioFrameClock bar;
+        AudioPayload music = payload;
+        music.tempoBpm100 = 12000;
+        music.tempoFlags = AUDIO_ACTIVE | TEMPO_LOCKED;
+        music.pairConfidence = 200;
+        music.intensity = 77;
+        music.presence[1] = 140;
+        unsigned checked = 0;
+        for (uint32_t time = 0; time <= 8000; time += 10) {
+            const uint32_t beat = time / 500;
+            music.tempoPhase = uint16_t((time % 500) * 65536u / 500);
+            music.beatInPair = uint8_t((beat + 1) % 2); // Odd beats are strong.
+            const auto frame = bar.update(music, true, time, time);
+            assert(frame.intensity == 77 && frame.presence[1] == 140);
+            const unsigned inBeat = time % 500;
+            if (time >= 4000 && inBeat >= 100 && inBeat <= 400) { // After the rate settles.
+                assert(frame.beatInPair() == music.beatInPair && frame.pairConfidence == 200);
+                const float expected = (float(music.beatInPair) + inBeat / 500.0f) * 6.283185307f / 2.0f;
+                assert(fabsf(frame.pairAngle() - expected) < 0.05f);
+                ++checked;
+            }
+        }
+        assert(checked > 200);
+        music.beatInPair = BEAT_IN_PAIR_UNKNOWN;
+        music.pairConfidence = 0;
+        assert(bar.update(music, true, 8010, 8010).beatInPair() == 255);
+        music.beatInPair = 1;
+        music.pairConfidence = 200;
+        music.tempoFlags = AUDIO_ACTIVE;
+        assert(bar.update(music, true, 8020, 8020).beatInPair() == 255);
+        assert(bar.update(music, false, 8030, 8030).intensity == 0);
+    }
+    // Section scale (NEW only): drops unchanged, breakdowns smaller, faint
+    // levels kept, unscaled() restores what was sent, OLD frames untouched.
+    {
+        AudioFrameClock scaleClock;
+        AudioPayload music = payload;
+        music.tempoFlags = AUDIO_ACTIVE | SPECTRUM_CORRECTED;
+        music.volumeSm = 100;
+        music.fftResult[3] = 200;
+        music.fftResult[4] = 10;
+        music.intensity = 255;
+        auto frame = scaleClock.update(music, true, 0, 0);
+        assert(frame.volumeSm == 100 && frame.fftResult[3] == 200 && frame.sectionScale == 1.0f);
+        music.intensity = 0;
+        frame = scaleClock.update(music, true, 10, 10);
+        assert(frame.volumeSm == 45 && frame.fftResult[3] == 90 && frame.fftResult[4] == 10);
+        assert(frame.unscaled().volumeSm == 100 && frame.unscaled().fftResult[3] == 200);
+        music.intensity = 90; // Half the knee: scale 0.725.
+        frame = scaleClock.update(music, true, 20, 20);
+        assert(frame.volumeSm == 73);
+        music.tempoFlags = AUDIO_ACTIVE; // OLD: intensity is not sent, nothing scales.
+        music.intensity = 0;
+        assert(scaleClock.update(music, true, 30, 30).volumeSm == 100);
+        music.tempoFlags = AUDIO_ACTIVE | SPECTRUM_CORRECTED;
+        RemoteInputs::Detail::sectionScale().enabled = false;
+        assert(scaleClock.update(music, true, 40, 40).volumeSm == 100);
+        RemoteInputs::Detail::sectionScale().enabled = true;
+    }
     // NEW frames: the command board's unified hit detector already decided,
     // so any published group hit is admitted at every positive sensitivity
     // (no render-side re-thresholding); 0 still turns hits off. OLD frames

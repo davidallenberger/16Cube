@@ -24,6 +24,12 @@ struct AudioPayload {
     uint32_t attackCount;   // Cumulative general attacks during this command-board boot.
     uint8_t attackStrength; // Strongest pending attack, 0..255.
     uint16_t attackBands;   // Bit mask of contributing frequency bands.
+    // v6 (2026-11-29): slower musical structure, all 0 from OLD processing.
+    // Owner: strong/weak beats only; beat 1 vs 3 is not reliable yet.
+    uint8_t beatInPair;      // 0 strong beat (1 or 3 of the bar), 1 weak, BEAT_IN_PAIR_UNKNOWN if not known.
+    uint8_t pairConfidence;  // 0..255; 0 whenever beatInPair is unknown.
+    uint8_t intensity;      // 0..255 section intensity (breakdown low, drop high), before AGC.
+    uint8_t presence[3];    // 0..255 steady (sustained) share of low, mid, high energy.
 };
 static_assert(offsetof(AudioPayload, fftResult) == 5, "Legacy audio offsets changed");
 
@@ -31,7 +37,7 @@ namespace CubinaWire {
     constexpr uint32_t BAUD = 921600;
     // v5 (2026-11-20): PLAYBACK_BACK flag. v4 added SPECTRUM_CORRECTED, v3
     // general attack fields. Any change: update and flash BOTH boards.
-    constexpr uint8_t VERSION = 5;
+    constexpr uint8_t VERSION = 6;
     enum class Mode : uint8_t {
         Animation = 0,
         AudioMic = 1,
@@ -53,7 +59,8 @@ namespace CubinaWire {
     constexpr size_t MAX_RAW = HEADER_BYTES + MAX_PAYLOAD + 2;
     constexpr size_t MAX_ENCODED = MAX_RAW + MAX_RAW / 254 + 1;
     constexpr size_t MAX_FRAME = MAX_ENCODED + 1; // COBS delimiter included
-    constexpr size_t AUDIO_BYTES = 38;
+    constexpr size_t AUDIO_BYTES = 44;
+    constexpr uint8_t BEAT_IN_PAIR_UNKNOWN = 255;
     constexpr uint8_t AUDIO_ACTIVE = 1;
     constexpr uint8_t TEMPO_LOCKED = 2;
     // The command board restored the ADC module's lost treble, so fftResult
@@ -125,6 +132,7 @@ namespace CubinaWire {
                     (get16(p.payload + 25) >= 6000 && get16(p.payload + 25) <= 20000)) &&
                    (!(p.payload[30] & TEMPO_LOCKED) ||
                     ((p.payload[30] & AUDIO_ACTIVE) && get16(p.payload + 25) != 0)) &&
+                   (p.payload[38] < 2 || (p.payload[38] == BEAT_IN_PAIR_UNKNOWN && p.payload[39] == 0)) &&
                    p.payload[0] == (p.mode == Mode::AudioMic  ? 1
                                     : p.mode == Mode::AudioSD ? 3
                                                               : 2);
@@ -348,7 +356,8 @@ namespace CubinaWire {
         return s;
     }
     // Audio keeps the existing 21-byte visualizer payload followed by a 32-bit
-    // kick counter, six explicitly encoded tempo bytes, and seven attack bytes.
+    // kick counter, six explicitly encoded tempo bytes, seven attack bytes and
+    // (v6) six structure bytes: strong/weak beat, its confidence, intensity, presence x3.
     // Never copy sizeof
     // AudioPayload: the compiler may add alignment padding before its uint16 fields.
     inline void writeAudio(Packet &p, const AudioPayload &a, uint32_t beats) {
@@ -363,6 +372,10 @@ namespace CubinaWire {
         put32(p.payload + 31, a.attackCount);
         p.payload[35] = a.attackStrength;
         put16(p.payload + 36, a.attackBands);
+        p.payload[38] = a.beatInPair;
+        p.payload[39] = a.beatInPair < 2 ? a.pairConfidence : 0;
+        p.payload[40] = a.intensity;
+        memcpy(p.payload + 41, a.presence, 3);
     }
     inline AudioPayload readAudio(const Packet &p) {
         AudioPayload a = {};
@@ -374,6 +387,10 @@ namespace CubinaWire {
         a.attackCount = get32(p.payload + 31);
         a.attackStrength = p.payload[35];
         a.attackBands = get16(p.payload + 36);
+        a.beatInPair = p.payload[38];
+        a.pairConfidence = p.payload[39];
+        a.intensity = p.payload[40];
+        memcpy(a.presence, p.payload + 41, 3);
         return a;
     }
     // Depth is one occupancy bit per voxel, X changing fastest, then Y, then Z.

@@ -23,6 +23,31 @@ namespace RemoteInputs {
         // own high-band boost. Most effects never need to read this.
         bool spectrumCorrected = false;
 
+        // Slower musical structure (protocol v6, NEW processing; 0 from OLD).
+        // intensity: section loudness and fullness measured before AGC, so a
+        // breakdown reads lower than a drop. presence: the steady (sustained)
+        // share of the low (bands 0-3), mid (4-10) and high (11-15) energy;
+        // mid is the vocal/pad stand-in. All 0 in silence.
+        uint8_t intensity = 0;
+        // Multiplier already applied to the volume and fftResult fields above
+        // (NEW only): 1.0 in drops, smaller in breakdowns. Informational.
+        float sectionScale = 1.0f;
+        // This frame as sent, before sectionScale. Only for routines left
+        // out of the section scale because it failed their replay checks
+        // (Corner Burst, Puddle Peak, Funky Plank: each got darker in music).
+        AudioFrame unscaled() const {
+            AudioFrame frame = *this;
+            frame.volumeRaw = beforeScale[0];
+            frame.volumeSm = beforeScale[1];
+            frame.volumeAvg = beforeScale[2];
+            for (unsigned band = 0; band < 16; ++band) frame.fftResult[band] = beforeScale[3 + band];
+            frame.sectionScale = 1.0f;
+            return frame;
+        }
+        uint8_t presence[3] = {};
+        // 0..255 trust in beatInPair(); 0 means strong beats are unknown.
+        uint8_t pairConfidence = 0;
+
         // Usable, smoothly changing motion speed. Silence/disconnection uses
         // a slow 12 BPM; audible music without an estimate starts at 60 BPM.
         // This is not a promise that a provisional musical estimate is right.
@@ -61,6 +86,20 @@ namespace RemoteInputs {
             return 0.5f - 0.5f * cosf(beatAngle(beatsPerCycle));
         }
 
+        // On THIS frame's beat clock: 0 during a strong beat (beat 1 or 3 of
+        // the bar), 1 during a weak beat (2 or 4), or 255 while unknown
+        // (pairConfidence 0). Beat 1 and beat 3 are not told apart.
+        uint8_t beatInPair() const {
+            return pairConfidence ? uint8_t((wholeBeats + pairOffset) % 2u) : uint8_t(255);
+        }
+
+        // One revolution per two beats, starting on a strong beat when known.
+        // Unknown: the same as beatAngle(2).
+        float pairAngle() const {
+            const uint32_t shift = pairConfidence ? pairOffset : 0u;
+            return (float((wholeBeats + shift) % 2u) + beatFraction) * (6.283185307f / 2.0f);
+        }
+
       private:
         // Only the render-side adapter can set the timing of a snapshot.
         // Keeping integer beats separate avoids float precision loss during
@@ -68,5 +107,7 @@ namespace RemoteInputs {
         friend class Detail::AudioFrameClock;
         uint32_t wholeBeats = 0;
         float beatFraction = 0.0f;
+        uint8_t pairOffset = 0; // Added to wholeBeats: even = strong beat.
+        uint8_t beforeScale[19] = {}; // volumeRaw, volumeSm, volumeAvg, fftResult[16] as sent.
     };
 }

@@ -383,10 +383,12 @@ int main() {
         input[i].values.volumeSm = i < 55 ? 3 : 0;
     }
     render([] { Audio::freqwave(Audio::FreqwaveShape::WireframeBox); });
-    for (uint8_t brightness : brightnessFrames) assert(brightness == 0 || brightness == 255);
-    std::vector<unsigned> wireframeSizes = {0};
-    for (unsigned side = 2; side <= RNDR_X; side += 2) wireframeSizes.push_back(12 * side - 16);
-    wireframeSizes.push_back(0);
+    // The dim center core (8 voxels, 40/255, sign of life 2026-11-29) is
+    // drawn every frame under the single full-brightness wireframe.
+    for (uint8_t brightness : brightnessFrames) assert(brightness == 40 || brightness == 255);
+    std::vector<unsigned> wireframeSizes = {8};
+    for (unsigned side = 2; side <= RNDR_X; side += 2) wireframeSizes.push_back(8 + 12 * side - 16);
+    wireframeSizes.push_back(8);
     assert(std::vector<unsigned>(writeCounts.begin(), std::unique(writeCounts.begin(), writeCounts.end())) ==
            wireframeSizes);
 
@@ -704,7 +706,8 @@ int main() {
     const auto isRed = [](CRGB c) { return c.r == 255 && c.g == 0 && c.b == 0; };
     assert(isRed(getVoxel(0, 0, RNDR_Z - 2)));
     assert(isRed(getVoxel(RNDR_X - 1, RNDR_Y - 1, RNDR_Z - 2)));
-    assert(getVoxel(RNDR_X - 1, 0, RNDR_Z - 2).r == 0);
+    // A dark corner column shows only the dim rim outline (sign of life).
+    { const CRGB rim = getVoxel(RNDR_X - 1, 0, RNDR_Z - 2); assert(rim.r == 10 && rim.g == 10 && rim.b == 28); }
     const auto indigo = getVoxel(0, 0, RNDR_Z - 1);
     assert(indigo.r == 0x10 && indigo.g == 0 && indigo.b == 0x60);
     const auto blue = getVoxel((RNDR_X + 7) / 8, 0, RNDR_Z - 1);
@@ -1179,17 +1182,16 @@ int main() {
     assert(writeCounts == correctedQuiet);
     checkWaverly = false;
 
-    // Table entries 2..6; the Breathe trial sits right after Breathe.
+    // Table entries 4..7 (Puddles, entry 4, is disabled and skipped).
     const char *names[] = {
-        "Puddles", "Puddle Peak", "Breathe Sphere",
-        "Trial Breathe (sound color)", "Attack Monitor"
+        "Puddles", "Puddle Peak", "Breathe Sphere", "Attack Monitor"
     };
     constexpr unsigned nameCount = sizeof(names) / sizeof(names[0]);
-    while (std::strcmp(TestDemo::currentAudioRoutineName(), names[0]) != 0) {
+    while (std::strcmp(TestDemo::currentAudioRoutineName(), names[1]) != 0) {
         TestDemo::requestNext(TestDemo::Deck::Audio);
     }
     for (unsigned entry = 0; entry < nameCount; ++entry) {
-        if (!audioRoutines[entry + 2].enabled) {
+        if (!audioRoutines[entry + 4].enabled) {
             continue;
         }
         makeStream();
@@ -1200,7 +1202,7 @@ int main() {
         TestDemo::requestNext(TestDemo::Deck::Audio);
     }
     assert(std::strcmp(TestDemo::currentAudioRoutineName(), "Corner Burst") == 0);
-    while (std::strcmp(TestDemo::currentAudioRoutineName(), names[0]) != 0) {
+    while (std::strcmp(TestDemo::currentAudioRoutineName(), names[1]) != 0) {
         TestDemo::requestNext(TestDemo::Deck::Audio);
     }
     // Actual effects return to the actual TestDemo player on expiry. This
@@ -1209,12 +1211,12 @@ int main() {
     makeStream(32);
     TestDemo::audioPlayback().durationMs = 64;
     render(&TestDemo::runAudio);
-    assert(routineNames[0] == "Puddles");
-    assert(routineNames[3] == "Puddles");
-    assert(routineNames[4] == "Puddle Peak");
-    assert(routineNames[8] == "Breathe Sphere");
+    const auto breathe = [](const std::string &name) { return name.rfind("Breathe ", 0) == 0; };
+    assert(routineNames[0] == "Puddle Peak");
+    assert(routineNames[3] == "Puddle Peak");
+    assert(breathe(routineNames[4]));
     TestDemo::stopPlayback();
-    while (std::strcmp(TestDemo::currentAudioRoutineName(), names[0]) != 0) {
+    while (std::strcmp(TestDemo::currentAudioRoutineName(), names[1]) != 0) {
         TestDemo::requestNext(TestDemo::Deck::Audio);
     }
 
@@ -1223,18 +1225,18 @@ int main() {
     makeStream(16);
     buttonFrame = 3;
     render(&TestDemo::runAudio);
-    assert(routineNames[4] == "Puddle Peak");
+    assert(breathe(routineNames[4]));
     TestDemo::stopPlayback();
-    while (std::strcmp(TestDemo::currentAudioRoutineName(), names[0]) != 0) {
+    while (std::strcmp(TestDemo::currentAudioRoutineName(), names[1]) != 0) {
         TestDemo::requestNext(TestDemo::Deck::Audio);
     }
     TestDemo::audioPlayback().durationMs = 0;
     buttonFrame = 1;
     render(&TestDemo::runAudio);
-    assert(routineNames[0] == "Puddles");
-    assert(routineNames[1] == "Puddles");
+    assert(routineNames[0] == "Puddle Peak");
+    assert(routineNames[1] == "Puddle Peak");
     for (unsigned i = 2; i < routineNames.size(); ++i) {
-        assert(routineNames[i] == "Puddle Peak");
+        assert(breathe(routineNames[i]));
     }
     buttonFrame = std::numeric_limits<unsigned>::max();
 

@@ -840,7 +840,7 @@ namespace TestDemo {
             CRGB::DarkViolet, CRGB::Magenta, CRGB::DeepPink, CRGB::White
         };
 
-        Serial.println("Test 1: Full Rainbow Hold (Infinite)...");
+        Serial.println("Test 1: Rainbow hold (5 s)...");
         clearAll(); 
         for (uint8_t x = 0; x < RNDR_X; x++) {
             CRGB planeColor = testColors[x % 16]; 
@@ -851,18 +851,9 @@ namespace TestDemo {
         showCube(); 
         Serial.println("Test 1: Showcube rainbow hold start");
         
-        delay(5000); 
-
-        // Trap the system here indefinitely for wiring inspection
-        /*
-        while (true) { 
-            delay(3000); 
-             Serial.println("infinite hold");
-        } */
-        
+        delay(5000);
         Serial.println("Test 1: End Rainbow hold...");
-        
-        // (Unreachable due to infinite loop, but modulo updated for future use)
+
         Serial.println("Test 2: Sweeping X-Planes (Left to Right)...");
         for (uint8_t x = 0; x < RNDR_X; x++) {
             clearAll(); CRGB planeColor = testColors[x % 16];

@@ -47,7 +47,7 @@ stage() {
 }
 stage "$command_src" "$command_include" "$work/command" \
     main.cpp BoardConfig.h CommandState.cpp CommandState.h \
-    SignalAcquisition.cpp SignalAcquisition.h AudioAnalysis.h TempoTracker.h AttackDetector.h HitDetector.h UARTSender.cpp UARTSender.h SendTiming.h \
+    SignalAcquisition.cpp SignalAcquisition.h AudioAnalysis.h TempoTracker.h AttackDetector.h HitDetector.h AudioFeatures.h StrongBeatTracker.h UARTSender.cpp UARTSender.h SendTiming.h \
     BluetoothManager.cpp BluetoothManager.h SourceAdapters.cpp SourceAdapters.h ModeButton.h
 stage "$render_src" "$render_include" "$work/render" \
     CubeCore.cpp CubeCore.h CubeSystem.cpp CubeSystem.h \
@@ -145,6 +145,16 @@ ASAN_OPTIONS=detect_leaks=0 "$work/sender_rate_limit_test"
 
 "$CXX" "${common[@]}" -I "$work/command" tests/attack_detector_test.cpp -o "$work/attack_detector_test"
 "$work/attack_detector_test"
+
+# Song intensity and per-group presence: silence, drop vs breakdown, volume
+# step, pegging, new-song memory, tonality and pad vs drums (synthetic hops).
+"$CXX" "${common[@]}" -Wall -Wextra -pedantic -fsanitize=address,undefined -g -I "$work/command" \
+    tests/audio_features_test.cpp -o "$work/audio_features_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/audio_features_test"
+# Strong (1/3) vs weak (2/4) beats: synthetic accented beats, tempo blip, silence.
+"$CXX" "${common[@]}" -Wall -Wextra -pedantic -fsanitize=address,undefined -g -I "$work/command" \
+    tests/strong_beat_test.cpp -o "$work/strong_beat_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/strong_beat_test"
 
 # Exercise the actual private adapter/public frame contract independently of
 # drawing: timing helpers, stale data, event groups, latches and sensitivity.

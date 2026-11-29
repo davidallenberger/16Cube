@@ -46,6 +46,7 @@ static void kickGuided(float tempo, bool missing, bool extra) {
     int previousBeat = -1;
     int previousHalf = -1;
     unsigned measured = 0;
+    long countOffset = 0;
     for (unsigned i = 0; i < unsigned(24.0f / dt); ++i) {
         const float position = i * dt * tempo / 60.0f;
         const int beat = int(position);
@@ -70,6 +71,13 @@ static void kickGuided(float tempo, bool missing, bool extra) {
                         tempo, missing, extra, i * dt, error, result.bpm);
             }
             assert(fabsf(error) < 0.10f);
+            // The beat counter follows the music's beats one for one:
+            // beatCount + phase stays a whole number of beats from the truth.
+            const double counted = double(result.beatCount) + result.phase;
+            if (measured == 0) {
+                countOffset = lround(counted - position);
+            }
+            assert(fabs(counted - position - countOffset) < 0.10);
             ++measured;
         }
     }

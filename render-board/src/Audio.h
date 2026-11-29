@@ -34,11 +34,6 @@ class Audio {
         uint16_t checkerBeatsPerCycle = 1;  // 1 = every beat, 2 = half tempo, 4 = quarter tempo.
         float bpmSensitivity = 1.0f;        // Brightness response; timing uses the shared beat clock.
         float cornerBurstGain = 2.7f; // VolumeSm ~94 reaches the attached cap (tuned on NEW, 3 songs: cap 4-6%).
-        float cornerBurstTrialSwell = 0.5f;      // Trial B: swell needed to launch, fraction of recent range.
-        float cornerBurstTrialFullSwell = 1.0f; // Trial B: swell for a full-strength front, fraction of range.
-        float cornerBurstTrialRangeRelax = 4.0f; // Trial B: recent-range memory, levels per second.
-        // Replay sweep (3 songs): B launches ~46-51/min vs A ~65-73, strength
-        // p10/50/90 ~0.55/0.8/1.0, fill follows volume +0.64-0.70 (A +0.9).
         float surroundGeqGain = 2.1f;     // Shared lift and frequency bar gain (owner: 0.7x of 3.0, 2026-11-20).
         float surroundGeqBassGain = 2.5f; // Center sphere radius gain.
         float particleGeqGain = 3.0f;      // FFT gain for PS GEQ's launch speed and rate.
@@ -129,9 +124,8 @@ class Audio {
     static void animateCornerBurst();
     static void animateCornerBurstSphere();
     static void animateCornerBurstBox();
-    // Shape 0 plane, 1 sphere, 2 box. trial selects the audition B launch
-    // behavior (peak-sized, discharging, beat-timed, paused); see Audio.cpp.
-    static void cornerBurst(uint8_t shape, bool trial);
+    // Shape 0 plane, 1 sphere, 2 box.
+    static void cornerBurst(uint8_t shape);
 
     static void animateBpmSphere();
     static void animateBpmCheckerboard();
@@ -140,8 +134,9 @@ class Audio {
     // Single-dimension diagnostic: a fixed white cube flashes for accepted
     // bass/mid/high events. No tempo, random placement, or volume-driven size.
     static void animateAttackMonitor();
-    // soundColor (audition B): three-band blend color instead of the rainbow.
-    static void bpm(BpmSpatialMode mode, float sensitivity = 1.0f, bool soundColor = false);
+    // Diagnostic: beat flash, beat of the bar, intensity and presence pillars.
+    static void animateAudioDataMonitor();
+    static void bpm(BpmSpatialMode mode, float sensitivity = 1.0f);
 
     // General audio diagnostics; reads the same frozen frame as animations.
     // Call regularly to drain its bounded USB queue. Internal static buffers

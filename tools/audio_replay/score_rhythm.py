@@ -41,6 +41,17 @@ def prf(events, reference, tolerance):
     return p, r, f, off
 
 
+def grid_phase(events, beats):
+    """Each event's position on the reference beat grid, -0.5..0.5 beat."""
+    out = []
+    for t in events:
+        i = bisect.bisect_right(beats, t) - 1
+        if 0 <= i < len(beats) - 1:
+            x = (t - beats[i]) / (beats[i + 1] - beats[i])
+            out.append(x - 1 if x >= 0.5 else x)
+    return out
+
+
 def main():
     replay, ref_path = sys.argv[1], sys.argv[2]
     tolerance = float(sys.argv[sys.argv.index("--tolerance") + 1]) if "--tolerance" in sys.argv else 0.07
@@ -93,12 +104,27 @@ def main():
         prev = row
 
     minutes = (end - start) / 60 or 1
-    print(f"reference: {ref['tempo']} BPM, {len(ref_beats)} beats, {len(ref_onsets)} onsets ({len(strong)} strong)")
+    print(f"reference: {ref['tempo']} BPM, {len(ref_beats)} beats ({ref.get('beat_source', 'librosa')}), "
+          f"{len(ref_onsets)} onsets ({len(strong)} strong)")
+    # beat_this references also carry bar starts; the board reports none yet.
+    downbeats = [t for t in ref.get("downbeats", []) if t <= duration]
+    if downbeats:
+        print(f"reference downbeats: {len(downbeats)} (bar-start scoring not implemented yet)")
     print(f"tempo: active {active_rows / music_rows:.0%}, locked {locked_rows / music_rows:.0%}; "
           f"while locked BPM right {bpm_good / max(1, bpm_locked):.0%}, half/double {bpm_octave / max(1, bpm_locked):.0%}")
     print(f"while active: BPM right {bpm_active_good / max(1, bpm_active):.0%}")
     p, r, f, off = prf(predicted_active, ref_beats, tolerance)
     print(f"predicted beats (all active): F {f:.2f} (precision {p:.0%}, recall {r:.0%}), median offset {off:+.0f} ms")
+    ph = grid_phase(predicted_active, ref_beats)
+    if ph:
+        on = sum(abs(x) < 0.15 for x in ph) / len(ph)
+        half = sum(abs(x) > 0.35 for x in ph) / len(ph)
+        print(f"predicted beats on the reference grid: on {on:.0%}, half a beat off {half:.0%}, between {1 - on - half:.0%}")
+        sections = {}
+        for t, x in zip(predicted_active, ph):
+            sections.setdefault(int(t // 15), []).append(abs(x) > 0.35)
+        print("half-beat-off share per 15 s: " + " ".join(
+            f"{sum(v) / len(v):.1f}" if v else "-" for v in (sections.get(k, []) for k in range(int(duration // 15) + 1))))
     p, r, f, off = prf(predicted, ref_beats, tolerance)
     print(f"predicted beats (locked only): F {f:.2f} (precision {p:.0%}, recall {r:.0%}), median offset {off:+.0f} ms")
     p, r, f, off = prf(kicks, ref_beats, tolerance)

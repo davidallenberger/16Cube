@@ -456,6 +456,8 @@ https://docs.espressif.com/projects/arduino-esp32/en/latest/migration_guides/2.x
 #include "AudioAnalysis.h"
 #include "TempoTracker.h"
 #include "HitDetector.h"
+#include "AudioFeatures.h"
+#include "StrongBeatTracker.h"
 #include "CommandState.h"
 #include "BoardConfig.h"
 #include "BluetoothManager.h"
@@ -791,7 +793,15 @@ bool i2sInstalled = false;
 TempoTracker tempoTracker;    // OLD
 TempoTracker tempoTrackerNew; // NEW
 HitDetector hitDetector;      // NEW published hits (see HitDetector.h)
+HitDetector::Result debugHit; // Last hop's hit decision (host replay diagnostics).
+bool debugRhythmAudible = false;
 HitDetector::Settings uiHitSettings; // Applied on every audio reset.
+// Song intensity and per-group presence (see AudioFeatures.h), pre-AGC.
+// The acquisition task writes `audioFeatures` once per hop; read the latest
+// values with audioFeatures.latest(): intensity 0..1, presence[3] 0..1.
+AudioFeatures audioFeatures;
+StrongBeatTracker strongBeats; // NEW: strong (1/3) vs weak (2/4) beats, v6.
+AudioFeatures::Settings uiFeatureSettings; // Applied on every audio reset.
 bool i2sReady = false;
 unsigned long audioReadyAt = 0;
 unsigned long lastAudioDiagnostic = 0;
@@ -811,6 +821,9 @@ bool configureI2SForMode(SystemMode mode) {
     tempoTrackerNew.reset();
     hitDetector.settings = uiHitSettings;
     hitDetector.reset();
+    audioFeatures.settings = uiFeatureSettings;
+    audioFeatures.reset();
+    strongBeats.reset();
     tempoKickCount = 0;
     // Do not carry smoothing/AGC values from another source or a previous mode.
     autoGain.reset(uiAutoGainSettings);
@@ -1093,6 +1106,8 @@ static void acquireAudio(bool sd) {
         tempoTracker.reset();
         tempoTrackerNew.reset();
         hitDetector.reset();
+        audioFeatures.reset();
+        strongBeats.reset();
         kickDetector.begin(SAMPLING_FREQ);
         kickDetectorRight.begin(SAMPLING_FREQ);
         kickPhaseLeft.begin(SAMPLING_FREQ, KICK_PHASE_LOW_HZ, KICK_PHASE_HIGH_HZ);
@@ -1203,6 +1218,7 @@ static void acquireAudio(bool sd) {
     const float volumeRawFloat = AudioAnalysis::boundedLevel(volumeInputFloat);
 
     AudioPayload payload = {}; // Complete summary for our shared binary contract.
+    payload.beatInPair = CubinaWire::BEAT_IN_PAIR_UNKNOWN; // v6: filled below in NEW.
     payload.mode = sd ? 3 : (adcMode ? 2 : 1);
     float tempoBands[16] = {};
     const float *correction = correcting ? correctionBandGain(uiInputCorrectionHz) : nullptr;
@@ -1235,6 +1251,28 @@ static void acquireAudio(bool sd) {
     const TempoTracker::Result &rhythm = newProcessingActive ? rhythmNew : rhythmOld;
     // Run continuously in both positions so switching A/B needs no settling.
     const HitDetector::Result hit = hitDetector.process(tempoBands, rhythmAudible, AudioAnalysis::HopSeconds);
+    debugHit = hit;
+    debugRhythmAudible = rhythmAudible;
+    // Intensity and presence: pre-AGC loudness (corrected in NEW, like the
+    // AGC input) and the rhythm bands with the same correction as the display,
+    // so group shares describe the real spectrum. Runs in both A/B positions.
+    {
+        float featureBands[16];
+        for (unsigned band = 0; band < 16; ++band) {
+            featureBands[band] = correction ? tempoBands[band] * correction[band] : tempoBands[band];
+        }
+        float tonality[AudioFeatures::Groups];
+        AudioFeatures::groupTonality(vReal, correction, tonality);
+        audioFeatures.process(featureBands, tonality, measuredRMS, audible, hit.groups,
+                              AudioAnalysis::HopSeconds);
+    }
+    if (newProcessingActive) {
+        // v6 structure data (NEW only; OLD leaves it 0 for the A/B).
+        const auto &features = audioFeatures.latest();
+        const auto toByte = [](float v) { return uint8_t(lroundf(fminf(1.0f, fmaxf(0.0f, v)) * 255.0f)); };
+        payload.intensity = toByte(features.intensity);
+        for (unsigned group = 0; group < 3; ++group) payload.presence[group] = toByte(features.presence[group]);
+    }
     if (newProcessingActive) {
         // NEW: the unified hit detector is the only source of published hits.
         if (hit.event) {
@@ -1257,6 +1295,15 @@ static void acquireAudio(bool sd) {
     payload.tempoFlags = (correcting ? CubinaWire::SPECTRUM_CORRECTED : 0) |
                          (rhythm.active ? CubinaWire::AUDIO_ACTIVE : 0) |
                          (rhythm.locked ? CubinaWire::TEMPO_LOCKED : 0);
+    {
+        // Follows the NEW tempo in both A/B positions, so switching needs no settling.
+        const auto pair = strongBeats.process(tempoBands, rhythmNew.phase, rhythmNew.bpm,
+                                              rhythmNew.active, AudioAnalysis::HopSeconds);
+        if (newProcessingActive && pair.known && rhythm.locked) {
+            payload.beatInPair = pair.beatInPair;
+            payload.pairConfidence = uint8_t(lroundf(fmaxf(1.0f, pair.confidence * 255.0f)));
+        }
+    }
 
     volumeSmFloat =
         AudioAnalysis::smoothLevel(volumeSmFloat, volumeRawFloat, AudioAnalysis::HopSeconds,
@@ -1307,7 +1354,15 @@ static void acquireAudio(bool sd) {
     // the latest complete result at a nominal 60 Hz. No UART work under this mutex.
     CommandState::publishAudio(payload, beatCount);
     beatPending = false;
-    if (calibrationMeter.add(inputRMS, gateLevelRMS, tempoBands, payload.volumeRaw, payload.fftResult,
+    // Bands as the display uses them: in NEW the correction is applied after
+    // the FFT (per band, above), so calibrate.py's flatness check must see it.
+    // The RMS stays the uncorrected input on both paths (the corner fit and
+    // calibrate.py's tone-presence check rely on that).
+    float calibrationBands[16];
+    for (unsigned band = 0; band < 16; ++band) {
+        calibrationBands[band] = correction ? tempoBands[band] * correction[band] : tempoBands[band];
+    }
+    if (calibrationMeter.add(inputRMS, gateLevelRMS, calibrationBands, payload.volumeRaw, payload.fftResult,
                              AudioAnalysis::HopSeconds)) {
         reportCalibrationMeasurement();
     }

@@ -85,20 +85,14 @@ namespace {
     // routine out of unattended playback. Its Audio:: method can still exist
     // and be called directly. These entries NEVER mix with the normal deck.
     // Descending playback starts at the last enabled card after a flash.
-    int cornerBurstShape = -1; // Plane, sphere, box; shared with its trial.
-
-    uint8_t pickCornerBurstShape() {
-        if (cornerBurstShape < 0) cornerBurstShape = int(random(3));
-        return uint8_t(cornerBurstShape);
-    }
-
     void drawRandomCornerBurst() {
-        Audio::cornerBurst(pickCornerBurstShape(), false);
+        Audio::cornerBurst(uint8_t(random(3))); // Plane, sphere or box.
     }
 
-    void drawRandomBouncingBalls() {
-        using Pattern = Audio::BouncingBallsPattern;
-        Audio::bouncingBalls(random(2) == 0 ? Pattern::Clockwise : Pattern::OrbitInward);
+    void drawBouncingBalls() {
+        // Keep only the paired 4x4 inward layout; the single-set clockwise
+        // audition was removed at the owner's request.
+        Audio::bouncingBalls(Audio::BouncingBallsPattern::OrbitInward);
     }
 
     void drawRandomGeq() {
@@ -131,46 +125,45 @@ namespace {
         Audio::freqwave(random(2) == 0 ? Shape::WireframeBox : Shape::Sphere);
     }
 
+    int audioShapeLook = -1; // 0 cylinder, 1 octahedron; chosen once per visit.
+
+    bool useOctahedron() {
+        if (audioShapeLook < 0) audioShapeLook = int(random(2));
+        return audioShapeLook == 1;
+    }
+
     void drawRandomAudioShape() {
-        if (random(2) == 0) Audio::animateCylinder();
-        else Audio::animateOctahedron();
+        if (useOctahedron()) Audio::animateOctahedron();
+        else Audio::animateCylinder();
     }
 
-    // TRIALS. Each trial is a pair with its existing routine: both use the
-    // same shape/pattern, so stepping between them (Next or Previous) changes
-    // only the trial. Leaving the pair releases the choice.
-    void drawCornerBurstTrial() { Audio::cornerBurst(pickCornerBurstShape(), true); }
-
-    void drawBreatheTrial() {
-        const BpmSpatialMode modes[] = {BPM_SPHERE, BPM_CHECKERBOARD, BPM_DIAGONAL, BPM_HELIX};
-        static_assert(sizeof(modes) / sizeof(modes[0]) == BREATHE_PATTERN_COUNT, "Same order as breathePatterns");
-        ensureBreathePattern();
-        Audio::bpm(modes[breathePattern], Audio::controls().bpmSensitivity, true);
-    }
-
-    // Each trial sits right after its routine in the table, so descending
-    // playback shows the trial immediately before the existing card.
+    // TRIALS (none active). A trial card sits right after its routine, so
+    // descending playback shows it immediately before the existing card, and
+    // shares that routine's shape/pattern so Next/Previous compare only the
+    // change (see releaseLooks).
     const AudioRoutine audioRoutines[] = {
         {true, "Julia Volume", &Audio::animateJulia},
         {true, "Waverly", &drawWaverly},
-
-        {true, "Puddles", &Audio::animatePuddles},
-        {true, "Puddle Peak", &Audio::animatePuddlePeak},
-        {true, "Breathe", &drawBreathe},
-        {true, "Trial Breathe (sound color)", &drawBreatheTrial},
-        {false, "Attack Monitor", &Audio::animateAttackMonitor},
-        {true, "Corner Burst", &drawRandomCornerBurst},
-        {true, "Trial Corner Burst (peak-sized)", &drawCornerBurstTrial},
+        // Volume-obvious routines play just before Waverly (owner, 2026-11-28).
         {true, "Drift Rose Volume", &Audio::animateDriftRose},
         {true, "Plasmoid Depth Mirror", &Audio::animatePlasmoidMirrored},
-        {true, "Bouncing Balls Audio", &drawRandomBouncingBalls},
+
+        {false, "Puddles", &Audio::animatePuddles}, // Off 2026-11-28: timer-driven, not tied to the music.
+        {true, "Puddle Peak", &Audio::animatePuddlePeak},
+        {true, "Breathe", &drawBreathe},
+        {false, "Attack Monitor", &Audio::animateAttackMonitor},
+        {true, "Corner Burst", &drawRandomCornerBurst},
+        {true, "Freqwave", &drawRandomFreqwave}, // Related idea: plays just before Corner Burst.
         {true, "Funky Plank", &Audio::animateFunkyPlank},
+        {true, "Bouncing Balls Audio", &drawBouncingBalls},
+        {true, "PS GEQ", &drawRandomParticleGeq},
         {true, "GEQ", &drawRandomGeq},
         {true, "Frequency Planes / Discs", &drawFrequencyPlanes},
-        {true, "Freqwave", &drawRandomFreqwave},
-        {true, "PS GEQ", &drawRandomParticleGeq},
         {true, "Frequency Cubes 8 Bands Corner", &Audio::frequencyCubes},
         {true, "Audio Shapes", &drawRandomAudioShape},
+        // Diagnostic for the v6 structure data (2026-11-29). Off: presence and
+        // strong beats are shelved; intensity is judged through the section scale.
+        {false, "Audio Data Monitor", &Audio::animateAudioDataMonitor},
     };
     constexpr size_t AUDIO_ROUTINE_COUNT = sizeof(audioRoutines) / sizeof(audioRoutines[0]);
     TestDemo::Detail::IndexDeck<AUDIO_ROUTINE_COUNT> audioDeck;
@@ -214,9 +207,9 @@ namespace {
             return (previous == a || previous == b) && (next == previous || (next != a && next != b));
         };
         if (left(&drawWaverly, &drawWaverly)) waverlyLookSelected = false;
-        if (left(&drawBreathe, &drawBreatheTrial)) breathePatternSelected = false;
+        if (left(&drawBreathe, &drawBreathe)) breathePatternSelected = false;
         if (left(&drawFrequencyPlanes, &drawFrequencyPlanes)) frequencyPlaneLook = -1;
-        if (left(&drawRandomCornerBurst, &drawCornerBurstTrial)) cornerBurstShape = -1;
+        if (left(&drawRandomAudioShape, &drawRandomAudioShape)) audioShapeLook = -1;
     }
 
     void advanceAudio() {

@@ -137,6 +137,14 @@ static bool loadHops(const char *path) {
         h.p.tempoPhase = uint16_t(v[26]);
         h.p.tempoConfidence = uint8_t(v[27]);
         h.p.tempoFlags = uint8_t(v[28]);
+        // v6 structure columns (after tb0..tb15), when the CSV has them.
+        h.p.beatInPair = CubinaWire::BEAT_IN_PAIR_UNKNOWN;
+        if (v.size() >= 55) {
+            h.p.beatInPair = uint8_t(v[49]);
+            h.p.pairConfidence = h.p.beatInPair < 2 ? uint8_t(v[50]) : 0;
+            h.p.intensity = uint8_t(v[51]);
+            for (int g = 0; g < 3; ++g) h.p.presence[g] = uint8_t(v[52 + g]);
+        }
         hops.push_back(h);
     }
     return !hops.empty();
@@ -241,11 +249,14 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (argc < 4) {
-        fprintf(stderr, "usage: render_replay audio.csv \"Routine Name\" out.csv [--seed N]\n       render_replay --list\n");
+        fprintf(stderr, "usage: render_replay audio.csv \"Routine Name\" out.csv [--seed N] [--no-section-scale]\n       render_replay --list\n");
         return 2;
     }
     uint16_t seed = 1;
     for (int i = 4; i + 1 < argc; ++i) if (std::string(argv[i]) == "--seed") seed = uint16_t(atoi(argv[i + 1]));
+    // --no-section-scale: the render adapter passes volume/FFT through unscaled (A/B).
+    for (int i = 4; i < argc; ++i)
+        if (std::string(argv[i]) == "--no-section-scale") RemoteInputs::Detail::sectionScale().enabled = false;
     // --set NAME=VALUE overrides a render control, for gain sweeps.
     for (int i = 4; i + 1 < argc; ++i) {
         if (std::string(argv[i]) != "--set") continue;
@@ -255,9 +266,6 @@ int main(int argc, char **argv) {
         const double v = atof(kv.c_str() + eq + 1);
         auto &c = Audio::controls();
         if (key == "cornerBurstGain") c.cornerBurstGain = float(v);
-        else if (key == "cornerBurstTrialSwell") c.cornerBurstTrialSwell = float(v);
-        else if (key == "cornerBurstTrialFullSwell") c.cornerBurstTrialFullSwell = float(v);
-        else if (key == "cornerBurstTrialRangeRelax") c.cornerBurstTrialRangeRelax = float(v);
         else if (key == "surroundGeqGain") c.surroundGeqGain = float(v);
         else if (key == "surroundGeqBassGain") c.surroundGeqBassGain = float(v);
         else if (key == "particleGeqGain") c.particleGeqGain = float(v);
@@ -272,6 +280,9 @@ int main(int argc, char **argv) {
         else if (key == "waverlySensitivity") c.waverlySensitivity = float(v);
         else if (key == "puddlesSensitivity") c.puddlesSensitivity = float(v);
         else if (key == "bpmSensitivity") c.bpmSensitivity = float(v);
+        else if (key == "sectionMinimum") RemoteInputs::Detail::sectionScale().minimum = float(v);
+        else if (key == "sectionKnee") RemoteInputs::Detail::sectionScale().knee = float(v);
+        else if (key == "sectionFloor") RemoteInputs::Detail::sectionScale().floorLevel = float(v);
         else { fprintf(stderr, "unknown control '%s'\n", key.c_str()); return 2; }
     }
     if (!loadHops(argv[1])) { fprintf(stderr, "cannot read %s\n", argv[1]); return 1; }

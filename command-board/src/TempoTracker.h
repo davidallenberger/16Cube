@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <stdint.h>
 #include "AttackDetector.h"
 
 // Acquisition-task-owned rhythm estimate. This is an experimental tempo and
@@ -12,6 +13,12 @@ class TempoTracker {
     struct Result {
         float bpm = 0.0f;
         float phase = 0.0f; // 0 = predicted beat; approaches 1 before next.
+        // Whole predicted beats since reset. beatCount + phase is the beat
+        // position: it advances with the clock and moves by exactly the
+        // phase correction when the grid is adjusted, so a backward
+        // correction across a beat can repeat one beat number. Counts while
+        // free-running too; use `active` to know whether it means anything.
+        uint32_t beatCount = 0;
         float confidence = 0.0f;
         bool active = false;
         bool locked = false;
@@ -42,7 +49,7 @@ class TempoTracker {
     // power (0 when steady). Used only by the kick-phase arbiter.
     Result process(const float *bands, bool audible, float seconds, bool bassKick = false,
                    float kickRise = 0.0f) {
-        phase = wrap(phase + seconds * bpm / 60.0f);
+        advancePhase(seconds * bpm / 60.0f);
         updateKickClock(bassKick, seconds);
         quietSeconds = audible ? 0.0f : quietSeconds + seconds;
 
@@ -105,6 +112,7 @@ class TempoTracker {
         Result result;
         result.bpm = haveTempo ? bpm : 0.0f;
         result.phase = phase;
+        result.beatCount = beatCount;
         result.confidence = confidence;
         result.active = quietSeconds < 1.2f;
         if (!result.active || confidence < 0.30f) {
@@ -223,11 +231,29 @@ class TempoTracker {
     float quietSeconds = 1.0f;
     float bpm = 120.0f;
     float phase = 0.0f;
+    uint32_t beatCount = 0;
     float confidence = 0.0f;
     float pendingBpm = 0.0f;
     unsigned pendingEstimates = 0;
     bool haveTempo = false;
     bool quietReset = false;
+
+    // Move the beat position by delta beats, carrying whole beats into the
+    // counter (corrections are always under one beat).
+    void advancePhase(float delta) {
+        const float next = phase + delta;
+        float whole = floorf(next);
+        phase = next - whole;
+        if (phase >= 1.0f) { // Float rounding of a tiny negative next.
+            phase = 0.0f;
+            whole += 1.0f;
+        }
+        if (whole >= 1.0f) {
+            ++beatCount;
+        } else if (whole <= -1.0f && beatCount > 0) {
+            --beatCount;
+        }
+    }
 
     static float wrap(float value) {
         return value - floorf(value);
@@ -321,7 +347,7 @@ class TempoTracker {
     // Every deliberate phase change also rotates the evidence, so evidence
     // stays expressed relative to the current grid.
     void shiftPhase(float delta) {
-        phase = wrap(phase + delta);
+        advancePhase(delta);
         if (settings.kickPhaseArbiter && delta != 0.0f) {
             const float angle = 6.28318530718f * delta;
             const float c = cosf(angle), s = sinf(angle);

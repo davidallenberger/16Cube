@@ -399,7 +399,10 @@ void Audio::puddles(bool peakDetect, PuddleShape shape, float sensitivity, uint8
             // Peak uses a separate size gain because its sensitivity controls
             // event admission. Apply the size gain before voxel quantization.
             const float response = peakDetect ? 1.25f : sensitivity;
-            const uint8_t volume = uint8_t(min(255.0f, audio.volumeSm * response));
+            // Puddle Peak is left out of the section scale (2026-11-29 replay:
+            // smaller bursts made it 3-5 points darker in music).
+            const uint8_t level = peakDetect ? audio.unscaled().volumeSm : audio.volumeSm;
+            const uint8_t volume = uint8_t(min(255.0f, level * response));
             // Original regime: one solid hue per spawn/burst, retained while
             // fading. Hue advances on the next spawn; no spatial shader.
             const CRGB color = CHSV(hue++, 220, 255);
@@ -502,6 +505,72 @@ void Audio::animateAttackMonitor() {
             }
         }
         Audio::debug(audio);
+        showCube();
+    }
+}
+
+// Diagnostic for the v6 structure data; one look judges all four at once.
+// Floor: two halves along X: left red = strong beat (1 or 3 of the bar),
+// right blue = weak beat (2 or 4); brightness = confidence; dim white
+// alternating while unknown. Ceiling: white flash on each predicted beat. Four bars on every side face
+// (left to right): intensity orange, presence low red, mid green, high cyan.
+void Audio::animateAudioDataMonitor() {
+    constexpr uint32_t flashMs = 70;
+    float lastBeatAngle = 0.0f;
+    uint32_t flashStarted = 0;
+    bool flashing = false;
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        const uint32_t now = millis();
+        const float angle = audio.beatAngle(1);
+        if (angle < lastBeatAngle - 3.14159265f) {
+            flashStarted = now;
+            flashing = true;
+        }
+        lastBeatAngle = angle;
+        if (uint32_t(now - flashStarted) >= flashMs) flashing = false;
+
+        clearAll();
+        const uint8_t pairBeat = audio.beatInPair();
+        const bool known = pairBeat < 2;
+        const uint8_t slot = known ? pairBeat : uint8_t(audio.beatAngle(2) / 3.14159265f) % 2;
+        const uint8_t level = known ? uint8_t(60 + uint16_t(audio.pairConfidence) * 195 / 255) : 50;
+        CRGB floorColor = known ? (pairBeat == 0 ? CRGB(255, 0, 0) : CRGB(0, 60, 255)) : CRGB(255, 255, 255);
+        floorColor.nscale8(level);
+        const uint8_t half = max(uint8_t(1), uint8_t(RNDR_X / 2));
+        for (uint8_t x = slot * half; x < min(uint8_t(RNDR_X), uint8_t((slot + 1) * half)); ++x) {
+            for (uint8_t y = 0; y < RNDR_Y; ++y) setVoxel(x, y, 0, floorColor);
+        }
+        if (flashing) {
+            for (uint8_t x = 0; x < RNDR_X; ++x) {
+                for (uint8_t y = 0; y < RNDR_Y; ++y) setVoxel(x, y, RNDR_Z - 1, CRGB(90, 90, 90));
+            }
+        }
+        const uint8_t values[4] = {audio.intensity, audio.presence[0], audio.presence[1], audio.presence[2]};
+        const CRGB colors[4] = {CRGB(255, 110, 0), CRGB(255, 0, 0), CRGB(0, 255, 0), CRGB(0, 200, 255)};
+        const uint8_t span = RNDR_Z > 2 ? uint8_t(RNDR_Z - 2) : uint8_t(1);
+        // The same four bars on the outer layer of each side face, in the
+        // same left-to-right order when that face is viewed from outside.
+        for (uint8_t face = 0; face < 4; ++face) {
+            const uint8_t width = (face % 2 == 0) ? RNDR_X : RNDR_Y;
+            const uint8_t faceQuarter = max(uint8_t(1), uint8_t(width / 4));
+            for (uint8_t p = 0; p < 4; ++p) {
+                const uint8_t height = uint8_t((uint16_t(values[p]) * span + 127) / 255);
+                const uint8_t u0 = uint8_t(p * faceQuarter + faceQuarter / 2 > 0 ? p * faceQuarter + faceQuarter / 2 - 1 : 0);
+                for (uint8_t u = u0; u < min(width, uint8_t(u0 + 2)); ++u) {
+                    // Front y=0 (x rises), right x=max (y rises), back y=max
+                    // (x falls), left x=0 (y falls): left to right from outside.
+                    const uint8_t x = face == 0 ? u : face == 1 ? uint8_t(RNDR_X - 1) : face == 2 ? uint8_t(RNDR_X - 1 - u) : 0;
+                    const uint8_t y = face == 0 ? 0 : face == 1 ? u : face == 2 ? uint8_t(RNDR_Y - 1) : uint8_t(RNDR_Y - 1 - u);
+                    for (uint8_t z = 1; z <= height; ++z) setVoxel(x, y, z, colors[p]);
+                }
+            }
+        }
+        char detail[96];
+        snprintf(detail, sizeof(detail), "DataMonitor strongWeak=%u conf=%u intensity=%u presence=%u/%u/%u",
+                 unsigned(pairBeat), unsigned(audio.pairConfidence), unsigned(audio.intensity),
+                 unsigned(audio.presence[0]), unsigned(audio.presence[1]), unsigned(audio.presence[2]));
+        Audio::debug(audio, detail);
         showCube();
     }
 }
@@ -644,39 +713,8 @@ void Audio::animateBpmHelix() {
     bpm(BPM_HELIX, controls().bpmSensitivity);
 }
 
-namespace {
-// DJ-style three-band color (Rekordbox-like): deep blue for lows, amber for
-// mids, white for highs, mixed by each group's share of the display level.
-// Squaring the shares keeps the mix vivid instead of drifting to grey.
-CRGB threeBandBlend(const uint8_t (&bins)[16], float (&share)[3], float retained) {
-    const float sums[3] = {
-        float(bins[0]) + bins[1] + bins[2] + bins[3],
-        float(bins[4]) + bins[5] + bins[6] + bins[7] + bins[8] + bins[9],
-        float(bins[10]) + bins[11] + bins[12] + bins[13] + bins[14] + bins[15],
-    };
-    const float means[3] = {sums[0] / 4.0f, sums[1] / 6.0f, sums[2] / 6.0f};
-    const float squares[3] = {means[0] * means[0], means[1] * means[1], means[2] * means[2]};
-    const float total = squares[0] + squares[1] + squares[2];
-    if (total > 1.0f) {
-        for (int i = 0; i < 3; ++i) {
-            share[i] = squares[i] / total + (share[i] - squares[i] / total) * retained;
-        }
-    }
-    const CRGB anchors[3] = {CRGB(0x0830FF), CRGB(0xFF9000), CRGB(0xFFFFFF)};
-    float r = 0, g = 0, b = 0;
-    for (int i = 0; i < 3; ++i) {
-        r += anchors[i].r * share[i];
-        g += anchors[i].g * share[i];
-        b += anchors[i].b * share[i];
-    }
-    return CRGB(uint8_t(min(255.0f, r)), uint8_t(min(255.0f, g)), uint8_t(min(255.0f, b)));
-}
-}
-
-void Audio::bpm(BpmSpatialMode mode, float sensitivity, bool soundColor) {
+void Audio::bpm(BpmSpatialMode mode, float sensitivity) {
     constexpr uint16_t barBeats = 4;
-    float share[3] = {1.0f, 0.0f, 0.0f}; // Silence starts deep blue.
-    uint32_t lastFrame = millis();
     sensitivity = std::isfinite(sensitivity) ? max(0.0f, sensitivity) : 1.0f;
 
     // Every spatial mode uses the shared musical clock. Volume changes
@@ -686,7 +724,7 @@ void Audio::bpm(BpmSpatialMode mode, float sensitivity, bool soundColor) {
 
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
-        if (!soundColor) Audio::debug(audio); // B logs its color below.
+        Audio::debug(audio);
 
         // Checkerboard has an adjustable beats-per-breath setting. Use the same
         // period for brightness and spatial travel so both stay in step.
@@ -715,27 +753,8 @@ void Audio::bpm(BpmSpatialMode mode, float sensitivity, bool soundColor) {
         }
         const float amplitude = music ? 64.0f + volume * 0.6f : 48.0f;
         const uint8_t level = uint8_t(min(255.0f, 32.0f + amplitude * breath));
-        if (soundColor) {
-            // Audition B: the color says what is sounding. A gentle hue
-            // spread around the blend keeps the pattern's texture readable.
-            uint8_t bins[16];
-            displaySpectrum(audio, bins);
-            const uint32_t now = millis();
-            const float retained = expf(-float(uint32_t(now - lastFrame)) / 300.0f);
-            lastFrame = now;
-            const CRGB blend = threeBandBlend(bins, share, retained);
-            CRGB edge = blend;
-            edge.nscale8(170);
-            const CRGBPalette16 palette(edge, blend, blend, edge);
-            BpmRenderer::draw(phaseMap, palette, uint8_t(beat - travel), uint8_t(now / 40), level);
-            char detail[96];
-            snprintf(detail, sizeof(detail), "Breathe color share=%.2f/%.2f/%.2f rgb=%02X%02X%02X",
-                     double(share[0]), double(share[1]), double(share[2]), blend.r, blend.g, blend.b);
-            Audio::debug(audio, detail);
-        } else {
-            BpmRenderer::draw(phaseMap, RainbowColors_p, uint8_t(beat - travel),
-                              uint8_t(millis() / 40), level);
-        }
+        BpmRenderer::draw(phaseMap, RainbowColors_p, uint8_t(beat - travel),
+                          uint8_t(millis() / 40), level);
 
         showCube();
     }
@@ -915,7 +934,9 @@ void Audio::animateFunkyPlank() {
         const uint32_t now = millis();
         if (uint32_t(now - lastRowMs) >= rowPeriodMs) {
             lastRowMs = now;
-            const auto audio = RemoteInputs::audio();
+            // Left out of the section scale (2026-11-29 replay): its level
+            // buckets left breakdowns dark ~1% of music time (0.1% unscaled).
+            const auto audio = RemoteInputs::audio().unscaled();
             uint8_t bins[16];
             const bool compensated = displaySpectrum(audio, bins);
             newest = (newest + 1) % RNDR_Z;
@@ -933,12 +954,19 @@ void Audio::animateFunkyPlank() {
                 levels[group] = level;
                 buckets[group] = bucketNames[bucket];
             }
+            // Sign of life (owner, 2026-11-29): where a row is dark, the rim
+            // outline (top and bottom rings, four corner columns) stays dimly lit.
+            const CRGB outline(10, 10, 28);
             for (int y = 0; y < RNDR_Y; ++y) {
                 for (int x = 0; x < RNDR_X; ++x) {
                     const int group = surroundGroupAt(x, y, 1);
                     if (group < 0) continue;
+                    const bool corner = (x == 0 || x == RNDR_X - 1) && (y == 0 || y == RNDR_Y - 1);
                     for (int age = 0; age < RNDR_Z; ++age) {
-                        setVoxel(x, y, RNDR_Z - 1 - age, history[(newest + RNDR_Z - age) % RNDR_Z][group]);
+                        const int z = RNDR_Z - 1 - age;
+                        CRGB color = history[(newest + RNDR_Z - age) % RNDR_Z][group];
+                        if (!(color.r || color.g || color.b) && (corner || z == 0 || z == RNDR_Z - 1)) color = outline;
+                        setVoxel(x, y, z, color);
                     }
                 }
             }
@@ -1110,6 +1138,7 @@ void Audio::freqwave(FreqwaveShape shape) {
     const float exitRadius = wireframe ? halfSpan + 0.5f : sphereExit;
     int lastBeat = -1;
     unsigned newest = 0;
+    CRGB lastColor(255, 255, 255);
     clearAll();
     while (TestDemo::audioRoutineRunning()) {
         const uint32_t now = millis();
@@ -1135,6 +1164,7 @@ void Audio::freqwave(FreqwaveShape shape) {
             }
             const uint8_t brightness = band >= 0 && audio.volumeSm > quietVolume ? 255 : 0;
             history[newest] = band < 0 ? CRGB::Black : CRGB(CHSV(uint8_t(band * 208 / 15), 255, brightness));
+            if (band >= 0) lastColor = CRGB(CHSV(uint8_t(band * 208 / 15), 255, 255));
             emittedAt[newest] = now;
             char detail[88];
             snprintf(detail, sizeof(detail), "Freqwave curve=%s band=%d level=%u brightness=%u beat=%d",
@@ -1165,6 +1195,22 @@ void Audio::freqwave(FreqwaveShape shape) {
             fronts[frontCount++] = {drawRadius, color};
         }
         clearAll();
+        // Sign of life (owner, 2026-11-29): the smallest shape stays dimly lit
+        // at the center in the last emitted color (dim white before any).
+        {
+            CRGB core = lastColor;
+            core.nscale8(40);
+            if (wireframe) {
+                GeometryEngine::rasterFastBox(RNDR_CX - 0.5f, RNDR_CY - 0.5f, RNDR_CZ - 0.5f,
+                                              RNDR_CX + 0.5f, RNDR_CY + 0.5f, RNDR_CZ + 0.5f,
+                                              RENDER_WIREFRAME, [&](uint8_t x, uint8_t y, uint8_t z) {
+                    setVoxel(x, y, z, core);
+                });
+            } else {
+                GeometryEngine::rasterSphere({RNDR_CX, RNDR_CY, RNDR_CZ}, 2.0f,
+                                             [&](int x, int y, int z, float) { setVoxel(x, y, z, core); });
+            }
+        }
         if (wireframe) {
             for (int i = 0; i < frontCount; ++i) {
                 const auto &front = fronts[i];
@@ -1383,11 +1429,9 @@ void Audio::drawGeqBars(bool inward) {
 namespace {
 enum class CornerFront { Plane, Sphere, Box };
 
-// trial (audition B, owner-approved 2026-11-20): launch size follows the
-// swell against the song's recent volume range, the fill discharges on
-// launch and regrows over a beat, the front crosses in about one beat, and
-// a half-beat pause separates launches. trial=false is the accepted look.
-void drawCornerBurst(CornerFront shape, bool trial = false) {
+// A peak-sized, discharging, beat-timed trial was auditioned and dropped
+// 2026-11-28 (owner kept this look); see git history before 2026-11-28.
+void drawCornerBurst(CornerFront shape) {
     enum class Phase { Waiting, Crest, Traveling };
     constexpr int farX = RNDR_X - 1, farY = RNDR_Y - 1, farZ = RNDR_Z - 1;
     const auto depthAt = [shape](int dx, int dy, int dz) {
@@ -1421,38 +1465,20 @@ void drawCornerBurst(CornerFront shape, bool trial = false) {
     float releaseDepth = 0.0f;
     CRGB releaseColor;
     const uint32_t started = millis();
-    // Trial state. The range tracker follows rises and falls instantly and
-    // relaxes by 25 levels per second, so it reflects the last few seconds.
-    float rangeHigh = 0.0f, rangeLow = 255.0f;
-    float launchStrength = 1.0f;
-    float launchTravelMs = travelMs;
-    uint32_t dischargedAt = 0;
-    bool discharged = false;
-    uint32_t pauseUntil = started;
-    uint32_t lastFrameMs = started;
     unsigned launches = 0;
 
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
         const uint32_t now = millis();
-        const int volume = audio.volumeSm;
-        const float frameSeconds = min(0.1f, uint32_t(now - lastFrameMs) / 1000.0f);
-        lastFrameMs = now;
-        rangeHigh = max(float(volume), rangeHigh - Audio::controls().cornerBurstTrialRangeRelax * frameSeconds);
-        rangeLow = min(float(volume), rangeLow + Audio::controls().cornerBurstTrialRangeRelax * frameSeconds);
-        const float range = max(16.0f, rangeHigh - rangeLow);
-        const float beatMs = 60000.0f / constrain(audio.bpm, 60.0f, 180.0f);
-        float fill = attachedDepth(volume);
-        if (trial && discharged) {
-            // Spring release: the dim body regrows from the corner over a beat.
-            fill *= min(1.0f, uint32_t(now - dischargedAt) / beatMs);
-        }
+        // Left out of the section scale (2026-11-29 replay): scaled, its
+        // fronts stopped launching in breakdowns and the cube went dark in
+        // 11-14% of music time (5-9% unscaled).
+        const int volume = audio.unscaled().volumeSm;
+        const float fill = attachedDepth(volume);
         const CRGB rainbow = CHSV(uint8_t(uint32_t(now - started) / 25), 255, 255);
         if (phase == Phase::Waiting) {
             trough = min(trough, volume);
-            const int swellNeeded = trial ? max(minDrop, int(lroundf(Audio::controls().cornerBurstTrialSwell * range))) : minDrop;
-            const bool paused = trial && int32_t(now - pauseUntil) < 0;
-            if (!paused && volume - trough >= swellNeeded) {
+            if (volume - trough >= minDrop) {
                 crest = volume;
                 confirming = false;
                 phase = Phase::Crest;
@@ -1480,31 +1506,20 @@ void drawCornerBurst(CornerFront shape, bool trial = false) {
                 releaseColor = rainbow;
                 released = now;
                 ++launches;
-                if (trial) {
-                    // Peak size against the song's recent range: a big swell
-                    // is bright, thick and fast; a small one faint and thin.
-                    launchStrength = constrain((crest - trough) / (Audio::controls().cornerBurstTrialFullSwell * range), 0.25f, 1.0f);
-                    launchTravelMs = beatMs * (1.3f - 0.5f * launchStrength);
-                    dischargedAt = now;
-                    discharged = true;
-                }
                 confirming = false;
                 phase = Phase::Traveling;
             }
         } else if (phase == Phase::Traveling) {
-            const float crossingMs = trial ? launchTravelMs : travelMs;
-            front = releaseDepth + maxDepth * uint32_t(now - released) / crossingMs;
+            front = releaseDepth + maxDepth * uint32_t(now - released) / travelMs;
             if (front < maxDepth) {
                 frontStrength = (maxDepth - front) / (maxDepth - releaseDepth);
-                if (trial) frontStrength *= 0.35f + 0.65f * launchStrength;
                 frontColor = releaseColor;
             } else {
                 trough = volume;
                 phase = Phase::Waiting;
-                if (trial) pauseUntil = now + uint32_t(beatMs * 0.5f);
             }
         }
-        const float edgeWidth = trial && phase == Phase::Traveling ? 0.8f + 1.7f * launchStrength : 1.5f;
+        constexpr float edgeWidth = 1.5f;
 
         clearAll();
         // Measure from the bottom corner 90 degrees clockwise from (0,0,0). Sum gives
@@ -1528,12 +1543,10 @@ void drawCornerBurst(CornerFront shape, bool trial = false) {
         // Keep the origin visible even after a released wave has left the cube.
         setVoxel(0, farY, 0, rainbow);
         char detail[192];
-        snprintf(detail, sizeof(detail), "Burst%s phase=%s crest=%d dropMs=%lu fill=%.1f front=%.1f gain=%.2f launches=%u strength=%.2f range=%.0f",
-                 trial ? " trial" : "",
+        snprintf(detail, sizeof(detail), "Burst phase=%s crest=%d dropMs=%lu fill=%.1f front=%.1f gain=%.2f launches=%u",
                  phase == Phase::Traveling ? "travel" : phase == Phase::Crest ? "crest" : "waiting",
                  crest, (unsigned long)(confirming ? uint32_t(now - dropStarted) : 0),
-                 double(fill), double(front), double(volumeGain), launches,
-                 double(trial ? launchStrength : 1.0f), double(range));
+                 double(fill), double(front), double(volumeGain), launches);
         Audio::debug(audio, detail);
         showCube();
     }
@@ -1552,7 +1565,7 @@ void Audio::animateCornerBurstBox() {
     drawCornerBurst(CornerFront::Box);
 }
 
-void Audio::cornerBurst(uint8_t shape, bool trial) {
+void Audio::cornerBurst(uint8_t shape) {
     const CornerFront fronts[] = {CornerFront::Plane, CornerFront::Sphere, CornerFront::Box};
-    drawCornerBurst(fronts[shape % 3], trial);
+    drawCornerBurst(fronts[shape % 3]);
 }

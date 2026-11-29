@@ -14,13 +14,19 @@
 //      same music gives the same hits from any calibrated source.
 //   2. A hit candidate is a local peak of that strength above the group's
 //      recent mean + `sigma` x recent mean deviation (about 1.5 s memory).
-//   3. "Strong for this song": each group tracks the `keepQuantile` of its
-//      candidates' excess (log-domain running quantile, ~10 s to adapt).
-//      Only candidates above it publish, so every song keeps roughly its own
-//      top share of peaks, whatever its density or loudness.
-//      Published strength = excess / (2 x that quantile), capped at 1
+//   3. "Strong for this part of the song": each group tracks the
+//      `keepQuantile` of its candidates' excess (log-domain running quantile,
+//      a few seconds to adapt), bounded to [minExcess, maxExcess]. Only
+//      candidates above it publish. The bounds matter: unbounded (2026-11-20)
+//      it made breakdowns as busy as drops; a single fixed 1.4 (until
+//      2026-11-28) lost most hits when a sustained bass line filled the low
+//      bands (Sandstorm's last drop: dark 40-70% in Puddle Peak).
+//      Published strength = excess / (2 x that cutoff), capped at 1
 //      (0.5 = just admitted, 1 = twice as strong).
-//   4. A refractory period per group (Puddle Peak relies on one).
+//   4. An optional refractory pause per group, off for all groups since
+//      2026-11-29 (owner audition: busier is fine). Treble-only 100 ms was
+//      the previous step; without it hi-hat rolls fire every 25-50 ms (In My
+//      Place: 245 -> 336 Puddle Peak bursts/min).
 // Input: linear band RMS (uncorrected is fine; see 1). Call once per hop.
 // Namespace-scope constants: the ESP32 toolchain predates C++17 inline
 // variables, so static constexpr member arrays would need out-of-line copies.
@@ -37,12 +43,17 @@ class HitDetector {
 
     struct Settings {
         float sigma = 2.0f;            // Candidate: above mean + sigma x deviation.
-        float keepQuantile = 0.8f;     // Publish the strongest (1 - this) of candidates.
-        float quantileRate = 0.05f;    // Log-domain step per candidate.
-        // When > 0, a fixed excess (natural-log units of mean band-power
-        // rise; 0.23 = 1 dB) replaces the adaptive quantile.
-        float fixedExcess = 1.4f;
-        float refractorySeconds = 0.10f;
+        // Replay sweep 2026-11-28 (Levels, Sandstorm, Lay Low, In My Place):
+        // quantile 0.85, step 0.04 (~4 s), bounds 1.0-1.6 cut the worst dark
+        // busy stretch from 47-70% to 20-43% and catch 63-74% of strong
+        // onsets (was 50-66%) at the same precision.
+        float keepQuantile = 0.85f;    // Publish the strongest (1 - this) of candidates.
+        float quantileRate = 0.04f;    // Log-domain step per candidate.
+        float minExcess = 1.0f;        // Cutoff bounds, natural-log units of mean
+        float maxExcess = 1.6f;        // band-power rise (0.23 = 1 dB).
+        // When > 0, this fixed excess replaces the adaptive cutoff.
+        float fixedExcess = 0.0f;
+        float refractorySeconds[HitGroups::Count] = {0.0f, 0.0f, 0.0f}; // Low, mid, high; 0 = off.
         float statsSeconds = 1.5f;     // Onset-strength mean/deviation memory.
     };
 
@@ -51,6 +62,12 @@ class HitDetector {
         uint8_t groups = 0;       // Bit g set when group g hit (1 low, 2 mid, 4 high).
         float strength = 0.0f;    // Strongest published group, 0..1 relative to the song.
         float groupStrength[Groups] = {};
+        // Diagnostics only (host replay trace); nothing on the wire reads them.
+        float candidate[Groups] = {};   // Onset strength tested this hop (one hop late).
+        float threshold[Groups] = {};   // Mean + sigma x deviation it had to beat.
+        float excess[Groups] = {};      // candidate - mean (compared with the cutoff).
+        float cutoff[Groups] = {};      // The cutoff it was compared with.
+        uint8_t checked = 0;            // Bit g: candidate was a local peak above threshold.
         uint16_t bands() const {
             uint16_t mask = 0;
             for (unsigned g = 0; g < Groups; ++g) {
@@ -94,19 +111,26 @@ class HitDetector {
             const float candidate = group.previous;
             const bool peak = candidate > group.beforePrevious && candidate >= flux;
             const float threshold = group.mean + settings.sigma * group.deviation;
+            result.candidate[g] = candidate;
+            result.threshold[g] = threshold;
+            result.excess[g] = candidate - group.mean;
             if (audible && elapsed > 1.0f && peak && candidate > threshold) {
+                result.checked |= uint8_t(1u << g);
                 const float excess = candidate - group.mean;
-                if (group.logQuantile == 0.0f) {
-                    group.logQuantile = logf(fmaxf(1.0e-9f, excess));
+                if (!group.quantileStarted) {
+                    group.logQuantile = logf(fmaxf(1.0e-9f, settings.maxExcess)); // Start strict.
+                    group.quantileStarted = true;
                 }
-                const float quantile = settings.fixedExcess > 0.0f ? settings.fixedExcess
-                                                                   : expf(group.logQuantile);
+                const float quantile = settings.fixedExcess > 0.0f
+                    ? settings.fixedExcess
+                    : fminf(settings.maxExcess, fmaxf(settings.minExcess, expf(group.logQuantile)));
+                result.cutoff[g] = quantile;
                 const bool strong = excess > quantile;
                 group.logQuantile += settings.quantileRate * (strong ? settings.keepQuantile
                                                                       : settings.keepQuantile - 1.0f);
                 const float strength = fminf(1.0f, 0.5f * excess / fmaxf(1.0e-9f, quantile));
                 result.groupStrength[g] = strength;
-                if (strong && group.sinceHit >= settings.refractorySeconds) {
+                if (strong && group.sinceHit >= settings.refractorySeconds[g]) {
                     group.sinceHit = 0.0f;
                     result.groups |= uint8_t(1u << g);
                     result.strength = fmaxf(result.strength, strength);
@@ -130,6 +154,7 @@ class HitDetector {
         float mean = 0.0f;
         float deviation = 0.0f;
         float logQuantile = 0.0f;
+        bool quantileStarted = false;
         float sinceHit = 1.0f;
     };
     Group groups[Groups];
