@@ -5,6 +5,25 @@
 #include "GeometryEngine.h"
 #include "Explosions.h"
 #include "TextureEngine.h"
+#include "AnimationStudySupport.h"
+
+// Each operation gets the same duration: the half-wall's 180-degree fold
+// traverses the same outer-edge arc as a full wall's 90-degree hinge.
+namespace HingeMotion {
+    struct Pose {float fold,carry,width;};
+    inline float moveDurationMs(uint32_t delayMs,unsigned arm,unsigned maximumArm) {
+        const float normalized=arm?delayMs*float(maximumArm)/arm:delayMs;
+        // Preserve the old hinge's nominal pace, including 60Hz LED output.
+        return (arm+1)*(normalized+1000.0f/60);
+    }
+    inline Pose at(float moves,bool folded,float oldWidth,float newWidth) {
+        if(!folded){const float t=constrain(moves,0.0f,1.0f);return {0,float(PI)*.5f*t,oldWidth+(newWidth-oldWidth)*t};}
+        const float q=constrain(moves,0.0f,3.0f);
+        if(q<=1)return {float(PI)*q,0,oldWidth};
+        if(q<=2)return {float(PI),float(PI)*.5f*(q-1),oldWidth+(newWidth-oldWidth)*(q-1)};
+        return {-float(PI)+float(PI)*(q-2),float(PI)*.5f,newWidth};
+    }
+}
 
 class Planes {
 private:
@@ -20,6 +39,42 @@ private:
         GeometryEngine::paintPlane(axis, idx, [&tex](uint8_t x, uint8_t y, uint8_t z) {
             return tex.getColor(x, y, z);
         });
+    }
+
+    // One elapsed-time trajectory covers the entire transition, with no
+    // duplicate endpoint frames or ease-to-stop pauses between fold stages.
+    static bool animateWallAcrossCorner(uint32_t start,uint32_t durationMs,uint32_t speedMs,
+                                       uint8_t faceAxis,uint8_t facePosition,uint8_t pinAxis,uint8_t pinPosition,
+                                       TextureState& texture,bool folded) {
+        const unsigned alongAxis=3-faceAxis-pinAxis;
+        const float oldWidth=getDimSize(pinAxis)-1,newWidth=getDimSize(faceAxis)-1;
+        const unsigned arm=max(unsigned(oldWidth),unsigned(newWidth));
+        const unsigned maximumArm=max(getDimSize(0),max(getDimSize(1),getDimSize(2)))-1;
+        const float moveMs=HingeMotion::moveDurationMs(speedMs,arm,maximumArm);
+        const float total=folded?3.0f:1.0f;
+        const uint32_t frameUs=constrain(uint32_t(1000*moveMs/(arm+1)),uint32_t(16667),uint32_t(40000));
+        const uint32_t motionStart=millis();uint32_t previous=motionStart;
+        Serial.printf("Hinge Dance | %s | move=%.0fms | 180deg half-fold = 90deg full hinge\n",
+                      folded?"fold -> carry -> unfold":"hinge",moveMs);
+        while(true) {
+            if(!TestDemo::routineTimeRemaining(uint32_t(millis()-start),durationMs))return false;
+            const uint32_t frameStart=micros(),now=millis();
+            const float q=min(total,uint32_t(now-motionStart)/moveMs);
+            const auto pose=HingeMotion::at(q,folded,oldWidth,newWidth);
+            GeometryEngine::PlaneFrame3D panels[2];
+            GeometryEngine::foldedWallFrames(faceAxis,facePosition,pinAxis,pinPosition,pose.width,pose.fold,pose.carry,panels);
+            texture.advance(uint32_t(now-previous));previous=now;clearAll();
+            if(!folded)GeometryEngine::drawHingedWall(faceAxis,facePosition,pinAxis,pinPosition,pose.carry,texture);
+            else for(const auto& panel:panels)GeometryEngine::drawPlanePatch(panel,(getDimSize(alongAxis)-1)*.5f,pose.width*.25f,
+                [&](float u,float v){
+                    const auto p=panel.point(u,v);
+                    return texture.getColor(uint8_t(constrain(lroundf(p.x),0L,long(RNDR_X-1))),uint8_t(constrain(lroundf(p.y),0L,long(RNDR_Y-1))),uint8_t(constrain(lroundf(p.z),0L,long(RNDR_Z-1))));
+                });
+            showCube();
+            if(q>=total)return true;
+            const uint32_t elapsed=micros()-frameStart;
+            if(elapsed<frameUs)delay((frameUs-elapsed)/1000);else yield();
+        }
     }
 
     static void sweepAxisWithStatics(uint8_t axis, uint8_t startIdx, uint8_t endIdx, uint8_t xIdx, uint8_t yIdx, uint8_t zIdx, TextureState& tX, TextureState& tY, TextureState& tZ, uint32_t speedMs) {
@@ -300,50 +355,23 @@ public:
         }
     }
    
-      static void animateHingeDance(uint32_t durationMs, uint32_t speedMs) {
-        uint8_t f_axis = random8(3); 
-        uint8_t f_pos = (random8() & 1) ? (getDimSize(f_axis) - 1) : 0;
-        //TexturePlan plan = {sMode, pal};
-        
-        uint32_t startTime = millis();
-        while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
-            TexturePlan plan  = PaletteUtils::getRandomTexturePlan(false, true);
-            PaletteUtils::logTexture("Hinge Dance", plan);
-            TextureState tex(plan.sMode, plan.palette, 1.0f);
-            
-            uint8_t pin_axis;
-            uint8_t a1 = (f_axis + 1) % 3, a2 = (f_axis + 2) % 3; pin_axis = (random8() & 1) ? a1 : a2; 
-            uint8_t l_axis = 3 - (f_axis + pin_axis); 
-            uint8_t max_f = getDimSize(f_axis) - 1, max_p = getDimSize(pin_axis) - 1, max_l = getDimSize(l_axis) - 1;
-            uint8_t pin_pos = (random8() & 1) ? max_p : 0;
-            int8_t dir_f = (f_pos == 0) ? 1 : -1, dir_p = (pin_pos == 0) ? 1 : -1;
-            uint8_t arm_len = max(max_f, max_p); 
-            uint32_t normalizedDelayMs = speedMs;
-            if (speedMs > 0 && arm_len > 0) {
-                uint8_t max_possible_arm = max(getDimSize(0), max(getDimSize(1), getDimSize(2))) - 1;
-                normalizedDelayMs = (uint32_t)((float)speedMs * ((float)max_possible_arm / (float)arm_len));
-            }
-            uint32_t lastFrame = millis();
-            for (uint8_t s = 0; s <= arm_len; s++) {
-                uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
-                clearAll();
-                float alpha = (float)s * (PI / (2.0f * (float)arm_len)); float sin_a = sin(alpha), cos_a = cos(alpha);
-                for (uint8_t u = 0; u <= max_l; u++) {
-                    for (uint8_t v = 0; v <= arm_len; v++) {
-                        int16_t cf = f_pos + dir_f * lroundf((float)v * sin_a), cp = pin_pos + dir_p * lroundf((float)v * cos_a);
-                        uint8_t x, y, z;
-                        if (f_axis == 0) x = constrain(cf, 0, max_f); else if (pin_axis == 0) x = constrain(cp, 0, max_p); else x = u;
-                        if (f_axis == 1) y = constrain(cf, 0, max_f); else if (pin_axis == 1) y = constrain(cp, 0, max_p); else y = u;
-                        if (f_axis == 2) z = constrain(cf, 0, max_f); else if (pin_axis == 2) z = constrain(cp, 0, max_p); else z = u;
-                        setVoxel(x, y, z, tex.getColor(x, y, z));
-                    }
-                }
-                showCube(); tex.advance(deltaMs); if (normalizedDelayMs > 0) delay(normalizedDelayMs); yield();
-                if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
-            }
-            f_axis = pin_axis; f_pos = pin_pos;
+    static void animateHingeDance(uint32_t durationMs,uint32_t speedMs) {
+        // One policy per run; ordinary-only runs keep the established renderer.
+        const bool foldingEnabled=random8(2)==0;
+        uint8_t faceAxis=random8(3);
+        uint8_t facePosition=(random8()&1)?getDimSize(faceAxis)-1:0;
+        const uint32_t start=millis();
+        while(TestDemo::routineTimeRemaining(uint32_t(millis()-start),durationMs)) {
+            const TexturePlan plan=PaletteUtils::getRandomTexturePlan(false,true);
+            PaletteUtils::logTexture("Hinge Dance",plan);
+            TextureState texture(plan.sMode,plan.palette,1.0f);
+            const uint8_t pinAxis=(faceAxis+1+random8(2))%3;
+            const uint8_t pinPosition=(random8()&1)?getDimSize(pinAxis)-1:0;
+            const bool folded=foldingEnabled && random8(4)==0;
+            if(!animateWallAcrossCorner(start,durationMs,speedMs,faceAxis,facePosition,pinAxis,pinPosition,texture,folded))break;
+            faceAxis=pinAxis;facePosition=pinPosition;
         }
-    }    
+    }
 
     static void animateSplat(uint32_t durationMs, uint32_t speedMs=0) {    
         uint32_t startTime = millis();

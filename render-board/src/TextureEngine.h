@@ -701,3 +701,131 @@ private:
         }
     }
 };
+
+// Box-only audition brushes. Deliberately separate from ShaderMode and every
+// production random picker until the owner accepts individual materials.
+namespace TextureStudies {
+    enum class Brush { XorLattice, Voronoi, SymmetryFold };
+    inline const char* name(Brush brush) {
+        static const char* names[]={"XOR Lattice","Voronoi Cells","Symmetry Fold"};
+        return names[unsigned(brush)];
+    }
+    struct Settings {
+        float zoom=1,phase=0,intensity=1,xorFadeSeconds=.4f,cellBlendVoxels=.65f,evolutionSpeed=1;
+        // Revert both motion and boundary material to the fractured-crystal
+        // audition preceding constant-speed motion and multi-cell RGB blending.
+        bool fracturedVoronoi=false;
+    };
+    struct BoxBrush {
+        Brush brush,foldSource;Settings settings;float time;
+        float seeds[8][3]{};
+        mutable const CRGBPalette16* cachedPalette=nullptr;
+        mutable CHSV cellHues[8]{};
+        mutable CRGB cellColors[8]{};
+        BoxBrush(Brush selected,float seconds,const Settings& inputs,Brush source=Brush::XorLattice)
+            :brush(selected),foldSource(source),settings(inputs),time(seconds) {
+            for(unsigned i=0;i<8;++i) {
+                const float p=i*2.39996323f;
+                if(settings.fracturedVoronoi) {
+                    const float t=time*settings.evolutionSpeed;
+                    seeds[i][0]=RNDR_CX+.44f*(RNDR_X-1)*sinf(t*.19f+p);
+                    seeds[i][1]=RNDR_CY+.44f*(RNDR_Y-1)*sinf(t*.23f+p*1.7f);
+                    seeds[i][2]=RNDR_CZ+.44f*(RNDR_Z-1)*cosf(t*.17f+p*1.3f);
+                    continue;
+                }
+                // Independent tilted circles have constant arc speed, unlike
+                // separate sine coordinates which stall at their turning points.
+                // Equal linear speed at different radii keeps the cells evolving
+                // without making the whole pattern rotate as a rigid body.
+                const float span=min(RNDR_X,min(RNDR_Y,RNDR_Z))-1;
+                const float radius=.44f*span*(.78f+.22f*i/7);
+                const float tilt=.35f+i*.31f;
+                const float angle=p+time*max(0.0f,settings.evolutionSpeed)*(.075f*span)/max(.01f,radius);
+                const float u=radius*cosf(angle),v=radius*sinf(angle);
+                seeds[i][0]=RNDR_CX+cosf(p)*u-sinf(p)*cosf(tilt)*v;
+                seeds[i][1]=RNDR_CY+sinf(p)*u+cosf(p)*cosf(tilt)*v;
+                seeds[i][2]=RNDR_CZ+sinf(tilt)*v;
+            }
+        }
+        static float smooth(float a,float b,float v) {float t=constrain((v-a)/(b-a),0.0f,1.0f);return t*t*(3-2*t);}
+        static CRGB fullValue(CRGB color) {
+            const uint8_t peak=max(color.r,max(color.g,color.b));
+            if(peak){color.r=uint8_t(unsigned(color.r)*255/peak);color.g=uint8_t(unsigned(color.g)*255/peak);color.b=uint8_t(unsigned(color.b)*255/peak);}
+            return color;
+        }
+        static CHSV seedHSV(const CRGBPalette16& palette,unsigned seed) {
+            CRGB color=ColorFromPalette(palette,uint8_t(seed*32),255);
+            if(!max(color.r,max(color.g,color.b)))color=ColorFromPalette(RainbowColors_p,uint8_t(seed*32),255);
+            return rgb2hsv_approximate(fullValue(color));
+        }
+        void prepareColors(const CRGBPalette16& palette) const {
+            if(cachedPalette==&palette)return;
+            // Rebuilt once per sampler/frame, never once per voxel. Canonical
+            // HSV endpoints keep uniform interiors continuous with edge blends.
+            for(unsigned i=0;i<8;++i) {
+                cellHues[i]=seedHSV(palette,i);
+                hsv2rgb_rainbow(cellHues[i],cellColors[i]);cellColors[i]=fullValue(cellColors[i]);
+            }
+            cachedPalette=&palette;
+        }
+        CRGB mixSeeds(unsigned first,unsigned second,uint8_t amount) const {
+            // Canonical seed order also resolves opposite-hue ties consistently
+            // when crossing from one side of a cell boundary to the other.
+            if(first>second){const unsigned swap=first;first=second;second=swap;amount=255-amount;}
+            if(!amount)return cellColors[first];if(amount==255)return cellColors[second];
+            const CHSV mixed=blend(cellHues[first],cellHues[second],amount,SHORTEST_HUES);
+            CRGB result;hsv2rgb_rainbow(mixed,result);return fullValue(result);
+        }
+        CRGB sample(float x,float y,float z,const CRGBPalette16& palette) const {
+            Brush mode=brush;
+            if(mode==Brush::SymmetryFold){
+                // Mirror a centered copy of the source inside each octant.
+                x=fabsf(x)-RNDR_CX*.5f;y=fabsf(y)-RNDR_CY*.5f;z=fabsf(z)-RNDR_CZ*.5f;mode=foldSource;
+            }
+            x*=settings.zoom;y*=settings.zoom;z*=settings.zoom;
+            if(mode==Brush::XorLattice) {
+                const float stepTime=time/.8f;const int step=int(floorf(stepTime));
+                const float cross=smooth(0,max(.01f,settings.xorFadeSeconds),(stepTime-step)*.8f);
+                const float block=max(2.0f,min(RNDR_X,min(RNDR_Y,RNDR_Z))/4.0f);
+                const auto at=[&](int shift){
+                    const int a=int(floorf(x/block))+shift,b=int(floorf(y/block))+shift/2,c=int(floorf(z/block))-shift/3;
+                    return ColorFromPalette(palette,uint8_t(((a^(b*2)^(c*4))&7)*32+int(settings.phase)),255);
+                };
+                CRGB color=blend(at(step-1),at(step),uint8_t(cross*255));color.nscale8(uint8_t(255*constrain(settings.intensity,0.0f,1.0f)));return color;
+            } else {
+                float distances[8],first=1e9f;unsigned closest=0;
+                for(unsigned i=0;i<8;++i) {
+                    const float a=x+RNDR_CX-seeds[i][0],b=y+RNDR_CY-seeds[i][1],c=z+RNDR_CZ-seeds[i][2];
+                    const float d=a*a+b*b+c*c;distances[i]=d;
+                    if(d<first){first=d;closest=i;}
+                }
+                prepareColors(palette);
+                CRGB color=cellColors[closest];
+                if(settings.fracturedVoronoi && settings.cellBlendVoxels>0) {
+                    unsigned runner=closest;float second=1e9f;
+                    for(unsigned i=0;i<8;++i)if(i!=closest && distances[i]<second){second=distances[i];runner=i;}
+                    const float dx=seeds[closest][0]-seeds[runner][0],dy=seeds[closest][1]-seeds[runner][1],dz=seeds[closest][2]-seeds[runner][2];
+                    const float separation=sqrtf(dx*dx+dy*dy+dz*dz);
+                    const float edgeDistance=(second-first)/(2*max(.001f,separation));
+                    const float weight=.5f*(1-smooth(0,settings.cellBlendVoxels,edgeDistance));
+                    color=mixSeeds(closest,runner,uint8_t(lroundf(weight*255)));
+                } else if(settings.cellBlendVoxels>0) {
+                    // Blend every nearby site, not just a changing nearest pair.
+                    // The distance-difference denominator is canvas-fixed: no
+                    // discontinuity when ownership changes at a triple junction.
+                    // 2*span converts squared-distance differences to a narrow
+                    // approximate boundary band without a sqrt for each site.
+                    const float width=2*(min(RNDR_X,min(RNDR_Y,RNDR_Z))-1)*settings.cellBlendVoxels;
+                    float red=0,green=0,blue=0,total=0;
+                    for(unsigned i=0;i<8;++i) {
+                        const float weight=1-smooth(0,width,distances[i]-first);
+                        red+=weight*cellColors[i].r;green+=weight*cellColors[i].g;blue+=weight*cellColors[i].b;total+=weight;
+                    }
+                    color=fullValue(CRGB(uint8_t(lroundf(red/total)),uint8_t(lroundf(green/total)),uint8_t(lroundf(blue/total))));
+                }
+                color.nscale8(uint8_t(255*constrain(settings.intensity,0.0f,1.0f)));
+                return color;
+            }
+        }
+    };
+}

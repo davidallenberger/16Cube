@@ -173,3 +173,4 @@ python3 tests/julia_test.py
 # Production fractals, recursive mice, Fibonacci impressions, ribbon/arm
 # comparisons, duration control, and clock wrap on both supported canvases.
 python3 tests/fractal_test.py
+python3 tests/ambient_motion_test.py

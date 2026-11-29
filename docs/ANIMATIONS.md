@@ -9,7 +9,7 @@ include disabled positions. Combined cards choose a variation at entry.
 
 ## Ambient play order
 
-The table lists **actual descending order**, starting with Box in the original visual sequence. Fractal Cavern plays immediately after Julia 3D. Disabled entries are shown in their positions
+The table lists **actual descending order**, starting with Box and following the grouped visual sequence. Fractal Cavern plays immediately after Julia 3D. Disabled entries are shown in their positions
 with no play number. Enabling a disabled card changes the first visible card
 if it precedes the enabled auditions. The nine Box brushes can require several Next presses
 before Sphere; repeated Box entries are intentional. The disabled palette
@@ -27,7 +27,7 @@ audition has its own per-palette Next stepping.
 | 6 | Cylinder | Shapes.h | Tumbling body and end caps. |
 | 7 | Hemispheres | Shapes.h | Opposed hemispheres; expansion or tumble. |
 | 8 | Hourglass | Shapes.h | Tumbling pinched waist profile. |
-| 9 | Hinge Dance | Planes.h | Planes hinge around shared edges. |
+| 9 | Hinge Dance | Planes.h | 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
 | 10 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. |
 | 11 | Bounce | Planes.h | Axis-oriented planes bounce through the volume. |
 | 12 | Smashing Planes | Planes.h | Travel, split into counter-moving planes, then destroy into particles. |
@@ -42,7 +42,7 @@ audition has its own per-palette Next stepping.
 | 21 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
 | 22 | What The Helix | Streamers.h | Helical streamer paths with non-solid material. |
 | 23 | DNA Spiral | Streamers.h | Two intertwined strands with fixed rainbow treatment. |
-| 24 | Fibonacci Scaffold / Spiral | Surfaces.h / GeometryEngine.h | 50/50 at entry: fourfold scaffold with 4-plane trail or Fibonacci spiral with 8-plane trail. |
+| 24 | Fibonacci Scaffold / Spiral | Surfaces.h / GeometryEngine.h | 50/50 at entry: fourfold scaffold or Fibonacci spiral, both with an 8-plane trail. |
 | 25 | Chunchun (Liss) | Streamers.h | Flock points following the Lissajous-style path. |
 | 26 | Chunchun (Serp) | Streamers.h | Original serpentine volumetric flock path. |
 | 27 | PS Ghost Rider | Streamers.h | Travelling head with emitted spiral/diverging particle tail. |
@@ -63,34 +63,37 @@ audition has its own per-palette Next stepping.
 | 42 | Atomic Orbits | Swirls.h | Four rainbow-traced orbits, central cycling sphere, shared tumble/ellipse renderer. |
 | 43 | Coprime Weave | Surfaces.h / GeometryEngine.h | Three broad ribbons with 2.5/3.5/5.5-second periods and shared tumble. |
 | 44 | Prime Symmetry | Surfaces.h / GeometryEngine.h | Interacting 3/5/7-arm figures in orthogonal planes. |
-| 45 | Pinwheel Arms | Swirls.h | Progressive 4 → 6 → 8 → 10 arms with transitions. |
-| 46 | Atom Smasher | Explosions.h | Incoming particles meet and launch a destruction burst. |
-| 47 | Fireworks | Explosions.h | Random selection across the implemented burst families. |
-| 48 | PS Impact | Explosions.h | Falling colored meteor, kinetic tail, and floor splash. |
-| 49 | Flying Box | Boxes.h | Moving box with newly selected materials during its lifecycle. |
-| 50 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes. |
-| 51 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. |
-| 52 | Bouncing Balls | Balls.h | Separate older strand-oriented bouncing scene; not the same as Bouncing Ball. |
-| 53 | PS Box | Balls.h | 200 reference balls; 250 ms displayed-color transition. |
-| 54 | Bouncing Ball | Balls.h | Multiple material-bearing bodies; gravity, contacts, bounded energy reinjection. |
-| 55 | Lava Lamp | Balls.h | Palette-colored evolving volumetric blobs/metaballs. |
-| 56 | Color Twinkles | Patterns.h | Independent colored sparkle/twinkle population. |
-| 57 | Rain | Patterns.h | Falling textured/colored rain presentation. |
-| 58 | Random Fall | Patterns.h | Falling points with a faster return journey. |
-| 59 | BPM Volumetric | Patterns.h | Ambient musical-rate mathematical pulse pattern; not live audio input. |
-| 60 | The Matrix | Patterns.h | Original narrow green rain trails with pale tips. |
-| 61 | PS Fire | Flows.h | Compact hot embers, floor-area emitters, shared wind and local turbulence. |
-| 62 | PS Waterfall | Flows.h | One simulated source rendered at four faces. |
-| 63 | PS Volcano | Flows.h | Deck sets plumeWidthScale=1.5; single wider jet. |
-| 64 | Eye of Sauron | EyeOfSauron.h | Radial fire with black through-volume pupil. |
-| 65 | Tetris | Games/ | Autonomous Tetris animation; distinct from interactive registry app. |
-| 66 | Rubiks Cube | Games/ | Autonomous scramble-and-solve show. |
-| 67 | Text: F Yeah | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 68 | Text: Just Yes | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 69 | Text: Cubina | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 70 | Text: Pizza | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 71 | Icons: CW | Letters.cpp / Icons.cpp | Clockwise wrapped icon sequence. |
-| 72 | Text: FYB | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 45 | Symmetry Fold | Shapes.h / TextureEngine.h | Retained XOR/Voronoi mirrored; 80% Rainbow, 20% Party. |
+| 46 | Pinwheel Arms | Swirls.h | Progressive 4 → 6 → 8 → 10 arms with transitions. |
+| 47 | Atom Smasher | Explosions.h | Incoming particles meet and launch a destruction burst. |
+| 48 | Fireworks | Explosions.h | Random selection across the implemented burst families. |
+| 49 | PS Impact | Explosions.h | Falling colored meteor, kinetic tail, and floor splash. |
+| 50 | Flying Box | Boxes.h | Moving box with newly selected materials during its lifecycle. |
+| 51 | Voronoi | Shapes.h / TextureEngine.h | Original fractured crystal treatment at 1×; fixed full-value Rainbow colors. |
+| 52 | Box: XOR Lattice | Shapes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. |
+| 53 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes. |
+| 54 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. |
+| 55 | Bouncing Balls | Balls.h | Separate older strand-oriented bouncing scene; not the same as Bouncing Ball. |
+| 56 | PS Box | Balls.h | 200 reference balls; 250 ms displayed-color transition. |
+| 57 | Bouncing Ball | Balls.h | Multiple material-bearing bodies; gravity, contacts, bounded energy reinjection. |
+| 58 | Lava Lamp | Balls.h | Palette-colored evolving volumetric blobs/metaballs. |
+| 59 | Color Twinkles | Patterns.h | Independent colored sparkle/twinkle population. |
+| 60 | Rain | Patterns.h | Falling textured/colored rain presentation. |
+| 61 | Random Fall | Patterns.h | Falling points with a faster return journey. |
+| 62 | BPM Volumetric | Patterns.h | Ambient musical-rate mathematical pulse pattern; not live audio input. |
+| 63 | The Matrix | Patterns.h | Original narrow green rain trails with pale tips. |
+| 64 | PS Fire | Flows.h | Compact hot embers, floor-area emitters, shared wind and local turbulence. |
+| 65 | PS Waterfall | Flows.h | Existing approved particle Waterfall; procedural trial removed. |
+| 66 | PS Volcano | Flows.h | Deck sets plumeWidthScale=1.5; single wider jet. |
+| 67 | Eye of Sauron | EyeOfSauron.h | Radial fire with black through-volume pupil. |
+| 68 | Tetris | Games/ | Autonomous Tetris animation; distinct from interactive registry app. |
+| 69 | Rubiks Cube | Games/ | Autonomous scramble-and-solve show. |
+| 70 | Text: F Yeah | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 71 | Text: Just Yes | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 72 | Text: Cubina | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 73 | Text: Pizza | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 74 | Icons: CW | Letters.cpp / Icons.cpp | Clockwise wrapped icon sequence. |
+| 75 | Text: FYB | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
 | Disabled | Ovoid | Shapes.h (disabled) |  |
 | Disabled | Torus | Shapes.h (disabled) |  |
 | Disabled | Icons: CCW | TestDemo.cpp / retained experiment |  |
@@ -98,11 +101,12 @@ audition has its own per-palette Next stepping.
 | Disabled | Noise Clouds | TestDemo.cpp / retained experiment |  |
 | Disabled | Meteor 3D | TestDemo.cpp / retained experiment |  |
 
-There are 72 enabled ambient concepts out of 80. Shuffled playback uses
+There are 75 enabled ambient concepts out of 83. Shuffled playback uses
 weighted art and billboard bags rather than this order. `demoBoost` controls
 bag multiplicity, and the Box brush rotation creates a slot for each of nine
 materials. Enabled rules, permitted shape motions/renders, and dispatch remain
 the source of truth; a method existing in a family file does not enable it.
+
 
 ## Audio play order and visual mapping
 
@@ -296,14 +300,13 @@ The Spiral variation of the combined card uses the identical sweep, rotation, an
 fit the starting face. This preserves the arc proportions and gives a clear
 comparison against the angular fourfold pattern. Both use shared plane frames
 and the core SDF line renderer; zero core radius keeps lines thin, with coverage
-blending the moving leader between voxel layers. Scaffold has a four-plane
-trail footprint and Spiral an eight-plane footprint. The leader leaves an
+blending the moving leader between voxel layers. Both Scaffold and Spiral have an eight-plane trail footprint. The leader leaves an
 impression on each integer plane it passes. That impression stays at its
 original position and 45-degree-per-plane orientation, fading linearly as the
 leader advances. The entry-face image therefore fades once to zero; no delayed
 copies subsequently enter from outside the cube. Palette cycling continues
 across the material, and strongest whole-hue blending avoids whitening.
-At integral head positions the 4/8 planes include the leader; fractional motion
+At integral head positions the eight impressions include the leader; fractional motion
 also blends the head onto its adjacent voxel layer. All impressions reset when
 a new sweep begins. Tests check that the entrance geometry stays fixed and its
 brightness falls monotonically to zero for both variants on both canvas sizes.
@@ -316,7 +319,7 @@ rotation per plane. Target frame interval remains 40 ms.
 Actual hardware timing and whether the recursive hierarchy reads clearly from
 several sides still need auditioning. Tests cover both canvas sizes, finite
 bounded drawing, changing geometry/colors, scale-loop continuity, and the
-thin primitive support, 4/8-plane trail lengths/fading and side-face-only
+thin primitive support, eight-plane trail lengths/fading and side-face-only
 selection in both sweep variants, alongside the earlier
 fractal and playback checks.
 
@@ -347,9 +350,9 @@ Visual success and hardware frame rate still require auditioning. Host checks
 cover both canvas sizes, drawing bounds, live geometry/color changes, scaffold
 one-plane support, and coprime realignment.
 
-Coprime Weave, Prime Symmetry and Pinwheel Arms are adjacent in Swirls,
+Coprime Weave, Prime Symmetry, Symmetry Fold and Pinwheel Arms are grouped in Swirls,
 at Pinwheel's original deck location. Descending playback is **Atomic Orbits →
-Coprime Weave → Prime Symmetry → Pinwheel Arms → Atom Smasher**. The comparison card uses `comparison=true`, leaving
+Coprime Weave → Prime Symmetry → Symmetry Fold → Pinwheel Arms → Atom Smasher**. The comparison card uses `comparison=true`, leaving
 Pinwheel's original behavior available by default. Comparison mode uses a
 3.5-second main spin, the same 10/16/6-degree tumble, an 18-second hue cycle,
 and a 40ms target frame interval. Its material is full-brightness at all radii,
@@ -363,3 +366,99 @@ too much with existing sine-wave routines.
 
 Recursive Cube and Wild Mouse now share Wild Mouse's restored Streamers
 location; their current motion/render settings are preserved.
+
+## Retained brushes and Hinge Dance (2026-11-29)
+
+The new ambient material studies are XOR Lattice, Voronoi and Symmetry Fold.
+They remain explicit scene brushes in `TextureStudies`, separate from the
+production `ShaderMode` enum and the existing nine Box shader slots. Geometry
+is rendered through GeometryEngine, not a private voxel rasterizer in each
+animation. Settings expose scale, phase, intensity and evolution controls;
+world-to-material coordinates and shared tumble remain in the director.
+
+### XOR Lattice
+
+Eight block labels come from a spatial integer XOR pattern. The label grid
+shifts every 0.8 seconds; each shift crossfades for 400 ms and then holds for
+400 ms. Rainbow or Party is selected once per invocation with equal probability.
+The state pattern is deterministic, with no per-frame random color reassignment.
+Only the ordinary deck identification prints; extra startup and performance
+logs were removed at the owner's request.
+
+### Voronoi
+
+Eight seed sites wander through the cube. Each voxel belongs to its nearest
+site, producing a moving crystalline partition. The accepted standalone card
+uses the **original fractured appearance at 1×**: independent sine-coordinate
+paths and a narrow nearest-two HSV boundary blend. Each seed owns a fixed
+Rainbow color for the whole invocation; no time-based palette scrolling or
+sinusoidal brightness modulation is applied. Palette swatches and blended
+results are normalized to a maximum RGB channel of 255. Different hues retain
+their natural perceptual luminance; total scene light need not stay constant
+as differently colored cells change size. Canonical seed ordering/endpoints
+avoid hue-route or conversion jumps across two-cell boundaries.
+
+A constant-speed circular-path variant with multi-site RGB blending was tried
+at 1× and then 3×. It reduced the fractured character and was rejected as a
+standalone card. Its internal kernel remains available to Symmetry Fold, so
+removing the audition does not alter that separate effect. The shared director
+selects `fracturedVoronoi=true` explicitly for the retained Voronoi card. Both
+Voronoi diagnostic banners and recurring performance prints are disabled.
+
+### Symmetry Fold
+
+The source is selected once from XOR or the internal smooth Voronoi brush,
+then mirrored into all eight octants. Rainbow is chosen with 4/5 probability,
+Party with 1/5. The source is identified in serial. A broad legacy
+self-managed-scene classification previously bypassed these new cards' palette
+selection and forced Party; all three now explicitly reach their declared
+palette policies. Existing scene classifications remain unchanged.
+
+### Hinge Dance
+
+One entry-time coin flip selects ordinary-only or folding-enabled for the
+whole invocation. When enabled, each wall transition has a 1/4 chance of a
+three-stage move: fold the wall in half about its midline, carry it 90 degrees
+around the retained cube-edge hinge, then unfold onto an adjacent wall. A new
+transition is selected only after unfolding. User exit can interrupt normally.
+Materials are retained through all three stages.
+
+All operations use a shared elapsed-time move clock. A half-width 180-degree
+fold, a full-wall 90-degree hinge/carry and the 180-degree unfold each take one
+normal hinge interval: the half-width outer edge travels the same arc length
+through 180 degrees as a full-width wall does through 90. There are no eased
+stops or duplicate endpoint frames at stage boundaries. Pacing accounts for
+render/show cost, texture time advances by actual elapsed time, and unsigned
+clock differences preserve wrap behavior.
+
+Ordinary hinges use `GeometryEngine::drawHingedWall`, reproducing the original
+integer-rounded full-material voxel writes. The interim fractional panel
+renderer changed per-LED brightness unintentionally and was removed from the
+ordinary path. Folded panels still use `foldedWallFrames` and `drawPlanePatch`
+coverage rendering in GeometryEngine. Overlapping halves share physical LEDs
+rather than adding brightness; the visible emitting area shrinks when folded.
+Global brightness and other plane effects remain unchanged.
+
+### Placement, removals and verification
+
+There are 83 ambient concepts, 75 enabled. Descending playback starts with Box;
+there are no temporary front auditions. In the Boxes group the order is
+**Flying Box → Voronoi → XOR Lattice → Moving Boxes → Rolling Ball**. Symmetry
+Fold is immediately after Prime Symmetry. Hinge Dance is in its normal Planes
+position. Fibonacci Scaffold's residual trail is now eight planes, matching
+Spiral; both keep the existing motion and timing.
+
+Rejected morph, field-line, Hilbert, flock, 4D slice, Truchet, SmoothLife,
+ridged-vein, isoslice, spiral-sheet, standalone origami and release-waterfall
+trials are removed. Original PS Waterfall remains unchanged. Anamorphic text
+and wrapped emblem auditions were removed together with their projection code
+and dedicated tests; Letters.cpp/.h and Icons.cpp/.h exactly match the preceding
+checkpoint. The owner skipped A10 overlap blending. No proposal remains untried.
+
+Sanitized host checks exercise both supported canvases: stable/full-value seed
+colors, XOR crossfades, continuous blends and preserved analytic motion,
+1,512 wall poses per canvas, legacy ordinary-hinge brightness/footprints,
+equal-duration moves, render-load compensation, responsive exit and clock wrap.
+The fractal harness's TextureState stand-in now provides `getColor`, fixing the
+compile failure introduced when shared geometry began using that existing API.
+Firmware builds establish compilation, not physical aesthetic acceptance.

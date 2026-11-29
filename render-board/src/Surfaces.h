@@ -507,7 +507,7 @@ public:
         uint32_t edgeHoldMs=400;
         uint32_t colorCycleMs=18000;
         float degreesPerPlane=45;
-        unsigned scaffoldTrailPlanes=4;
+        unsigned scaffoldTrailPlanes=8;
         unsigned spiralTrailPlanes=8;
     };
 

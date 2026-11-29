@@ -142,6 +142,7 @@ namespace GeometryEngine {
 
     struct Point3 { float x, y, z; };
 
+
     // Explicit one-voxel point for crisp grid-aligned paths. Round once, with
     // no fractional halo; retain a whole hue when samples share the voxel.
     inline void drawCrispVoxel(Point3 p, CRGB color) {
@@ -573,6 +574,68 @@ namespace GeometryEngine {
             return {center.x+u.x*x+v.x*y,center.y+u.y*x+v.y*y,center.z+u.z*x+v.z*y};
         }
     };
+
+    // The original Hinge Dance wall: sample its integer-rounded rays and write
+    // the material unchanged at each selected voxel. Keep this explicit crisp
+    // coverage option so ordinary hinges retain their established brightness.
+    inline void drawHingedWall(unsigned faceAxis,unsigned facePosition,unsigned pinAxis,unsigned pinPosition,
+                               float angle,const TextureState& texture) {
+        const unsigned dimensions[3]={RNDR_X,RNDR_Y,RNDR_Z};
+        const unsigned alongAxis=3-faceAxis-pinAxis;
+        const int maxFace=dimensions[faceAxis]-1,maxPin=dimensions[pinAxis]-1;
+        const unsigned arm=max(maxFace,maxPin);
+        const int directionFace=facePosition==0?1:-1,directionPin=pinPosition==0?1:-1;
+        const float sa=sinf(angle),ca=cosf(angle);
+        for(unsigned u=0;u<dimensions[alongAxis];++u)for(unsigned v=0;v<=arm;++v) {
+            uint8_t xyz[3];xyz[alongAxis]=u;
+            xyz[faceAxis]=constrain(int(facePosition)+directionFace*int(lroundf(v*sa)),0,maxFace);
+            xyz[pinAxis]=constrain(int(pinPosition)+directionPin*int(lroundf(v*ca)),0,maxPin);
+            setVoxel(xyz[0],xyz[1],xyz[2],texture.getColor(xyz[0],xyz[1],xyz[2]));
+        }
+    }
+
+    // Two halves of a wall attached to a cube-edge hinge. Fold about its
+    // midline, carry the folded pair around the corner, then unfold on the
+    // perpendicular wall. Width may interpolate during the carry on a cuboid.
+    inline void foldedWallFrames(unsigned faceAxis,float facePosition,unsigned pinAxis,float pinPosition,
+                                 float width,float foldAngle,float carryAngle,PlaneFrame3D* out) {
+        const unsigned alongAxis=3-faceAxis-pinAxis;
+        const float dimensions[3]={RNDR_X,RNDR_Y,RNDR_Z};
+        const float inwardFace=facePosition==0?1:-1,inwardPin=pinPosition==0?1:-1;
+        const float sf=sinf(foldAngle),cf=cosf(foldAngle),sc=sinf(carryAngle),cc=cosf(carryAngle);
+        for(unsigned half=0;half<2;++half) {
+            const float distance=width*(half?.75f:.25f);
+            const float x=half?(distance-width*.5f)*sf:0;
+            const float y=half?width*.5f+(distance-width*.5f)*cf:distance;
+            const float dx=half?sf:0,dy=half?cf:1;
+            float center[3]={},u[3]={},v[3]={};
+            center[faceAxis]=facePosition+inwardFace*(x*cc+y*sc);
+            center[pinAxis]=pinPosition+inwardPin*(y*cc-x*sc);
+            center[alongAxis]=(dimensions[alongAxis]-1)*.5f;
+            u[alongAxis]=1;
+            v[faceAxis]=inwardFace*(dx*cc+dy*sc);v[pinAxis]=inwardPin*(dy*cc-dx*sc);
+            out[half]={{center[0],center[1],center[2]},{u[0],u[1],u[2]},{v[0],v[1],v[2]}};
+        }
+    }
+
+    // Finite oriented sheet, sharing SDF coverage and whole-hue overlap policy
+    // with other core primitives. Material receives coordinates in the sheet.
+    template<class Material>
+    inline void drawPlanePatch(const PlaneFrame3D& frame,float halfU,float halfV,Material material,float thickness=.22f) {
+        const Point3 n{frame.u.y*frame.v.z-frame.u.z*frame.v.y,frame.u.z*frame.v.x-frame.u.x*frame.v.z,frame.u.x*frame.v.y-frame.u.y*frame.v.x};
+        for(unsigned z=0;z<RNDR_Z;++z)for(unsigned y=0;y<RNDR_Y;++y)for(unsigned x=0;x<RNDR_X;++x) {
+            const float dx=x-frame.center.x,dy=y-frame.center.y,dz=z-frame.center.z;
+            const float u=dx*frame.u.x+dy*frame.u.y+dz*frame.u.z,v=dx*frame.v.x+dy*frame.v.y+dz*frame.v.z;
+            const float normal=dx*n.x+dy*n.y+dz*n.z;
+            const float a=max(0.0f,fabsf(u)-halfU),b=max(0.0f,fabsf(v)-halfV),c=max(0.0f,fabsf(normal)-thickness);
+            if(a>=1||b>=1||c>=1)continue;
+            const float distance=sqrtf(a*a+b*b+c*c);
+            if(distance>=1)continue;
+            CRGB color=material(u,v);color.nscale8(uint8_t(255*(1-distance)));
+            const CRGB old=getVoxel(x,y,z);
+            if(max(color.r,max(color.g,color.b))>max(old.r,max(old.g,old.b)))setVoxel(x,y,z,color);
+        }
+    }
 
     inline unsigned drawGoldenScaffoldPlane(const PlaneFrame3D &plane,float halfU,float halfV,
                                              const TextureState &texture,uint8_t brightness=255) {

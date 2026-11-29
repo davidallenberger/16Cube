@@ -136,6 +136,7 @@ namespace {
         CONCEPT_SCENE_RECURSIVE_CUBE,
         CONCEPT_SCENE_FIBONACCI,
         CONCEPT_SCENE_COPRIME_WEAVE, CONCEPT_SCENE_PRIME_SYMMETRY,
+        CONCEPT_SCENE_BRUSH_XOR, CONCEPT_SCENE_BRUSH_VORONOI, CONCEPT_SCENE_BRUSH_FOLD,
         CONCEPT_COUNT
     };
 
@@ -182,6 +183,8 @@ namespace {
         CONCEPT_SCENE_ROLLING_BALL,
         // Boxes
         CONCEPT_SCENE_MOVING_BOXES,
+        CONCEPT_SCENE_BRUSH_XOR,
+        CONCEPT_SCENE_BRUSH_VORONOI,
         CONCEPT_SCENE_FLYING_BOX,
         // Explosions
         CONCEPT_SCENE_PS_IMPACT,
@@ -189,6 +192,7 @@ namespace {
         CONCEPT_SCENE_ATOM_SMASHER,
         // Swirls
         CONCEPT_SCENE_PINWHEEL_ARMS,
+        CONCEPT_SCENE_BRUSH_FOLD,
         CONCEPT_SCENE_PRIME_SYMMETRY,
         CONCEPT_SCENE_COPRIME_WEAVE,
         CONCEPT_SCENE_ATOMIC_ORBITS,
@@ -306,7 +310,8 @@ namespace {
         /* Recursive Cube */ { true, 1 },
         /* Fibonacci Scaffold / Spiral */ { true, 1 },
         /* Coprime Weave */ { true, 1 },
-        /* Prime Symmetry */ { true, 1 }
+        /* Prime Symmetry */ { true, 1 },
+        /* XOR */ { true, 1 }, /* Voronoi */ { true, 1 }, /* Symmetry Fold */ { true, 1 }
     };
 
     static const char* sceneNames[] = {
@@ -330,7 +335,8 @@ namespace {
         "PS Volcano", "PS Fire", "Pinwheel Arms",
         "Eye of Sauron", "Black Hole", "PS Galaxy", "Bouncing Ball",
         "Plasma Arms", "Aurora", "Palette Audition", "Fractal Cavern", "Fractal Sculpture",
-        "Recursive Cube", "Fibonacci Scaffold / Spiral", "Coprime Weave", "Prime Symmetry"
+        "Recursive Cube", "Fibonacci Scaffold / Spiral", "Coprime Weave", "Prime Symmetry",
+        "Box: XOR Lattice", "Voronoi", "Symmetry Fold"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -392,6 +398,10 @@ namespace {
     }
 
     bool isSelfManagedScene(uint8_t concept) {
+        // These scenes receive materials from the deck. Do not let the broad
+        // legacy "IDs after text" rule bypass their centralized palette routing.
+        if (concept == CONCEPT_SCENE_BRUSH_XOR ||
+            concept == CONCEPT_SCENE_BRUSH_VORONOI || concept == CONCEPT_SCENE_BRUSH_FOLD) return false;
         // Lava Lamp uses the deck's palette selection.
         if (concept == CONCEPT_SCENE_LAVA_LAMP) return false;
         return (concept >= CONCEPT_SCENE_HINGE_DANCE && concept <= CONCEPT_SCENE_BOUNCE) ||
@@ -455,6 +465,8 @@ namespace {
                 displayShader = "Synchronized geometry";
                 displayColor = "Rainbow / 18s continuous cycle";
                 break;
+            case CONCEPT_SCENE_BRUSH_XOR:case CONCEPT_SCENE_BRUSH_VORONOI:case CONCEPT_SCENE_BRUSH_FOLD:
+                displayShader=TextureStudies::name(TextureStudies::Brush(concept-CONCEPT_SCENE_BRUSH_XOR));break;
             case CONCEPT_SCENE_PINWHEEL_ARMS: displayColor = "Rainbow / paired arms cycling"; break;
             case CONCEPT_SCENE_PS_BOX: displayColor = "C9 New (ID 53) per ball / 250ms fade"; break;
             case CONCEPT_SCENE_PS_WATERFALL: displayColor = "Ocean (ID 9) / four face copies"; break;
@@ -636,6 +648,10 @@ namespace {
                 case CONCEPT_SCENE_SMASHING_PLANES:      Planes::animateSmashingPlanes(durationMs); break;
                 case CONCEPT_SCENE_PLASMA_ARMS:     Streamers::animatePlasmaArms(durationMs); break;
                 case CONCEPT_SCENE_AURORA:    Surfaces::animateAurora(durationMs); break;
+                case CONCEPT_SCENE_BRUSH_XOR:case CONCEPT_SCENE_BRUSH_FOLD:
+                    Shapes::animateBoxBrush(durationMs,TextureStudies::Brush(concept-CONCEPT_SCENE_BRUSH_XOR),pal);break;
+                case CONCEPT_SCENE_BRUSH_VORONOI:
+                    Shapes::animateBoxBrush(durationMs,TextureStudies::Brush::Voronoi,pal,true);break;
                 case CONCEPT_SCENE_FRACTAL_CAVERN: Surfaces::animateFractalCavern(durationMs); break;
                 case CONCEPT_SCENE_FRACTAL_SCULPTURE: Surfaces::animateFractalSculpture(durationMs); break;
                 case CONCEPT_SCENE_RECURSIVE_CUBE: Surfaces::animateRecursiveCube(durationMs); break;
@@ -1068,6 +1084,19 @@ namespace TestDemo {
             }
         } else {
             if (isSelfManagedScene(concept)) { sModeTracker = MODE_SOLID; pal = PartyColors_p; }
+            else if (concept == CONCEPT_SCENE_BRUSH_FOLD) {
+                if(random8(5)<4){pal=RainbowColors_p;PaletteUtils::describePalette("Rainbow",11);}
+                else {pal=PartyColors_p;PaletteUtils::describePalette("Party",6);}
+                sModeTracker=MODE_LINEAR_FLOW;
+            } else if (concept == CONCEPT_SCENE_BRUSH_XOR) {
+                if(random8(2)==0){pal=RainbowColors_p;PaletteUtils::describePalette("Rainbow",11);}
+                else {pal=PartyColors_p;PaletteUtils::describePalette("Party",6);}
+                sModeTracker=MODE_LINEAR_FLOW;
+            } else if (concept == CONCEPT_SCENE_BRUSH_VORONOI) {
+                // Stable, fully bright rainbow seed colors; only cells move.
+                pal=RainbowColors_p;PaletteUtils::describePalette("Rainbow / fixed seed colors",11);
+                sModeTracker=MODE_SPATIAL_GRADIENT;
+            }
             else {
                 // Ensure the required "No Solids" scenes are fully protected from random solid rolls
                 bool allowSolid = (concept != CONCEPT_SCENE_HULA && concept != CONCEPT_SCENE_VERT_STREAMER && concept != CONCEPT_SCENE_TORNADO && concept != CONCEPT_SCENE_CHUNCHUN_SERP && concept != CONCEPT_SCENE_CHUNCHUN_LISSAJOUS && concept != CONCEPT_SCENE_BPM_CHECKERBOARD && concept != CONCEPT_SCENE_BOUNCING_BALLS) && (random8(100) < 25);

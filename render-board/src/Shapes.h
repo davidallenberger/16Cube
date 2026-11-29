@@ -3,6 +3,7 @@
 #include "CubeCore.h"
 #include "TextureEngine.h"
 #include "GeometryEngine.h"
+#include "AnimationStudySupport.h"
 
 typedef void (*DrawShapeFunc)(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground, float aspectZ);
 
@@ -18,6 +19,22 @@ class Shapes {
     friend class Balls;
 
 public:
+    static void animateBoxBrush(uint32_t durationMs,TextureStudies::Brush brush,const CRGBPalette16& palette,bool fracturedVoronoi=false) {
+        const auto source=TextureStudies::Brush(random8(2));
+        TextureStudies::Settings settings;AmbientMotion::Controls controls;
+        settings.fracturedVoronoi=fracturedVoronoi;
+        const bool diagnostics=brush==TextureStudies::Brush::SymmetryFold;
+        if(diagnostics) Serial.printf("Box brush | %s | source=%s | Box-only; production shader pool unchanged\n",TextureStudies::name(brush),TextureStudies::name(brush==TextureStudies::Brush::SymmetryFold?source:brush));
+        AmbientMotion::run(TextureStudies::name(brush),max(durationMs,uint32_t(18000)),[](float,float){},[&](float time){
+            settings.phase=controls.palettePhase;settings.intensity=controls.intensity;settings.zoom=1/max(.1f,controls.scale);
+            const TextureStudies::BoxBrush texture(brush,time*controls.speed,settings,source);
+            auto angles=controls.rotation;
+            const GeometryEngine::TumbleRotation frame(angles);
+            GeometryEngine::rasterFractalVolume(1,1,[](GeometryEngine::Point3){return GeometryEngine::FractalSample{-1,0};},
+                [&](GeometryEngine::FractalSample,GeometryEngine::Point3 p){p=frame.apply(p);return texture.sample(p.x,p.y,p.z,palette);});
+        },sizeof(settings)+sizeof(controls),0,diagnostics);
+    }
+
     struct FrameControl {
         // May update the texture. Return a multiplier for this frame's
         // rotation advance, with 1.0 preserving the normal rate.

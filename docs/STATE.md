@@ -103,7 +103,7 @@ commits; its acceptance and settings are summarized here. See
 | --- | --- |
 | Fractal Cavern | Accepted after physical audition. An open Mandelbox window travels and rotates in 3D at 3x the original rate, with an eight-second Rainbow lap. Plays immediately after Julia 3D. |
 | Recursive Cube | Eight mirrored, synchronized mice start immediately on crisp, one-voxel recursive cube paths. On 16³, three levels have sides 15, 5 and about 1.67 voxels. Trails span 141 voxels. Speed increases with cubical depth: 36 voxels/second at the faces, about 84 on the one-third inner cube, toward a 108-voxel/second center limit. A small-step midpoint integrator preserves continuous, frame-independent travel. Still an audition. |
-| Fibonacci Scaffold / Spiral | One entry-time coin flip chooses the angular golden-ratio scaffold or Fibonacci quarter-circle spiral for the whole invocation. Each eight-second sweep turns 45 degrees per voxel and leaves stationary fading impressions, with four/eight-plane trail footprints. Entry images fade once rather than repeatedly re-entering. Shuffled ±X/±Y starting faces visit all four without consecutive repeats. Still an audition. |
+| Fibonacci Scaffold / Spiral | One entry-time coin flip chooses the angular golden-ratio scaffold or Fibonacci quarter-circle spiral for the whole invocation. Each eight-second sweep turns 45 degrees per voxel and leaves stationary fading impressions, with eight-plane trail footprints for both variants. Entry images fade once rather than repeatedly re-entering. Shuffled ±X/±Y starting faces visit all four without consecutive repeats. Still an audition. |
 | Coprime Weave | Three curved ribbons deform over 2.5/3.5/5.5-second periods and tumble together around the fixed cube center at 10/16/6 degrees per second. Width vectors rotate with the curves; material cycles through Rainbow over 18 seconds. Still an audition. |
 | Prime Symmetry | Three-, five- and seven-arm figures rotate simultaneously over 2.5/3.5/5.5 seconds. Shared tumble matches the weave, and outer reach matches Pinwheel's half-canvas-diagonal radius so arms reach the faces. Full material brightness and SDF coverage. Still an audition. |
 | Pinwheel Arms comparison | The existing progressive 4/6/8/10-arm effect is auditioned with a 3.5-second main spin, the same tumble, 18-second hue lap and full-brightness SDF rendering. Normal Wu rendering, radial dimming and frame persistence remain available through comparison=false. Layout-transition fades remain in both modes. |
@@ -137,3 +137,35 @@ passed with AddressSanitizer/UndefinedBehaviorSanitizer and UBSan halt-on-error;
 production animation checks cover both 16³ and 10×10×16 canvases. The render
 firmware PlatformIO build also passed. These checks establish code behavior
 and bounds, not additional physical visual acceptance.
+
+## Retained brush and fold work (2026-11-29)
+
+The 83-concept ambient deck has 75 enabled cards and no temporary front auditions.
+Descending playback starts with Box. The Boxes group now includes Flying Box →
+Voronoi → XOR Lattice → Moving Boxes. Symmetry Fold is beside Prime Symmetry.
+
+- XOR: equal Rainbow/Party choice, integer block shifts with 400 ms crossfades.
+- Voronoi: the original fractured treatment, fixed full-value Rainbow seed
+  colors, sine-coordinate motion and nearest-two HSV boundary blending at 1×.
+  The smooth standalone audition is removed. Its internal source remains in
+  Symmetry Fold to preserve that independent effect.
+- Symmetry Fold: octant-mirrored XOR or Voronoi source, Rainbow/Party 4:1.
+  Production Box shader slots and the global shader pool are unchanged.
+- Hinge Dance: 50/50 ordinary-only or folding-enabled per run; enabled runs fold
+  on 1/4 of transitions. Half-fold, corner carry and unfold each take the same
+  time as a normal hinge. Ordinary hinges retain the original full-material
+  integer raster; folded panels use the geometry engine's coverage rendering.
+- Fibonacci Scaffold now retains eight planes, matching Spiral.
+
+The rejected morph, field-line, Hilbert, flock, 4D slice, Truchet, SmoothLife,
+ridged-vein, isoslice, spiral-sheet, standalone origami and release-waterfall
+trials are removed. Original PS Waterfall remains unchanged. Anamorphic text and
+wrapped emblem auditions are removed; Letters/Icons source/header files exactly
+match the checked-in versions. Overlap blending is skipped. Nothing remains
+untried from this proposal list.
+
+Targeted production-kernel tests cover both canvas sizes, fixed/full-value cell
+colors, continuous blending, legacy hinge brightness, fold geometry, render-load
+compensation, clock wrap and deck routing. Firmware builds validate compilation;
+physical aesthetic acceptance remains the owner's decision. Parallel audio work
+is separate from this animation checkpoint.

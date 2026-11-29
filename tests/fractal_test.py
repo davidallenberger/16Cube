@@ -52,12 +52,15 @@ struct TextureState {
     int mode;
     TextureState(int m,CRGBPalette16 p,float speed):palette(p),speedMultiplier(speed),mode(m) {}
     void initMath() {}
+    CRGB getColor(uint8_t,uint8_t,uint8_t) const { return CRGB(255,0,0); }
     __ADVANCE__
     __COLOR__
 };
 unsigned lastRandomMaximum=0,largestRandomMaximum=0;
 unsigned fakeRandom=0;
 uint8_t random8(uint8_t maximum) { lastRandomMaximum=maximum;largestRandomMaximum=max(largestRandomMaximum,unsigned(maximum));return (fakeRandom++)%maximum; }
+alignas(16) uint8_t arena[8192];
+uint8_t* SharedAppMemory=arena;
 uint64_t nowMs=0;
 uint32_t millis() { return uint32_t(nowMs); }
 void delay(uint32_t ms) { nowMs+=ms; }
@@ -314,7 +317,7 @@ int main() {
         Surfaces::animateFibonacciSweep(16000,spiral,settings);
         assert(frames==80 && geometryChanges && colorChanges && largestRandomMaximum==4);
     }
-    // At an integral plane position, trails occupy exactly 4/8 planes,
+    // At an integral plane position, trails occupy exactly the configured planes,
     // including the leader, with no retained distant sheets or +/-Z source.
     for(bool spiral: {false,true}) {
         reset(false);branching=true;nowMs=0;fakeRandom=0;
@@ -323,7 +326,8 @@ int main() {
         Surfaces::FibonacciSweepSettings settings;settings.frameMs=800;
         settings.sweepMs=1500;settings.edgeHoldMs=0;
         Surfaces::animateFibonacciSweep(801,spiral,settings);
-        const unsigned trail=spiral?8:4;
+        const Surfaces::FibonacciSweepSettings defaults;
+        const unsigned trail=spiral?defaults.spiralTrailPlanes:defaults.scaffoldTrailPlanes;
         unsigned planes=0;
         for(unsigned x=0;x<RNDR_X;++x) {
             unsigned maximum=0;
@@ -380,7 +384,8 @@ int main() {
         fakeRandom=0;Surfaces::FibonacciDirectionCycle preview;
         const unsigned face=preview.nextFace(),axis=face/2;
         const unsigned entrance=face&1 ? RNDR_X-1 : 0;
-        const unsigned trail=spiral?8:4;
+        const Surfaces::FibonacciSweepSettings defaults;
+        const unsigned trail=spiral?defaults.spiralTrailPlanes:defaults.scaffoldTrailPlanes;
         reset(false);branching=true;nowMs=0;fakeRandom=0;
         Surfaces::FibonacciSweepSettings initial;
         Surfaces::animateFibonacciSweep(1,spiral,initial);
@@ -486,12 +491,12 @@ def main():
     order=demo.split('constexpr ConceptType orderedConcepts[] = {')[1].split('};')[0]
     ids=re.findall(r'CONCEPT_(?:SHAPE|SCENE)_[A-Z_]+',order)
     pinwheel=ids.index('CONCEPT_SCENE_PINWHEEL_ARMS')
-    assert ids[pinwheel+1:pinwheel+4]==['CONCEPT_SCENE_PRIME_SYMMETRY','CONCEPT_SCENE_COPRIME_WEAVE','CONCEPT_SCENE_ATOMIC_ORBITS']
+    assert ids[pinwheel+1:pinwheel+5]==['CONCEPT_SCENE_BRUSH_FOLD','CONCEPT_SCENE_PRIME_SYMMETRY','CONCEPT_SCENE_COPRIME_WEAVE','CONCEPT_SCENE_ATOMIC_ORBITS']
     mouse=ids.index('CONCEPT_SCENE_WILD_MOUSE')
     assert ids[mouse-1:mouse+3]==['CONCEPT_SCENE_PS_SPRAY','CONCEPT_SCENE_WILD_MOUSE','CONCEPT_SCENE_RECURSIVE_CUBE','CONCEPT_SCENE_PIPES']
     dna=ids.index('CONCEPT_SCENE_DNA_SPIRAL')
     assert ids[dna-1]=='CONCEPT_SCENE_FIBONACCI'
-    assert len(ids)==len(set(ids))==80
+    assert len(ids)==len(set(ids))==83
     julia=ids.index('CONCEPT_SCENE_JULIA')
     assert ids[julia-1]=='CONCEPT_SCENE_FRACTAL_CAVERN' # descending playback
     assert '/* Fractal Cavern */ { true, 1 }' in demo
