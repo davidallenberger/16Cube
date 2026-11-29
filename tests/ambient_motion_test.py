@@ -186,8 +186,7 @@ def main():
     hinge=planes[planes.index('namespace HingeMotion {'):planes.index('class Planes {')]
     hinge+='struct HingeHarness {'+function(planes,'static inline uint8_t getDimSize(')+function(planes,'static bool animateWallAcrossCorner(')+'};'
     code=code.replace('__HINGE__',hinge)
-    old_planes=subprocess.check_output(['git','show','HEAD:render-board/src/Planes.h'],cwd=ROOT,text=True)
-    legacy_loop=function(old_planes,'for (uint8_t u = 0; u <= max_l; u++)')
+    legacy_loop=(ROOT/'tests/fixtures/legacy_hinge_wall.inc').read_text()
     legacy='struct LegacyWall { static void draw(float angle,uint8_t f_axis,uint8_t f_pos,uint8_t pin_axis,uint8_t pin_pos,const TextureState& tex){'
     legacy+='const uint8_t dims[3]={RNDR_X,RNDR_Y,RNDR_Z};uint8_t l_axis=3-f_axis-pin_axis,max_f=dims[f_axis]-1,max_p=dims[pin_axis]-1,max_l=dims[l_axis]-1,arm_len=max(max_f,max_p);'
     legacy+='int8_t dir_f=f_pos==0?1:-1,dir_p=pin_pos==0?1:-1;float sin_a=sin(angle),cos_a=cos(angle);'+legacy_loop+'}};'
