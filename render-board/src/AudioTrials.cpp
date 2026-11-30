@@ -501,3 +501,152 @@ void Audio::singingCube() {
         showCube();
     }
 }
+
+// 8. Box Music v2 (owner's direction, 2026-11-29): the full Box textures,
+// each with its own musical link; the shaders themselves are not changed
+// (their math is repeated here so TextureEngine stays as it is).
+//   0 Linear flow: louder lights more of the palette's colors, in palette
+//     order, each color's slabs complete before the next color appears;
+//     the slabs rock on the beat for 4 beats, then travel one color band
+//     per beat for 4.
+//   1 Distance field: the balls rock back and forth once per beat for 4
+//     beats, then orbit for 4; louder makes them bigger until they merge.
+//   2 Tartan: the planes drift in steps on the beat; louder lights more of
+//     the planes around each main plane (quiet: thin skeleton).
+//   3 Noise field: the clouds travel one step per beat; louder zooms in to
+//     bigger, merged clouds.
+//   4 Hiphotic: the lattice tightens on each beat and relaxes ("breathes"),
+//     its colors travel one full cycle per 4 beats; louder is more saturated.
+namespace {
+    // Position on a rock-then-flow cycle of 8 beats: beats 0-3 swing back and
+    // forth once per beat around a resting point, beats 4-7 travel one `step`
+    // per beat (eased). Continuous across every beat boundary.
+    float rockThenFlow(uint32_t beats, float fraction, float eased, float step, float swing) {
+        const uint32_t cycle = beats % 8;
+        const float flowed = float((beats / 8) * 4 + (cycle > 4 ? cycle - 4 : 0));
+        if (cycle < 4) return step * flowed + swing * sinf(TwoPi * fraction);
+        return step * (flowed + eased);
+    }
+}
+
+void Audio::boxMusic(uint8_t look) {
+    look %= 5;
+    static const char *const names[] = {"flow", "distance", "tartan", "noise", "hiphotic"};
+    const CRGBPalette16 palette = look == 2 ? CRGBPalette16(RainbowColors_p) : PaletteUtils::getRandomPalette(false);
+    BeatCounter clock;
+    uint32_t lastMs = millis();
+    float level = 0.3f, zoom = 16.0f;
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        const float seconds = elapsedSeconds(lastMs);
+        clock.update(audio);
+        const float target = volumeLevel(audio);
+        level += (target - level) * fminf(1.0f, seconds * (target > level ? 6.0f : 2.0f));
+        const float eased = clock.eased();
+        clearAll();
+        if (look == 0) {
+            const int position = int(lroundf(rockThenFlow(clock.beats, clock.fraction, eased, 32.0f, 10.0f + 22.0f * level)));
+            const float limit = 32.0f * (1.0f + 7.0f * level); // Palette index range lit, from the start of the palette.
+            for (int z = 0; z < RNDR_Z; ++z)
+                for (int y = 0; y < RNDR_Y; ++y)
+                    for (int x = 0; x < RNDR_X; ++x) {
+                        const uint8_t index = uint8_t(x * 11 + y * 7 + z * 13 + position);
+                        const float inside = (limit - float(index)) / 6.0f; // Soft edge of the last color.
+                        if (inside <= 0.0f) continue;
+                        plot(x, y, z, scaled(ColorFromPalette(palette, index, 255, LINEARBLEND), inside));
+                    }
+        } else if (look == 1) {
+            const uint32_t p = uint32_t(fmaxf(0.0f, 10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 200.0f,
+                                                                           120.0f + 150.0f * level)));
+            // Colors follow the travel only: rocking the color clock too
+            // would flash the whole box's palette on every beat.
+            const uint32_t colorPhase = uint32_t(10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 200.0f, 0.0f));
+            const float rx = RNDR_X > 4 ? RNDR_X / 2.0f - 1.0f : 1.0f;
+            const float ry = RNDR_Y > 4 ? RNDR_Y / 2.0f - 1.0f : 1.0f;
+            const float rz = RNDR_Z > 4 ? RNDR_Z / 2.0f - 1.0f : 1.0f;
+            const auto s = [](uint32_t a) { return sin16(uint16_t(a)) / 32768.0f; };
+            const auto c = [](uint32_t a) { return cos16(uint16_t(a)) / 32768.0f; };
+            const float bx[3] = {RNDR_CX + s(p * 11) * rx, RNDR_CX + c(p * 19) * rx, RNDR_CX + s(p * 31) * rx};
+            const float by[3] = {RNDR_CY + c(p * 13) * ry, RNDR_CY + s(p * 23) * ry, RNDR_CY + c(p * 37) * ry};
+            const float bz[3] = {RNDR_CZ + s(p * 17) * rz, RNDR_CZ + c(p * 29) * rz, RNDR_CZ + s(p * 41) * rz};
+            const float size = 0.4f + 1.2f * level;
+            const float mass = (RNDR_X > 8 ? 48.0f : 12.0f) * size;
+            for (int z = 0; z < RNDR_Z; ++z)
+                for (int y = 0; y < RNDR_Y; ++y)
+                    for (int x = 0; x < RNDR_X; ++x) {
+                        float sum = 0.0f;
+                        bool core = false;
+                        for (int i = 0; i < 3; ++i) {
+                            float d = (x - bx[i]) * (x - bx[i]) + (y - by[i]) * (y - by[i]) + (z - bz[i]) * (z - bz[i]);
+                            d = fmaxf(0.1f, d);
+                            sum += mass / d;
+                            core |= d <= size;
+                        }
+                        plot(x, y, z, core ? CRGB::White
+                                           : ColorFromPalette(palette, uint8_t(min(255, int(sum * 64)) + (colorPhase / 2)), 255, LINEARBLEND));
+                    }
+        } else if (look == 2) {
+            const float cutoff = 0.75f - 0.6f * level;
+            const float t = 500.0f * (float(clock.beats) + eased); // Musical milliseconds: a surge on each beat.
+            const auto oscillate = [t](float periodMs, float phase) { return sinf(TwoPi * fmodf(t, periodMs) / periodMs + phase); };
+            const float driftX = 360.0f * oscillate(20000, 0.0f);
+            const float driftY = 360.0f * oscillate(30000, PI / 2.0f);
+            const float driftZ = 360.0f * oscillate(15000, PI);
+            const float hueSpread = 5.5f + 2.5f * oscillate(6000, 0.0f);
+            const auto stripe = [&](int position, int span, float phaseSpan, float drift, float hueOffset, float hueStep) {
+                const float phase = position * phaseSpan / span + drift;
+                const float wave = sinf(phase * (TwoPi / 256.0f));
+                const float crest = fmaxf(0.0f, (wave - cutoff) / (1.0f - cutoff));
+                const uint8_t brightness = uint8_t(144.0f * crest * crest * (2.0f - crest));
+                return ColorFromPalette(palette, uint8_t(lroundf(hueOffset + position * (16.0f * hueStep) / span)), brightness, LINEARBLEND);
+            };
+            CRGB across[RNDR_X], depth[RNDR_Y], height[RNDR_Z];
+            for (int x = 0; x < RNDR_X; ++x) across[x] = stripe(x, RNDR_X, 512, driftX, driftY / 3.0f, hueSpread);
+            for (int y = 0; y < RNDR_Y; ++y) depth[y] = stripe(y, RNDR_Y, 640, driftY, driftZ / 3.0f + 85, 3);
+            for (int z = 0; z < RNDR_Z; ++z) height[z] = stripe(z, RNDR_Z, 384, driftZ, driftX / 3.0f + 171, 7);
+            for (int z = 0; z < RNDR_Z; ++z)
+                for (int y = 0; y < RNDR_Y; ++y) {
+                    CRGB yz = depth[y];
+                    yz += height[z];
+                    for (int x = 0; x < RNDR_X; ++x) {
+                        CRGB color = across[x];
+                        color += yz;
+                        plot(x, y, z, color);
+                    }
+                }
+        } else if (look == 3) {
+            // Coordinate step per voxel: 24 (fine) when quiet to 10 (big clouds) when loud.
+            zoom += ((24.0f - 14.0f * level) - zoom) * fminf(1.0f, seconds * 0.8f);
+            const uint32_t phase = uint32_t(100.0f * (float(clock.beats) + eased));
+            for (int z = 0; z < RNDR_Z; ++z)
+                for (int y = 0; y < RNDR_Y; ++y)
+                    for (int x = 0; x < RNDR_X; ++x) {
+                        const uint8_t raw = inoise8(uint16_t(20000 + int((x - RNDR_CX) * zoom)), uint16_t(20000 + int((y - RNDR_CY) * zoom)),
+                                                    uint16_t(20000 + int((z - RNDR_CZ) * zoom) + phase));
+                        plot(x, y, z, ColorFromPalette(palette, uint8_t(raw * 2 - phase), 255, LINEARBLEND));
+                    }
+        } else {
+            const uint32_t phase = uint32_t(85.0f * (float(clock.beats) + eased));
+            const float relax = 1.0f - clock.fraction;
+            const uint8_t scale = uint8_t(64.0f + 22.0f * relax * relax * relax); // Tightest on the beat.
+            const uint32_t slow = phase / 2;
+            const uint8_t p3 = uint8_t(slow / 3), p4 = uint8_t(slow / 4), p5 = uint8_t(slow / 5);
+            uint8_t hx[16], hy[16], hz[16];
+            for (int i = 0; i < 16; ++i) {
+                hx[i] = cos8(uint8_t((i * scale >> 4) + p3));
+                hy[i] = sin8(uint8_t((i * scale >> 4) + p4));
+                hz[i] = cos8(uint8_t((i * scale >> 4) + p5));
+            }
+            const uint8_t saturation = uint8_t(110.0f + 145.0f * level);
+            for (int z = 0; z < RNDR_Z; ++z)
+                for (int y = 0; y < RNDR_Y; ++y)
+                    for (int x = 0; x < RNDR_X; ++x)
+                        plot(x, y, z, CRGB(CHSV(sin8(uint8_t(hx[x] + hy[y] + hz[z] + (phase * 3) / 4)), saturation, 255)));
+        }
+        char detail[80];
+        snprintf(detail, sizeof(detail), "Box Music look=%s level=%.2f beats=%lu", names[look], double(level),
+                 (unsigned long)clock.beats);
+        debug(audio, detail);
+        showCube();
+    }
+}

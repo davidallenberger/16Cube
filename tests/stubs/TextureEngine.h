@@ -13,9 +13,6 @@ struct TextureState {
  CRGB getColor(int,int,int) const {return CRGB(255,255,255);}
  CRGB getFlowColor(uint8_t index) const {return ColorFromPalette(palette,uint8_t(index+phase),255,LINEARBLEND);}
  void advance(uint32_t delta){phase+=delta;}
- float internalPhase=0; uint8_t scale=64;
- void initMath(){}
- uint8_t patternStrength(uint8_t x,uint8_t y,uint8_t z) const {return uint8_t((x*16+y*4+z+phase)&255);}
 };
 
 struct TexturePlan { ShaderMode sMode; CRGBPalette16 palette; };

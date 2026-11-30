@@ -132,11 +132,7 @@ namespace {
         return audioShapeLook == 1;
     }
 
-    void drawBoxMusic() {
-        constexpr ShaderMode shaders[] = {MODE_LINEAR_FLOW, MODE_NOISE_FIELD, MODE_DISTANCE_FIELD,
-                                          MODE_HIPHOTIC, MODE_DISTORTION_WAVES};
-        Audio::boxMusic(shaders[random(5)]);
-    }
+    void drawBoxMusic() { Audio::boxMusic(uint8_t(random(5))); }
 
     void drawMusicSurface() { Audio::musicSurface(uint8_t(random(3))); }
 

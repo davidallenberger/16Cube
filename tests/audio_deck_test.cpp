@@ -105,7 +105,7 @@ void Audio::animateAudioDataMonitor() {
     draw(17);
 }
 
-void Audio::boxMusic(ShaderMode) {
+void Audio::boxMusic(uint8_t) {
     draw(18);
 }
 

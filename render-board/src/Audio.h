@@ -107,9 +107,10 @@ class Audio {
     static void animateOctahedron();
     static void animatePlasmoidMirrored();
     static void animateSurroundGEQ();
-    // Trial (2026-11-29): a Box shader whose visible share follows volume and
-    // whose motion steps on the beat; see Audio.cpp.
-    static void boxMusic(ShaderMode shader);
+    // Trial (2026-11-29, AudioTrials.cpp): a full Box texture tied to the
+    // music. Look 0 linear flow, 1 distance field, 2 tartan, 3 noise field,
+    // 4 Hiphotic.
+    static void boxMusic(uint8_t look);
     // Trials (2026-11-29, AudioTrials.cpp): look 0 sheet, 1 pond, 2 grain.
     static void musicSurface(uint8_t look);
     static void knockout();

@@ -46,3 +46,6 @@ static int RainbowColors_p=0;
 static int OceanColors_p=1, LavaColors_p=2, ForestColors_p=3, PartyColors_p=4;
 // Deterministic spatial noise for geometry contracts; not a visual emulation.
 inline uint8_t inoise8(uint16_t x,uint16_t y,uint16_t t){return 80+((x/64+2*(y/64)+t/64)%130);}
+
+// Shapes for host tests only (Box Music, 2026-11-29).
+inline uint8_t cos8(uint8_t theta){return sin8(uint8_t(theta+64));}

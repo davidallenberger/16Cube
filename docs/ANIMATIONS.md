@@ -128,7 +128,7 @@ calls outside the managed deck are intentionally untimed development calls.
 | 5 | Rail Ride | Trial: square rings run toward the front face one per beat on a bending track with two rails; bend and brightness follow volume |
 | 6 | Build and Drop | Trial: a block lands each beat on a growing pile; a drop in the music (intensity jump) or a full pile blows it apart |
 | 7 | Singing Cube | Trial: 3D standing wave whose lobes follow the spectrum's center; visible share follows volume; colors swap each beat |
-| 8 | Box Music | Trial: one Box shader; visible share follows volume, motion steps per beat, sway over 16 beats, scale step every 4 beats |
+| 8 | Box Music | Trial (v2): a full Box texture per visit, each with its own link. Linear flow: louder lights more palette colors in order, slabs rock 4 beats then travel 4. Distance field: balls rock 4 beats then orbit 4; louder balls grow and merge. Tartan: planes step on the beat; louder lights the planes around the main ones. Noise: clouds step per beat; louder zooms into bigger clouds. Hiphotic: lattice tightens on each beat, colors cycle per 4 beats; louder is more saturated |
 | 9 | Audio Shapes | 50/50 Cylinder or Octahedron; dedicated kicks recolor the body, BPM changes rotation, volume sizes eight corner cubes |
 | 10 | Frequency Cubes 8 Bands Corner | Merge adjacent FFT pairs into eight regions; grow solid cubes outward from the corner nearest center; size response with release smoothing, full color and minimum one point |
 | 11 | Frequency Planes / Discs | Equal shape choice; eight paired bands control area of mirrored horizontal planes or filled discs |

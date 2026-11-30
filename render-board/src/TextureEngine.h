@@ -536,29 +536,6 @@ struct TextureState {
         return ColorFromPalette(palette, uint8_t(contourIndex + phase), 255, LINEARBLEND);
     }
 
-    // The shader's own pattern strength at a voxel, 0..255, for effects that
-    // show only part of a pattern (Box Music, 2026-11-29: louder = more of it
-    // visible). Smooth fields (noise, metaballs, distortion) rise toward their
-    // blobs; periodic ones (flow, Hiphotic) peak mid-stripe. 255 elsewhere.
-    inline uint8_t patternStrength(uint8_t x, uint8_t y, uint8_t z) const {
-        const auto stripe = [](uint8_t v) { return uint8_t(255 - abs(2 * int(v) - 255)); };
-        if (mode == MODE_LINEAR_FLOW) return stripe(uint8_t(x * 11 + y * 7 + z * 13 + phase));
-        if (mode == MODE_HIPHOTIC) return stripe(sin8(hX[x] + hY[y] + hZ[z] + ((phase * 3) / 4)));
-        if (mode == MODE_NOISE_FIELD) return inoise8(x * scale >> 2, y * scale >> 2, (z * scale >> 2) + phase);
-        if (mode == MODE_DISTANCE_FIELD) {
-            float sum = 0.0f;
-            const float auraMass = (RNDR_X > 8) ? 48.0f : 12.0f;
-            for (int i = 0; i < 3; i++) {
-                float distSq = ((float)x - mbX[i]) * ((float)x - mbX[i]) + ((float)y - mbY[i]) * ((float)y - mbY[i]) +
-                               ((float)z - mbZ[i]) * ((float)z - mbZ[i]);
-                sum += auraMass / (distSq < 0.1f ? 0.1f : distSq);
-            }
-            return uint8_t(min(255, int(40.0f * sqrtf(sum)))); // Square root: no plateau near the cores.
-        }
-        if (mode == MODE_DISTORTION_WAVES) return distortionIndex(x, y, z);
-        return 255;
-    }
-
     inline CRGB getColor(uint8_t x, uint8_t y, uint8_t z) const {
         if (mode == MODE_SOLID)  return palette[0];
 
@@ -602,30 +579,27 @@ struct TextureState {
             return ColorFromPalette(palette, min(255, (int)(sum * 64)) + (phase / 2), 255, LINEARBLEND);
         }
        if (mode == MODE_DISTORTION_WAVES) {
-            return ColorFromPalette(palette, distortionIndex(x, y, z), 255, LINEARBLEND);
+            
+            // 1. Fetch and sum the pre-calculated 3D grid warps
+            uint8_t rdistort = cos8((wR_X[x] + wR_Y[y] + wR_Z[z]) & 255) >> 1;
+            uint8_t gdistort = cos8((wG_X[x] + wG_Y[y] + wG_Z[z]) & 255) >> 1;
+            uint8_t bdistort = cos8((wB_X[x] + wB_Y[y] + wB_Z[z]) & 255) >> 1;
+
+            // 2. Fetch the pre-calculated squared distances, sum them, and shift by 7
+            uint32_t dSq0 = (dSq0_X[x] + dSq0_Y[y] + dSq0_Z[z]) >> 7;
+            uint8_t valueR = cos8(rdistort + ((dwA - dSq0) << 1));
+
+            uint32_t dSq1 = (dSq1_X[x] + dSq1_Y[y] + dSq1_Z[z]) >> 7;
+            uint8_t valueG = cos8(gdistort + ((dwA2 - dSq1) << 1));
+
+            uint32_t dSq2 = (dSq2_X[x] + dSq2_Y[y] + dSq2_Z[z]) >> 7;
+            uint8_t valueB = cos8(bdistort + ((dwA3 - dSq2) << 1));
+
+            // 3. WLED EXACT BLEND
+            uint8_t brightness = ((uint16_t)valueR + valueG + valueB) / 3;
+            return ColorFromPalette(palette, brightness, 255, LINEARBLEND);
         }
         return CRGB::Black;
-    }
-
-    // Distortion Waves' palette index (WLED's blended brightness).
-    inline uint8_t distortionIndex(uint8_t x, uint8_t y, uint8_t z) const {
-        // 1. Fetch and sum the pre-calculated 3D grid warps
-        uint8_t rdistort = cos8((wR_X[x] + wR_Y[y] + wR_Z[z]) & 255) >> 1;
-        uint8_t gdistort = cos8((wG_X[x] + wG_Y[y] + wG_Z[z]) & 255) >> 1;
-        uint8_t bdistort = cos8((wB_X[x] + wB_Y[y] + wB_Z[z]) & 255) >> 1;
-
-        // 2. Fetch the pre-calculated squared distances, sum them, and shift by 7
-        uint32_t dSq0 = (dSq0_X[x] + dSq0_Y[y] + dSq0_Z[z]) >> 7;
-        uint8_t valueR = cos8(rdistort + ((dwA - dSq0) << 1));
-
-        uint32_t dSq1 = (dSq1_X[x] + dSq1_Y[y] + dSq1_Z[z]) >> 7;
-        uint8_t valueG = cos8(gdistort + ((dwA2 - dSq1) << 1));
-
-        uint32_t dSq2 = (dSq2_X[x] + dSq2_Y[y] + dSq2_Z[z]) >> 7;
-        uint8_t valueB = cos8(bdistort + ((dwA3 - dSq2) << 1));
-
-        // 3. WLED EXACT BLEND
-        return uint8_t(((uint16_t)valueR + valueG + valueB) / 3);
     }
 };
 
