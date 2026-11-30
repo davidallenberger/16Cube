@@ -10,9 +10,11 @@ checkpoint notes up to this date are in the
 
 - Desktop 16³, brightness 32, UART receiver on, expanded palettes on.
 - Protocol v6 between the boards: flash both together.
-- Ambient: 83 concepts, 75 enabled, descending, starting with Box.
-- Audio: 19 cards, 16 enabled (Puddles, Attack Monitor and Audio Data Monitor
-  off), descending with a 30-second duration, starting with the Box Music trial.
+- Ambient: 83 concepts, 75 enabled, descending, starting with XOR-only Symmetry Fold, then Box.
+- Audio: 26 cards, 23 enabled (Puddles, Attack Monitor and Audio Data Monitor
+  off), descending with a 30-second duration. Eight trials play first: Music
+  Surface, Knockout, Beat Builder, Crystal, Rail Ride, Build and Drop, Singing
+  Cube, Box Music.
   The [catalog](ANIMATIONS.md) lists both decks.
 - In an audio mode the Game button steps back one card (temporary, for
   comparing neighbors); Depth toggles Hold.
@@ -45,6 +47,7 @@ checkpoint notes up to this date are in the
 
 | Area | Next step |
 | --- | --- |
+| Audio trials (2026-11-29): the seven in `AudioTrials.cpp` | Audition on the cube; keep or remove each. Replay on four songs: none pegged or dark; Singing Cube fill follows volume r 0.82-0.91, Knockout brightness r 0.83-0.90; Build and Drop blew up 1-5 times per song on intensity jumps. |
 | Box Music (audio trial, 2026-11-29) | Audition on the cube: visible share follows volume (replay r 0.78-0.90, never pegged or dark), motion steps on the beat, sway over 16 beats ([Backlog](ideas/BACKLOG.md)). |
 | PS GEQ height | Grows with the square of the level (more exaggerated than GEQ); owner is fine with it. |
 | Aurora | Judge on the full-size cube before keep/delete. |

@@ -138,6 +138,8 @@ namespace {
         Audio::boxMusic(shaders[random(5)]);
     }
 
+    void drawMusicSurface() { Audio::musicSurface(uint8_t(random(3))); }
+
     void drawRandomAudioShape() {
         if (useOctahedron()) Audio::animateOctahedron();
         else Audio::animateCylinder();
@@ -169,6 +171,14 @@ namespace {
         {true, "Audio Shapes", &drawRandomAudioShape},
         // Trial (2026-11-29): Apotheneum-style tempo grid and loudness on Box shaders; plays first.
         {true, "Box Music", &drawBoxMusic},
+        // Trials (2026-11-29, AudioTrials.cpp): the backlog's audio ideas; they play first.
+        {true, "Singing Cube", &Audio::singingCube},
+        {true, "Build and Drop", &Audio::buildAndDrop},
+        {true, "Rail Ride", &Audio::railRide},
+        {true, "Crystal", &Audio::crystal},
+        {true, "Beat Builder", &Audio::beatBuilder},
+        {true, "Knockout", &Audio::knockout},
+        {true, "Music Surface", &drawMusicSurface},
         // Diagnostic for the v6 structure data (2026-11-29). Off: presence and
         // strong beats are shelved; intensity is judged through the section scale.
         {false, "Audio Data Monitor", &Audio::animateAudioDataMonitor},

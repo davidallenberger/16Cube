@@ -1,5 +1,6 @@
 #include "UARTReceiver.cpp"
 #include "Audio.cpp"
+#include "AudioTrials.cpp"
 #include "TestDemoAudio.cpp"
 #include <cassert>
 #include <cstdio>

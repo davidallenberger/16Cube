@@ -21,7 +21,7 @@ if [[ ! -f "$build/libfastled_host.a" ]]; then
 fi
 inc=(-I "$root/tools/render_replay/shim" -I "$fl" -I "$root/render-board/src" -I "$root/shared" -I "$root/tests/stubs")
 objs=()
-for f in AudioShapes.cpp ParticleEffects.cpp WledPalettes.cpp AppMemory.cpp; do
+for f in AudioShapes.cpp AudioTrials.cpp ParticleEffects.cpp WledPalettes.cpp AppMemory.cpp; do
     "$CXX" -std=gnu++17 -O2 -w "${defs[@]}" "${inc[@]}" -c "$root/render-board/src/$f" -o "$build/${f%.cpp}.o"
     objs+=("$build/${f%.cpp}.o")
 done

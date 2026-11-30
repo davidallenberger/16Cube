@@ -110,6 +110,14 @@ class Audio {
     // Trial (2026-11-29): a Box shader whose visible share follows volume and
     // whose motion steps on the beat; see Audio.cpp.
     static void boxMusic(ShaderMode shader);
+    // Trials (2026-11-29, AudioTrials.cpp): look 0 sheet, 1 pond, 2 grain.
+    static void musicSurface(uint8_t look);
+    static void knockout();
+    static void beatBuilder();
+    static void crystal();
+    static void railRide();
+    static void buildAndDrop();
+    static void singingCube();
     static void animateFunkyPlank();
     static void animateFrequencyPlanes();
     static void frequencyPlanes(bool discs);

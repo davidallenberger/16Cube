@@ -109,6 +109,14 @@ void Audio::boxMusic(ShaderMode) {
     draw(18);
 }
 
+void Audio::singingCube() { draw(19); }
+void Audio::buildAndDrop() { draw(20); }
+void Audio::railRide() { draw(21); }
+void Audio::crystal() { draw(22); }
+void Audio::beatBuilder() { draw(23); }
+void Audio::knockout() { draw(24); }
+void Audio::musicSurface(uint8_t) { draw(25); }
+
 static void reset(TestDemo::PlaybackOrder order = TestDemo::PlaybackOrder::Sequential) {
     TestDemo::stopPlayback();
     audioDeckBuilt = false;
@@ -142,7 +150,8 @@ int main() {
     assert(audioPlayback().order == PlaybackOrder::Descending);
     reset(PlaybackOrder::Descending);
     const char *descendingNames[] = {
-        "Box Music", "Audio Shapes", "Frequency Cubes 8 Bands Corner",
+        "Music Surface", "Knockout", "Beat Builder", "Crystal", "Rail Ride", "Build and Drop",
+        "Singing Cube", "Box Music", "Audio Shapes", "Frequency Cubes 8 Bands Corner",
     };
     for (const char *name : descendingNames) {
         assert(std::strcmp(currentAudioRoutineName(), name) == 0);
@@ -152,14 +161,14 @@ int main() {
     assert(std::strcmp(frequencyLook, "Frequency Planes") == 0 ||
            std::strcmp(frequencyLook, "Frequency Discs") == 0);
     reset(PlaybackOrder::Descending);
-    play(16);
-    assert(launches == std::vector<unsigned>({18, 16, 15, 12, 11, 14, 9,
+    play(23);
+    assert(launches == std::vector<unsigned>({25, 24, 23, 22, 21, 20, 19, 18, 16, 15, 12, 11, 14, 9,
                                               10, 13, 6, 4, 3, 8, 7, 1, 0}));
     bool seenShapes[2] = {};
     for (unsigned trial = 0; trial < 32; ++trial) {
         reset(PlaybackOrder::Descending);
         audioShapeLook = -1; // A visit remembers its shape; choose again.
-        play(2); // Box Music plays first.
+        play(9); // The trials and Box Music play first.
         seenShapes[selectedOctahedron] = true;
     }
     assert(seenShapes[0] && seenShapes[1]);
@@ -233,7 +242,7 @@ int main() {
     play(count + 2);
     // Draw ID per table entry (a trial card would reuse its base routine's).
     const unsigned drawIds[] = {0, 1, 7, 8, 2, 3, 4, 5, 6, 13, 10, 9, 14, 11,
-                                12, 15, 16, 18, 17};
+                                12, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 17};
     static_assert(sizeof(drawIds) / sizeof(drawIds[0]) == AUDIO_ROUTINE_COUNT, "draw ID per card");
     const auto drawIdFor = [&](unsigned index) { return drawIds[index]; };
     for (unsigned i = 0; i < launches.size(); ++i) {
@@ -314,8 +323,8 @@ int main() {
     requestPrevious();
     assert(std::strcmp(currentAudioRoutineName(), "Julia Volume") == 0);
     requestPrevious();
-    assert(std::strcmp(currentAudioRoutineName(), "Box Music") == 0);
-    requestPrevious();
+    assert(std::strcmp(currentAudioRoutineName(), "Music Surface") == 0);
+    for (int i = 0; i < 8; ++i) requestPrevious();
     assert(std::strcmp(currentAudioRoutineName(), "Audio Shapes") == 0);
     // Audio Shapes releases its shape on leaving, so the next visit chooses again.
     useOctahedron();

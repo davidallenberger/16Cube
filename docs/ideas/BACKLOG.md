@@ -47,7 +47,11 @@ Isoslices, wide spiral sheet, standalone Origami, release-time Waterfall,
 anamorphic text, wrapped emblems; overlap blending skipped. See
 [STATE.md](../STATE.md) and the [state log](../history/STATE_LOG_2026-11.md).
 
-## Audio routine ideas not yet tried, by family
+## Audio routine ideas, by family
+
+All seven below were built as trial cards on 2026-11-29 (`AudioTrials.cpp`;
+Music Sheet, Pond and Grain Crest share the Music Surface card). Status
+after audition goes in STATE.md.
 
 1. **Surfaces that move with sound:** Music Sheet and Pond (Cube Light, MIT
    code), Grain Crest (Apotheneum ParticleWave, concept). Trial next to Waverly.
