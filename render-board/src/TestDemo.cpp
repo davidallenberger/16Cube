@@ -17,6 +17,7 @@
 #include "Games/Tetris.h"
 #include "Shapes.h"
 #include "Surfaces.h"
+#include "Kaleidoscope.h"
 #include "Streamers.h"
 
 // =========================================================================================
@@ -136,7 +137,9 @@ namespace {
         CONCEPT_SCENE_RECURSIVE_CUBE,
         CONCEPT_SCENE_FIBONACCI,
         CONCEPT_SCENE_COPRIME_WEAVE, CONCEPT_SCENE_PRIME_SYMMETRY,
-        CONCEPT_SCENE_BRUSH_XOR, CONCEPT_SCENE_BRUSH_VORONOI, CONCEPT_SCENE_BRUSH_FOLD,
+        CONCEPT_SCENE_BRUSH_XOR, CONCEPT_SCENE_BRUSH_VORONOI, CONCEPT_SCENE_KALEIDO_HEXAGONS,
+        CONCEPT_SCENE_KALEIDO_PRISMS, CONCEPT_SCENE_KALEIDO_DIAMONDS,
+        CONCEPT_SCENE_KALEIDO_STAINED, CONCEPT_SCENE_KALEIDO_IRIS,
         CONCEPT_COUNT
     };
 
@@ -241,7 +244,11 @@ namespace {
         CONCEPT_SHAPE_SPHERE,
         CONCEPT_SHAPE_BOX,
         CONCEPT_SCENE_PALETTE_AUDITION,
-        CONCEPT_SCENE_BRUSH_FOLD, // Quarantined audition; retained callable.
+        CONCEPT_SCENE_KALEIDO_IRIS,
+        CONCEPT_SCENE_KALEIDO_STAINED,
+        CONCEPT_SCENE_KALEIDO_DIAMONDS,
+        CONCEPT_SCENE_KALEIDO_PRISMS,
+        CONCEPT_SCENE_KALEIDO_HEXAGONS, // Resurrected as geometric face kaleidoscopes.
         // Retained disabled audition.
         CONCEPT_SCENE_FRACTAL_SCULPTURE,
     };
@@ -311,7 +318,9 @@ namespace {
         /* Fibonacci Scaffold / Spiral */ { true, 1 },
         /* Coprime Weave */ { true, 1 },
         /* Prime Symmetry */ { true, 1 },
-        /* XOR */ { true, 1 }, /* Voronoi */ { true, 1 }, /* Symmetry Fold */ { false, 1 } // Quarantined pending a stronger implementation.
+        /* XOR */ { true, 1 }, /* Voronoi */ { true, 1 }, /* Kaleido Hexagons */ { true, 1 },
+        /* Kaleido Prisms */ { true, 1 }, /* Kaleido Diamonds */ { true, 1 },
+        /* Stained Hexagons */ { true, 1 }, /* Diamond Iris */ { true, 1 }
     };
 
     static const char* sceneNames[] = {
@@ -336,7 +345,8 @@ namespace {
         "Eye of Sauron", "Black Hole", "PS Galaxy", "Bouncing Ball",
         "Plasma Arms", "Aurora", "Palette Audition", "Fractal Cavern", "Fractal Sculpture",
         "Recursive Cube", "Fibonacci Scaffold / Spiral", "Coprime Weave", "Prime Symmetry",
-        "Box: XOR Lattice", "Voronoi", "Symmetry Fold"
+        "Box: XOR Lattice", "Voronoi", "Kaleido Hexagons", "Kaleido Prisms", "Kaleido Diamonds",
+        "Stained Hexagons", "Diamond Iris"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -401,7 +411,7 @@ namespace {
         // These scenes receive materials from the deck. Do not let the broad
         // legacy "IDs after text" rule bypass their centralized palette routing.
         if (concept == CONCEPT_SCENE_BRUSH_XOR ||
-            concept == CONCEPT_SCENE_BRUSH_VORONOI || concept == CONCEPT_SCENE_BRUSH_FOLD) return false;
+            concept == CONCEPT_SCENE_BRUSH_VORONOI) return false;
         // Lava Lamp uses the deck's palette selection.
         if (concept == CONCEPT_SCENE_LAVA_LAMP) return false;
         return (concept >= CONCEPT_SCENE_HINGE_DANCE && concept <= CONCEPT_SCENE_BOUNCE) ||
@@ -465,8 +475,12 @@ namespace {
                 displayShader = "Synchronized geometry";
                 displayColor = "Rainbow / 18s continuous cycle";
                 break;
-            case CONCEPT_SCENE_BRUSH_XOR:case CONCEPT_SCENE_BRUSH_VORONOI:case CONCEPT_SCENE_BRUSH_FOLD:
+            case CONCEPT_SCENE_BRUSH_XOR:case CONCEPT_SCENE_BRUSH_VORONOI:
                 displayShader=TextureStudies::name(TextureStudies::Brush(concept-CONCEPT_SCENE_BRUSH_XOR));break;
+            case CONCEPT_SCENE_KALEIDO_HEXAGONS:case CONCEPT_SCENE_KALEIDO_PRISMS:case CONCEPT_SCENE_KALEIDO_DIAMONDS:
+                displayShader="Mirrored face lines";displayColor="Rainbow / three line groups";break;
+            case CONCEPT_SCENE_KALEIDO_STAINED:case CONCEPT_SCENE_KALEIDO_IRIS:
+                displayShader="Mirrored filled bands";displayColor="Rainbow / distinct regions";break;
             case CONCEPT_SCENE_PINWHEEL_ARMS: displayColor = "Rainbow / paired arms cycling"; break;
             case CONCEPT_SCENE_PS_BOX: displayColor = "C9 New (ID 53) per ball / 250ms fade"; break;
             case CONCEPT_SCENE_PS_WATERFALL: displayColor = "Ocean (ID 9) / four face copies"; break;
@@ -648,8 +662,13 @@ namespace {
                 case CONCEPT_SCENE_SMASHING_PLANES:      Planes::animateSmashingPlanes(durationMs); break;
                 case CONCEPT_SCENE_PLASMA_ARMS:     Streamers::animatePlasmaArms(durationMs); break;
                 case CONCEPT_SCENE_AURORA:    Surfaces::animateAurora(durationMs); break;
-                case CONCEPT_SCENE_BRUSH_XOR:case CONCEPT_SCENE_BRUSH_FOLD:
+                case CONCEPT_SCENE_BRUSH_XOR:
                     Shapes::animateBoxBrush(durationMs,TextureStudies::Brush(concept-CONCEPT_SCENE_BRUSH_XOR),pal);break;
+                case CONCEPT_SCENE_KALEIDO_HEXAGONS:Kaleidoscope::animate(durationMs,Kaleidoscope::Look::Hexagons);break;
+                case CONCEPT_SCENE_KALEIDO_PRISMS:Kaleidoscope::animate(durationMs,Kaleidoscope::Look::Prisms);break;
+                case CONCEPT_SCENE_KALEIDO_DIAMONDS:Kaleidoscope::animate(durationMs,Kaleidoscope::Look::Diamonds);break;
+                case CONCEPT_SCENE_KALEIDO_STAINED:Kaleidoscope::animate(durationMs,Kaleidoscope::Look::StainedHexagons);break;
+                case CONCEPT_SCENE_KALEIDO_IRIS:Kaleidoscope::animate(durationMs,Kaleidoscope::Look::DiamondIris);break;
                 case CONCEPT_SCENE_BRUSH_VORONOI:
                     Shapes::animateBoxBrush(durationMs,TextureStudies::Brush::Voronoi,pal,true);break;
                 case CONCEPT_SCENE_FRACTAL_CAVERN: Surfaces::animateFractalCavern(durationMs); break;
@@ -1075,11 +1094,7 @@ namespace TestDemo {
             }
         } else {
             if (isSelfManagedScene(concept)) { sModeTracker = MODE_SOLID; pal = PartyColors_p; }
-            else if (concept == CONCEPT_SCENE_BRUSH_FOLD) {
-                if(random8(5)<4){pal=RainbowColors_p;PaletteUtils::describePalette("Rainbow",11);}
-                else {pal=PartyColors_p;PaletteUtils::describePalette("Party",6);}
-                sModeTracker=MODE_LINEAR_FLOW;
-            } else if (concept == CONCEPT_SCENE_BRUSH_XOR) {
+            else if (concept == CONCEPT_SCENE_BRUSH_XOR) {
                 if(random8(2)==0){pal=RainbowColors_p;PaletteUtils::describePalette("Rainbow",11);}
                 else {pal=PartyColors_p;PaletteUtils::describePalette("Party",6);}
                 sModeTracker=MODE_LINEAR_FLOW;

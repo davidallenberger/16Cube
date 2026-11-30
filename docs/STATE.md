@@ -10,11 +10,11 @@ checkpoint notes up to this date are in the
 
 - Desktop 16³, brightness 32, UART receiver on, expanded palettes on.
 - Protocol v6 between the boards: flash both together.
-- Ambient: 83 concepts, 74 enabled, descending, starting with Box. Symmetry Fold is quarantined.
+- Ambient: 87 concepts, 79 enabled, descending, starting with five face kaleidoscope auditions, then Box.
 - Audio: 29 cards, 26 enabled (Puddles, Attack Monitor and Audio Data Monitor
-  off), descending with a 30-second duration. Eight trials play first: Music
-  Surface, Knockout, Beat Builder, Crystal, Rail Ride, Build and Drop, Singing
-  Cube, Box Music.
+  off), descending with a 30-second duration. The opening trials are Music
+  Surface, Knockout, Beat Architecture, Beat Builder, Crystal, Rail Ride,
+  Build and Drop, Singing Cube, Box Music.
   The [catalog](ANIMATIONS.md) lists both decks.
 - In an audio mode the Game button steps back one card (temporary, for
   comparing neighbors); Depth toggles Hold.
@@ -38,8 +38,8 @@ checkpoint notes up to this date are in the
 - Atomic Orbits, Eye of Sauron, Pinwheel Arms, Sine Wave (with rocking
   variant), Tartan/Passing Planes, PS Galaxy as currently tuned.
 - Fractal Cavern, Recursive Cube, Fibonacci Scaffold/Spiral, Coprime Weave,
-  Prime Symmetry, XOR Lattice, Voronoi, Symmetry Fold and Hinge Dance folds
-  kept after audition.
+  Prime Symmetry, XOR Lattice, Voronoi and Hinge Dance folds kept after
+  audition. Five replacement kaleidoscope cards are awaiting physical review.
 - Audio: Plasmoid, Drift Rose and Waverly are the strongest audio routines;
   Freqwave and Funky Plank keep a dim sign of life.
 
@@ -74,4 +74,21 @@ decision. Removed auditions are recoverable from git history.
 Freqwave, Waverly and Beat Builder. Existing cards retain order and behavior.
 Symmetry Fold is disabled pending a stronger implementation. Audio pipeline,
 protocol and command board are unchanged. Work is confined to the managed
-worktree; it is not merged or flashed. See [handoff](ideas/AUDIO_ENSEMBLES.md).
+worktree initially. The audio AI merged the ensembles in c2fd408; the owner
+then authorized integrating the non-audio kaleidoscope follow-up into main.
+No additional audio changes or flash are part of this reflection integration.
+See [handoff](ideas/AUDIO_ENSEMBLES.md).
+
+
+## Reflection resurrection, 2026-11-30
+
+The owner's Synesthesia recording prompted a replacement for the quarantined
+texture-mirroring idea. Five ambient cards now lead: Kaleido Hexagons, Kaleido
+Prisms, Kaleido Diamonds, Stained Hexagons and Diamond Iris. All six faces show
+synchronized geometric designs, with clear color groups and an empty interior.
+Rendering/coverage lives in GeometryEngine; existing textures and audio routines
+are unchanged. Both canvas geometries are host-tested, including reflection,
+central symmetry, boundary coherence and motion. Physical audition is pending.
+
+2026-11-30: the five reflection cards are integrated into main by owner request;
+full combined validation is recorded with the integration commit.

@@ -184,6 +184,7 @@ python3 tests/julia_test.py
 # comparisons, duration control, and clock wrap on both supported canvases.
 python3 tests/fractal_test.py
 python3 tests/ambient_motion_test.py
+python3 tests/kaleidoscope_test.py
 
 # Artistic ensemble controls; shared audio detection/tempo remain untouched.
 "$CXX" -std=c++11 -I "$render_src" -fsanitize=address,undefined -g \

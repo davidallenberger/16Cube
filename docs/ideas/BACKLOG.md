@@ -100,3 +100,11 @@ separate cards beside Freqwave, Waverly and Beat Builder, respectively. These
 are independent Apotheneum-inspired composition experiments, not accepted
 animations. Symmetry Fold is quarantined (disabled, callable, XOR-only) pending
 a stronger implementation. See [handoff and controls](AUDIO_ENSEMBLES.md).
+
+
+## Reflection follow-up, 2026-11-30
+
+Replace the quarantined octant-texture audition with five traditional geometric
+face kaleidoscopes, based on the owner's Synesthesia screen recording: Hexagons,
+Prisms, Diamonds, Stained Hexagons, Diamond Iris. They lead the ambient deck for
+comparison. These are not additions to the random texture pool or audio cards.

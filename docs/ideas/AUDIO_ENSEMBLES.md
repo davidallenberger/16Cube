@@ -121,3 +121,15 @@ The owner must judge visibility from several sides, separation, apparent
 smoothness and whether each audio mapping is recognizable. Nothing is flashed.
 The audio AI should review the branch diff against `773e31b`, merge only when
 ready, rerun all tests and both board builds, then perform one integrated flash.
+
+
+## Reflection follow-up, 2026-11-30
+
+The owner subsequently requested a stronger traditional kaleidoscope and
+explicitly superseded Symmetry Fold's quarantine. Five geometric ambient cards
+now lead: Kaleido Hexagons, Kaleido Prisms, Kaleido Diamonds, Stained Hexagons,
+Diamond Iris. They use all six outer faces with an empty interior, replacing
+the octant-texture card. This follow-up does not change the three audio ensemble
+routines or the audio pipeline. The owner authorized integrating this non-audio
+follow-up into main on 2026-11-30. The original worktree restrictions above
+describe the sandbox development phase, not that integration authorization.

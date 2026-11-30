@@ -1044,6 +1044,71 @@ namespace GeometryEngine {
         }
     }
 
+    struct ColoredFaceSegment {
+        float x0,y0,x1,y1; // Face-centered coordinates, bounded to [-1,1].
+        CRGB color;
+    };
+
+    // One mapping for all outer-face materials, including rectangular faces.
+    // Shared edges stay off; this makes the six windows meet coherently.
+    template<class Material>
+    inline void paintOuterFace(unsigned face,float margin,Material material) {
+        if(face>=6)return;
+        const unsigned dims[3]={RNDR_X,RNDR_Y,RNDR_Z};
+        const unsigned axis=face/2,uAxis=axis==0?1:0,vAxis=axis==2?1:2;
+        const bool high=face&1;
+        const float halfU=(dims[uAxis]-1)*.5f,halfV=(dims[vAxis]-1)*.5f;
+        const float scale=max(.1f,min(halfU,halfV)-margin);
+        paintPlane(axis,high?dims[axis]-1:0,[&](uint8_t x,uint8_t y,uint8_t z){
+            const unsigned position[3]={x,y,z};
+            if(position[uAxis]==0||position[vAxis]==0||position[uAxis]==dims[uAxis]-1||position[vAxis]==dims[vAxis]-1)return CRGB(0,0,0);
+            float u=(position[uAxis]-halfU)/scale,v=(position[vAxis]-halfV)/scale;
+            if((axis==0&&!high)||(axis==1&&high)||(axis==2&&!high))u=-u;
+            return material(u,v,scale);
+        });
+    }
+
+    // Gauge=1 on a regular polygon with unit circumradius. Rotation points
+    // toward a vertex; a four-sided polygon at zero rotation is a diamond.
+    inline float regularPolygonGauge(float x,float y,unsigned sides,float rotation) {
+        if(sides<3)return 1e9f;
+        const float sector=TWO_PI/sides;
+        float angle=fmodf(atan2f(y,x)-rotation,sector);if(angle<0)angle+=sector;
+        return sqrtf(x*x+y*y)*cosf(angle-sector*.5f)/cosf(sector*.5f);
+    }
+    inline float polygonBandCoverage(float gauge,unsigned sides,float inner,float outer,float scale,float feather=.65f) {
+        const float distance=max(inner>0?inner-gauge:-1e9f,gauge-outer)*cosf(PI/sides)*scale;
+        return constrain(1-distance/feather,0.f,1.f);
+    }
+
+    // Render a line drawing on one outer face. Use isotropic voxel scale on
+    // rectangular faces, outward-facing U, and a dark border so neighboring
+    // faces meet without competing writes at cube edges. Coverage is geometric;
+    // materials stay unscaled until this final sample. Nearest whole hue wins
+    // at crossings, rather than accumulating unrelated colors toward white.
+    inline void drawFaceSegments(unsigned face,const ColoredFaceSegment* lines,unsigned count,
+                                 float radius=.20f,float feather=.65f) {
+        if(face>=6 || !lines || !count || feather<=0)return;
+        paintOuterFace(face,radius+feather+.05f,[&](float u,float v,float scale){
+            float nearest=1e9f;unsigned selected=0;
+            for(unsigned i=0;i<count;++i){
+                const auto& line=lines[i];
+                const float dx=line.x1-line.x0,dy=line.y1-line.y0;
+                const float length=dx*dx+dy*dy;
+                const float t=length>.000001f?constrain(((u-line.x0)*dx+(v-line.y0)*dy)/length,0.f,1.f):0;
+                const float a=u-line.x0-t*dx,b=v-line.y0-t*dy;
+                const float distance=a*a+b*b;
+                // Stable priority at equal-distance colored crossings avoids
+                // floating-point noise picking a different hue in each mirror.
+                if(distance<nearest-.000001f){nearest=distance;selected=i;}
+            }
+            const float coverage=constrain(1-(sqrtf(nearest)*scale-radius)/feather,0.f,1.f);
+            CRGB color=lines[selected].color;
+            if(coverage<1)color.nscale8(uint8_t(lroundf(255*coverage)));
+            return color;
+        });
+    }
+
     // Fill a centered horizontal patch with a one-voxel soft boundary.
     // The same coverage can be copied to multiple heights by the caller.
     template <typename Plot>
