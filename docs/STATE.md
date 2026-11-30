@@ -11,8 +11,8 @@ checkpoint notes up to this date are in the
 - Desktop 16³, brightness 32, UART receiver on, expanded palettes on.
 - Protocol v6 between the boards: flash both together.
 - Ambient: 83 concepts, 75 enabled, descending, starting with Box.
-- Audio: 18 cards, 15 enabled (Puddles, Attack Monitor and Audio Data Monitor
-  off), descending with a 30-second duration, starting with Audio Shapes.
+- Audio: 19 cards, 16 enabled (Puddles, Attack Monitor and Audio Data Monitor
+  off), descending with a 30-second duration, starting with the Box Music trial.
   The [catalog](ANIMATIONS.md) lists both decks.
 - In an audio mode the Game button steps back one card (temporary, for
   comparing neighbors); Depth toggles Hold.
@@ -45,8 +45,8 @@ checkpoint notes up to this date are in the
 
 | Area | Next step |
 | --- | --- |
-| Music-driven Box textures | Next creative work: percent visible, beat-stepped motion, slow sway ([Backlog](ideas/BACKLOG.md)). |
-| PS GEQ height | Height grows with the square of the level; trial launch speed from its square root. |
+| Box Music (audio trial, 2026-11-29) | Audition on the cube: visible share follows volume (replay r 0.78-0.90, never pegged or dark), motion steps on the beat, sway over 16 beats ([Backlog](ideas/BACKLOG.md)). |
+| PS GEQ height | Grows with the square of the level (more exaggerated than GEQ); owner is fine with it. |
 | Aurora | Judge on the full-size cube before keep/delete. |
 | PS GEQ, PS Attractor | Further visual tuning (flicker, spew, overlapping colors). |
 | Calibration drift | Rerun `calibrate.py` after moving the rig, flexing wires and changing power; recalibrate when the new ADC board arrives. |

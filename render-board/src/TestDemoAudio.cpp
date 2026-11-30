@@ -132,6 +132,12 @@ namespace {
         return audioShapeLook == 1;
     }
 
+    void drawBoxMusic() {
+        constexpr ShaderMode shaders[] = {MODE_LINEAR_FLOW, MODE_NOISE_FIELD, MODE_DISTANCE_FIELD,
+                                          MODE_HIPHOTIC, MODE_DISTORTION_WAVES};
+        Audio::boxMusic(shaders[random(5)]);
+    }
+
     void drawRandomAudioShape() {
         if (useOctahedron()) Audio::animateOctahedron();
         else Audio::animateCylinder();
@@ -161,6 +167,8 @@ namespace {
         {true, "Frequency Planes / Discs", &drawFrequencyPlanes},
         {true, "Frequency Cubes 8 Bands Corner", &Audio::frequencyCubes},
         {true, "Audio Shapes", &drawRandomAudioShape},
+        // Trial (2026-11-29): Apotheneum-style tempo grid and loudness on Box shaders; plays first.
+        {true, "Box Music", &drawBoxMusic},
         // Diagnostic for the v6 structure data (2026-11-29). Off: presence and
         // strong beats are shelved; intensity is judged through the section scale.
         {false, "Audio Data Monitor", &Audio::animateAudioDataMonitor},

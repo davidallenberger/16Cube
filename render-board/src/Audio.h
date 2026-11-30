@@ -107,6 +107,9 @@ class Audio {
     static void animateOctahedron();
     static void animatePlasmoidMirrored();
     static void animateSurroundGEQ();
+    // Trial (2026-11-29): a Box shader whose visible share follows volume and
+    // whose motion steps on the beat; see Audio.cpp.
+    static void boxMusic(ShaderMode shader);
     static void animateFunkyPlank();
     static void animateFrequencyPlanes();
     static void frequencyPlanes(bool discs);

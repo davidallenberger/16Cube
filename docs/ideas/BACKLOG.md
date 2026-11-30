@@ -22,7 +22,8 @@ trial card next to the closest existing card and is judged on the cube.
 
 ## Next: music-driven textures (the Apotheneum direction)
 
-**Box textures on the music.** Box patterns with any palette and the linear
+**Box textures on the music** (first trial built 2026-11-29: the Box Music
+audio card, five shaders; Tartan not yet). Box patterns with any palette and the linear
 flow, noise field, distance field, Hiphotic and distortion shaders (Tartan as
 a bonus), driven by three controls:
 1. **Percent visible:** show only the part of the texture above a threshold
@@ -52,20 +53,20 @@ anamorphic text, wrapped emblems; overlap blending skipped. See
    code), Grain Crest (Apotheneum ParticleWave, concept). Trial next to Waverly.
 2. **Tension and release:** Build and Drop / Fuses (hex-wall, Apotheneum
    Liftoff, concept). Needs the shelved drop event; wait.
-3. **Weather:** Storm with rain pool (Cube Light Cloud, MIT; Voxelite video).
-   Next to Puddle Peak.
-4. **Knockout:** a lit field knocked dark by kicks, then refilling. Next to
+3. **Knockout:** a lit field knocked dark by kicks, then refilling. Next to
    Bouncing Balls Audio.
-5. **Beat Builder:** a ring or shell multiplies each beat (1, 2, 4, 8) and
+4. **Beat Builder:** a ring or shell multiplies each beat (1, 2, 4, 8) and
    collapses every 4 beats (Apotheneum film). Next to Freqwave. Overlaps the
    Box texture work; do that first.
-6. **Crystal:** grows a layer per beat, then melts.
-7. **Paths:** Rail Ride (Cube Light Rail Grind), Beat Mouse.
-8. **Shape from pitch:** Singing Cube (standing waves from pitch). Needs a pitch
+5. **Crystal:** grows a layer per beat, then melts.
+6. **Paths:** Rail Ride (Cube Light Rail Grind), Beat Mouse.
+7. **Shape from pitch:** Singing Cube (standing waves from pitch). Needs a pitch
    feature that was never built; lowest priority.
-9. **Existing cards:** PS GEQ launch speed from the square root of the level
-    (height then follows level like GEQ); saturation-limit blend (Voxelite,
-    MIT) so overlapping colors stop turning white.
+
+Dropped by the owner (2026-11-29): Storm (no interest); PS GEQ height change
+(its exaggerated height response is not a complaint). Saturation-limit blend
+(Voxelite, MIT) stays optional, only if overlapping colors are seen washing
+to white.
 
 ## Ambient ideas not yet tried
 

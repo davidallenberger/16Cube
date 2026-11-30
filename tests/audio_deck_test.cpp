@@ -105,6 +105,10 @@ void Audio::animateAudioDataMonitor() {
     draw(17);
 }
 
+void Audio::boxMusic(ShaderMode) {
+    draw(18);
+}
+
 static void reset(TestDemo::PlaybackOrder order = TestDemo::PlaybackOrder::Sequential) {
     TestDemo::stopPlayback();
     audioDeckBuilt = false;
@@ -138,7 +142,7 @@ int main() {
     assert(audioPlayback().order == PlaybackOrder::Descending);
     reset(PlaybackOrder::Descending);
     const char *descendingNames[] = {
-        "Audio Shapes", "Frequency Cubes 8 Bands Corner",
+        "Box Music", "Audio Shapes", "Frequency Cubes 8 Bands Corner",
     };
     for (const char *name : descendingNames) {
         assert(std::strcmp(currentAudioRoutineName(), name) == 0);
@@ -148,14 +152,14 @@ int main() {
     assert(std::strcmp(frequencyLook, "Frequency Planes") == 0 ||
            std::strcmp(frequencyLook, "Frequency Discs") == 0);
     reset(PlaybackOrder::Descending);
-    play(15);
-    assert(launches == std::vector<unsigned>({16, 15, 12, 11, 14, 9,
+    play(16);
+    assert(launches == std::vector<unsigned>({18, 16, 15, 12, 11, 14, 9,
                                               10, 13, 6, 4, 3, 8, 7, 1, 0}));
     bool seenShapes[2] = {};
     for (unsigned trial = 0; trial < 32; ++trial) {
         reset(PlaybackOrder::Descending);
         audioShapeLook = -1; // A visit remembers its shape; choose again.
-        play(1);
+        play(2); // Box Music plays first.
         seenShapes[selectedOctahedron] = true;
     }
     assert(seenShapes[0] && seenShapes[1]);
@@ -229,7 +233,7 @@ int main() {
     play(count + 2);
     // Draw ID per table entry (a trial card would reuse its base routine's).
     const unsigned drawIds[] = {0, 1, 7, 8, 2, 3, 4, 5, 6, 13, 10, 9, 14, 11,
-                                12, 15, 16, 17};
+                                12, 15, 16, 18, 17};
     static_assert(sizeof(drawIds) / sizeof(drawIds[0]) == AUDIO_ROUTINE_COUNT, "draw ID per card");
     const auto drawIdFor = [&](unsigned index) { return drawIds[index]; };
     for (unsigned i = 0; i < launches.size(); ++i) {
@@ -309,6 +313,8 @@ int main() {
     assert(std::strncmp(currentAudioRoutineName(), "Waverly ", 8) == 0);
     requestPrevious();
     assert(std::strcmp(currentAudioRoutineName(), "Julia Volume") == 0);
+    requestPrevious();
+    assert(std::strcmp(currentAudioRoutineName(), "Box Music") == 0);
     requestPrevious();
     assert(std::strcmp(currentAudioRoutineName(), "Audio Shapes") == 0);
     // Audio Shapes releases its shape on leaving, so the next visit chooses again.
