@@ -91,3 +91,12 @@ The rest of the ambient list has been tried (above).
 
 Not started. See [GAMES.md](GAMES.md): Slide (3D color sliding puzzle),
 Crossing, a maze chase, then autopilot with takeover for Snake.
+
+
+## Isolated ensemble auditions (codex/audio-ideas)
+
+Enso Hoops, Ensemble Sheets and Beat Architecture are now implemented as three
+separate cards beside Freqwave, Waverly and Beat Builder, respectively. These
+are independent Apotheneum-inspired composition experiments, not accepted
+animations. Symmetry Fold is quarantined (disabled, callable, XOR-only) pending
+a stronger implementation. See [handoff and controls](AUDIO_ENSEMBLES.md).

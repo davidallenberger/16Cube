@@ -198,7 +198,7 @@ def main():
     boxes=ids.index('CONCEPT_SCENE_MOVING_BOXES')
     assert ids[boxes+1:boxes+3]==['CONCEPT_SCENE_BRUSH_XOR','CONCEPT_SCENE_BRUSH_VORONOI']
     assert ids[ids.index('CONCEPT_SCENE_SPLAT')+1]=='CONCEPT_SCENE_HINGE_DANCE'
-    prime=ids.index('CONCEPT_SCENE_PRIME_SYMMETRY');assert ids[prime-1]=='CONCEPT_SCENE_BRUSH_FOLD'
+    assert ids[-2]=='CONCEPT_SCENE_BRUSH_FOLD'
     assert demo.split('constexpr ShaderMode boxShaders[] = {')[1].split('};')[0].count('MODE_')==9
     hinge=function(planes,'static void animateHingeDance(')
     assert 'const bool foldingEnabled=random8(2)==0;' in hinge

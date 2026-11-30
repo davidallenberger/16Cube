@@ -142,6 +142,33 @@ namespace GeometryEngine {
 
     struct Point3 { float x, y, z; };
 
+    // Additive distance queries for procedural fields. Unit, orthogonal u/v
+    // vectors define the ring plane; no LED writes or material policy here.
+    inline float torusDistance(Point3 p,Point3 center,Point3 u,Point3 v,float radius,float tubeRadius) {
+        const float x=p.x-center.x,y=p.y-center.y,z=p.z-center.z;
+        const float a=x*u.x+y*u.y+z*u.z,b=x*v.x+y*v.y+z*v.z;
+        const Point3 n{u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x};
+        const float height=x*n.x+y*n.y+z*n.z;
+        const float radial=sqrtf(a*a+b*b)-radius;
+        return sqrtf(radial*radial+height*height)-tubeRadius;
+    }
+
+    // Finite undulating sheet, with gradient-corrected normal distance so
+    // crest slopes do not change its apparent thickness. Inputs use voxels.
+    inline float wavePatchDistance(Point3 p,Point3 center,Point3 u,Point3 v,
+                                   float halfU,float halfV,float amplitude,float phase,float thickness) {
+        const float x=p.x-center.x,y=p.y-center.y,z=p.z-center.z;
+        const float a=x*u.x+y*u.y+z*u.z,b=x*v.x+y*v.y+z*v.z;
+        const Point3 n{u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x};
+        const float c=x*n.x+y*n.y+z*n.z;
+        const float first=.34f*a+phase,second=.27f*b-.7f*phase;
+        const float height=amplitude*(.65f*sinf(first)+.35f*sinf(second));
+        const float da=amplitude*.65f*.34f*cosf(first),db=amplitude*.35f*.27f*cosf(second);
+        const float normal=max(0.0f,fabsf(c-height)/sqrtf(1+da*da+db*db)-thickness);
+        const float edgeU=max(0.0f,fabsf(a)-halfU),edgeV=max(0.0f,fabsf(b)-halfV);
+        return sqrtf(normal*normal+edgeU*edgeU+edgeV*edgeV);
+    }
+
 
     // Explicit one-voxel point for crisp grid-aligned paths. Round once, with
     // no fractional halo; retain a whole hue when samples share the voxel.

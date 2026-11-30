@@ -10,8 +10,8 @@ checkpoint notes up to this date are in the
 
 - Desktop 16³, brightness 32, UART receiver on, expanded palettes on.
 - Protocol v6 between the boards: flash both together.
-- Ambient: 83 concepts, 75 enabled, descending, starting with XOR-only Symmetry Fold, then Box.
-- Audio: 26 cards, 23 enabled (Puddles, Attack Monitor and Audio Data Monitor
+- Ambient: 83 concepts, 74 enabled, descending, starting with Box. Symmetry Fold is quarantined.
+- Audio: 29 cards, 26 enabled (Puddles, Attack Monitor and Audio Data Monitor
   off), descending with a 30-second duration. Eight trials play first: Music
   Surface, Knockout, Beat Builder, Crystal, Rail Ride, Build and Drop, Singing
   Cube, Box Music.
@@ -66,3 +66,12 @@ Disabled but kept: ambient Ovoid, Torus, Icons CCW, Text Israel, Noise
 Clouds, Meteor 3D, Palette Audition, Fractal Sculpture; audio Puddles,
 Attack Monitor, Audio Data Monitor. Enabling a card is a deliberate deck
 decision. Removed auditions are recoverable from git history.
+
+
+## Isolated ensemble branch
+
+`codex/audio-ideas` adds Enso Hoops, Ensemble Sheets and Beat Architecture beside
+Freqwave, Waverly and Beat Builder. Existing cards retain order and behavior.
+Symmetry Fold is disabled pending a stronger implementation. Audio pipeline,
+protocol and command board are unchanged. Work is confined to the managed
+worktree; it is not merged or flashed. See [handoff](ideas/AUDIO_ENSEMBLES.md).

@@ -148,6 +148,7 @@ namespace {
     const AudioRoutine audioRoutines[] = {
         {true, "Julia Volume", &Audio::animateJulia},
         {true, "Waverly", &drawWaverly},
+        {true, "Ensemble Sheets", &Audio::ensembleSheets},
         // Volume-obvious routines play just before Waverly (owner, 2026-11-28).
         {true, "Drift Rose Volume", &Audio::animateDriftRose},
         {true, "Plasmoid Depth Mirror", &Audio::animatePlasmoidMirrored},
@@ -158,6 +159,7 @@ namespace {
         {false, "Attack Monitor", &Audio::animateAttackMonitor},
         {true, "Corner Burst", &drawRandomCornerBurst},
         {true, "Freqwave", &drawRandomFreqwave}, // Related idea: plays just before Corner Burst.
+        {true, "Enso Hoops", &Audio::ensoHoops},
         {true, "Funky Plank", &Audio::animateFunkyPlank},
         {true, "Bouncing Balls Audio", &drawBouncingBalls},
         {true, "PS GEQ", &drawRandomParticleGeq},
@@ -173,6 +175,7 @@ namespace {
         {true, "Rail Ride", &Audio::railRide},
         {true, "Crystal", &Audio::crystal},
         {true, "Beat Builder", &Audio::beatBuilder},
+        {true, "Beat Architecture", &Audio::beatArchitecture},
         {true, "Knockout", &Audio::knockout},
         {true, "Music Surface", &drawMusicSurface},
         // Diagnostic for the v6 structure data (2026-11-29). Off: presence and

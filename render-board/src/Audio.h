@@ -119,6 +119,10 @@ class Audio {
     static void railRide();
     static void buildAndDrop();
     static void singingCube();
+    // Isolated ensemble auditions (AudioEnsembles.cpp); AudioFrame inputs only.
+    static void ensoHoops();
+    static void ensembleSheets();
+    static void beatArchitecture();
     static void animateFunkyPlank();
     static void animateFrequencyPlanes();
     static void frequencyPlanes(bool discs);
