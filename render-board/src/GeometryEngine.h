@@ -1044,69 +1044,52 @@ namespace GeometryEngine {
         }
     }
 
-    struct ColoredFaceSegment {
-        float x0,y0,x1,y1; // Face-centered coordinates, bounded to [-1,1].
-        CRGB color;
-    };
-
-    // One mapping for all outer-face materials, including rectangular faces.
-    // Shared edges stay off; this makes the six windows meet coherently.
-    template<class Material>
-    inline void paintOuterFace(unsigned face,float margin,Material material) {
-        if(face>=6)return;
-        const unsigned dims[3]={RNDR_X,RNDR_Y,RNDR_Z};
-        const unsigned axis=face/2,uAxis=axis==0?1:0,vAxis=axis==2?1:2;
-        const bool high=face&1;
-        const float halfU=(dims[uAxis]-1)*.5f,halfV=(dims[vAxis]-1)*.5f;
-        const float scale=max(.1f,min(halfU,halfV)-margin);
-        paintPlane(axis,high?dims[axis]-1:0,[&](uint8_t x,uint8_t y,uint8_t z){
-            const unsigned position[3]={x,y,z};
-            if(position[uAxis]==0||position[vAxis]==0||position[uAxis]==dims[uAxis]-1||position[vAxis]==dims[vAxis]-1)return CRGB(0,0,0);
-            float u=(position[uAxis]-halfU)/scale,v=(position[vAxis]-halfV)/scale;
-            if((axis==0&&!high)||(axis==1&&high)||(axis==2&&!high))u=-u;
-            return material(u,v,scale);
-        });
-    }
-
     // Gauge=1 on a regular polygon with unit circumradius. Rotation points
-    // toward a vertex; a four-sided polygon at zero rotation is a diamond.
+    // toward a vertex; four sides at zero rotation form a diamond.
     inline float regularPolygonGauge(float x,float y,unsigned sides,float rotation) {
         if(sides<3)return 1e9f;
         const float sector=TWO_PI/sides;
         float angle=fmodf(atan2f(y,x)-rotation,sector);if(angle<0)angle+=sector;
         return sqrtf(x*x+y*y)*cosf(angle-sector*.5f)/cosf(sector*.5f);
     }
-    inline float polygonBandCoverage(float gauge,unsigned sides,float inner,float outer,float scale,float feather=.65f) {
-        const float distance=max(inner>0?inner-gauge:-1e9f,gauge-outer)*cosf(PI/sides)*scale;
-        return constrain(1-distance/feather,0.f,1.f);
+    // Exact ray gauge for a concave star with alternating outer/inner vertices.
+    // The angle is fixed by the caller; changing radius expands, never rotates.
+    inline float starPolygonGauge(float x,float y,unsigned points,float innerRatio) {
+        const float half=PI/points,sector=2*half;
+        float angle=fmodf(atan2f(y,x),sector);if(angle<0)angle+=sector;
+        if(angle>half)angle=sector-angle;
+        const float slope=(1-innerRatio*cosf(half))/(innerRatio*sinf(half));
+        return sqrtf(x*x+y*y)*(cosf(angle)+slope*sinf(angle));
+    }
+    inline float contourFillCoverage(float gauge,float radius,float scale,float inverseGradient,float feather=.75f) {
+        return constrain(.5f+(radius-gauge)*scale*inverseGradient/feather,0.f,1.f);
     }
 
-    // Render a line drawing on one outer face. Use isotropic voxel scale on
-    // rectangular faces, outward-facing U, and a dark border so neighboring
-    // faces meet without competing writes at cube edges. Coverage is geometric;
-    // materials stay unscaled until this final sample. Nearest whole hue wins
-    // at crossings, rather than accumulating unrelated colors toward white.
-    inline void drawFaceSegments(unsigned face,const ColoredFaceSegment* lines,unsigned count,
-                                 float radius=.20f,float feather=.65f) {
-        if(face>=6 || !lines || !count || feather<=0)return;
-        paintOuterFace(face,radius+feather+.05f,[&](float u,float v,float scale){
-            float nearest=1e9f;unsigned selected=0;
-            for(unsigned i=0;i<count;++i){
-                const auto& line=lines[i];
-                const float dx=line.x1-line.x0,dy=line.y1-line.y0;
-                const float length=dx*dx+dy*dy;
-                const float t=length>.000001f?constrain(((u-line.x0)*dx+(v-line.y0)*dy)/length,0.f,1.f):0;
-                const float a=u-line.x0-t*dx,b=v-line.y0-t*dy;
-                const float distance=a*a+b*b;
-                // Stable priority at equal-distance colored crossings avoids
-                // floating-point noise picking a different hue in each mirror.
-                if(distance<nearest-.000001f){nearest=distance;selected=i;}
+    // Paint every surface voxel exactly once, including edges and corners.
+    // Face materials return an unwrapped palette coordinate on a common basis;
+    // neighboring faces blend that coordinate in a narrow seam strip. This
+    // avoids black borders, competing edge writes and RGB whitening. No interior
+    // voxels or brightness scaling are introduced by this geometry mapping.
+    template<class Field,class Material>
+    inline void paintCubeSurface(Field field,Material material,float seamVoxels=1.25f) {
+        const unsigned dims[3]={RNDR_X,RNDR_Y,RNDR_Z};
+        for(unsigned z=0;z<RNDR_Z;++z)for(unsigned y=0;y<RNDR_Y;++y)for(unsigned x=0;x<RNDR_X;++x){
+            if(x&&y&&z&&x<RNDR_X-1&&y<RNDR_Y-1&&z<RNDR_Z-1)continue;
+            const unsigned p[3]={x,y,z};float sum=0,weights=0;
+            for(unsigned axis=0;axis<3;++axis){
+                const float distance=min(p[axis],dims[axis]-1-p[axis]);
+                const float weight=constrain(1-distance/seamVoxels,0.f,1.f);
+                if(weight<=0)continue;
+                const unsigned ua=axis==0?1:0,va=axis==2?1:2;
+                const float hu=(dims[ua]-1)*.5f,hv=(dims[va]-1)*.5f;
+                const float scale=min(hu,hv);
+                const bool high=p[axis]>(dims[axis]-1)*.5f;
+                float u=(p[ua]-hu)/scale,v=(p[va]-hv)/scale;
+                if((axis==0&&!high)||(axis==1&&high)||(axis==2&&!high))u=-u;
+                sum+=weight*field(axis*2+unsigned(high),u,v,scale);weights+=weight;
             }
-            const float coverage=constrain(1-(sqrtf(nearest)*scale-radius)/feather,0.f,1.f);
-            CRGB color=lines[selected].color;
-            if(coverage<1)color.nscale8(uint8_t(lroundf(255*coverage)));
-            return color;
-        });
+            setVoxel(x,y,z,material(sum/weights));
+        }
     }
 
     // Fill a centered horizontal patch with a one-voxel soft boundary.

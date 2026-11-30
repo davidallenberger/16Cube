@@ -10,7 +10,7 @@ checkpoint notes up to this date are in the
 
 - Desktop 16³, brightness 32, UART receiver on, expanded palettes on.
 - Protocol v6 between the boards: flash both together.
-- Ambient: 87 concepts, 79 enabled, descending, starting with five face kaleidoscope auditions, then Box.
+- Ambient: 83 concepts, 75 enabled, descending, starting with Box. Kaleidoscope plays between Voronoi and XOR Lattice, choosing hexagon/star or hexagon/diamond 50/50 at entry.
 - Audio: 29 cards, 26 enabled (Puddles, Attack Monitor and Audio Data Monitor
   off), descending with a 30-second duration. The opening trials are Music
   Surface, Knockout, Beat Architecture, Beat Builder, Crystal, Rail Ride,
@@ -39,7 +39,8 @@ checkpoint notes up to this date are in the
   variant), Tartan/Passing Planes, PS Galaxy as currently tuned.
 - Fractal Cavern, Recursive Cube, Fibonacci Scaffold/Spiral, Coprime Weave,
   Prime Symmetry, XOR Lattice, Voronoi and Hinge Dance folds kept after
-  audition. Five replacement kaleidoscope cards are awaiting physical review.
+  audition. Kaleidoscope combines the two expanding nested-shape looks; final
+  visual acceptance remains a physical audition.
 - Audio: Plasmoid, Drift Rose and Waverly are the strongest audio routines;
   Freqwave and Funky Plank keep a dim sign of life.
 
@@ -92,3 +93,15 @@ central symmetry, boundary coherence and motion. Physical audition is pending.
 
 2026-11-30: the five reflection cards are integrated into main by owner request;
 full combined validation is recorded with the integration commit.
+
+
+Latest reflection decision, 2026-11-30: remove all five previous kaleidoscope
+cards. Replace with Hexagon + Star and Hexagon + Diamond: filled nested shapes
+continuously expand from center to beyond the edges, with fixed orientation,
+distinct rainbow colors and colored intersections. All six faces, including
+edges/corners, stay lit; the interior stays empty. This supersedes the earlier
+rotating outlines and dark-border mapping. Audio work is unchanged.
+
+2026-11-30: merged the two expanding-shape auditions into one Kaleidoscope card
+(50/50 per launch), placed between Voronoi and XOR Lattice. Both retain the
+six-layer cap, linear interleaving and 1.25-voxel full-brightness boundary blend.

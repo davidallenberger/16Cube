@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Actual face-line geometry and kaleidoscope generators on both canvases.
+"""Actual expanding contour fields and full cube-surface mapping on both canvases.
 
 Color fixtures distinguish groups; firmware uses FastLED's actual Rainbow.
 Pass an output directory to save face images for geometry inspection.
@@ -43,22 +43,49 @@ CRGB facePixel(unsigned face,unsigned u,unsigned v){
 uint64_t hashFace(){uint64_t h=1;for(auto& p:voxels)for(auto& r:p)for(auto c:r)h=h*131+c.r*17+c.g*7+c.b;return h;}
 int main(int argc,char** argv){
  const unsigned dims[3]={RNDR_X,RNDR_Y,RNDR_Z};
- for(unsigned look=0;look<5;++look){
+ // Radii grow monotonically; crossing a generation boundary retains the
+ // same physical shape identity/color in the next array slot, with no restart.
+ static_assert(Kaleidoscope::LayerCount==6,"At most six contour layers");
+ Kaleidoscope::Settings settings;
+ const auto before=Kaleidoscope::frame(1/settings.layersPerSecond-.0001f,settings);
+ const auto after=Kaleidoscope::frame(1/settings.layersPerSecond+.0001f,settings);
+ for(unsigned i=0;i<Kaleidoscope::LayerCount-1;++i){assert(after.layers[i+1].radius>before.layers[i].radius);
+  assert(after.layers[i+1].radius-before.layers[i].radius<.01f);
+  assert(after.layers[i+1].secondary==before.layers[i].secondary);
+  assert(after.layers[i+1].hue==before.layers[i].hue);
+ }
+ // Adjacent contours have clearly separated palette positions, not nearly
+ // matching exit colors. Newborn shapes have zero size.
+ assert(Kaleidoscope::frame(0,settings).layers[0].radius==0);
+ for(unsigned i=1;i<Kaleidoscope::LayerCount;++i){
+  const float delta=fmodf(fabsf(before.layers[i].hue-before.layers[i-1].hue),256);
+  assert(min(delta,256-delta)>=80);
+ }
+ assert(fabsf(GeometryEngine::regularPolygonGauge(1,0,6,0)-1)<.00001f);
+ assert(fabsf(GeometryEngine::starPolygonGauge(1,0,6,.5f)-1)<.00001f);
+ assert(fabsf(GeometryEngine::starPolygonGauge(.5f*cosf(PI/6),.5f*sinf(PI/6),6,.5f)-1)<.00001f);
+ for(unsigned look=0;look<2;++look){
+  // The six-slot rollover must not recolor the outer face or pop the center.
+  CRGB saved[RNDR_Z][RNDR_Y][RNDR_X];
+  clearAll();Kaleidoscope::drawFrame(Kaleidoscope::Look(look),1/settings.layersPerSecond-.0001f);
+  for(unsigned z=0;z<RNDR_Z;++z)for(unsigned y=0;y<RNDR_Y;++y)for(unsigned x=0;x<RNDR_X;++x)saved[z][y][x]=voxels[z][y][x];
+  clearAll();Kaleidoscope::drawFrame(Kaleidoscope::Look(look),1/settings.layersPerSecond+.0001f);
+  for(unsigned z=0;z<RNDR_Z;++z)for(unsigned y=0;y<RNDR_Y;++y)for(unsigned x=0;x<RNDR_X;++x){
+   const auto a=saved[z][y][x],b=voxels[z][y][x];
+   assert(abs(int(a.r)-int(b.r))+abs(int(a.g)-int(b.g))+abs(int(a.b)-int(b.b))<=12);
+  }
   uint64_t initial=0;bool changed=false;
   for(unsigned tick=0;tick<32;++tick){
    clearAll();const float time=tick*.25f;
-   const auto drawing=Kaleidoscope::drawing(Kaleidoscope::Look(look),time);
-   assert(drawing.count>0&&drawing.count<=36);
-   for(unsigned i=0;i<drawing.count;++i){const auto& l=drawing.lines[i];
-    for(float x:{l.x0,l.y0,l.x1,l.y1})assert(std::isfinite(x)&&fabsf(x)<1);
-    assert(max(l.color.r,max(l.color.g,l.color.b))==255);
-   }
+   const auto small=Kaleidoscope::frame(time,settings),grown=Kaleidoscope::frame(time+.02f,settings);
+   if(int(time*settings.layersPerSecond)==int((time+.02f)*settings.layersPerSecond))
+    for(unsigned i=0;i<Kaleidoscope::LayerCount;++i)assert(grown.layers[i].radius>small.layers[i].radius);
    Kaleidoscope::drawFrame(Kaleidoscope::Look(look),time);
    for(unsigned x=1;x<RNDR_X-1;++x)for(unsigned y=1;y<RNDR_Y-1;++y)for(unsigned z=1;z<RNDR_Z-1;++z)assert(!lit(voxels[z][y][x]));
    for(unsigned face=0;face<6;++face){
     const unsigned axis=face/2,w=dims[axis==0?1:0],h=dims[axis==2?1:2];unsigned count=0;
     for(unsigned u=0;u<w;++u)for(unsigned v=0;v<h;++v){auto c=facePixel(face,u,v);count+=lit(c);
-     if(u==0||v==0||u==w-1||v==h-1)assert(!lit(c));
+     assert(lit(c));assert(max(c.r,max(c.g,c.b))==255);
      const auto opposite=facePixel(face,w-1-u,h-1-v);
      if(abs(int(c.r)-int(opposite.r))+abs(int(c.g)-int(opposite.g))+abs(int(c.b)-int(opposite.b))>6)
       fprintf(stderr,"symmetry look=%u tick=%u face=%u u/v=%u/%u color=%u,%u,%u opposite=%u,%u,%u\n",look,tick,face,u,v,c.r,c.g,c.b,opposite.r,opposite.g,opposite.b);
@@ -66,7 +93,7 @@ int main(int argc,char** argv){
      if(!tick){const auto mirror=facePixel(face,w-1-u,v);
       assert(abs(int(c.r)-int(mirror.r))+abs(int(c.g)-int(mirror.g))+abs(int(c.b)-int(mirror.b))<=6);}
     }
-    assert(count>8&&count<w*h*.85f);
+    assert(count==w*h);
     if(argc>1 && tick%8==0){
      char path[1024];snprintf(path,sizeof(path),"%s/%u-%u-%u-%u.ppm",argv[1],CANVAS,look,face,tick);
      FILE* out=fopen(path,"wb");assert(out);fprintf(out,"P6\n%u %u\n255\n",w,h);
@@ -77,14 +104,13 @@ int main(int argc,char** argv){
   }
   assert(changed);
  }
- printf("%ux%ux16: five changing full-color kaleidoscopes, all six faces, dark shared edges, empty interior and bounded geometry pass.\n",RNDR_X,RNDR_Y);
+ printf("%ux%ux16: two outward-expanding nested fields, stable generation handoff, six fully lit faces including borders, empty interior and symmetry pass.\n",RNDR_X,RNDR_Y);
 }
 '''
 def main():
     geometry=(SRC/'GeometryEngine.h').read_text();patterns=(SRC/'Kaleidoscope.h').read_text()
-    parts=['template<class ColorAt>\n'+function(geometry,'inline void paintPlane('),function(geometry,'struct ColoredFaceSegment')+';',
-           'template<class Material>\n'+function(geometry,'inline void paintOuterFace('),function(geometry,'inline float regularPolygonGauge('),
-           function(geometry,'inline float polygonBandCoverage('),function(geometry,'inline void drawFaceSegments(')]
+    parts=[function(geometry,'inline float regularPolygonGauge('),function(geometry,'inline float starPolygonGauge('),
+           function(geometry,'inline float contourFillCoverage('),'template<class Field,class Material>\n'+function(geometry,'inline void paintCubeSurface(')]
     code=HARNESS.replace('__GEOMETRY__','\n'.join(parts)).replace('__PATTERNS__',function(patterns,'class Kaleidoscope')+';')
     with tempfile.TemporaryDirectory(prefix='cubina-kaleidoscope-') as tmp:
         source=Path(tmp)/'test.cpp';source.write_text(code)
