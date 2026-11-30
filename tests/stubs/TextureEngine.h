@@ -20,6 +20,7 @@ struct TextureState {
 
 struct TexturePlan { ShaderMode sMode; CRGBPalette16 palette; };
 struct PaletteUtils {
+ static void logTexture(const char*,const TexturePlan&){}
  static CRGBPalette16 getMerkabaPalette(bool fourColor){return fourColor ? 100 : 101;}
  static TexturePlan getRandomMovingTexturePlan(){return {MODE_LINEAR_FLOW,RainbowColors_p};}
  static const char *getPaletteNameBuffer(){return "Rainbow";}

@@ -192,7 +192,6 @@ namespace {
         CONCEPT_SCENE_ATOM_SMASHER,
         // Swirls
         CONCEPT_SCENE_PINWHEEL_ARMS,
-        CONCEPT_SCENE_BRUSH_FOLD,
         CONCEPT_SCENE_PRIME_SYMMETRY,
         CONCEPT_SCENE_COPRIME_WEAVE,
         CONCEPT_SCENE_ATOMIC_ORBITS,
@@ -242,6 +241,7 @@ namespace {
         CONCEPT_SHAPE_SPHERE,
         CONCEPT_SHAPE_BOX,
         CONCEPT_SCENE_PALETTE_AUDITION,
+        CONCEPT_SCENE_BRUSH_FOLD, // Quarantined audition; retained callable.
         // Retained disabled audition.
         CONCEPT_SCENE_FRACTAL_SCULPTURE,
     };
@@ -311,7 +311,7 @@ namespace {
         /* Fibonacci Scaffold / Spiral */ { true, 1 },
         /* Coprime Weave */ { true, 1 },
         /* Prime Symmetry */ { true, 1 },
-        /* XOR */ { true, 1 }, /* Voronoi */ { true, 1 }, /* Symmetry Fold */ { true, 1 }
+        /* XOR */ { true, 1 }, /* Voronoi */ { true, 1 }, /* Symmetry Fold */ { false, 1 } // Quarantined pending a stronger implementation.
     };
 
     static const char* sceneNames[] = {

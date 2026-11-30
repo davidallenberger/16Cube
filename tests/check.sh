@@ -51,7 +51,7 @@ stage "$command_src" "$command_include" "$work/command" \
     BluetoothManager.cpp BluetoothManager.h SourceAdapters.cpp SourceAdapters.h ModeButton.h
 stage "$render_src" "$render_include" "$work/render" \
     CubeCore.cpp CubeCore.h CubeSystem.cpp CubeSystem.h \
-    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h AudioFrame.h AudioFrameClock.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h JuliaRenderer.h BpmRenderer.h
+    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h AudioFrame.h AudioFrameClock.h MidrangeBoost.h Audio.cpp AudioTrials.cpp AudioEnsembles.cpp AudioEnsembleMotion.h Audio.h Depth.cpp Depth.h GeometryEngine.h JuliaRenderer.h BpmRenderer.h
 # Stub Drift Rose for the host audio checks. The firmware build compiles
 # the actual Streamers effects.
 cat > "$work/render/Streamers.h" <<'EOF'
@@ -184,3 +184,8 @@ python3 tests/julia_test.py
 # comparisons, duration control, and clock wrap on both supported canvases.
 python3 tests/fractal_test.py
 python3 tests/ambient_motion_test.py
+
+# Artistic ensemble controls; shared audio detection/tempo remain untouched.
+"$CXX" -std=c++11 -I "$render_src" -fsanitize=address,undefined -g \
+    tests/audio_ensemble_motion_test.cpp -o "$work/audio_ensemble_motion_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/audio_ensemble_motion_test"

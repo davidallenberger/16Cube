@@ -491,7 +491,7 @@ def main():
     order=demo.split('constexpr ConceptType orderedConcepts[] = {')[1].split('};')[0]
     ids=re.findall(r'CONCEPT_(?:SHAPE|SCENE)_[A-Z_]+',order)
     pinwheel=ids.index('CONCEPT_SCENE_PINWHEEL_ARMS')
-    assert ids[pinwheel+1:pinwheel+5]==['CONCEPT_SCENE_BRUSH_FOLD','CONCEPT_SCENE_PRIME_SYMMETRY','CONCEPT_SCENE_COPRIME_WEAVE','CONCEPT_SCENE_ATOMIC_ORBITS']
+    assert ids[pinwheel+1:pinwheel+4]==['CONCEPT_SCENE_PRIME_SYMMETRY','CONCEPT_SCENE_COPRIME_WEAVE','CONCEPT_SCENE_ATOMIC_ORBITS']
     mouse=ids.index('CONCEPT_SCENE_WILD_MOUSE')
     assert ids[mouse-1:mouse+3]==['CONCEPT_SCENE_PS_SPRAY','CONCEPT_SCENE_WILD_MOUSE','CONCEPT_SCENE_RECURSIVE_CUBE','CONCEPT_SCENE_PIPES']
     dna=ids.index('CONCEPT_SCENE_DNA_SPIRAL')

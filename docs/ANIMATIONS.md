@@ -9,7 +9,7 @@ include disabled positions. Combined cards choose a variation at entry.
 
 ## Ambient play order
 
-The table lists **actual descending order**, starting with the XOR-only Symmetry Fold audition, then Box and the grouped visual sequence. Fractal Cavern plays immediately after Julia 3D. Disabled entries are shown in their positions
+The table lists **actual descending order**, starting with Box and the grouped visual sequence; Symmetry Fold is quarantined. Fractal Cavern plays immediately after Julia 3D. Disabled entries are shown in their positions
 with no play number. Enabling a disabled card changes the first visible card
 if it precedes the enabled auditions. The nine Box brushes can require several Next presses
 before Sphere; repeated Box entries are intentional. The disabled palette
@@ -19,7 +19,7 @@ audition has its own per-palette Next stepping.
 | --- | --- | --- | --- |
 | Disabled | Fractal Sculpture | Surfaces.h / GeometryEngine.h | Disabled after rough-sphere feedback; retained callable for comparison. |
 | Disabled | Palette Audition | TestDemo.cpp / Shapes.h | 49 Linear Flow full-box samples when enabled. |
-| 1 | Symmetry Fold | Shapes.h / TextureEngine.h | XOR only, mirrored into eight octants; head audition. |
+| Disabled | Symmetry Fold | Shapes.h / TextureEngine.h | Quarantined; XOR-only implementation retained for future work. |
 | 2 | Box | Shapes.h | Nine-brush full-volume texture rotation. |
 | 3 | Sphere | Shapes.h | Static or expanding sphere with textured coverage. |
 | 4 | Tetrahedron | Shapes.h | Expanding or tumbling; solid and wireframe options. |
@@ -101,7 +101,7 @@ audition has its own per-palette Next stepping.
 | Disabled | Noise Clouds | TestDemo.cpp / retained experiment |  |
 | Disabled | Meteor 3D | TestDemo.cpp / retained experiment |  |
 
-There are 75 enabled ambient concepts out of 83. Shuffled playback uses
+There are 74 enabled ambient concepts out of 83. Shuffled playback uses
 weighted art and billboard bags rather than this order. `demoBoost` controls
 bag multiplicity, and the Box brush rotation creates a slot for each of nine
 materials. Enabled rules, permitted shape motions/renders, and dispatch remain
@@ -123,6 +123,7 @@ calls outside the managed deck are intentionally untimed development calls.
 | (off) | Audio Data Monitor | Disabled 2026-11-29. Diagnostic (v6 data, 2026-11-29): floor half = strong beat (left red, beat 1 or 3) or weak beat (right blue), dim white alternating while unknown, ceiling flash on each predicted beat, pillars = intensity (orange) and presence low/mid/high (red/green/cyan) |
 | 1 | Music Surface | Trial: moving surface (sheet, pond ripple tank or grain crests, chosen per visit); height swing follows volume, waves step on the beat, direction turns every 4 beats |
 | 2 | Knockout | Trial: glowing outer shell (brighter when louder); each bass hit knocks a volume-sized hole that refills in 0.7 s |
+| Trial | Beat Architecture | Eight retained portals build, sway and dismantle over counted beats; born height follows volume; see [ensemble auditions](ideas/AUDIO_ENSEMBLES.md). |
 | 3 | Beat Builder | Trial: nested wireframe boxes multiply 1, 2, 4, 8 on the four beats and collapse at the end of the cycle; outer size follows volume |
 | 4 | Crystal | Trial: octahedral crystal grows a layer per beat to a volume-set size, holds two beats, melts, regrows |
 | 5 | Rail Ride | Trial: square rings run toward the front face one per beat on a bending track with two rails; bend and brightness follow volume |
@@ -136,12 +137,14 @@ calls outside the managed deck are intentionally untimed development calls.
 | 13 | PS GEQ | Equal choice of 4-, 16-, or 32-nozzle same-band clusters; frequency-driven launches, spread, gravity, and short afterimage |
 | 14 | Bouncing Balls Audio | Rainbow tile groups jump with audio cues; paired OrbitInward pattern only, retained bounce energy |
 | 15 | Funky Plank | Eight merged band lanes, two columns wide around perimeter; discrete ROYGBIV level buckets flow through history. Dark rows keep a dim rim outline: top and bottom rings and corner columns (sign of life, 2026-11-29). |
+| Trial | Enso Hoops | Three persistent circular tubes regroup on the beat sequence; volume expands, bass events open the group; see [ensemble auditions](ideas/AUDIO_ENSEMBLES.md). |
 | 16 | Freqwave | Equal wireframe-box or sphere shell; beat-clock emission, dominant band chooses hue, continuous outward travel at max sample brightness. A dim minimal shape stays lit at the center in the last emitted color (sign of life, 2026-11-29). |
 | 17 | Corner Burst | Equal Plane/Sphere/Box front; volume holds crest, sustained fall releases it to travel independently |
 | 18 | Breathe | Equal Sphere, Checkerboard, Diagonal, Helix; shared musical clock controls breathing |
 | 19 | Puddle Peak | Shared qualifying attacks spawn bursts; smoothed volume sizes them |
 | 20 | Plasmoid Depth Mirror | WLED-inspired strip waveform mapped through mirrored cube depth; volume controls visible fill |
 | 21 | Drift Rose Volume | Shared rose renderer, 80 spokes, volume/midrange fallback changes reach |
+| Trial | Ensemble Sheets | Three textured sheets fan and gather together; volume controls spacing/wave depth, bass events deform them; see [ensemble auditions](ideas/AUDIO_ENSEMBLES.md). |
 | 22 | Waverly | Volume-driven opening/closing surfaces; optional midrange fallback; curated moving looks |
 | 23 | Julia Volume | Volume selects closure on the shared fractal parameter path, with effect-local smoothing |
 
@@ -471,3 +474,15 @@ equal-duration moves, render-load compensation, responsive exit and clock wrap.
 The fractal harness's TextureState stand-in now provides `getColor`, fixing the
 compile failure introduced when shared geometry began using that existing API.
 Firmware builds establish compilation, not physical aesthetic acceptance.
+
+
+## Isolated audio ideas branch
+
+Three new cards are added beside their closest relatives, leaving all original
+cards in order. Existing play numbers above are retained; Trial rows mark the
+insertions. Audio now has 29 cards, 26 enabled. Symmetry Fold is quarantined on
+this branch, leaving 74 enabled ambient cards. Its implementation is retained,
+XOR-only, and no longer plays. Fractal Cavern and all BoxBrush auditions have
+no extra startup/performance debug stream. The audio pipeline is unchanged.
+See [audio ensemble handoff](ideas/AUDIO_ENSEMBLES.md) for defaults, design,
+source restrictions, validation and integration instructions.

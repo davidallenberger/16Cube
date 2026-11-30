@@ -357,7 +357,7 @@ public:
         TextureState texture(MODE_LINEAR_FLOW, RainbowColors_p, colorRate);
         const uint32_t started = millis();
         uint32_t lastFrame = started, lastReport = started;
-        Serial.printf("%s | Rainbow | cycle=%lums | target=%lums | %s=%.2f\n", name,
+        if (!cavern) Serial.printf("%s | Rainbow | cycle=%lums | target=%lums | %s=%.2f\n", name,
                       (unsigned long)lroundf(colorPeriod / sceneRate), (unsigned long)settings.frameMs,
                       cavern ? "translation X peak vox/s" : "tumble phase degrees/s",
                       double(cavern ? 0.25f * settings.cavernTravelRate * sceneRate / unitsPerVoxel
@@ -405,7 +405,7 @@ public:
                     });
             const uint32_t drawMs = uint32_t(millis() - now);
             showCube();
-            if (uint32_t(now - lastReport) >= 1000) {
+            if (!cavern && uint32_t(now - lastReport) >= 1000) {
                 lastReport = now;
                 Serial.printf("%s | %s=%u/%u draw=%lums frame=%lums\n", name,
                               "lit", elements,
