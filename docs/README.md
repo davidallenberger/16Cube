@@ -1,10 +1,10 @@
 # System documentation
 
 This is the current-state guide to 16Cube/Cubina for maintainers, artists, and
-AI coding agents. It describes the implementation at source checkpoint
-`f7840b540a18e69876e9b73ab6e67da266285dc8`, reviewed on 2026-11-19. These
-pages are a specification of that snapshot, not a claim that every available
-hardware combination has been commissioned. Update the relevant page when
+AI coding agents. The architecture pages were reviewed against the source on 2026-11-19; the
+audio, state and ideas pages were brought current on 2026-11-29. These pages
+are not a claim that every available hardware combination has been
+commissioned. Update the relevant page when
 changing a contract, default, deck membership, or wiring configuration.
 
 ## Read in this order
@@ -17,13 +17,16 @@ changing a contract, default, deck membership, or wiring configuration.
 | [Graphics](architecture/GRAPHICS.md) | Geometry, textures, rotation, antialiasing, particles, and brightness |
 | [Palettes](architecture/PALETTES.md) | Central pickers, shader restrictions, dark palettes, and diagnostics |
 | [Animation catalog](ANIMATIONS.md) | Actual ambient/audio play order, combined cards, disabled experiments |
+| [Audio routines](AUDIO.md) | What audio data routines can use; each audio routine's aim, history, verdict and current state |
 | [Development](DEVELOPMENT.md) | Build/monitor commands, validation, commissioning, and change discipline |
-| [State and open work](STATE.md) | Current defaults, accepted work, auditions, and unfinished integrations |
+| [State and open work](STATE.md) | What is on the cube now and what is unfinished |
+| [Backlog](ideas/BACKLOG.md) | What to build next, what was already tried |
+| [Sources](ideas/SOURCES.md) | Outside projects studied for ideas, and what may be reused |
+| [Games](ideas/GAMES.md) | Game ideas (not started) |
 
-[AUDIO_ANIMATIONS.md](AUDIO_ANIMATIONS.md) is the earlier audio development
-journal. It contains successive experiments and superseded defaults. Use the
-current-state documents above and the referenced source for operational
-answers; use the journal to understand how a decision evolved.
+[history/](history/README.md) holds the journals, research rounds and the
+dated state log. They record how decisions evolved and contain superseded
+settings; use the pages above for current answers.
 
 ## Authority and boundaries
 

@@ -1,0 +1,183 @@
+# Games brief (for the animation AI)
+
+Rewritten 2026-11-28 by the audio and borrowing session. It is addressed to the
+**AI that builds games** with the owner. Same process as
+[ANIMATION_CHEAT_SHEET.md](../history/ideas/borrowing/ANIMATION_CHEAT_SHEET.md):
+- go through each item with the owner, propose your build, and let the owner
+  veto or change it;
+- record decisions in the change log at the bottom;
+- build, then tune on the cube.
+
+The audio session **audits the result against the "Done when" lists**.
+
+## 0. How games work in Cubina today [code]
+
+- **Where they live:** games are apps in `render-board/src/Games/`, registered
+  in `appRegistry[]` in `render-board/src/CubeSystem.cpp`. Each has a `run()`
+  and a `renderIcon()`.
+- **Input path:**
+  - Bluetooth gamepads connect to the **command board** (Bluepad32).
+  - The state travels as `GamepadState` (`shared/GamepadState.h`: d-pad, two
+    axes, A/B/X/Y, shoulders, System/Select/Start) over UART to the render
+    board.
+  - Games read it with `RemoteInputs::gamepad()`, as Snake and Tetris do.
+- **Exit:** holding System/Home for 500 ms in Game mode throws `AppExit::Home`
+  ([SYSTEM.md](../architecture/SYSTEM.md)).
+- **Registry order matters.** `AUDIO_APP` and `DEPTH_APP` are fixed indexes into
+  `appRegistry[]`, and the game mode highlights a default entry. If you insert
+  games, update those constants and check `tests/mode_button_test.cpp`.
+  Inserting new games before "Diagnostics" keeps the menu grouped.
+- **Current games:** Tetris 3D/2D, Asteroids 3D, Breakout 3D/2D, Snake 3D/2D,
+  Rubik's (autonomous).
+
+**Rules** (same as the animation sheet, section 2):
+- don't touch audio files or `command-board/`;
+- size everything from the canvas constants, so games run on 16³ and the
+  10x10x16 cuboid;
+- use fixed pools, with no heap growth while playing;
+- run `tests/check.sh` before handing back.
+- **Original look:** borrow mechanics, never another game's name, characters,
+  colours, maze or sounds.
+
+## G0. Prove the existing games still work on the two-board setup
+
+Before anything new, run each current game with the owner on the real
+two-board cube and fill in this table. Fix what breaks, or list it for the
+owner.
+
+| Game | Launches from menu | Pad moves/rotates correctly | Buttons all work | Home exit works | Plays on cuboid build | Notes |
+|---|---|---|---|---|---|---|
+| Tetris 3D | | | | | | |
+| Tetris 2D | | | | | | |
+| Asteroids 3D | | | | | | |
+| Breakout 3D | | | | | | |
+| Breakout 2D | | | | | | |
+| Snake 3D | | | | | | |
+| Snake 2D | | | | | | |
+| Rubik's | | n/a | n/a | | | |
+
+Also check:
+- what happens when the pad disconnects mid-game (it should pause, not crash);
+- that input lag feels immediate. If it feels slow, measure the UART path
+  before changing game code.
+
+**Done when:** the table is filled in and committed as part of this file. Every
+failure is either fixed or listed.
+
+## G1. Crossing (road-crossing game, Frogger-style)
+
+- **Idea:** get a hopper from the floor to the top across lanes of moving
+  traffic.
+- **Build (3D):**
+  - **Lanes are horizontal layers.** The player starts on the bottom layer and
+    must reach the top.
+  - Each lane layer has traffic: bars two or three voxels long, sliding along X
+    or Y, wrapping around.
+  - Alternate layers are "river" layers with drifting logs that carry the
+    player. Falling in the water costs a life.
+  - **Controls:** d-pad moves in X/Y within a layer. A hops up a layer, B hops
+    down. The hop takes one tick.
+  - **Reading it:** from any side face it reads like a classic lane view stacked
+    vertically. The player is bright white and traffic uses palette colours.
+  - **Difficulty:** lane speed rises each time the top is reached.
+  - **2D option:** the same game on one face (16 x 16), for players who find 3D
+    hard.
+- **Size:** on 16³, use about seven lanes with a safe layer between groups. On
+  the cuboid there are more layers (the tall axis), each 10 x 10.
+- **Done when:**
+  - it can be won and lost;
+  - collisions are exact (no passing through a car);
+  - logs carry the player;
+  - it plays on both canvases;
+  - an **autopilot demo** mode exists for attract mode (it may be simple).
+
+## G2. Pellet chase (maze-chase adaptation, "dots without walls")
+
+- **The owner's design:** no space wasted on walls. **Every voxel is a pellet**,
+  and the only walls are the cube's sides. Chasers hunt you through open 3D
+  space. Eat every pellet to win.
+- **Source:** Cube Light already built exactly this design:
+  `pat_pacman3d.cpp`, **MIT, code may be adapted**.
+  [Link](https://github.com/organisciak/cube-light/blob/d813f07297574226d81430f5bfce7a387b0dde6b/firmware/lib/core/pat_pacman3d.cpp)
+  - It has: pellets on every voxel, greedy chasers, and a breadth-first-search
+    autopilot that heads to the nearest pellet while avoiding a halo around
+    each chaser. The player bounces off the cube's walls.
+  - **Change for Cubina:** Cube Light names its chasers after the original
+    game's ghosts and uses their colours. **Remove those names and colours.**
+    Give the chasers original colours from the palette and original names, or
+    none.
+- **Build:**
+  - Pellets are dim (about 5-8% brightness), so the cube stays readable.
+  - The eaten path shows as dark, so progress is visible.
+  - The player is a bright point with a short trail.
+  - Chasers are bright and coloured, with distinct simple rules: one chases
+    directly, one aims ahead of the player, one wanders, one guards a region.
+  - **Power pellets:** a few bright pellets. Eating one turns the chasers dim
+    and fleeing for about 6 s, and you can catch them.
+  - **Controls:** d-pad for X/Y, A/B for up/down.
+  - **Autopilot:** keep Cube Light's solver, so the game can run as an ambient
+    show. Any button press takes over.
+- **Done when:**
+  - every voxel starts as a pellet except the spawn points;
+  - winning and losing both work;
+  - no original-game names or colours remain;
+  - autopilot can clear a level by itself;
+  - MIT attribution sits at the top of the file;
+  - it plays on both canvases;
+  - the solver's memory is fixed (Cube Light uses static arrays the size of the
+    canvas; keep that).
+
+## G3. Slide (15-puzzle in 2D and/or 3D, with colours)
+
+- **Idea:** the sliding-tile puzzle. One empty slot; slide a neighbouring tile
+  into it. Tiles are coloured instead of numbered.
+- **2D version (build first; it fits perfectly):**
+  - 16 = 4 x 4, so one face holds a **4 x 4 grid of 4 x 4-voxel tiles**: the
+    real 15-puzzle, 15 tiles plus a gap.
+  - Extrude the tiles through the depth (or a few layers), so they read from
+    the front and back.
+  - **Colour = home position:** a smooth two-colour gradient across the grid.
+    Solved, it looks like a smooth gradient; scrambled, it looks patchy.
+  - **Controls:** the d-pad slides the tile next to the gap into it.
+- **3D version (stretch):**
+  - A 4 x 4 x 4 grid of solid 4-voxel blocks would **fill the cube and hide the
+    inner blocks**. So draw each block smaller than its cell: a 2 x 2 x 2 core
+    inside each 4 x 4 x 4 cell, which leaves see-through gaps.
+  - Or use a 3 x 3 x 3 grid (26 blocks and a gap) with bigger gaps.
+  - Colour: red by X, green by Y, blue by Z.
+  - Controls: d-pad for X/Y, A/B for Z.
+  - Offer 2 x 2 x 2 as an easy level.
+- **Scramble rule:** scramble by **making random legal moves** from solved,
+  never by shuffling. Some shuffles are unsolvable.
+- **Autopilot:** scramble, then replay the move history backwards. That's
+  simple and always works. A real solver is optional.
+- **Cuboid:**
+  - the 2D version on a 10-wide face uses a 3 x 3 grid (the 8-puzzle) of
+    3-voxel tiles;
+  - the 3D version uses 3 x 3 x 5.
+- **Done when:**
+  - 2D 4 x 4 is playable and detects a win;
+  - the scramble is always solvable;
+  - the slide is animated (about 150 ms), not a snap;
+  - the 3D version, if built, shows inner blocks clearly;
+  - the cuboid sizes work.
+
+## Later (not in this round)
+
+- **Snake autopilot with takeover:** Cube Light `pat_snake3d.cpp`, MIT.
+- **Light-trail duel:** two players leave walls of light; the last one moving
+  wins.
+- **Snow globe:** tilt a gamepad and the flakes slide that way. This needs
+  motion data, which `GamepadState` does not carry yet. That is a protocol
+  change, owned by the audio and protocol session.
+- **Phone game pad:** waits for WiFi.
+
+## Order
+
+G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
+
+## Change log
+
+| Date | Item | Decision | Spec change |
+|---|---|---|---|
+| | | | |

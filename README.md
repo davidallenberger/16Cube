@@ -20,8 +20,10 @@ palette policy, complete deck catalog, development workflow, and current state.
 - [Graphics engine](docs/architecture/GRAPHICS.md)
 - [Palettes and shaders](docs/architecture/PALETTES.md)
 - [Animation play order and catalog](docs/ANIMATIONS.md)
+- [Audio routines and the audio data they use](docs/AUDIO.md)
 - [Build, flash, monitor, and test](docs/DEVELOPMENT.md)
-- [Current state and deferred work](docs/STATE.md)
+- [Current state and open work](docs/STATE.md)
+- [Backlog of ideas](docs/ideas/BACKLOG.md)
 
 ## Quick start
 

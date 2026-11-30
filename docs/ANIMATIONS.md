@@ -110,6 +110,9 @@ the source of truth; a method existing in a family file does not enable it.
 
 ## Audio play order and visual mapping
 
+For the creator's goals, the auditions that shaped these routines, and their
+degree of success, see [Audio routines](AUDIO.md).
+
 Audio has a separate deck; default descending playback gives the order below.
 The active source is independent of the selected visual. Each call starts its
 local effect state again; managed playback owns timers and Next. Audio method

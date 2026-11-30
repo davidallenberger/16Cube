@@ -39,7 +39,7 @@
 //   2. Tonality: 1 - spectral flatness over the group's FFT slots (see
 //      groupTonality). Not used for low (only 4 slots).
 // Mid matters most (the vocal/pad stand-in). Reference: librosa's
-// harmonic/percussive split (see docs/AUDIO_ROUTINE_REVIEW.md).
+// harmonic/percussive split (see docs/history/AUDIO_ROUTINE_REVIEW.md).
 //
 // SILENCE (the input silence gate): values hold for `silenceHoldSeconds`,
 // then fall to 0 within about 2 s; after `forgetSeconds` the memories

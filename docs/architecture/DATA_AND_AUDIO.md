@@ -24,7 +24,7 @@ window. Multiple attacks between frames can coalesce into one visible event.
 ## Wire format and event semantics
 
 [`SharedProtocol.h`](../../shared/SharedProtocol.h) is the only wire-format
-source. Current version is **4** (v4 added the `SPECTRUM_CORRECTED` audio flag). Packet fields use explicit little-endian
+source. Current version is **6** (v4 added the `SPECTRUM_CORRECTED` audio flag, v5 the `PLAYBACK_BACK` flag, v6 six structure bytes). Both boards must run the same version. Packet fields use explicit little-endian
 serialization; sending `sizeof(AudioPayload)` would include layout-dependent
 padding and is prohibited.
 
@@ -34,16 +34,20 @@ padding and is prohibited.
 | Integrity | CRC-16/CCITT-FALSE, polynomial 0x1021, initial 0xFFFF |
 | Header | 22 bytes: version, type, mode, flags, payload length, session, mode revision, sequence, captured timestamp |
 | Types | Status, Audio, Gamepads, Depth |
-| Payload lengths | Status 0; Audio 38; Gamepads 38; Depth 512 bytes |
+| Payload lengths | Status 0; Audio 44; Gamepads 38; Depth 512 bytes |
 | Transport | 921,600 baud, UART 8N1 |
 | Scheduling | At most one packet submission per 16,667 µs, including mode/status packets |
 | Desired source cadence | Audio/game 16,667 µs; depth 33,334 µs; status heartbeat 200,000 µs |
 | Parser recovery | Bounded buffers, overflow discard through delimiter, 50 ms inter-byte timeout |
 | Fresh data | Receiver data expires after 250 ms; link expires after 1,000 ms |
 
-Audio's 38 bytes comprise the original 21 feature bytes (mode, beat,
+Audio's 44 bytes comprise the original 21 feature bytes (mode, beat,
 volumeRaw, volumeSm, average, 16 bands), a 32-bit kick counter, tempo BPM×100,
-phase, confidence/flags, and general attack count/strength/band mask. The
+phase, confidence/flags, general attack count/strength/band mask, and (v6)
+strong/weak beat with its confidence, section intensity, and presence for
+low/mid/high. In NEW processing, general attacks come from the shared hit
+detector (`HitDetector.h`: adaptive cutoff, no refractory pause) and its
+bass-group hits are also sent as the kick count. The
 session changes on command reboot. Revision changes for each mode demand,
 including a repeated mode press. Sequence changes with transmitted packets.
 These counters have different meanings and must not be substituted.
@@ -175,6 +179,13 @@ input for an audio effect:
 - `bassKick`, `dedicatedBassKick`, `midAttack`, `highAttack`, `hasAttack()`.
 - `beatAngle(N)` and `beatPulse(N)`: continuous musical motion over N beats,
   with an arbitrary origin rather than a detected bar start.
+- **Section scale (NEW only):** the adapter multiplies the volume fields and
+  `fftResult` by `0.45 + 0.55 x min(1, intensity/180)` (levels at or below
+  16 are never reduced), so quiet sections draw smaller and drops are
+  unchanged. `sectionScale` reports the factor and `unscaled()` returns the
+  frame as sent (Corner Burst, Puddle Peak and Funky Plank use it).
+- Shelved but available (v6): `intensity`, `presence[3]`, `beatInPair()`,
+  `pairAngle()`, `pairConfidence`. No routine uses them.
 
 `RemoteInputs::audio(sensitivity)` changes general-event admission
 (`32 / sensitivity`), not FFT, volume, or time. Positive sensitivity admits
@@ -243,6 +254,6 @@ and depth occupancy. Default SD/depth reads return false. Depth's renderer and
 512-byte transport exist, but this is not a working camera pipeline without
 an adapter implementation.
 
-For effect inventory see [the catalog](../ANIMATIONS.md); for tuning history
-see [the audio journal](../AUDIO_ANIMATIONS.md), whose older settings may be
-superseded by this snapshot.
+For effect inventory see [the catalog](../ANIMATIONS.md) and
+[audio routines](../AUDIO.md); for tuning history see the journals in
+[history](../history/README.md), whose older settings may be superseded.

@@ -10,7 +10,7 @@
 namespace RemoteInputs {
     namespace Detail {
         // Section scale settings (2026-11-29). Replay on four songs: drops
-        // read intensity ~200-240, breakdowns ~30-65 (see AUDIO_ROUTINE_REVIEW,
+        // read intensity ~200-240, breakdowns ~30-65 (see docs/history/AUDIO_ROUTINE_REVIEW.md,
         // "Section scale"). Tests and render_replay may switch it off.
         struct SectionScale {
             bool enabled = true;
