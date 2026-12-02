@@ -197,6 +197,8 @@ static void csvEscape(FILE *f, const std::string &s) {
     fputc('"', f);
 }
 
+static FILE *framesOut = nullptr; // --frames FILE
+
 void showCube() {
     // What the routine drew this frame.
     const unsigned count = RNDR_X * RNDR_Y * RNDR_Z;
@@ -216,6 +218,18 @@ void showCube() {
                 rSum += peak * std::sqrt(dx * dx + dy * dy + dz * dz);
             }
     std::copy(canvas, canvas + count, previous);
+    if (framesOut) {
+        // --frames: time (float seconds) then RGB in x-major order (x, y, z).
+        const float t = float(clockUs / 1e6);
+        fwrite(&t, sizeof(t), 1, framesOut);
+        for (unsigned x = 0; x < RNDR_X; ++x)
+            for (unsigned y = 0; y < RNDR_Y; ++y)
+                for (unsigned z = 0; z < RNDR_Z; ++z) {
+                    const CRGB &c = canvas[replayIndex(x, y, z)];
+                    const uint8_t rgb[3] = {c.r, c.g, c.b};
+                    fwrite(rgb, 1, 3, framesOut);
+                }
+    }
     // What it was given.
     const auto audio = RemoteInputs::audio();
     unsigned low = 0, mid = 0, high = 0;
@@ -249,7 +263,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (argc < 4) {
-        fprintf(stderr, "usage: render_replay audio.csv \"Routine Name\" out.csv [--seed N] [--no-section-scale]\n       render_replay --list\n");
+        fprintf(stderr, "usage: render_replay audio.csv \"Routine Name\" out.csv [--seed N] [--no-section-scale] [--frames FILE]\n       render_replay --list\n");
         return 2;
     }
     uint16_t seed = 1;
@@ -285,6 +299,9 @@ int main(int argc, char **argv) {
         else if (key == "sectionFloor") RemoteInputs::Detail::sectionScale().floorLevel = float(v);
         else { fprintf(stderr, "unknown control '%s'\n", key.c_str()); return 2; }
     }
+    // --frames FILE: also write every rendered frame (for side-by-side video).
+    for (int i = 4; i + 1 < argc; ++i)
+        if (std::string(argv[i]) == "--frames") framesOut = fopen(argv[i + 1], "wb");
     if (!loadHops(argv[1])) { fprintf(stderr, "cannot read %s\n", argv[1]); return 1; }
     const AudioRoutine *routine = nullptr;
     for (const auto &r : audioRoutines) if (std::string(r.name) == argv[2]) routine = &r;
@@ -304,6 +321,7 @@ int main(int argc, char **argv) {
     } catch (const StopReplay &) {
     }
     fclose(out);
+    if (framesOut) fclose(framesOut);
     printf("%s: %u frames in %.1f s (%.1f fps)\n", routine->name, frameIndex, clockUs / 1e6,
            frameIndex / std::max(0.001, clockUs / 1e6));
     return 0;

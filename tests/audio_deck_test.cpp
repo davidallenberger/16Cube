@@ -109,16 +109,17 @@ void Audio::boxMusic(uint8_t) {
     draw(18);
 }
 
-void Audio::singingCube() { draw(19); }
-void Audio::buildAndDrop() { draw(20); }
-void Audio::railRide() { draw(21); }
+void Audio::cymatics() { draw(41); }
+void Audio::checkerBloom() { draw(42); }
 void Audio::crystal() { draw(22); }
-void Audio::beatBuilder() { draw(23); }
-void Audio::knockout() { draw(24); }
-void Audio::musicSurface(uint8_t) { draw(25); }
+void Audio::cubeDivision() { draw(33); }
+void Audio::bouncingWave() { draw(36); }
+void Audio::staticCartoons() { draw(34); }
+void Audio::audioRain() { draw(35); }
+void Audio::wavyBase() { draw(29); }
+void Audio::keepAudioState() {}
 void Audio::ensoHoops() { draw(26); }
 void Audio::ensembleSheets() { draw(27); }
-void Audio::beatArchitecture() { draw(28); }
 
 static void reset(TestDemo::PlaybackOrder order = TestDemo::PlaybackOrder::Sequential) {
     TestDemo::stopPlayback();
@@ -153,8 +154,7 @@ int main() {
     assert(audioPlayback().order == PlaybackOrder::Descending);
     reset(PlaybackOrder::Descending);
     const char *descendingNames[] = {
-        "Music Surface", "Knockout", "Beat Architecture", "Beat Builder", "Crystal", "Rail Ride", "Build and Drop",
-        "Singing Cube", "Box Music", "Audio Shapes", "Frequency Cubes 8 Bands Corner",
+        "Crystal", "Checker Bloom", "Box Music Flow", "Box Music Distance", "Box Music Hiphotic", "Box Music Tartan", "Enso Hoops", "Ensemble Sheets", "Audio Shapes", "Frequency Cubes 8 Bands Corner",
     };
     for (const char *name : descendingNames) {
         assert(std::strcmp(currentAudioRoutineName(), name) == 0);
@@ -164,14 +164,13 @@ int main() {
     assert(std::strcmp(frequencyLook, "Frequency Planes") == 0 ||
            std::strcmp(frequencyLook, "Frequency Discs") == 0);
     reset(PlaybackOrder::Descending);
-    play(26);
-    assert(launches == std::vector<unsigned>({25, 24, 28, 23, 22, 21, 20, 19, 18, 16, 15, 12, 11, 14, 9,
-                                              10, 26, 13, 6, 4, 3, 8, 7, 27, 1, 0}));
+    play(29);
+    assert(launches == std::vector<unsigned>({22, 42, 18, 18, 18, 18, 26, 27, 16, 15, 12, 11, 14, 36, 9, 29, 10, 33, 41, 34, 35, 13, 6, 4, 3, 8, 7, 1, 0}));
     bool seenShapes[2] = {};
     for (unsigned trial = 0; trial < 32; ++trial) {
         reset(PlaybackOrder::Descending);
         audioShapeLook = -1; // A visit remembers its shape; choose again.
-        play(10); // The trials and Box Music play first.
+        play(9); // The lead cards play first.
         seenShapes[selectedOctahedron] = true;
     }
     assert(seenShapes[0] && seenShapes[1]);
@@ -194,7 +193,7 @@ int main() {
     // All patterns are available, selection stays fixed through restarts,
     // and leaving the card releases it for the next visit.
     reset();
-    for (unsigned i = 0; i < 6; ++i) {
+    for (unsigned i = 0; i < 5; ++i) {
         requestNext(Deck::Audio);
     }
     assert(std::strncmp(currentAudioRoutineName(), "Breathe ", 8) == 0);
@@ -244,8 +243,7 @@ int main() {
     const unsigned count = enabled.size();
     play(count + 2);
     // Draw ID per table entry (a trial card would reuse its base routine's).
-    const unsigned drawIds[] = {0, 1, 27, 7, 8, 2, 3, 4, 5, 6, 13, 26, 10, 9, 14, 11,
-                                12, 15, 16, 18, 19, 20, 21, 22, 23, 28, 24, 25, 17};
+    const unsigned drawIds[] = {0, 1, 7, 8, 2, 3, 4, 5, 6, 13, 35, 34, 41, 33, 10, 29, 9, 36, 14, 11, 12, 15, 16, 27, 26, 18, 18, 18, 18, 17, 42, 22};
     static_assert(sizeof(drawIds) / sizeof(drawIds[0]) == AUDIO_ROUTINE_COUNT, "draw ID per card");
     const auto drawIdFor = [&](unsigned index) { return drawIds[index]; };
     for (unsigned i = 0; i < launches.size(); ++i) {
@@ -257,12 +255,12 @@ int main() {
     reset();
     manualFirst = true;
     play(3);
-    assert(launches == std::vector<unsigned>({0, 1, 27}));
+    assert(launches == std::vector<unsigned>({0, 1, 7}));
     assert(durations[0] == 20 && durations[1] == 50);
     reset();
     buttonAtDeadline = true;
     play(3);
-    assert(launches == std::vector<unsigned>({0, 1, 27}));
+    assert(launches == std::vector<unsigned>({0, 1, 7}));
 
     // Hold mode has no deadline; the same button still ends the routine.
     reset();
@@ -297,7 +295,7 @@ int main() {
     assert(audioRoutineRunning()); // A direct experimental call is untimed.
     play(1);
     assert(launches[0] == 1);
-    assert(std::strcmp(currentAudioRoutineName(), "Ensemble Sheets") == 0 && !waverlyLookSelected);
+    assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0 && !waverlyLookSelected);
 
     reset(PlaybackOrder::Shuffled);
     play(count * 3);
@@ -320,14 +318,14 @@ int main() {
     reset();
     requestNext(Deck::Audio);
     requestNext(Deck::Audio);
-    assert(std::strcmp(currentAudioRoutineName(), "Ensemble Sheets") == 0);
+    assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0);
     requestPrevious();
     assert(std::strncmp(currentAudioRoutineName(), "Waverly ", 8) == 0);
     requestPrevious();
     assert(std::strcmp(currentAudioRoutineName(), "Julia Volume") == 0);
     requestPrevious();
-    assert(std::strcmp(currentAudioRoutineName(), "Music Surface") == 0);
-    for (int i = 0; i < 9; ++i) requestPrevious();
+    assert(std::strcmp(currentAudioRoutineName(), "Crystal") == 0);
+    for (int i = 0; i < 8; ++i) requestPrevious();
     assert(std::strcmp(currentAudioRoutineName(), "Audio Shapes") == 0);
     // Audio Shapes releases its shape on leaving, so the next visit chooses again.
     useOctahedron();
@@ -339,9 +337,9 @@ int main() {
     requestNext(Deck::Audio);
     requestNext(Deck::Audio);
     audioPlayback().order = PlaybackOrder::Shuffled;
-    assert(std::strcmp(currentAudioRoutineName(), "Ensemble Sheets") == 0);
+    assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0);
     audioPlayback().order = PlaybackOrder::Sequential;
-    assert(std::strcmp(currentAudioRoutineName(), "Ensemble Sheets") == 0);
+    assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0);
 
     // Selector tests use approved IDs 0 and 2 only: disabled/unlisted ID 1
     // cannot leak in. Empty/single-entry/capacity limits stay well defined.

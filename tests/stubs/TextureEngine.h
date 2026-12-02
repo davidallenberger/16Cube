@@ -18,8 +18,17 @@ struct TextureState {
 struct TexturePlan { ShaderMode sMode; CRGBPalette16 palette; };
 struct PaletteUtils {
  static void logTexture(const char*,const TexturePlan&){}
+ struct Description {};
+ static Description lastPaletteDescription(){return {};}
+ static void logTexture(const char*,ShaderMode,const Description&,unsigned=0){}
+ static void logPalette(const char*,unsigned=0){}
+ static void logColor(const char*,const char*,unsigned=0){}
+ static const char *shaderName(ShaderMode){return "Shader";}
+ static const char *getHueName(uint8_t){return "Red";}
  static CRGBPalette16 getMerkabaPalette(bool fourColor){return fourColor ? 100 : 101;}
  static TexturePlan getRandomMovingTexturePlan(){return {MODE_LINEAR_FLOW,RainbowColors_p};}
  static const char *getPaletteNameBuffer(){return "Rainbow";}
  static CRGBPalette16 getRandomPalette(bool=false){return RainbowColors_p;}
+ static CRGBPalette16 getSmartPalette(ShaderMode,bool=false,bool=false){return RainbowColors_p;}
+ static TexturePlan getRandomNonSolidTexturePlan(bool=false,bool=false){return {MODE_LINEAR_FLOW,RainbowColors_p};}
 };

@@ -50,18 +50,20 @@ anamorphic text, wrapped emblems; overlap blending skipped. See
 ## Audio routine ideas, by family
 
 All seven below were built as trial cards on 2026-11-29 (`AudioTrials.cpp`;
-Music Sheet, Pond and Grain Crest share the Music Surface card). Status
+Music Sheet, Pond and Grain Crest became three cards on 2026-11-30). Status
 after audition goes in STATE.md.
 
-1. **Surfaces that move with sound:** Music Sheet and Pond (Cube Light, MIT
-   code), Grain Crest (Apotheneum ParticleWave, concept). Trial next to Waverly.
+1. **Surfaces that move with sound:** Music Sheet (Cube Light, MIT code).
+   Pond (our own ripple tank) and Grain Crest (Apotheneum ParticleWave,
+   concept) were removed after audition (2026-11-30).
 2. **Tension and release:** Build and Drop / Fuses (hex-wall, Apotheneum
    Liftoff, concept). Needs the shelved drop event; wait.
-3. **Knockout:** a lit field knocked dark by kicks, then refilling. Next to
-   Bouncing Balls Audio.
+3. **Knockout:** a lit field knocked dark by kicks, then refilling. Removed
+   after audition (2026-11-30).
 4. **Beat Builder:** a ring or shell multiplies each beat (1, 2, 4, 8) and
    collapses every 4 beats (Apotheneum film). Next to Freqwave. Overlaps the
-   Box texture work; do that first.
+   Box texture work; do that first. Audition 2026-11-30: some promise, come
+   back to it.
 5. **Crystal:** grows a layer per beat, then melts.
 6. **Paths:** Rail Ride (Cube Light Rail Grind), Beat Mouse.
 7. **Shape from pitch:** Singing Cube (standing waves from pitch). Needs a pitch
@@ -76,6 +78,20 @@ to white.
 
 Volumetric spectrogram (audio), scene transitions (crossfade, dissolve, wipe).
 The rest of the ambient list has been tried (above).
+
+## Open issue: choppy Cylinder / Hourglass tumble (owner, 2026-11-30)
+
+On the cube, the ambient Cylinder and Hourglass tumble choppily even with
+simple fixed colors; Merkaba tumbles smoothly. No tumble, shape-drawing or
+texture code they use changed since mid-November (checked in git), so shader
+cost is not the cause. Next step: print frame rate and worst frame time from
+the tumble loop (Shapes::animateStaticShape) on the cube, compare Merkaba with
+Cylinder/Hourglass, then look at drawCylinder/drawHourglass (fixed-point
+cos16 rotation of every voxel) against Merkaba's path.
+Update (later 2026-11-30): after a re-flash both tumbled smoothly again with
+no change to the renderers, the tumble code or the board link (one data
+stream; in animation mode only a status heartbeat). Cause unknown; if it
+returns, note what ran before it and take the frame-rate printout then.
 
 ## Systems
 
@@ -95,8 +111,8 @@ Crossing, a maze chase, then autopilot with takeover for Snake.
 
 ## Isolated ensemble auditions (codex/audio-ideas)
 
-Enso Hoops, Ensemble Sheets and Beat Architecture are now implemented as three
-separate cards beside Freqwave, Waverly and Beat Builder, respectively. These
+Enso Hoops and Ensemble Sheets are cards beside Freqwave and Waverly. Beat
+Architecture was removed after audition (2026-11-30). These
 are independent Apotheneum-inspired composition experiments, not accepted
 animations. Symmetry Fold is quarantined (disabled, callable, XOR-only) pending
 a stronger implementation. See [handoff and controls](AUDIO_ENSEMBLES.md).
@@ -108,3 +124,17 @@ Replace the quarantined octant-texture audition with five traditional geometric
 face kaleidoscopes, based on the owner's Synesthesia screen recording: Hexagons,
 Prisms, Diamonds, Stained Hexagons, Diamond Iris. They lead the ambient deck for
 comparison. These are not additions to the random texture pool or audio cards.
+
+## Static Cartoons: easing off at fast tempos (owner, 2026-12-01)
+
+Finished for now (plays right after Cube Division Beat). If its bursts get
+too busy at high BPM, ways to ease off without losing the beat:
+1. **Fewer glitches per beat as tempo rises** (preferred): scale the burst
+   by 120/BPM so glitches per second stay about constant, and tie each
+   glitch's life to the beat (~0.6 beat) so flashes never pile into the next
+   beat. Continuous; every beat still fires.
+2. **Strong and weak beats:** full burst on beats 1 and 3, a small one on 2
+   and 4 (beatInPair). Every beat still fires; adds a musical accent.
+3. **Half-time when fast:** above ~135 BPM fire only on strong beats, back
+   below ~125 (hysteresis). Matches how very fast music is felt, but the
+   switch may be visible; keep in reserve.

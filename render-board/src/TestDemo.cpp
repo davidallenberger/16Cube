@@ -906,8 +906,16 @@ namespace TestDemo {
             }
             concept = orderedConcepts[seqIndex];
             durationMs = 10000;
-            currentStep = direction < 0 ? TOTAL_CONCEPTS - seqIndex : seqIndex + 1;
-            totalSteps = TOTAL_CONCEPTS;
+            // Serial positions describe playable cards, not disabled table slots.
+            // Repeated textures/motions retain the same card number.
+            for (int i = 0; i < TOTAL_CONCEPTS; ++i) {
+                const ConceptType card = orderedConcepts[i];
+                const bool enabled = card < NUM_SHAPES ?
+                    SHAPE_RULES[card].enabled : SCENE_RULES[card - NUM_SHAPES].enabled;
+                if (!enabled) continue;
+                ++totalSteps;
+                if (direction < 0 ? i >= seqIndex : i <= seqIndex) ++currentStep;
+            }
 
         } else {
             if (!decksBuilt) {

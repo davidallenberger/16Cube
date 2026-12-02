@@ -55,7 +55,12 @@ class Audio {
         uint32_t juliaAttackMs = 100;      // Geometry smoothing time constant on volume rises; 0 bypasses.
         uint32_t juliaReleaseMs = 220;     // Geometry smoothing time constant on falls; 0 bypasses.
         uint32_t juliaStepMs = 40;         // Drawing interval; color timing stays in milliseconds.
+        // Music Sheet: one lever on every sound term (volume, bass, mid,
+        // treble, beat); the steady wave flow and spin are unchanged. 1.0 =
+        // Cube Light's Wavy base; ~3 approaches its default sheet's activity.
+        float musicSheetSensitivity = 1.25f; // Owner, 2026-11-30 (1.5 tried first).
         float waverlySensitivity = 1.5f;    // Artistic height gain; no source calibration.
+        float bouncingWaveGain = 1.5f;      // Kick height multiplier (owner, 2026-12-01: more energetic hits).
         uint32_t waverlyStepMs = 32;        // Geometry/color update interval.
         float waverlyNoiseRate = 0.12f;     // Noise-coordinate units per millisecond.
         float waverlyAttackSensitivity = 1.0f; // Shared mid/high event admission.
@@ -103,26 +108,38 @@ class Audio {
 
     static void animateJulia();
     static void animateDriftRose();
+    // Audio Shapes; color changes every 8 beats. A beat-stepped tumble card
+    // was tried and removed (2026-12-01; owner kept the smooth tumble).
     static void animateCylinder();
     static void animateOctahedron();
     static void animatePlasmoidMirrored();
     static void animateSurroundGEQ();
     // Trial (2026-11-29, AudioTrials.cpp): a full Box texture tied to the
-    // music. Look 0 linear flow, 1 distance field, 2 tartan, 3 noise field,
-    // 4 Hiphotic.
+    // music. Look 0 linear flow, 1 distance field, 2 tartan, 3 Hiphotic
+    // (noise field removed 2026-12-01).
     static void boxMusic(uint8_t look);
-    // Trials (2026-11-29, AudioTrials.cpp): look 0 sheet, 1 pond, 2 grain.
-    static void musicSurface(uint8_t look);
-    static void knockout();
-    static void beatBuilder();
+    static void wavyBase();
+    // Shared audio state for the audio deck (AudioTrials.cpp); called every
+    // frame from TestDemo::audioRoutineRunning.
+    static void keepAudioState();
+    // 1 -> 8 -> 27 wireframe boxes pulsing per beat, 8 beats each, static
+    // Spatial Gradient colors (AudioTrials.cpp).
+    static void cubeDivision();
+    // Crystal made, then its 8 corner tetrahedra, then unmade in reverse,
+    // one step per beat, with white pulses (2026-12-01).
     static void crystal();
-    static void railRide();
-    static void buildAndDrop();
-    static void singingCube();
+    // Cube Light ports (2026-12-01, AudioTrials.cpp): tv-static's "static
+    // cartoons" preset, and the owner's Rain driven by Cube Light's rain.
+    static void staticCartoons();
+    static void audioRain();
+    // Standing-wave pools in two colors swapping on the beat; the wave steps
+    // to its next mode every 8 beats (2026-12-01; was "Singing Cube 2").
+    static void cymatics();
+    // Trial (2026-12-01): a hollow checkerboard ball sized by song-range loudness.
+    static void checkerBloom();
     // Isolated ensemble auditions (AudioEnsembles.cpp); AudioFrame inputs only.
     static void ensoHoops();
     static void ensembleSheets();
-    static void beatArchitecture();
     static void animateFunkyPlank();
     static void animateFrequencyPlanes();
     static void frequencyPlanes(bool discs);
@@ -132,6 +149,9 @@ class Audio {
     static void animateInwardGEQ();
     enum class BouncingBallsPattern { Clockwise, OrbitInward };
     static void bouncingBalls(BouncingBallsPattern pattern);
+    // Trial (2026-12-01, AudioTrials.cpp): the whole floor kicked up every
+    // 2 beats by a flowing wave, then gravity (no bounce).
+    static void bouncingWave();
     static void animateParticleGeqClusters();
     static void animateParticleGeqTiles();
     static void animateParticleGeqPairedBands();
@@ -158,6 +178,8 @@ class Audio {
     // Call regularly to drain its bounded USB queue. Internal static buffers
     // belong only to this method and survive an app's nonlocal exit safely.
     static void debug();
+    // Report anyway if the showing card has not called debug for 600 ms.
+    static void debugIfQuiet();
     // Reuse the routine's existing snapshot so the report describes the
     // same audio values that produced this frame.
     // A nonzero attack number adds a timestamped record to the serial stream.

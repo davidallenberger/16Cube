@@ -28,19 +28,43 @@ namespace {
     constexpr uint8_t shapeHueStep = 80;
     CRGB shapeHue(uint8_t hue) { return CRGB(CHSV(hue, 255, 255)); }
 
-    // At most one color change per four beats (about once a bar), taken on
-    // the first bass hit once the window has passed.
+    const char *const rainbowColorNames[] = {"Red", "Orange", "Yellow", "Green", "Blue", "Indigo", "Violet"};
+
+    // Shape colors are the card's main color story: log the pair on entry
+    // and on every kick-driven change (object 1 = shape).
+    void logShapeHue(const char *effect, uint8_t hue, const char *second) {
+        char scheme[96];
+        snprintf(scheme, sizeof(scheme), "Hue %u %s / %s %s", unsigned(hue), PaletteUtils::getHueName(hue), second,
+                 PaletteUtils::getHueName(uint8_t(hue + 128)));
+        PaletteUtils::logColor(effect, scheme, 1);
+    }
+
+    // Beat clock position as whole beats and fraction, from the public
+    // beatAngle (wraps every 960 beats; callers count differences mod 960).
+    constexpr uint16_t beatWrap = 960;
+    void beatPosition(const RemoteInputs::AudioFrame &audio, uint32_t &whole, float &fraction) {
+        const float position = audio.beatAngle(beatWrap) / 6.283185307f * float(beatWrap);
+        whole = min(uint32_t(beatWrap - 1), uint32_t(position));
+        fraction = fminf(1.0f, fmaxf(0.0f, position - float(whole)));
+    }
+
+    // Color changes once every 8 beats on the shared beat clock (owner,
+    // 2026-12-01; was the first bass kick after 4 beats).
     struct ShapeColorClock {
-        uint32_t lastChangeMs = 0;
-        bool changed = false;
-        bool admit(float bpm, uint32_t now) {
-            const float beatMs = 60000.0f / max(40.0f, bpm);
-            if (changed && float(uint32_t(now - lastChangeMs)) < 4.0f * beatMs) return false;
-            lastChangeMs = now;
-            changed = true;
-            return true;
+        uint32_t eighth = 0;
+        bool started = false;
+        bool admit(const RemoteInputs::AudioFrame &audio) {
+            uint32_t whole;
+            float fraction;
+            beatPosition(audio, whole, fraction);
+            const uint32_t now = whole / 8; // 960 is a multiple of 8.
+            const bool change = started && now != eighth;
+            eighth = now;
+            started = true;
+            return change;
         }
     };
+
 
     void setOctahedronColors(TextureState &texture, uint8_t hue) {
         texture.palette = PaletteUtils::getDynamicContrastPalette(CRGB::Gray);
@@ -59,7 +83,14 @@ struct Audio::VolumeCubes {
     float visibleVolume = 0.0f;
     float edge = 0.0f;
 
-    explicit VolumeCubes(int maxEdge) : maxEdge(maxEdge) {}
+    explicit VolumeCubes(int maxEdge) : maxEdge(maxEdge) { logCubes(); }
+
+    // Corner cubes (object 2) change rainbow color every 6 s.
+    void logCubes() const {
+        char scheme[48];
+        snprintf(scheme, sizeof(scheme), "Corner cubes %s", rainbowColorNames[targetColor]);
+        PaletteUtils::logColor("Audio Shapes", scheme, 2);
+    }
 
     void update(uint8_t volume, uint32_t deltaMs) {
         const int fullVolume = max(1, int(controls().shapeVolumeForFullCube));
@@ -73,6 +104,7 @@ struct Audio::VolumeCubes {
             previousColor = targetColor;
             targetColor = nextRainbowColor(targetColor);
             colorStartedMs += age - age % cubeColorPeriodMs;
+            logCubes();
         }
         const float progress = min(1.0f, float(now - colorStartedMs) / cubeColorFadeMs);
         const float eased = progress * progress * (3.0f - 2.0f * progress);
@@ -108,17 +140,17 @@ struct Audio::CylinderResponse {
             texture.cylinderCaps = &response.caps;
             texture.palette[0] = shapeHue(response.hue);
             response.caps.palette[0] = shapeHue(uint8_t(response.hue + 128));
+            logShapeHue("Audio Shapes Cylinder", response.hue, "caps");
         }
 
         const auto audio = RemoteInputs::audio();
-        if (audio.dedicatedBassKick) {
-            ++response.kicks;
-            if (response.colorClock.admit(audio.bpm, millis())) {
-                ++response.changes;
-                response.hue += shapeHueStep;
-                texture.palette[0] = shapeHue(response.hue);
-                response.caps.palette[0] = shapeHue(uint8_t(response.hue + 128));
-            }
+        if (audio.dedicatedBassKick) ++response.kicks;
+        if (response.colorClock.admit(audio)) {
+            ++response.changes;
+            response.hue += shapeHueStep;
+            texture.palette[0] = shapeHue(response.hue);
+            response.caps.palette[0] = shapeHue(uint8_t(response.hue + 128));
+            logShapeHue("Audio Shapes Cylinder", response.hue, "caps");
         }
         response.cubes.update(audio.volumeSm, deltaMs);
 
@@ -149,16 +181,16 @@ struct Audio::OctahedronResponse {
         auto &response = *static_cast<OctahedronResponse *>(context);
         if (!response.colored) {
             setOctahedronColors(texture, response.hue);
+            logShapeHue("Audio Shapes Octahedron", response.hue, "faces");
             response.colored = true;
         }
         const auto audio = RemoteInputs::audio();
-        if (audio.dedicatedBassKick) {
-            ++response.kicks;
-            if (response.colorClock.admit(audio.bpm, millis())) {
-                ++response.changes;
-                response.hue += shapeHueStep;
-                setOctahedronColors(texture, response.hue);
-            }
+        if (audio.dedicatedBassKick) ++response.kicks;
+        if (response.colorClock.admit(audio)) {
+            ++response.changes;
+            response.hue += shapeHueStep;
+            setOctahedronColors(texture, response.hue);
+            logShapeHue("Audio Shapes Octahedron", response.hue, "faces");
         }
         response.cubes.update(audio.volumeSm, deltaMs);
 

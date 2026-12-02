@@ -224,8 +224,20 @@ void Audio::debug() {
     debug(RemoteInputs::audio());
 }
 
+namespace {
+    uint32_t lastDebugCallMs = 0;
+}
+
+// Every audio card reports (source, BPM, volume) even if its routine never
+// calls debug (owner, 2026-12-01: always show the current BPM). Called every
+// frame from keepAudioState; reports only when the card has been silent.
+void Audio::debugIfQuiet() {
+    if (uint32_t(millis() - lastDebugCallMs) >= 600) debug(RemoteInputs::audio());
+}
+
 void Audio::debug(const RemoteInputs::AudioFrame &audio, const char *detail, uint32_t attackNumber,
                   const uint8_t* displayBins) {
+    lastDebugCallMs = millis();
 #if AUDIO_SERIAL_DEBUG
     // Render task only. No printing in UARTReceiver and no lock held during TX.
     // Static storage survives a nonlocal app exit; no resource-owning locals.
@@ -1126,8 +1138,13 @@ void Audio::freqwave(FreqwaveShape shape) {
     constexpr int quietVolume = 2;
     const float halfSpan = min(RNDR_CX, min(RNDR_CY, RNDR_CZ));
     const float smoothVoxelsPerMs = 0.008f * halfSpan / 7.5f;
-    constexpr float edgeWidth = 0.95f;
-    const float sphereExit = 8.0f * halfSpan / 7.5f;
+    // Spheres keep growing past the faces (owner, 2026-12-01): full
+    // brightness until they touch the nearest face, then fading to nothing
+    // as they reach the corners, so the wave seems to carry on out of the
+    // cube (on the faces: circles widening to the edges, then into the
+    // corners). Was: removed at 8 lights with a one-light fade.
+    const float sphereFadeStart = halfSpan;
+    const float sphereExit = sqrtf(RNDR_CX * RNDR_CX + RNDR_CY * RNDR_CY + RNDR_CZ * RNDR_CZ) + 0.5f;
     constexpr int historySize = 16;
     constexpr float radiansPerBeat = 6.283185307f / historySize;
     CRGB history[historySize] = {};
@@ -1191,7 +1208,8 @@ void Audio::freqwave(FreqwaveShape shape) {
             // On the even-sized canvases, centered voxel layers are half
             // integers. Pick one layer so each edge has a single strand.
             const float drawRadius = wireframe ? floorf(radius) + 0.5f : radius;
-            if (!wireframe) color.nscale8(uint8_t(255.0f * min(1.0f, (sphereExit - radius) / edgeWidth)));
+            if (!wireframe && radius > sphereFadeStart)
+                color.nscale8(uint8_t(255.0f * max(0.0f, (sphereExit - radius) / (sphereExit - sphereFadeStart))));
             fronts[frontCount++] = {drawRadius, color};
         }
         clearAll();

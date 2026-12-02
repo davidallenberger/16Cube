@@ -26,3 +26,6 @@ routine should look like, and the report is checked against that description.
 Not modeled: the physical LEDs' color rendering and power limits, and the
 command board's exact serial timing (packets are the latest analysis result at
 each 60 Hz frame, with attacks merged between frames).
+
+`--frames FILE` also writes every rendered frame (float time, then RGB in
+x, y, z order) for side-by-side videos; see `tools/cube_light_compare`.

@@ -30,7 +30,8 @@ private:
             uCenter = RNDR_CY; vCenter = RNDR_CZ;
         }
 
-        TextureState tex(sMode, pal, 4.0f); // Fast 4.0f Multiplier for Waves
+        // Normal 1x color clock (owner, 2026-11-30: the old 4x was wrong).
+        TextureState tex(sMode, pal, 1.0f);
 
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
@@ -81,7 +82,7 @@ private:
         else if (mode == SPLIT_2026_OPPOSING_Y) { aBot = 1; aTop = 1; outOfPhase = true; } 
         else if (mode == SPLIT_2026_RANDOM) { aBot = random8(3); aTop = random8(3); invBot = (random8(2) == 1); invTop = (random8(2) == 1); outOfPhase = (random8(2) == 1); }
 
-        TextureState tex(sMode, pal, 4.0f);
+        TextureState tex(sMode, pal, 1.0f); // Normal 1x color clock (owner, 2026-11-30).
 
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
@@ -726,7 +727,7 @@ public:
         const float angleScale = 65536.0f / extent;
         // Leave vertical room for the lifted edge of the rocking sheet.
         const float amplitude = min(RNDR_CZ - 0.5f, extent * 0.28f);
-        TextureState tex(shader, palette, 4.0f);
+        TextureState tex(shader, palette, 1.0f); // Normal 1x color clock (owner, 2026-11-30).
         const uint32_t start = millis();
         uint32_t lastFrame = start;
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) {

@@ -4,8 +4,8 @@
 
 This catalog reflects `TestDemo.cpp` and `TestDemoAudio.cpp` at the documented
 checkpoint. A concept ID is an internal stable table index; it is not the same
-as its current position in the ordered deck. Serial `[position/total]` can
-include disabled positions. Combined cards choose a variation at entry.
+as its current position in the ordered deck. Serial `[position/total]` counts enabled cards only; disabled table slots
+do not consume a displayed position. Combined cards choose a variation at entry.
 
 ## Ambient play order
 
@@ -34,7 +34,7 @@ audition has its own per-palette Next stepping.
 | 13 | Plane Trails | Planes.h | Sparse matrix of heads/trails moving along a randomly selected dimension. |
 | 14 | Tartan / Passing Planes | Patterns.h / Planes.h | 50/50 on entry; Tartan is in Patterns.h, Passing Planes in Planes.h. |
 | 15 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface with axis selection. |
-| 16 | Sine Wave | Surfaces.h | One-third rocking variant; otherwise ordinary wave / cuboid split wave. |
+| 16 | Sine Wave | Surfaces.h | One-third rocking variant; otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
 | 17 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. |
 | 18 | Fractal Cavern | Surfaces.h / GeometryEngine.h | Moving Mandelbox window; 3× motion/color speed after first audition. |
 | 19 | Wobbling Dish | Surfaces.h | Rotating/wobbling curved dish with selected material. |
@@ -121,32 +121,35 @@ calls outside the managed deck are intentionally untimed development calls.
 | Play | Card | Input and spatial idea |
 | --- | --- | --- |
 | (off) | Audio Data Monitor | Disabled 2026-11-29. Diagnostic (v6 data, 2026-11-29): floor half = strong beat (left red, beat 1 or 3) or weak beat (right blue), dim white alternating while unknown, ceiling flash on each predicted beat, pillars = intensity (orange) and presence low/mid/high (red/green/cyan) |
-| 1 | Music Surface | Trial: moving surface (sheet, pond ripple tank or grain crests, chosen per visit); height swing follows volume, waves step on the beat, direction turns every 4 beats |
-| 2 | Knockout | Trial: glowing outer shell (brighter when louder); each bass hit knocks a volume-sized hole that refills in 0.7 s |
-| Trial | Beat Architecture | Eight retained portals build, sway and dismantle over counted beats; born height follows volume; see [ensemble auditions](ideas/AUDIO_ENSEMBLES.md). |
-| 3 | Beat Builder | Trial: nested wireframe boxes multiply 1, 2, 4, 8 on the four beats and collapse at the end of the cycle; outer size follows volume |
-| 4 | Crystal | Trial: octahedral crystal grows a layer per beat to a volume-set size, holds two beats, melts, regrows |
-| 5 | Rail Ride | Trial: square rings run toward the front face one per beat on a bending track with two rails; bend and brightness follow volume |
-| 6 | Build and Drop | Trial: a block lands each beat on a growing pile; a drop in the music (intensity jump) or a full pile blows it apart |
-| 7 | Singing Cube | Trial: 3D standing wave whose lobes follow the spectrum's center; visible share follows volume; colors swap each beat |
-| 8 | Box Music | Trial (v2): a full Box texture per visit, each with its own link. Linear flow: louder lights more palette colors in order, slabs rock 4 beats then travel 4. Distance field: balls rock 4 beats then orbit 4; louder balls grow and merge. Tartan: planes step on the beat; louder lights the planes around the main ones. Noise: clouds step per beat; louder zooms into bigger clouds. Hiphotic: lattice tightens on each beat, colors cycle per 4 beats; louder is more saturated |
-| 9 | Audio Shapes | 50/50 Cylinder or Octahedron; dedicated kicks recolor the body, BPM changes rotation, volume sizes eight corner cubes |
-| 10 | Frequency Cubes 8 Bands Corner | Merge adjacent FFT pairs into eight regions; grow solid cubes outward from the corner nearest center; size response with release smoothing, full color and minimum one point |
-| 11 | Frequency Planes / Discs | Equal shape choice; eight paired bands control area of mirrored horizontal planes or filled discs |
-| 12 | GEQ | Surround bars + center bass sphere (2/3 probability) or inward bars (1/3) |
-| 13 | PS GEQ | Equal choice of 4-, 16-, or 32-nozzle same-band clusters; frequency-driven launches, spread, gravity, and short afterimage |
-| 14 | Bouncing Balls Audio | Rainbow tile groups jump with audio cues; paired OrbitInward pattern only, retained bounce energy |
-| 15 | Funky Plank | Eight merged band lanes, two columns wide around perimeter; discrete ROYGBIV level buckets flow through history. Dark rows keep a dim rim outline: top and bottom rings and corner columns (sign of life, 2026-11-29). |
+| 1 | Crystal | Head of the deck (owner, 2026-12-01; replaced the original volume-sized Crystal): made and unmade every 32 beats, four 8-beat phases of 6 one-layer steps plus 2 at rest: the crystal (octahedron, 1.5-light layers) grows until its points reach the outer faces; the 8 corner tetrahedra grow in from the corners all the way to it (no gap; fully built at beat 16); the tetrahedra melt back; the crystal is unmade to its seed. Phases follow the shared beat clock. White pulses on every beat, rests included (no dead beats): the crystal's outer surface, the tetrahedra's inner surface, or the seed when both are gone; at full size the crystal seems to pulse white inside the cube. Random palette per visit, bands by layer; each layer keeps its color for the whole cycle (no drifting in parts that aren't changing), and each new cycle starts from a new place in the palette; tetrahedra use the other half. Volume plays no part. Idea from hex-wall's snowflake pattern (concept only) |
+| 2 | Checker Bloom | Trial (2026-12-01): a finer 3D checkerboard (8x8x8 blocks of 2 lights) in two colors, lit only as a hollow ball two blocks thick (soft edges, see-through); its radius follows song-range loudness (song's quiet parts ~2 lights, loud parts ~9), plus a small push on each beat; colors swap on the beat with a quick crossfade |
+| 3 | Box Music Flow | Trial (Box Music v2, one card per look since 2026-11-30): linear-flow slabs, the whole palette always lit (2026-11-30); the slabs rock back and forth once per beat for 8 beats (louder swings wider), then travel one color band per beat for 8 |
+| 4 | Box Music Distance | Box Music look: three metaballs rock once per beat for 8 beats (louder swings wider), then travel along their orbits for 8 (2026-11-30, was 4 + 4); louder makes them bigger until they merge (white cores) |
+| 5 | Box Music Hiphotic | Box Music look: the Hiphotic lattice tightens on each beat and relaxes; colors travel one cycle per 4 beats; full saturation always (2026-12-01; loudness no longer changes it) |
+| 6 | Box Music Tartan | Box Music look (Rainbow): crossing planes drift in steps on the beat; louder lights more of the planes around each main plane (quiet: thin skeleton) |
 | Trial | Enso Hoops | Three persistent circular tubes regroup on the beat sequence; volume expands, bass events open the group; see [ensemble auditions](ideas/AUDIO_ENSEMBLES.md). |
-| 16 | Freqwave | Equal wireframe-box or sphere shell; beat-clock emission, dominant band chooses hue, continuous outward travel at max sample brightness. A dim minimal shape stays lit at the center in the last emitted color (sign of life, 2026-11-29). |
-| 17 | Corner Burst | Equal Plane/Sphere/Box front; volume holds crest, sustained fall releases it to travel independently |
-| 18 | Breathe | Equal Sphere, Checkerboard, Diagonal, Helix; shared musical clock controls breathing |
-| 19 | Puddle Peak | Shared qualifying attacks spawn bursts; smoothed volume sizes them |
-| 20 | Plasmoid Depth Mirror | WLED-inspired strip waveform mapped through mirrored cube depth; volume controls visible fill |
-| 21 | Drift Rose Volume | Shared rose renderer, 80 spokes, volume/midrange fallback changes reach |
 | Trial | Ensemble Sheets | Three textured sheets fan and gather together; volume controls spacing/wave depth, bass events deform them; see [ensemble auditions](ideas/AUDIO_ENSEMBLES.md). |
-| 22 | Waverly | Volume-driven opening/closing surfaces; optional midrange fallback; curated moving looks |
-| 23 | Julia Volume | Volume selects closure on the shared fractal parameter path, with effect-local smoothing |
+| 7 | Audio Shapes | 50/50 Cylinder or Octahedron; the body changes color every 8 beats (2026-12-01; was dedicated kicks; a beat-stepped tumble card was tried and removed the same day), BPM changes rotation, volume sizes eight corner cubes |
+| 8 | Frequency Cubes 8 Bands Corner | Merge adjacent FFT pairs into eight regions; grow solid cubes outward from the corner nearest center; size response with release smoothing, full color and minimum one point |
+| 9 | Frequency Planes / Discs | Equal shape choice; eight paired bands control area of mirrored horizontal planes or filled discs |
+| 10 | GEQ | Surround bars + center bass sphere (2/3 probability) or inward bars (1/3) |
+| 11 | PS GEQ | Equal choice of 4-, 16-, or 32-nozzle same-band clusters; frequency-driven launches, spread, gravity, and short afterimage |
+| 12 | Bouncing Balls Wave | Complete (2026-12-01; was "Bouncing Wave"): one ball per floor column; every 2 beats every resting ball is kicked up by two crossing Music Sheet-style waves (flowing and slowly turning), then only gravity, no bounce: the airborne balls form the wave, which rises, peaks and falls apart. Gravity follows the tempo so an average ball lands on the next kick; loudness sets the average height. A random non-solid palette per visit laid on the floor by the static Spatial Gradient; each ball keeps its floor spot's color, never changing in flight (2026-12-01); resting balls dim. Energy (2026-12-01): kick height x1.5 (bouncingWaveGain; the tallest balls may leave the top and fall back), and a 90 ms white flash as each ball leaves the floor |
+| 13 | Bouncing Balls Audio | Rainbow tile groups jump with audio cues; paired OrbitInward pattern only, retained bounce energy |
+| 14 | Music Sheet | Complete (2026-12-01; plays right after Bouncing Balls Audio). Trial from 2026-11-30; replaced the beat-stepped sheet): port of Cube Light's "Wavy base" preset of wavy-sheet (MIT; what the owner sees at cube.porg.dev/#wavy-sheet): two crossing waves flow continuously; each bass kick kicks the height and pops a center dome (0.25 s decay); loudness raises it a little; bass ripple, mid wave and treble shimmer; slow spin, faster when loud; fixed thickness 1.4 as in the browser; Sine Wave's shader and full palette pool (one-hue audition reverted, owner 2026-11-30), brightness falling off from the surface; inputs computed like Cube Light's browser (each band against its own recent range, its bass-onset beat), so at sensitivity 1 it matches the original's motion ([comparison](../tools/cube_light_compare/README.md)); `musicSheetSensitivity` (Audio::Controls) scales the sound terms; 1.25 (owner, 2026-11-30, after trying 1.5). The treble shimmer stays at Cube Light's height in lights, outside the beat kick and the lever: scaled up it made hits jagged (replay roughness 0.73 -> 0.48 lights/column; Cube Light 0.42) |
+| 15 | Funky Plank | Eight merged band lanes, two columns wide around perimeter; discrete ROYGBIV level buckets flow through history. Dark rows keep a dim rim outline: top and bottom rings and corner columns (sign of life, 2026-11-29). |
+| 16 | Cube Division Beat | Complete (2026-12-01; plays just before Static Cartoons). Trial from 2026-11-30 ( after Apotheneum's 1 -> 9 -> many circles), crisp wireframe boxes (rasterFastBox): the cube is cut into equal cubic cells, 1 -> 8 (2x2x2) -> 27 (3x3x3), each held 8 beats. Every cell pulses one shape per beat: it appears at 15% of its cell, grows in the first 0.2 beat to a size set by loudness (30-100% of the cell, a dark light always between neighbors), then shrinks to 40% of that peak while fading out, gone by 0.75 beat. In the second half of beat 8 the shapes split out of their parent cell (or gather into the center before the single shape), so the new count lands on beat 1. Colors: static Spatial Gradient shader (never moves) from getSmartPalette (any palette, 1 in 8 a single vibrant color), chosen again only when the count changes. No white flash. Dropped: 2x2x4 '16', 4x4x4 '64', the single-color card with the flash, filled-box and sphere versions, Beat Builder |
+| 17 | Cymatics | Complete, a big winner (owner, 2026-12-01; plays right after Cube Division Beat; was "Singing Cube 2", grew out of Singing Cube, which was removed with the Checker cards): standing-wave pools in two alternating colors that swap on the beat with a quick crossfade; every 8 beats the wave steps to its next mode (1x1x1, 2x2x1, 2x2x2, 3x3x2, blended over a beat), so the picture keeps evolving; size follows song-range loudness (~5% to ~60% of the cube) |
+| 18 | Static Cartoons | Complete (2026-12-01; plays right after Cube Division Beat). Port (2026-12-01) of Cube Light's tv-static, "static cartoons" preset (MIT): black cube; each beat a burst of glitches flashes at random lights, a white center with pure red, green and blue arms along three axis directions; the beat stretches the arms, and the stretch sweeps 0 -> 4 -> 0 over 8 s. Scaled from Cube Light's 10^3 (lengths x1.6, count by volume). Arms crisp at full brightness, palette colors at full value (2026-12-01). Colors: every 16 beats a new equally likely choice among our non-dark palettes (static Spatial Gradient: each lit light shows the field's color where it is) and Cube Light's classic white/RGB look (so the classic look is rare); each choice is logged and named in the debug line |
+| 19 | Audio Rain | Complete (2026-12-01; plays right after Cube Division Beat). Owner's Rain look driven by Cube Light's rain with the owner's settings ("Space elevator"): 1 drop/s plus a burst of 20 on every beat (per 10x10 floor), 12.5 layers/s +-60% sped up by tempo (x2 at 120 BPM), trail fade 0.52 per frame. Colors are ours (2026-12-01; Cube Light's palettes removed): a new random palette every 16 beats, each drop its own spot. Rain Sheet (the ambient Rain driven by the same triggers) was auditioned and removed 2026-12-01: Audio Rain won |
+| 20 | Freqwave | Equal wireframe-box or sphere shell; beat-clock emission (spheres carry on past the faces at full brightness, then fade out toward the corners, 2026-12-01), dominant band chooses hue, continuous outward travel at max sample brightness. A dim minimal shape stays lit at the center in the last emitted color (sign of life, 2026-11-29).. Complete (2026-12-01): chosen over Cube Light's audio-ripple, which was auditioned beside it and removed |
+| 21 | Corner Burst | Equal Plane/Sphere/Box front; volume holds crest, sustained fall releases it to travel independently |
+| 22 | Breathe | Equal Sphere, Checkerboard, Diagonal, Helix; shared musical clock controls breathing |
+| 23 | Puddle Peak | Shared qualifying attacks spawn bursts; smoothed volume sizes them |
+| 24 | Plasmoid Depth Mirror | WLED-inspired strip waveform mapped through mirrored cube depth; volume controls visible fill. Two beat-driven trials (Plasmoid Beat: a flash per beat; Plasmoid Beat Share: the beat setting the lit share) were removed 2026-12-01: the continuous volume response already follows the beat and is less jerky |
+| 25 | Drift Rose Volume | Shared rose renderer, 80 spokes, volume/midrange fallback changes reach |
+| 26 | Waverly | Volume-driven opening/closing surfaces; optional midrange fallback; curated moving looks |
+| 27 | Julia Volume | Volume selects closure on the shared fractal parameter path, with effect-local smoothing |
 
 Attack Monitor remains disabled between Corner Burst and Breathe in descending
 order. Puddles is disabled (2026-11-28): it spawns on a timer, not on the music. Waverly chooses equally among six mechanisms, then equally between
@@ -515,7 +518,7 @@ Firmware builds establish compilation, not physical aesthetic acceptance.
 
 Three new cards are added beside their closest relatives, leaving all original
 cards in order. Existing play numbers above are retained; Trial rows mark the
-insertions. Audio now has 29 cards, 26 enabled. The original Symmetry Fold was
+insertions. Audio now has 32 cards, 29 enabled. The original Symmetry Fold was
 quarantined and has now been replaced by two filled expanding face patterns;
 the old octant-texture recipe no longer plays. Fractal Cavern and all BoxBrush auditions have
 no extra startup/performance debug stream. The audio pipeline is unchanged.

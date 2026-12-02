@@ -1193,7 +1193,7 @@ int main() {
         TestDemo::requestNext(TestDemo::Deck::Audio);
     }
     for (unsigned entry = 0; entry < nameCount; ++entry) {
-        if (!audioRoutines[entry + 5].enabled) {
+        if (!audioRoutines[entry + 4].enabled) {
             continue;
         }
         makeStream();
@@ -1244,7 +1244,7 @@ int main() {
 
     // Real new directors through receiver/playback: draw during quiet and
     // loud passages, evolve over the shared beat phase, and terminate normally.
-    for(void (*effect)() : {&Audio::ensoHoops,&Audio::ensembleSheets,&Audio::beatArchitecture}){
+    for(void (*effect)() : {&Audio::ensoHoops,&Audio::ensembleSheets}){
         makeStream(400);
         for(unsigned i=0;i<input.size();++i){
             input[i].values.volumeSm=i<60?0:i<280?70:15;

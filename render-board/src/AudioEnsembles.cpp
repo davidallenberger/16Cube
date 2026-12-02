@@ -106,39 +106,14 @@ namespace {
         GeometryEngine::drawWuLine3D(lroundf(a.x*256),lroundf(a.y*256),lroundf(a.z*256),
                                     lroundf(b.x*256),lroundf(b.y*256),lroundf(b.z*256),color);
     }
-    struct Architecture {
-        float height[8]={};float reveal[8]={};
-        unsigned step=0;
-        Architecture(){height[0]=.35f;reveal[0]=1;}
-        void draw(const Motion& motion,float dt){
-            const unsigned next=unsigned(motion.beats)%24;
-            if(next!=step && next<8)height[next]=.28f+.60f*motion.level;
-            step=next;
-            const unsigned count=step<8?step+1:step<16?8:24-step;
-            // Build eight tangent portals; retain them, sway as one structure,
-            // then dismantle one per beat. This is a counted cycle, not a claim
-            // that the shared beat clock knows the song's bar boundaries.
-            const float span=shortestSpan(),radius=.33f*span,halfWidth=.10f*span;
-            const float sway=step>=8&&step<16?.08f*span*sinf(motion.beats*.6f):0;
-            for(unsigned i=0;i<8;++i){
-                reveal[i]=AudioEnsembleMotion::follow(reveal[i],i<count?1:0,dt,.12f);
-                if(reveal[i]<.005f)continue;
-                const float angle=i*Tau/8,c=cosf(angle),s=sinf(angle);
-                const float x=RNDR_CX+radius*c,y=RNDR_CY+radius*s;
-                const float z=.06f*(RNDR_Z-1),top=min(.94f*(RNDR_Z-1),z+reveal[i]*((height[i]?height[i]:.35f)*(RNDR_Z-1)+motion.hit*.08f*span));
-                Point3 a{x-s*halfWidth,y+c*halfWidth,z},b{x+s*halfWidth,y-c*halfWidth,z};
-                Point3 at{a.x+sway,a.y,top},bt{b.x+sway,b.y,top};
-                const CRGB color=hue(i*30+motion.seconds*4);
-                line(a,at,color);line(at,bt,color);line(bt,b,color);
-            }
-        }
-    };
-
     void run(unsigned kind){
-        const Settings settings;Motion motion;Architecture architecture;
+        const Settings settings;Motion motion;
         const TexturePlan plan=PaletteUtils::getRandomMovingTexturePlan();
         TextureState texture(plan.sMode,plan.palette,1);
         if(kind==1)PaletteUtils::logTexture("Ensemble Sheets",plan);
+        // Name the palette in the debug line (owner rule, 2026-12-01).
+        char paletteName[40];
+        snprintf(paletteName,sizeof(paletteName),"%s",PaletteUtils::getPaletteNameBuffer());
         uint32_t last=millis();
         while(TestDemo::audioRoutineRunning()){
             const uint32_t now=millis();const float dt=min(.1f,uint32_t(now-last)*.001f);last=now;
@@ -147,8 +122,12 @@ namespace {
             texture.advance(uint32_t(lroundf(dt*1000)));
             clearAll();
             if(kind==0)drawHoops(motion,settings);
-            else if(kind==1)drawSheets(motion,settings,texture);
-            else architecture.draw(motion,dt);
+            else drawSheets(motion,settings,texture);
+            if(kind==1){
+                char detail[80];
+                snprintf(detail,sizeof(detail),"Ensemble Sheets palette=%s",paletteName);
+                Audio::debug(audio,detail);
+            }
             showCube();
             const uint32_t spent=uint32_t(millis()-now);
             if(spent<25)delay(25-spent);else yield();
@@ -158,4 +137,3 @@ namespace {
 
 void Audio::ensoHoops(){run(0);}
 void Audio::ensembleSheets(){run(1);}
-void Audio::beatArchitecture(){run(2);}

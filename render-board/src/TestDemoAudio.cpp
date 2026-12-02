@@ -53,6 +53,11 @@ namespace {
         if (look.palette == 4) {
             palette = PartyColors_p;
         }
+        char scheme[80];
+        snprintf(scheme, sizeof(scheme), "%s | %s%s", PaletteUtils::shaderName(look.shader),
+                 look.shader == MODE_HIPHOTIC ? "Native HSV" : look.palette == 4 ? "Party" : "Rainbow",
+                 look.columnGradient ? " (cycling column gradient)" : "");
+        PaletteUtils::logColor("Waverly", scheme);
         // Use the normal managed duration, Next and Hold policy.
         Audio::waverly(look.shader, palette, look.columnGradient);
     }
@@ -132,13 +137,18 @@ namespace {
         return audioShapeLook == 1;
     }
 
-    void drawBoxMusic() { Audio::boxMusic(uint8_t(random(5))); }
+    // Box Music's looks as separate cards (owner, 2026-11-30; Noise removed 2026-12-01).
+    void drawBoxFlow() { Audio::boxMusic(0); }
+    void drawBoxDistance() { Audio::boxMusic(1); }
+    void drawBoxTartan() { Audio::boxMusic(2); }
+    void drawBoxHiphotic() { Audio::boxMusic(3); }
 
-    void drawMusicSurface() { Audio::musicSurface(uint8_t(random(3))); }
+
 
     void drawRandomAudioShape() {
         if (useOctahedron()) Audio::animateOctahedron();
         else Audio::animateCylinder();
+
     }
 
     // TRIALS (none active). A trial card sits right after its routine, so
@@ -148,7 +158,6 @@ namespace {
     const AudioRoutine audioRoutines[] = {
         {true, "Julia Volume", &Audio::animateJulia},
         {true, "Waverly", &drawWaverly},
-        {true, "Ensemble Sheets", &Audio::ensembleSheets},
         // Volume-obvious routines play just before Waverly (owner, 2026-11-28).
         {true, "Drift Rose Volume", &Audio::animateDriftRose},
         {true, "Plasmoid Depth Mirror", &Audio::animatePlasmoidMirrored},
@@ -159,28 +168,49 @@ namespace {
         {false, "Attack Monitor", &Audio::animateAttackMonitor},
         {true, "Corner Burst", &drawRandomCornerBurst},
         {true, "Freqwave", &drawRandomFreqwave}, // Related idea: plays just before Corner Burst.
-        {true, "Enso Hoops", &Audio::ensoHoops},
+        // Complete (owner, 2026-12-01): Audio Rain plays right after Cube Division Beat.
+        {true, "Audio Rain", &Audio::audioRain},
+        // Complete (owner, 2026-12-01): Static Cartoons plays right after Cube
+        // Division Beat (similar cards grouped for evaluation, not final order).
+        {true, "Static Cartoons", &Audio::staticCartoons},
+        // Complete (owner, 2026-12-01): Cymatics (was "Singing Cube 2"), mostly
+        // beat driven, plays right after Cube Division Beat.
+        {true, "Cymatics", &Audio::cymatics},
+        // Complete (owner, 2026-12-01): Cube Division Beat (wireframe, static
+        // Spatial Gradient colors).
+        {true, "Cube Division Beat", &Audio::cubeDivision},
         {true, "Funky Plank", &Audio::animateFunkyPlank},
+        // Complete (owner, 2026-12-01): Music Sheet, a Cube Light "Wavy base"
+        // port (Audio::wavyBase), plays right after Bouncing Balls Audio.
+        {true, "Music Sheet", &Audio::wavyBase},
         {true, "Bouncing Balls Audio", &drawBouncingBalls},
+        {true, "Bouncing Balls Wave", &Audio::bouncingWave}, // Complete (2026-12-01): plays just before Bouncing Balls Audio.
         {true, "PS GEQ", &drawRandomParticleGeq},
         {true, "GEQ", &drawRandomGeq},
         {true, "Frequency Planes / Discs", &drawFrequencyPlanes},
         {true, "Frequency Cubes 8 Bands Corner", &Audio::frequencyCubes},
         {true, "Audio Shapes", &drawRandomAudioShape},
         // Trial (2026-11-29): Apotheneum-style tempo grid and loudness on Box shaders; plays first.
-        {true, "Box Music", &drawBoxMusic},
         // Trials (2026-11-29, AudioTrials.cpp): the backlog's audio ideas; they play first.
-        {true, "Singing Cube", &Audio::singingCube},
-        {true, "Build and Drop", &Audio::buildAndDrop},
-        {true, "Rail Ride", &Audio::railRide},
-        {true, "Crystal", &Audio::crystal},
-        {true, "Beat Builder", &Audio::beatBuilder},
-        {true, "Beat Architecture", &Audio::beatArchitecture},
-        {true, "Knockout", &Audio::knockout},
-        {true, "Music Surface", &drawMusicSurface},
+        // The other AI's ensemble auditions, grouped right after Box Music for
+        // evaluation (owner, 2026-12-01): Enso Hoops, then Ensemble Sheets.
+        {true, "Ensemble Sheets", &Audio::ensembleSheets},
+        {true, "Enso Hoops", &Audio::ensoHoops},
+        // Box Music's looks (owner, 2026-11-30; Noise removed 2026-12-01).
+        {true, "Box Music Tartan", &drawBoxTartan},
+        {true, "Box Music Hiphotic", &drawBoxHiphotic}, // Plays before Tartan (owner, 2026-12-01).
+        {true, "Box Music Distance", &drawBoxDistance},
+        {true, "Box Music Flow", &drawBoxFlow},
         // Diagnostic for the v6 structure data (2026-11-29). Off: presence and
         // strong beats are shelved; intensity is judged through the section scale.
         {false, "Audio Data Monitor", &Audio::animateAudioDataMonitor},
+        // Lead (owner, 2026-12-01; descending playback reads this list from
+        // the bottom): Checker Bloom plays first. Singing Cube and the Checker
+        // cards were removed 2026-12-01.
+        {true, "Checker Bloom", &Audio::checkerBloom},
+        // Head of the deck (owner, 2026-12-01): Crystal (crystal and its corner
+        // tetrahedra, made and unmade).
+        {true, "Crystal", &Audio::crystal},
     };
     constexpr size_t AUDIO_ROUTINE_COUNT = sizeof(audioRoutines) / sizeof(audioRoutines[0]);
     TestDemo::Detail::IndexDeck<AUDIO_ROUTINE_COUNT> audioDeck;
@@ -289,6 +319,7 @@ void TestDemo::requestPrevious() {
 }
 
 bool TestDemo::audioRoutineRunning() {
+    Audio::keepAudioState(); // Shared audio state stays warm across cards.
     if (!audioRunning) {
         return true; // Direct experimental Audio:: calls have no managed timer.
     }

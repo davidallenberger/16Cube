@@ -128,9 +128,12 @@ mv "$work/render/CubeCore.saved.h" "$work/render/CubeCore.h"
 "$work/gamepad_mapping_test"
 
 # The numerical reference FFT is only for host verification, never firmware.
+# -O1 (2026-11-30): this test plays minutes of simulated audio through the
+# whole pipeline; unoptimized under the sanitizers it took ~70 s, most of
+# the suite. -O1 keeps both sanitizers fully working.
 "$CXX" -I "$root/tests/audio_stubs" "${common[@]}" -I "$work/command" \
     -I "$root/tests/stubs" -ffunction-sections -fdata-sections "${discard_unused[@]}" \
-    -DCOMMAND_ENABLE_GAMEPAD_BLUETOOTH=0 -fsanitize=address,undefined -g \
+    -DCOMMAND_ENABLE_GAMEPAD_BLUETOOTH=0 -fsanitize=address,undefined -g -O1 \
     tests/audio_analysis_test.cpp -o "$work/audio_analysis_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/audio_analysis_test"
 

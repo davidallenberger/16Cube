@@ -30,7 +30,8 @@ authored shows. They are prototypes for physical audition, not accepted effects.
 In normal descending audio playback:
 
 - **Enso Hoops → Freqwave → Corner Burst**.
-- **Music Surface → Knockout → Beat Architecture → Beat Builder**.
+- Beat Architecture was removed after audition (2026-11-30); its notes below
+  are kept as history and the code is in git (merge c2fd408).
 - **Drift Rose Volume → Ensemble Sheets → Waverly**.
 
 ### Enso Hoops

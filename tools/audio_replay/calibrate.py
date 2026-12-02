@@ -199,7 +199,9 @@ def tone_sweep(board, files, label, silence, expected=None):
     """Measure each tone; retry when playback was not sounding in the window.
 
     A tone counts as present when the input (full band, or above 150 Hz for
-    the module-attenuated high tones) is 15 dB above silence and, on a
+    the module-attenuated high tones) is above silence by 15 dB (full band)
+    or 10 dB (above 150 Hz; the steadiness check below confirms it: a quieter
+    source such as a Mac cable has a higher floor, 2026-11-30) and, on a
     verification sweep, within 3 dB of the first sweep (the correction never
     changes the uncorrected input RMS).
     """
@@ -207,7 +209,7 @@ def tone_sweep(board, files, label, silence, expected=None):
     for index, (slot, wav) in enumerate(files):
         for attempt in range(3):
             m = play_and_measure(board, wav)
-            present = (m["rms"] > silence["rms"] + 15 or m["gate"] > silence["gate"] + 15) and (
+            present = (m["rms"] > silence["rms"] + 15 or m["gate"] > silence["gate"] + 10) and (
                 expected is None or abs(m["rms"] - expected[index]) <= 3.0)
             # A tone that started or stopped inside the window reads below its
             # loudest window; a steady tone reads within ~1 dB of it.
@@ -223,15 +225,58 @@ def tone_sweep(board, files, label, silence, expected=None):
     return results
 
 
+def calibrate_mic(board, args, silence, out_name, volume, before):
+    """Silence-only calibration for the I2S mic: gate, kick floor, correction off."""
+    gate = 10 ** ((silence["gatemax"] + 6.0) / 20)
+    bass_noise_db = 10 * math.log10(sum(10 ** (silence["bands"][b] / 10) for b in range(3)))
+    kick_min = max(0.0003, 4.0 * 10 ** (bass_noise_db / 20))
+    board.command("set corr_hz 0")
+    board.command(f"set gate {gate:.7f}")
+    board.command(f"set kick_min {kick_min:.7f}")
+    board.command("ab new")
+    for attempt in range(5):
+        print(f"Measuring silence on NEW (gate {20 * math.log10(gate):.1f} dBFS)...")
+        dark = board.measure(4.0)
+        silent_ok = dark["vraw"] == 0 and max(dark["bins"]) == 0
+        print(f"  max VRaw {dark['vraw']}, max bin {max(dark['bins'])} -> {'DARK' if silent_ok else 'NOT DARK'}")
+        if silent_ok:
+            break
+        gate *= 10 ** (3.0 / 20)
+        board.command(f"set gate {gate:.7f}")
+    chosen = board.command("get")
+    print(" ", chosen)
+    print(f"RESULT: mic gate {20 * math.log10(gate):.1f} dBFS, silence {'DARK' if silent_ok else 'NOT DARK'}")
+    if args.save:
+        print(" ", board.command("save"))
+    else:
+        print("  Not saved: values last until the board reboots. Rerun with --save to store them.")
+    board.command("debug on")
+    os.makedirs(os.path.join(HERE, "captures"), exist_ok=True)
+    stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    report = {"time": stamp, "profile": args.profile, "source": "mic", "output": out_name, "mac_volume": volume,
+              "before": before, "after": chosen, "saved": args.save, "silence": silence, "dark": dark,
+              "gate": gate, "kick_min": kick_min, "silent_ok": silent_ok}
+    path = os.path.join(HERE, "captures", f"calibration_{args.profile}_{stamp}.json")
+    with open(path, "w") as f:
+        json.dump(report, f, indent=1)
+    print("Report:", path)
+
+
 # ---------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--save", action="store_true", help="store the result on the board (NVS)")
-    ap.add_argument("--profile", default="bt-pcm1808",
+    ap.add_argument("--source", choices=["adc", "mic"], default="adc",
+                    help="adc: line input (tone sweep + gate). mic: the I2S mic, silence only "
+                         "(speaker tones would measure the speaker and room, not the mic; the "
+                         "INMP441 is treated as flat, correction off)")
+    ap.add_argument("--profile", default=None,
                     help="hardware configuration name: source-digitizer, e.g. bt-pcm1808, dj-pcm1808 "
                          "(a-z, 0-9, '-', at most 11 characters)")
     ap.add_argument("--silence", type=float, default=6.0, help="seconds of silence to measure")
     args = ap.parse_args()
+    if args.profile is None:
+        args.profile = "mic-inmp441" if args.source == "mic" else "bt-pcm1808"
 
     out_name = default_output()
     volume = output_volume()
@@ -250,7 +295,7 @@ def main():
     board.wait_for(r"Demand mode: Animation|CAL (LOADED|COMPILED)", 8)
     board.wait_for(r"Demand mode", 3)
     board.command("debug off")
-    board.command("mode adc")
+    board.command(f"mode {args.source}")
     before = board.command(f"profile use {args.profile}", r"^CAL (LOADED|COMPILED|ERR)")
     print(" ", before)
     list(board.lines(1.5))  # Let I2S start and fill its first window.
@@ -261,6 +306,9 @@ def main():
     silence = board.measure(args.silence)
     print(f"  noise floor {silence['rms']:.1f} dBFS (loudest window {silence['rmsmax']:.1f}); "
           f"above 150 Hz {silence['gate']:.1f} dBFS (loudest {silence['gatemax']:.1f})")
+
+    if args.source == "mic":
+        return calibrate_mic(board, args, silence, out_name, volume, before)
 
     # 2. Raw response.
     print("Tone steps, uncorrected input:")

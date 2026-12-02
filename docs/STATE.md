@@ -10,11 +10,20 @@ checkpoint notes up to this date are in the
 
 - Desktop 16³, brightness 32, UART receiver on, expanded palettes on.
 - Protocol v6 between the boards: flash both together.
+- Sine Wave, Rocking Sine Wave and Split Sine Wave color clocks now run at the normal 1x (owner, 2026-11-30; the old 4x was judged wrong).
 - Ambient: 83 concepts, 75 enabled, descending, starting with Box. Kaleidoscope plays between Voronoi and XOR Lattice, choosing hexagon/star or hexagon/diamond 50/50 at entry.
-- Audio: 29 cards, 26 enabled (Puddles, Attack Monitor and Audio Data Monitor
-  off), descending with a 30-second duration. The opening trials are Music
-  Surface, Knockout, Beat Architecture, Beat Builder, Crystal, Rail Ride,
-  Build and Drop, Singing Cube, Box Music.
+- Shared audio state (2026-11-30): beat-driven trial cards read the command
+  board's running beat clock (8-beat cycles carry across card switches), and
+  one Cube Light helper (Music Sheet) is kept warm for the whole
+  audio deck by TestDemo::audioRoutineRunning. It starts over after a 1 s gap
+  (audio mode left), on a source change, or after 3 s of silence.
+- Audio: 32 cards, 29 enabled (Puddles, Attack Monitor and Audio Data Monitor
+  off), descending with a 30-second duration. Playback opens with Crystal (2026-12-01: crystal made, then its 8 corner tetrahedra, then unmade in reverse, one step per beat, with white pulses; replaced the original volume-sized Crystal), then Checker Bloom (Singing Cube and all other Checker cards removed 2026-12-01), then Box Music's four looks as separate cards (2026-11-30; Noise removed 2026-12-01). The other AI's ensemble auditions, Enso Hoops and Ensemble Sheets, follow Box Music for evaluation (2026-12-01). Complete (owner, 2026-12-01), moved among the finished routines: Bouncing Balls Wave (was "Bouncing Wave"; just before Bouncing Balls Audio), Music Sheet (right after Bouncing Balls Audio), Cube Division Beat (wireframe, static Spatial Gradient colors) Cymatics (a big winner; was "Singing Cube 2"), Static Cartoons and Audio Rain (right after Cube Division Beat, in that order). The deck groups similar cards so the owner can judge them together; it is not a final play order. Freqwave's spheres now carry on past the faces, fading out toward the corners; Freqwave is complete, chosen over Cube Light's audio-ripple, which was removed (2026-12-01). The trials are Music
+  Sheet (now the Cube Light Wavy base port, colors at 1x, sensitivity 1.25, 2026-11-30), Cube Division (1 -> 8 -> 27 cells, 8 beats each, pulsing per beat, changes land on beat 1); Beat Builder, Volume Box and Beat Shapes were removed after audition, Crystal, Rail Ride (removed 2026-11-30 with Rail Ride Texture and a Rez Tunnel port: tunnels only read from one side), Build and
+  Drop, Singing Cube (replaced by Checker Blocks 2026-11-30), Box Music. Knockout and Beat Architecture were removed
+  after audition (2026-11-30), then Grain Crest, Pond and Build and Drop; Beat Builder shows promise, revisit later.
+  Audio routines that pick a palette or shader log it ("Colors |" lines), and
+  Audio Shapes logs each color change.
   The [catalog](ANIMATIONS.md) lists both decks.
 - In an audio mode the Game button steps back one card (temporary, for
   comparing neighbors); Depth toggles Hold.
@@ -48,8 +57,8 @@ checkpoint notes up to this date are in the
 
 | Area | Next step |
 | --- | --- |
-| Audio trials (2026-11-29): the seven in `AudioTrials.cpp` | Audition on the cube; keep or remove each. Replay on four songs: none pegged or dark; Singing Cube fill follows volume r 0.82-0.91, Knockout brightness r 0.83-0.90; Build and Drop blew up 1-5 times per song on intensity jumps. |
-| Box Music v2 (audio trial, 2026-11-29) | Audition the five looks (flow, distance field, tartan, noise, Hiphotic; distortion dropped). Shaders unchanged; their math is repeated in `AudioTrials.cpp`. Replay: flow fill follows volume r 0.77-0.88, tartan r 0.49-0.71; none dark. |
+| Audio trials (2026-11-29): the seven in `AudioTrials.cpp` | Audition on the cube; keep or remove each. Replay on four songs: none pegged or dark; Singing Cube fill follows volume r 0.82-0.91, Build and Drop blew up 1-5 times per song on intensity jumps. |
+| Box Music v2 (audio trial, 2026-11-29) | Audition the five looks (flow, distance field, tartan, Hiphotic; distortion dropped, noise removed 2026-12-01). Shaders unchanged; their math is repeated in `AudioTrials.cpp`. Replay: flow fill follows volume r 0.77-0.88, tartan r 0.49-0.71; none dark. |
 | PS GEQ height | Grows with the square of the level (more exaggerated than GEQ); owner is fine with it. |
 | Aurora | Judge on the full-size cube before keep/delete. |
 | PS GEQ, PS Attractor | Further visual tuning (flicker, spew, overlapping colors). |

@@ -169,6 +169,22 @@ public:
         logTexture(effect, plan.sMode, plan.color, object);
     }
 
+    // Effects that sample a palette directly (no shader): name the palette
+    // the last getRandomPalette()/describePalette() call chose.
+    static void logPalette(const char *effect, unsigned object = 0) {
+#if CUBINA_LOG_ANIMATION_COLORS
+        const auto &color = lastPaletteDescription();
+        Serial.printf("Colors | %s | object %u | Palette only | ", effect, object);
+        if (color.isSolid) {
+            Serial.printf("Solid #%02X%02X%02X\n", color.solidColor.r, color.solidColor.g, color.solidColor.b);
+        } else if (color.id >= 0) {
+            Serial.printf("ID %02d %s\n", color.id, color.name);
+        } else {
+            Serial.println(color.name);
+        }
+#endif
+    }
+
 #if INCLUDE_WLED_PALETTES
     static CRGBPalette16 selectWledPalette(bool allowDark) {
         const WledPalettes::Entry *entry = nullptr;
