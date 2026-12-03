@@ -11,14 +11,15 @@ checkpoint notes up to this date are in the
 - Desktop 16³, brightness 32, UART receiver on, expanded palettes on.
 - Protocol v6 between the boards: flash both together.
 - Sine Wave, Rocking Sine Wave and Split Sine Wave color clocks now run at the normal 1x (owner, 2026-11-30; the old 4x was judged wrong).
-- Ambient: 85 concepts, 77 enabled, descending, starting with Box and the normal Shapes group, followed by Shape Morph. Kaleidoscope plays between Voronoi and XOR Lattice, choosing hexagon/star or hexagon/diamond 50/50 at entry.
+- Ambient: 85 concepts, 77 enabled, descending, starting with Box and the normal Shapes group, immediately followed by Shape Morph. Kaleidoscope plays between Voronoi and XOR Lattice, choosing hexagon/star or hexagon/diamond 50/50 at entry.
 - Shared audio state (2026-11-30): beat-driven trial cards read the command
   board's running beat clock (8-beat cycles carry across card switches), and
   one Cube Light helper (Music Sheet) is kept warm for the whole
   audio deck by TestDemo::audioRoutineRunning. It starts over after a 1 s gap
   (audio mode left), on a source change, or after 3 s of silence.
-- Audio: 38 cards, 35 enabled (Puddles, Attack Monitor and Audio Data Monitor
-  off), descending with a 30-second duration. Playback opens with Vector Arms, Vector Arms Audio, Pinwheel Arms and Pinwheel Arms Audio (each original unchanged beside its audio trial, 2026-12-02; Rotating Planes' audio scheme, loudness speeding a musical clock and each beat kicking it: Vector Arms keeps the original wander and adds a small audio-driven loop at each tip, Pinwheel runs at the original's speed when quiet with gentle gains), then Tile Planet (trial after Synesthesia's HEXOplanet, 2026-12-01: the 4x4 Hexoplanet renamed, its 8-beat color handoff faded, now spinning visibly about a tilted axis; the 3x3 Hexoplanet, the inset variant and Checker Bloom removed) (Singing Cube and all other Checker cards removed 2026-12-01), then Box Music's four looks as separate cards (2026-11-30; Noise removed 2026-12-01). Flow, Distance and Hiphotic each have a Spotlight card just before them (2026-12-01 trial): during the 8 stepping beats alternate palette slices (4 for Flow and Distance, 8 for Hiphotic) are bright and pastel, swapping on every beat. The Grab cards (8 rocked, 8 let go) and Flow Grab's white flash were removed. The other AI's ensemble auditions, Enso Hoops and Ensemble Sheets, follow Box Music for evaluation (2026-12-01). Complete (owner, 2026-12-01), moved among the finished routines: Bouncing Balls Wave (was "Bouncing Wave"; just before Bouncing Balls Audio), Music Sheet (right after Bouncing Balls Audio), Cube Division Beat (wireframe, static Spatial Gradient colors) Cymatics (a big winner; was "Singing Cube 2"), Static Cartoons, Audio Rain and Crystal (right after Cube Division Beat, in that order; Rotating Planes (Cube Light port, complete 2026-12-02) plays right after Crystal; Crystal put away for now: crystal made, then its 8 corner tetrahedra, then unmade in reverse over a mirrored 32-beat cycle with a white pulse on every beat). The deck groups similar cards so the owner can judge them together; it is not a final play order. Freqwave's spheres now carry on past the faces, fading out toward the corners; Freqwave is complete, chosen over Cube Light's audio-ripple, which was removed (2026-12-01). The trials are Music
+- Audio: 43 cards, 37 enabled (Puddles, Puddle Peak, Attack Monitor, Cube
+  Division Beat Full Value, Audio Data Monitor and Julia Volume off; Julia
+  Volume off by owner 2026-12-03: not enough going on), descending with a 30-second duration. Pinwheel Arms and Prime Symmetry (animation deck) now use full-value Rainbow colors (owner, 2026-12-03, after the Pinwheel Static side-by-side; the stills left the deck); full value is rule 19 for new cards in docs/AUDIO.md. Playback opens with a shader comparison (owner, 2026-12-03; Rainbow, no audio, fixed rates): Shader Soap Rainbow, Shader Distortion Waves Rainbow, Shader Fluid Rainbow (Box Music Fluid's domain-warped field at 1.5x its mid-loudness rate: evolution +50%, owner 2026-12-03), to judge the fluid field as a shader or replacement. Box Music (2026-12-03): Flow's travel is now a beat lurch (85% of each step in the first 30% of the beat, 1.3-3 lights by loudness; replay: travel-half p90 change 0.014 -> 0.033, matching the rock's 0.034); Box Music Hiphotic Breathe audition (squeeze only, colors drift steadily; change per frame 0.086 -> 0.042) plays just before Hiphotic; Box Music Soap audition (Soap's carried dye on a musical clock: 0.5-1x by song-range loudness, +3x beat shove) plays just before Box Music Fluid; the four fluid versions of Flow, Distance, Tartan and Hiphotic left the deck (owner). Flow, Distance and Hiphotic now run 24-beat cycles (owner, 2026-12-03): rock 8, travel 8, then freeze 8, where the picture holds still, is cut into 8 flat color bands, and each beat every band steps to the next color (~80 ms crossfade; 8 steps = one full turn); replay: 77-78% of freeze frames still, band-step spikes as large as the rock's. Tartan's planes are now counted (after Plasmoid): each main plane plus 0-3 whole planes (alternately after and before), one even brightness, from eased song-range loudness with hysteresis; lit about 33/58/76/88% of the cube, 3 extra planes only 3-9% of the time. Then Air Dancer, complete (owner, 2026-12-03; the Bright audition won and took the name, full value was "very obvious" on the dancers): 6 car-lot tube men standing in a floor ring on Verlet physics, after Bouncing Balls Wave's appeal: air pressure straightens each tube, a sharp fold chokes the air above it, gravity is tempo-tuned; every 2 beats a puff of 1 + 2 x loudness^2 (varied across tubes by a turning wave) throws them up, loud ones to the top row (15-light tubes), and they fold back down by the next puff; silence leaves them flopped. Pinwheel Arms' colors at full value (one rainbow hue per dancer, drifting 21 steps/s) and AA core 0.24. Replay: 2-beat autocorrelation 0.67-0.79, top light p50 11 / p90 14, top row in 4% of frames. Air Dancer No Audio (constant blower and gusty wind) was tried and removed the same day: "the chaos isn't entertaining without the music" (owner). Replay (Levels, Sandstorm, In My Place): 2-beat autocorrelation 0.68-0.88 (Bouncing Balls Wave 0.82-0.85), jitter/swing ratio 0.10 (Wave 0.11). Fire Audio is complete (owner, 2026-12-03: the Voice version won and took the name; the plain and Strong-only versions are in git) and plays among the finished cards, just before Bouncing Balls Wave: volume is the fuel, setting flame size and height; each beat flares it and sends up a puff of sparks that settles back in ~0.4 s; silence lets it die out. The music's impact is 25% larger than the first version: swings from the song's recent level (~12 s memory) are 1.25x, so drops shrink the flame and builds grow it; beat flares and spark puffs are 1.25x; fuel may reach 1.25 (taller and hotter than PS Fire). Voice: the syllable-rate rise and fall of fft bands 4-10 (fast ~40 ms minus slow ~200 ms follower, scaled by the song's own typical swing over ~3 s) warms the flame colors toward yellow at unchanged brightness (capped at a 60% blend) and lifts the flame up to +0.15 fuel; sustained sound adds nothing; instrumental songs' mid-range stabs warm it too. Presence is not used: it measures steady sound, not syllables. PS Fire left the audio deck (2026-12-03); it stays in the ambient deck. Vector Arms Audio (complete, owner grade B- 2026-12-03: "as good as Vector Arms gets"; plays just before Rotating Planes; the comparison original left the audio deck and stays an animation; reworked 2026-12-03: the tip loops and loudness-driven crisp thickness jittered the rays (lesson 17 in AUDIO.md), and a gentle 1-1.6x clock lost the beat (at 16 lights a smooth speed change moves things less than a light). Now the original wander idles at 0.4x and lurches on each beat (+3x on the bass-onset envelope, gone in 0.25 s), stepping a couple of lights along its own path then nearly pausing; replay: motion repeats once per beat r 0.60 vs 0.18 for the original. Rays are GeometryEngine's anti-aliased line, core radius 0.2-0.75 lights by song-range loudness eased over ~1 s (halved after 0.4-1.5 was too blurry)). Pinwheel Arms and Pinwheel Arms Audio left the audio deck (owner, 2026-12-03: the original motion is already outstanding and audio added too little); Pinwheel Arms stays in the ambient deck (Singing Cube and all other Checker cards removed 2026-12-01), then Box Music's four looks as separate cards (2026-11-30; Noise removed 2026-12-01). Each look has a Fluid version right after it (trial, 2026-12-02; lessons from Synesthesia's Fluid Body, Churning and Milk & Honey): a music clock that always flows forward, 1x quiet to 8x loud (2^(3 x level)), plus a shove on each beat that coasts away in ~0.25 s, instead of rocking and stepping on the beat grid; Distance's ball size follows loudness above its own recent baseline; Hiphotic's squeeze relaxes like a spring and its colors drift on a slow clock. Box Music Fluid (new) is a marbled domain-warped noise field, Fluid Body's look, flowing on the same clock. The Spotlight cards (Flow, Distance, Hiphotic) were removed 2026-12-02: they did not work. The Grab cards (8 rocked, 8 let go) and Flow Grab's white flash were removed. Floating Rings (formerly Enso Non-Audio) is finished and moved to the ambient deck after Hula (2026-12-03); all ensemble audio auditions are removed. Complete (owner, 2026-12-01), moved among the finished routines: Bouncing Balls Wave (was "Bouncing Wave"; just before Bouncing Balls Audio; launch flash dimmed to white 64 of 255, owner 2026-12-03, replacing the full-flash card), Music Sheet (right after Bouncing Balls Audio), Cube Division Beat (wireframe, static Spatial Gradient colors) (Tetra Division Beat, an audition right after it so it plays just before, owner 2026-12-03: Cube Division's per-beat pulse on the tetrahedron gap-fill idea, crisp one-light wireframes, static gradient; 8-beat stages 1 -> 4 -> 8 (owner, 2026-12-03: the corner shapes are the interest, so the center has a third of the time): center tetrahedron, its 4 corner pyramids, 8 corner pyramids, the tetrahedron flipping every 24-beat cycle; loudness sets each pulse's reach, so only loud beats close the gap; center seed only while nothing is lit, owner 2026-12-03, as in Cube Division) Cymatics (a big winner; was "Singing Cube 2"; Cymatics Ripple, a Pop-style bass ring added to it, was auditioned and removed 2026-12-03 as overworking a finished card; see lesson 18 in AUDIO.md), Static Cartoons, Audio Rain and Crystal (right after Cube Division Beat, in that order; Rotating Planes (Cube Light port, complete 2026-12-02) plays right after Crystal; Tile Planet (after Synesthesia's HEXOplanet: the 4x4 Hexoplanet renamed, spinning about a tilted axis, 8-beat color handoff faded; complete 2026-12-02) plays right after Rotating Planes; Crystal is complete and on (no further work planned for now): crystal made, then its 8 corner tetrahedra, then unmade in reverse over a mirrored 32-beat cycle with a white pulse on every beat). Puddle Beat (Puddle Peak's bursts on every beat instead of on peaks) replaces Puddle Peak, now off (owner, 2026-12-02: "what Puddle Peak was trying to capture"). Puddle Beat + Peak was removed (owner, 2026-12-03): its peak accents were mostly the same kick drawn twice; see lesson 8 in [AUDIO.md](AUDIO.md#design-principles-2026-12-02). Alternates (owner, 2026-12-02), each right after its routine so it plays just before it: Cube Division Beat Full Value (palette colors lifted to full value, the switch Static Cartoons once had; off until judged on the BurnCube). Frequency Cubes now flips a coin per visit: cubes grow from the center outward or from the 8 corners inward. The deck groups similar cards so the owner can judge them together; it is not a final play order. Freqwave's spheres now carry on past the faces, fading out toward the corners; Freqwave is complete, chosen over Cube Light's audio-ripple, which was removed (2026-12-01). The trials are Music
   Sheet (now the Cube Light Wavy base port, colors at 1x, sensitivity 1.25, 2026-11-30), Cube Division (1 -> 8 -> 27 cells, 8 beats each, pulsing per beat, changes land on beat 1); Beat Builder, Volume Box and Beat Shapes were removed after audition, Crystal, Rail Ride (removed 2026-11-30 with Rail Ride Texture and a Rez Tunnel port: tunnels only read from one side), Build and
   Drop, Singing Cube (replaced by Checker Blocks 2026-11-30), Box Music. Knockout and Beat Architecture were removed
   after audition (2026-11-30), then Grain Crest, Pond and Build and Drop; Beat Builder shows promise, revisit later.
@@ -66,6 +67,7 @@ checkpoint notes up to this date are in the
 | OLD audio path | Remove it once NEW has run long enough (serial `ab old` still switches for debugging). |
 | Tempo in silence | Verify the beat clock no longer wakes briefly with no music. |
 | Full-size installation | Verify topology, UART pins, brightness/power and looks on the physical BurnCube. |
+| Full-value colors on the BurnCube | Consider how Cube Division Beat Full Value (palette colors lifted to full value) actually looks on the Burning Man cube before turning it on; the card is off (owner, 2026-12-02). |
 | Dependencies | Pin the command board's Bluepad32 dependency. |
 | Depth / SD / DJ | Hooks exist; adapters return no data. |
 | Games | Not started ([GAMES.md](ideas/GAMES.md)). |
@@ -73,7 +75,7 @@ checkpoint notes up to this date are in the
 ## Disabled versus deleted
 
 Disabled but kept: ambient Ovoid, Torus, Icons CCW, Text Israel, Noise
-Clouds, Meteor 3D, Palette Audition, Fractal Sculpture; audio Puddles,
+Clouds, Meteor 3D, Palette Audition, Fractal Sculpture; audio Puddles, Puddle Peak, Julia Volume,
 Attack Monitor, Audio Data Monitor. Enabling a card is a deliberate deck
 decision. Removed auditions are recoverable from git history.
 
@@ -115,16 +117,92 @@ rotating outlines and dark-border mapping. Audio work is unchanged.
 (50/50 per launch), placed between Voronoi and XOR Lattice. Both retain the
 six-layer cap, linear interleaving and 1.25-voxel full-brightness boundary blend.
 
-2026-12-03 ambient checkpoint:
-- Shape Morph accepted complete, immediately after the Shapes group: five large
-  solids, random nonrepeating targets, two-second growth from empty, two-second
-  morphs and half-second holds. Centralized static gradients/solids crossfade
-  mid-morph; no hold/name debug output or moving textures.
-- Tetrahedron expansion chooses classic, merkaba-like companions or alternating
-  four/eight corner fill equally, honoring solid/wireframe and shared materials.
-- Floating Rings accepted complete, moved from Enso to ambient after Hula;
-  all ensemble audio cards and unused implementation/test files retired.
-- Smashing Planes stays exactly one voxel layer thick per sheet.
-- Volumetric kaleidoscope auditions rejected and removed; six-face Kaleidoscope
-  is unchanged. Tests cover both 16-cube and narrower desktop canvases.
-Audio experiments owned by the other AI remain outside this checkpoint.
+2026-12-03: Tetrahedron Companions is now a separate ambient card immediately
+after Tetrahedron and before Octahedron. Original Tetrahedron expansion is
+restored; its former 50/50 companion selection is removed.
+
+2026-12-03: retained Tetrahedron Companions and added Tetrahedron Gap Fill for
+the exact four corner pyramids. Both auditions temporarily lead the ambient
+deck, Companions first, Gap Fill second. Original Tetrahedron stays unchanged.
+
+2026-12-03: owner declared Floating Rings finished. Renamed from Enso Non-Audio,
+moved implementation into Streamers.h and ambient playback immediately after
+Hula; removed its audio entry. Final wandering geometry/colors are preserved.
+
+2026-12-03: removed white flashes from both tetrahedron auditions. Gap Fill now
+expands and contracts the center first, then expands and contracts its four
+corner pyramids, then inverts. Companions retains its held-center sequence.
+
+2026-12-03: added adjacent Same Palette cards for each tetrahedron audition,
+sharing the main texture state with its companions. Contrasting originals
+remain; both pairs temporarily lead the ambient deck. No geometry/timing change.
+
+2026-12-03: removed both contrasting-material tetrahedron cards and their color
+selection code. The remaining two share the center texture throughout, named
+Companions and Gap Fill. Their peak hold now uses the classic 3 × speedMs rule
+(normally 150 ms), replacing the former 320 ms white-pulse interval.
+
+2026-12-03: added two Gap Fill auditions that append an eight-pyramid stage
+after the center/four-pyramid sequence: inward from corners and outward from
+center. Existing two tetrahedron cards unchanged; shared texture and classic
+hold timing apply throughout.
+
+2026-12-03: removed Tetra Gap Fill 8 Center and its geometry mode. The remaining
+8 Corners card alternates four/eight pyramids on successive center tetrahedron
+cycles instead of drawing both within each cycle. Ordinary Gap Fill is unchanged.
+
+2026-12-03: added two true-volume kaleidoscope auditions at the ambient head:
+Kaleido Crystal 3D (open nested cube/octahedron frames) and Kaleido Tunnels 3D
+(three mirrored tunnel axes with outward-travelling polygon rings). Original
+face-based Kaleidoscope and all existing tetrahedron behavior are unchanged.
+Both new trials require physical audition before keep/delete decisions.
+
+2026-12-03: merged the Companions and alternating four/eight corner treatments
+into classic Tetrahedron expansion, selected 1/3 each with original expansion.
+Standalone auditions and four-only Gap Fill removed. All treatments honor
+normal solid/wireframe selection and share their material; tumbling unchanged.
+
+2026-12-03: both volumetric kaleidoscope trials now continuously color the
+whole volume at a 16% source-brightness baseline, with the existing moving
+patterns rising smoothly to full brightness. Existing face-based Kaleidoscope
+and all other geometry retain their prior coverage behavior. Physical audition
+is needed to judge foreground obscuring the cube interior.
+
+2026-12-03: removed both volumetric kaleidoscope trials after audition, including
+their exclusive geometry queries and background-fill rasterizer option. Original
+face-based Kaleidoscope remains unchanged. No replacement snowflake is coded yet.
+
+2026-12-03: added Growing Crystal at the ambient head: continuous eight-stage,
+16-second geometric cycle with face-grown pyramids, regular/oblique hexahedra,
+beveled cube and octahedron. Shared core geometry/rasterization, full source
+Rainbow hue cycling, no background. Physical audition pending.
+
+2026-12-03: Growing Crystal now holds each form for two seconds and prints its
+name at the start of the hold; morphs remain two seconds, total cycle 32 seconds.
+
+2026-12-03: replaced Growing Crystal with Shape Morph: full-size cube → beveled
+cube → octahedron → hourglass → mirrored hemispheres and reverse, fixed cyan
+throughout. Two-second named holds / two-second morphs retained, 32s cycle.
+
+2026-12-03: Shape Morph now chooses uniformly among the other four forms at
+each arrival, with no fixed sequence or return. Starts at cube, keeps the 2s
+named holds and 2s transitions, and prints next target beside the held form.
+
+2026-12-03: Shape Morph now selects a new stationary gradient/solid material
+at each arrival via TextureEngine's new centralized static-only picker (33%
+vibrant solid / 67% spatial gradient, full pool, dark palettes excluded). No
+texture advancement. Standard per-material serial logs identify the choices.
+
+2026-12-03: Shape Morph now crossfades current/next stationary materials during
+the middle of the morph (25–75% progress); arrival has no palette jump. Initial
+cube grows from nothing for two seconds before its first named hold.
+
+2026-12-03: shortened Shape Morph inspection holds to one second; two-second
+morphs and two-second startup growth remain unchanged.
+
+2026-12-03: shortened Shape Morph holds again to 0.5 seconds; two-second
+morphs and startup growth remain unchanged.
+
+2026-12-03: Shape Morph accepted complete and moved immediately after the Shapes
+group in actual playback. Removed hold/shape-name and introductory debug prints;
+standard material-selection logs remain. No timing or visual changes.

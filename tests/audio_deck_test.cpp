@@ -105,20 +105,25 @@ void Audio::animateAudioDataMonitor() {
     draw(17);
 }
 
-void Audio::boxMusic(uint8_t, bool) {
+void Audio::boxMusic(uint8_t) {
     draw(18);
 }
 
 void Audio::cymatics() { draw(41); }
+void Audio::tetraDivision() { draw(57); }
 void Audio::vectorArms() { draw(42); }
-void Audio::pinwheelArms() { draw(47); }
-void Audio::vectorArmsOriginal() { draw(48); }
-void Audio::pinwheelArmsOriginal() { draw(49); }
+void Audio::fireAudio() { draw(51); }
+void Audio::animatePuddleBeat() { draw(52); }
+void Audio::cubeDivision(bool) { draw(53); }
+void Audio::frequencyCubes(bool) { draw(15); }
 void Audio::rotatingPlanes() { draw(46); }
 void Audio::tilePlanet() { draw(45); }
 void Audio::crystal() { draw(22); }
 void Audio::cubeDivision() { draw(33); }
 void Audio::bouncingWave() { draw(36); }
+void Audio::airDancer() { draw(65); }
+void Audio::boxSoap() { draw(63); }
+void Audio::shaderComparison(uint8_t) { draw(64); }
 void Audio::staticCartoons() { draw(34); }
 void Audio::audioRain() { draw(35); }
 void Audio::wavyBase() { draw(29); }
@@ -157,7 +162,7 @@ int main() {
     assert(audioPlayback().order == PlaybackOrder::Descending);
     reset(PlaybackOrder::Descending);
     const char *descendingNames[] = {
-        "Vector Arms", "Vector Arms Audio", "Pinwheel Arms", "Pinwheel Arms Audio", "Tile Planet", "Box Music Flow Spotlight", "Box Music Flow", "Box Music Distance Spotlight", "Box Music Distance", "Box Music Hiphotic Spotlight", "Box Music Hiphotic", "Box Music Tartan", "Audio Shapes", "Frequency Cubes 8 Bands Corner",
+        "Shader Soap Rainbow", "Shader Distortion Waves Rainbow", "Shader Fluid Rainbow", "Air Dancer", "Box Music Flow", "Box Music Distance", "Box Music Hiphotic Breathe", "Box Music Hiphotic", "Box Music Tartan", "Box Music Soap", "Box Music Fluid", "Audio Shapes", "Frequency Cubes 8 Bands Corner",
     };
     for (const char *name : descendingNames) {
         assert(std::strcmp(currentAudioRoutineName(), name) == 0);
@@ -167,18 +172,18 @@ int main() {
     assert(std::strcmp(frequencyLook, "Frequency Planes") == 0 ||
            std::strcmp(frequencyLook, "Frequency Discs") == 0);
     reset(PlaybackOrder::Descending);
-    play(35);
-    assert(launches == std::vector<unsigned>({48, 42, 49, 47, 45, 18, 18, 18, 18, 18, 18, 18, 16, 15, 12, 11, 14, 36, 9, 29, 10, 33, 41, 34, 35, 22, 46, 13, 6, 4, 3, 8, 7, 1, 0}));
+    play(37);
+    assert(launches == std::vector<unsigned>({64, 64, 64, 65, 18, 18, 18, 18, 18, 63, 18, 16, 15, 12, 11, 14, 51, 36, 9, 29, 10, 57, 33, 41, 34, 35, 22, 42, 46, 45, 13, 6, 4, 52, 8, 7, 1}));
     bool seenShapes[2] = {};
     for (unsigned trial = 0; trial < 32; ++trial) {
         reset(PlaybackOrder::Descending);
         audioShapeLook = -1; // A visit remembers its shape; choose again.
-        play(13); // The lead cards play first.
+        play(18); // The lead cards play first.
         seenShapes[selectedOctahedron] = true;
     }
     assert(seenShapes[0] && seenShapes[1]);
-    reset();
-    assert(std::strcmp(currentAudioRoutineName(), "Julia Volume") == 0);
+    reset(); // Julia Volume is off (2026-12-03): playback starts at Waverly.
+    assert(std::strncmp(currentAudioRoutineName(), "Waverly ", 8) == 0);
     const unsigned rememberedLook = waverlyLook;
     stopPlayback();
     currentAudioRoutineName();
@@ -196,7 +201,7 @@ int main() {
     // All patterns are available, selection stays fixed through restarts,
     // and leaving the card releases it for the next visit.
     reset();
-    for (unsigned i = 0; i < 5; ++i) {
+    for (unsigned i = 0; i < 4; ++i) {
         requestNext(Deck::Audio);
     }
     assert(std::strncmp(currentAudioRoutineName(), "Breathe ", 8) == 0);
@@ -246,7 +251,7 @@ int main() {
     const unsigned count = enabled.size();
     play(count + 2);
     // Draw ID per table entry (a trial card would reuse its base routine's).
-    const unsigned drawIds[] = {0, 1, 7, 8, 2, 3, 4, 5, 6, 13, 46, 22, 35, 34, 41, 33, 10, 29, 9, 36, 14, 11, 12, 15, 16, 18, 18, 18, 18, 18, 18, 18, 17, 45, 47, 49, 42, 48};
+    const unsigned drawIds[] = {0, 1, 7, 8, 2, 3, 52, 4, 5, 6, 13, 45, 46, 42, 22, 35, 34, 41, 33, 57, 53, 10, 29, 9, 36, 51, 14, 11, 12, 15, 16, 18, 63, 18, 18, 18, 18, 18, 65, 64, 64, 64, 17};
     static_assert(sizeof(drawIds) / sizeof(drawIds[0]) == AUDIO_ROUTINE_COUNT, "draw ID per card");
     const auto drawIdFor = [&](unsigned index) { return drawIds[index]; };
     for (unsigned i = 0; i < launches.size(); ++i) {
@@ -258,12 +263,12 @@ int main() {
     reset();
     manualFirst = true;
     play(3);
-    assert(launches == std::vector<unsigned>({0, 1, 7}));
+    assert(launches == std::vector<unsigned>({1, 7, 8})); // Julia Volume (0) is off.
     assert(durations[0] == 20 && durations[1] == 50);
     reset();
     buttonAtDeadline = true;
     play(3);
-    assert(launches == std::vector<unsigned>({0, 1, 7}));
+    assert(launches == std::vector<unsigned>({1, 7, 8})); // Julia Volume (0) is off.
 
     // Hold mode has no deadline; the same button still ends the routine.
     reset();
@@ -271,7 +276,7 @@ int main() {
     manualFirst = true;
     play(1);
     assert(durations[0] == 20);
-    assert(launches[0] == 0);
+    assert(launches[0] == 1);
 
     // Boolean Hold outlives a deadline while motion continues. Release lets
     // the expired routine finish; manual Next still overrides Hold.
@@ -291,14 +296,14 @@ int main() {
 
     // A source/mode escape clears timers without rewinding the selection.
     // A just-applied manual step is retained even if a switch follows it.
-    reset();
+    reset(); // Starts at Waverly (Julia Volume is off).
     requestNext(Deck::Audio);
     stopPlayback();
-    assert(std::strncmp(currentAudioRoutineName(), "Waverly ", 8) == 0);
+    assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0);
     assert(audioRoutineRunning()); // A direct experimental call is untimed.
     play(1);
-    assert(launches[0] == 1);
-    assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0 && !waverlyLookSelected);
+    assert(launches[0] == 7);
+    assert(std::strcmp(currentAudioRoutineName(), "Plasmoid Depth Mirror") == 0 && !waverlyLookSelected);
 
     reset(PlaybackOrder::Shuffled);
     play(count * 3);
@@ -320,15 +325,11 @@ int main() {
     // Previous (Game button) steps back one card, wrapping at the start.
     reset();
     requestNext(Deck::Audio);
-    requestNext(Deck::Audio);
     assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0);
     requestPrevious();
     assert(std::strncmp(currentAudioRoutineName(), "Waverly ", 8) == 0);
-    requestPrevious();
-    assert(std::strcmp(currentAudioRoutineName(), "Julia Volume") == 0);
-    requestPrevious();
-    assert(std::strcmp(currentAudioRoutineName(), "Vector Arms") == 0);
-    for (int i = 0; i < 12; ++i) requestPrevious();
+    requestPrevious(); // Disabled Julia Volume is skipped; wraps to the top.
+    for (int i = 0; i < 11; ++i) requestPrevious();
     assert(std::strcmp(currentAudioRoutineName(), "Audio Shapes") == 0);
     // Audio Shapes releases its shape on leaving, so the next visit chooses again.
     useOctahedron();
@@ -337,7 +338,6 @@ int main() {
 
     // Changing order preserves the selected entry rather than jumping to 0.
     reset();
-    requestNext(Deck::Audio);
     requestNext(Deck::Audio);
     audioPlayback().order = PlaybackOrder::Shuffled;
     assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0);

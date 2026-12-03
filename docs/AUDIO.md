@@ -24,10 +24,102 @@ catalog stay authoritative for controls. The full audition journals are in
    (sustained pitched sound per range) and `beatInPair()` (strong vs weak
    beat). Available, untuned, used by no routine.
 
-Lessons that apply to every new routine: continuous, obvious mappings
-(bigger, brighter, fuller = louder) read best on the cube; routines built
-only on discrete hits look random when hits are missed; never look dead
-(keep a dim sign of life).
+Lessons that apply to every new routine: see
+[Design principles](#design-principles-2026-12-02) below.
+
+## Design principles (2026-12-02)
+
+Consolidated from the owner's judgments on the cube. They replace the
+earlier one-line lessons; "brighter = louder" is withdrawn (loudness as
+brightness did not read on the cube).
+
+**What actually wins (owner's grades, 2026-12-02)** — these come first:
+- A. Music as energy in a physical system: the beat injects energy
+  (launch, kick, spray, burst) and gravity, damping or decay take it away.
+  Bouncing Balls Wave and Audio, PS GEQ, Music Sheet, Static Cartoons.
+  Candidate: Fire, with volume as flame energy.
+- B. Volume sizes an organic form: Plasmoid, Drift Rose, Waverly.
+- C. The beat brings fresh structure that evolves in 8-beat steps:
+  Cymatics, Cube Division Beat, Tile Planet.
+- D. Beauty first. Audio amplifies an already attractive motion and cannot
+  rescue a dull one (Rotating Planes: an A with or without audio; Funky
+  Plank: a C for being banal).
+- Retrofitting ambient animations with mechanical beat steps (one Rubik's
+  move or Tetris row per beat, cells recoloring) did not appeal. Prefer
+  audio-native designs; give a retrofit A's physics (a kick that springs
+  back) rather than a mechanical step.
+- Smooth motion on the beat clock alone is fragile: it exposes every BPM
+  error (Breathe, C).
+
+**Cause and effect**
+1. A sound you hear makes a change you recognize without decoding it.
+2. Loudness drives geometry (size, reach, swing, speed, count), never brightness.
+3. Size uses the song's own range (its recent quiet-to-loud span), so quiet
+   passages are small and loud ones big at any overall level. A size or
+   fill element sits at its maximum under ~10% of the time (full-volume
+   textures excepted).
+
+**Choosing the driver**
+4. Smooth things (fields, lit share, wave height) follow volume. Things
+   with natural steps (colors, counts, positions, new content) follow the beat.
+5. Together: the beat says when, volume says how much.
+6. A beat step still eases: surge and settle, or a ~0.1-beat crossfade.
+   Never a hard flip.
+7. The beat never changes the whole cube at once: part of it, or softly.
+8. Detected hits alone look random when some are missed. Use the
+   predicted beat or volume as the base; hits are accents.
+   But don't stack hits on top of beats for the same element: in dance
+   music the hits *are* mostly the kick. Puddle Beat + Peak (removed
+   2026-12-03) added peak bursts between beats; replay on five songs found
+   87% of them landed 100-125 ms after the beat burst (the same kick drawn
+   twice), only ~0.1 per beat were true off-beat accents, and a peak
+   arriving just before the clock took 20-30% of beats, shrinking those
+   kicks. Beat alone already captured it. Hits earn their place only on a
+   different element or sound (e.g. treble sparkle), not as extra kicks.
+
+**Beat cards**
+9. The recipe: sharp onset, short life (well under a beat), dark around it,
+   spread through the whole volume, new content each time.
+10. No dead beats: every beat shows something, rests included.
+11. Multi-step cycles total a multiple of 8 beats, changing on 8-beat lines.
+12. Let the picture evolve: step the mode, count or colors every 8-16 beats.
+
+**Space and look**
+13. Leave empty space so you can see into the cube; clear shapes beat dense fills.
+14. Never look dead: keep a dim sign of life in silence.
+15. Lines crisp at full brightness; restraint about extra simultaneous motion.
+    Particles are exempt: a soft, attractive spew is fine (PS GEQ, owner A).
+    Fun and beauty count on their own: a card can earn an A with no obvious
+    audio tie (Rotating Planes, Freqwave's B).
+
+**Motion (to pursue)**
+16. Beat motion should be visibly discrete: a small move on the beat with
+    near-stillness between (Rotating Planes' kick, Tile Planet's columns).
+    Very slow tempo-driven movement reads better than continuous drift.
+    Candidates: tumbling, sine waves and the arms (Vector, Plasma, Prime,
+    Pinwheel, Caprice, Coprime Weave).
+17. Crisp lines: audio changes speed *along* the path, never position *off*
+    it, and thickness changes slowly or not at all. A surge along an existing
+    path reads as music (Rotating Planes); jiggling a straight line or
+    popping its crisp edges reads as "spazzy" (owner, 2026-12-03, on Vector
+    Arms Audio's tip loops). Flowing forms (fire, fluids) absorb jitter;
+    straight lines show every light of it.
+18. Don't overwork a finished piece (the owner's mother, a fine artist,
+    called it "overworking" a painting). Adding to something already
+    outstanding makes it worse, not richer: Pinwheel Arms with speed and
+    kicks added no more than the original, so it stays ambient only;
+    Cymatics plus Pop's bass ring (Cymatics Ripple) was "too much" (owner,
+    2026-12-03). Put a new idea on a new card, not on a winner.
+
+**Color**
+19. New cards (audio and ambient) use full-value colors: lift each palette
+    color so its brightest channel is 255 (`paletteColor` in
+    AudioTrials.cpp). FastLED's Rainbow palette deliberately dims orange,
+    yellow, teal and purple to about 67% so a scrolling strip looks even;
+    on the cube that is just lost brightness. Full value was "very obvious"
+    on Air Dancer and subtle but kept on Pinwheel Arms and Prime Symmetry
+    (owner, 2026-12-03). Fades, AA edges and dim-for-life lights still scale
+    from the full-value color.
 
 ## The creator's aim
 

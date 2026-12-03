@@ -30,6 +30,14 @@ public:
         float hotParticleRadius = 1.55f; // Hot particles overlap, then narrow as they cool.
         bool logTiming = true;
         uint8_t turbulence = 120; // Local rolling motion through the body of the flame.
+        // Audio hooks (Fire Audio, 2026-12-02). All optional: null keeps the
+        // timed animation exactly as before.
+        bool (*keepRunning)() = nullptr; // Replaces the timer.
+        float (*fuel)() = nullptr;       // 0-1.25 per step: share of launches kept, and flame height (above 1: taller and hotter).
+        int (*kick)() = nullptr;         // Sparks to launch now (a beat's puff).
+        // 0-1 per frame: shifts every flame color toward the hotter end of
+        // the palette (orange-red -> yellow) at unchanged brightness.
+        float (*warmth)() = nullptr;
     };
 
     struct PSVolcanoSettings {
@@ -119,6 +127,9 @@ public:
         constexpr int maxHeat = maxFlameHeat > maxSparkHeat ? maxFlameHeat : maxSparkHeat;
         struct Brush { float radius; CRGB color; };
         Brush brushes[maxHeat + 1];
+        CRGB hotColors[maxHeat + 1]; // Each brush's color shifted hotter (warmth = 1).
+        CRGB drawColors[maxHeat + 1];
+        constexpr int warmthShift = 45; // Palette steps toward yellow at full warmth.
         for (int lifetime = 0; lifetime <= maxHeat; ++lifetime) {
             const int heat = min(255, lifetime * (3 + (settings.intensity >> 5)) + 5);
             const float warmth = heat / 255.0f;
@@ -131,6 +142,11 @@ public:
             CRGB color = ColorFromPalette(palette, paletteIndex, brightness, LINEARBLEND_NOWRAP);
             color.b = 0;
             brushes[lifetime] = {radius, color};
+            CRGB hot = ColorFromPalette(palette, uint8_t(min(240, paletteIndex + warmthShift)), brightness,
+                                        LINEARBLEND_NOWRAP);
+            hot.b = 0;
+            hotColors[lifetime] = hot;
+            drawColors[lifetime] = color;
         }
         uint16_t windPhase = random16();
         const uint16_t gustSeed = random16();
@@ -198,6 +214,44 @@ public:
             return lerp(inLayer(iz), inLayer(iz + 1), fz);
         };
 
+        // Fuel scales the flame: fewer launches, lower and cooler embers.
+        float fuel = 1.0f;
+        const auto launch = [&](const Emitter& emitter, int& nextSlot, bool spark) {
+            nextSlot = pool.firstFree(nextSlot);
+            if (nextSlot == pool.size()) { ++timing.rejected; return; }
+
+            const int maxLife = 16 + random8(max(1, RNDR_Z >> 1));
+            const int spread = 2 + random8(2 + (fireSpeed >> 4));
+            Ember p{int16_t(emitter.x + int(random16(2 * jitterX + 1)) - jitterX),
+                    int16_t(emitter.y + int(random16(2 * jitterY + 1)) - jitterY),
+                    int16_t(launchZ),
+                    int8_t(int(random8(5)) - 2 + int(random8(2 * spread + 1)) - spread),
+                    int8_t(int(random8(5)) - 2 + int(random8(2 * spread + 1)) - spread),
+                    int8_t(rise + (height >> 4) + int(random8(2 * spread + 1)) - spread),
+                    uint8_t(20 + random16(max(1, heatRange)) / (1 + (fireSpeed >> 5)) +
+                            random8(maxLife >> 1, maxLife)),
+                    true};
+            if (spark || random16(4096) < 10 + (settings.intensity >> 2)) {
+                p.vz = rise + ((30 + (settings.intensity >> 1) + height) >> 4);
+                p.heat = 30 + random8(RNDR_Z);
+            } else if (fuel != 1.0f) {
+                const float scale = 0.35f + 0.65f * fuel;
+                p.vz = int8_t(constrain(lroundf(p.vz * scale), -127L, 127L));
+                p.heat = uint8_t(constrain(lroundf(p.heat * scale), 2L, 255L));
+            }
+            // Age through the invisible part of the rise at launch,
+            // leaving the pool for particles that can contribute light.
+            while (p.z < -subpixels * 2 && p.heat > 1) {
+                --p.heat;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.z += p.vz + (p.heat >> 2);
+            }
+            pool[nextSlot++] = p;
+            ++timing.emitted;
+            ++timing.active;
+        };
+
         const auto stepFire = [&] {
             const bool windUpdate = frame % 3 == 0;
             int windX = 0, windY = 0;
@@ -250,6 +304,11 @@ public:
 
             fuelPhase += 3;
             int nextSlot = 0;
+            if (settings.fuel) fuel = constrain(settings.fuel(), 0.0f, 1.25f);
+            // A beat's sparks go first, so a full pool can't swallow them.
+            for (int sparks = settings.kick ? settings.kick() : 0; sparks > 0; --sparks) {
+                launch(emitters[random16(emitterCount)], nextSlot, true);
+            }
             if (settings.emissionPercent > 0) {
                 // Rotate priority so pool pressure doesn't starve one side.
                 for (int i = 0; i < emitterCount; ++i) {
@@ -260,35 +319,10 @@ public:
                     const int fuel = inoise8(uint16_t(emitter.x * 2), uint16_t(emitter.y * 2), fuelPhase);
                     const int gap = 1 + random8(3) + (255 - fuel) / 80 + max(0, 96 - fuel) / 8;
                     emitter.nextFrame = frame + max(1, gap * 100 / int(settings.emissionPercent));
-                    nextSlot = pool.firstFree(nextSlot);
-                    if (nextSlot == pool.size()) { ++timing.rejected; continue; }
-
-                    const int maxLife = 16 + random8(max(1, RNDR_Z >> 1));
-                    const int spread = 2 + random8(2 + (fireSpeed >> 4));
-                    Ember p{int16_t(emitter.x + int(random16(2 * jitterX + 1)) - jitterX),
-                            int16_t(emitter.y + int(random16(2 * jitterY + 1)) - jitterY),
-                            int16_t(launchZ),
-                            int8_t(int(random8(5)) - 2 + int(random8(2 * spread + 1)) - spread),
-                            int8_t(int(random8(5)) - 2 + int(random8(2 * spread + 1)) - spread),
-                            int8_t(rise + (height >> 4) + int(random8(2 * spread + 1)) - spread),
-                            uint8_t(20 + random16(max(1, heatRange)) / (1 + (fireSpeed >> 5)) +
-                                    random8(maxLife >> 1, maxLife)),
-                            true};
-                    if (random16(4096) < 10 + (settings.intensity >> 2)) {
-                        p.vz = rise + ((30 + (settings.intensity >> 1) + height) >> 4);
-                        p.heat = 30 + random8(RNDR_Z);
-                    }
-                    // Age through the invisible part of the rise at launch,
-                    // leaving the pool for particles that can contribute light.
-                    while (p.z < -subpixels * 2 && p.heat > 1) {
-                        --p.heat;
-                        p.x += p.vx;
-                        p.y += p.vy;
-                        p.z += p.vz + (p.heat >> 2);
-                    }
-                    pool[nextSlot++] = p;
-                    ++timing.emitted;
-                    ++timing.active;
+                    // Low fuel skips launches instead of lengthening the
+                    // gaps, so the flame answers the next swell at once.
+                    if (fuel < 1.0f && random8() >= uint8_t(fuel * 255.0f)) continue;
+                    launch(emitter, nextSlot, false);
                 }
             }
             timing.peakActive = max(timing.peakActive, timing.active);
@@ -296,7 +330,8 @@ public:
         };
 
         clearAll();
-        while (TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) {
+        while (settings.keepRunning ? settings.keepRunning() :
+               TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) {
             const uint32_t frameStartUs = micros();
             const uint32_t due = (frameStartUs - lastStepUs) / stepUs;
             if (!due) { delay(1); continue; }
@@ -309,6 +344,11 @@ public:
             const uint32_t drawStartUs = micros();
 
             fadeAll(255 - 170);
+            if (settings.warmth) {
+                const uint8_t mix = uint8_t(constrain(settings.warmth(), 0.0f, 1.0f) * 255.0f);
+                for (int lifetime = 0; lifetime <= maxHeat; ++lifetime)
+                    drawColors[lifetime] = blend(brushes[lifetime].color, hotColors[lifetime], mix);
+            }
             for (int i = 0; i < pool.size(); ++i) {
                 const auto& p = pool[i];
                 if (!p.active) continue;
@@ -316,7 +356,7 @@ public:
                 z += max(0.0f, z) * (settings.visibleHeightScale - 1.0f);
                 const auto& brush = brushes[p.heat];
                 if (z <= -brush.radius - 0.5f || z >= RNDR_Z + brush.radius - 0.5f) continue;
-                drawBall({p.x / float(subpixels), p.y / float(subpixels), z}, brush.radius, brush.color, false);
+                drawBall({p.x / float(subpixels), p.y / float(subpixels), z}, brush.radius, drawColors[p.heat], false);
             }
             const uint32_t outputStartUs = micros();
             showCube();

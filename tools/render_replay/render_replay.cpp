@@ -288,6 +288,7 @@ int main(int argc, char **argv) {
         else if (key == "plasmoidIntensity") c.plasmoidIntensity = uint8_t(v);
         else if (key == "driftRoseVolumeForFullReach") c.driftRoseVolumeForFullReach = uint8_t(v);
         else if (key == "bouncingBallsVolumeForFullHeight") c.bouncingBallsVolumeForFullHeight = uint8_t(v);
+        else if (key == "fireVolumeForFullFuel") c.fireVolumeForFullFuel = uint8_t(v);
         else if (key == "shapeVolumeForFullCube") c.shapeVolumeForFullCube = uint8_t(v);
         else if (key == "juliaSensitivity") c.juliaSensitivity = float(v);
         else if (key == "juliaVolumeGamma") c.juliaVolumeGamma = float(v);

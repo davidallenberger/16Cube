@@ -2,6 +2,7 @@
 #include "JuliaRenderer.h"
 #include "Streamers.h"
 #include "Swirls.h"
+#include "Flows.h"
 #include "MidrangeBoost.h"
 #include "TestDemo.h"
 #include "AppMemory.h"
@@ -116,15 +117,143 @@ void Audio::animateDriftRose() {
         driftRoseReach, TestDemo::audioRoutineRunning, max(8, spokeCount));
 }
 
-// Unchanged copies of the animation deck's Vector Arms and Pinwheel Arms
-// (same speeds; Pinwheel in its comparison look), placed beside their audio
-// versions to compare (owner, 2026-12-02). No audio input.
-void Audio::vectorArmsOriginal() {
-    Streamers::animateVectorArms(0, 132, TestDemo::audioRoutineRunning);
+// The comparison copies of Vector Arms and Pinwheel Arms left the audio deck
+// 2026-12-03 (Vector Arms Audio is complete; Pinwheel's original motion was
+// already outstanding). Both stay in the animation deck. In git.
+
+// Pinwheel Static and Pinwheel Static Bright (owner, 2026-12-03): the
+// 10 arms frozen, raw vs full-value Rainbow. Full value won and is now
+// Pinwheel Arms' color (PinwheelLayout); the stills left the deck. In git.
+
+// Fire Audio (complete, owner 2026-12-03; the winner of three versions):
+// music as energy in a physical system. Volume is the fuel: a quiet song
+// burns low and red, a loud one tall and yellow. Each beat throws a log on:
+// the flame flares, then settles back over ~0.4 s, and a puff of sparks
+// shoots up. Silence lets the fire die out. Strong: the music's impact is
+// 25% larger. Voice: words and singing push the flame up and hotter.
+// The plain 2026-12-02 version and the Strong-only card are in git.
+namespace {
+    int fireLastBeat = -1;
+    float fireSurge = 0.0f;
+    uint32_t fireLastMs = 0;
+    int firePendingSparks = 0;
+    // Strong (owner, 2026-12-03): the music's impact 25% larger.
+    float fireVolumeBaseline = -1.0f; // Recent volume fuel, ~12 s memory (a song section).
+    constexpr float FIRE_STRONG_GAIN = 1.25f;
+    // Voice (owner, 2026-12-03): the mids' syllable-rate rise
+    // and fall (words, singing) warms the flame's colors. Replay on five
+    // songs: the mid bands (fft 4-10) move ~8-10% of their level at 1-5 Hz
+    // on vocal songs (5.6% on instrumental Sandstorm), largely apart from
+    // the bass and only partly with volume, so the fire did not show it.
+    // Presence measures steady sound, the opposite, so it is not used.
+    float voiceFast = 0.0f, voiceSlow = 0.0f, voiceSpread = 0.0f, voiceWarmth = 0.0f;
+    uint32_t voiceLastMs = 0;
+    constexpr float VOICE_MAX_WARMTH = 0.6f; // Cap: a tint, never a recolor.
+    // Each syllable also lifts the flame a little (owner, 2026-12-03): up to
+    // +0.15 fuel, under half a beat's flare, on top of the Strong fuel.
+    constexpr float VOICE_LIFT = 0.15f;
+
+    float fireFuel() {
+        constexpr int beatsPerCycle = 8;
+        constexpr float surgeDecayPerSecond = 2.5f; // Most of a flare is gone in ~0.4 s.
+        constexpr float surgeSize = 0.35f * FIRE_STRONG_GAIN;
+        constexpr float pilot = 0.12f; // The lowest flame while music plays.
+        const auto audio = RemoteInputs::audio();
+        const uint32_t now = millis();
+        const float dt = fireLastMs ? min(0.1f, (now - fireLastMs) * 0.001f) : 0.0f;
+        fireLastMs = now;
+        fireSurge = max(0.0f, fireSurge - surgeDecayPerSecond * dt * fireSurge - 0.05f * dt);
+
+        const int fullVolume = max(1, int(Audio::controls().fireVolumeForFullFuel));
+        const float drive = min(1.0f, float(audio.volumeSm) / fullVolume);
+        const bool music = audio.volumeSm > 2;
+        const int beat = min(beatsPerCycle - 1,
+            int(audio.beatAngle(beatsPerCycle) / (6.283185307f / beatsPerCycle)));
+        bool kicked = false;
+        if (fireLastBeat < 0 || !music) {
+            fireLastBeat = beat;
+        } else {
+            // Small backwards phase corrections near a beat must not kick twice.
+            const int forward = (beat - fireLastBeat + beatsPerCycle) % beatsPerCycle;
+            if (forward > 0 && forward <= beatsPerCycle / 2) {
+                fireLastBeat = beat;
+                kicked = true;
+                fireSurge = surgeSize * (0.4f + 0.6f * drive);
+                const float sparks = 4.0f + 14.0f * drive;
+                firePendingSparks = int(lroundf(sparks * FIRE_STRONG_GAIN));
+            }
+        }
+        float volumeFuel = pilot + (1.0f - pilot) * drive;
+        float fuel = 0.0f;
+        if (music) {
+            // Swings away from the song's recent level are 25% larger, so a
+            // drop shrinks the flame further and a build grows it taller.
+            // Fuel may reach 1.25 (taller and hotter than PS Fire), which
+            // also gives the beat's flare headroom in loud passages.
+            if (fireVolumeBaseline < 0.0f) fireVolumeBaseline = volumeFuel;
+            fireVolumeBaseline += (volumeFuel - fireVolumeBaseline) * min(1.0f, dt / 12.0f);
+            volumeFuel = max(0.0f, fireVolumeBaseline + FIRE_STRONG_GAIN * (volumeFuel - fireVolumeBaseline));
+            fuel = min(FIRE_STRONG_GAIN, volumeFuel + fireSurge + VOICE_LIFT * voiceWarmth);
+        }
+        char detail[128];
+        snprintf(detail, sizeof(detail), "Fire Audio palette=Fire fuel=%.0f%% surge=%.0f%% baseline=%.0f%% voice=%.0f%% fullVol=%d%s",
+                 double(fuel * 100.0f), double(fireSurge * 100.0f),
+                 double(max(0.0f, fireVolumeBaseline) * 100.0f), double(VOICE_MAX_WARMTH * voiceWarmth * 100.0f),
+                 fullVolume, kicked ? " KICK" : "");
+        Audio::debug(audio, detail);
+        return fuel;
+    }
+
+    float fireWarmth() {
+        const auto audio = RemoteInputs::audio();
+        const uint32_t now = millis();
+        const float dt = voiceLastMs ? min(0.1f, (now - voiceLastMs) * 0.001f) : 0.0f;
+        voiceLastMs = now;
+        float mid = 0.0f;
+        for (int band = 4; band <= 10; ++band) mid += audio.fftResult[band];
+        mid /= 7.0f;
+        if (audio.volumeSm <= 2) { // Silence: nothing to say; forget the song.
+            voiceFast = voiceSlow = mid;
+            voiceWarmth = 0.0f;
+            return 0.0f;
+        }
+        // Fast (~40 ms) minus slow (~200 ms) followers keep only the 1-5 Hz
+        // rise and fall; a steady sustained voice adds nothing.
+        voiceFast += (mid - voiceFast) * min(1.0f, dt / 0.04f);
+        voiceSlow += (mid - voiceSlow) * min(1.0f, dt / 0.2f);
+        const float rise = voiceFast - voiceSlow;
+        // Scale by the song's own typical swing (~3 s memory, floored so a
+        // near-flat signal is not magnified), so it reads the same at any
+        // level and constant singing stays a texture, not a strobe.
+        voiceSpread += (fabsf(rise) - voiceSpread) * min(1.0f, dt / 3.0f);
+        const float z = constrain(rise / (2.5f * max(1.5f, voiceSpread)), 0.0f, 1.0f);
+        // Quick to warm, relaxes back over ~0.15 s.
+        voiceWarmth = max(z, voiceWarmth * expf(-dt / 0.15f));
+        return VOICE_MAX_WARMTH * voiceWarmth;
+    }
+
+    int fireKick() {
+        const int sparks = firePendingSparks;
+        firePendingSparks = 0;
+        return sparks;
+    }
 }
 
-void Audio::pinwheelArmsOriginal() {
-    Swirls::animatePinwheelArms(0, 32, true, TestDemo::audioRoutineRunning);
+void Audio::fireAudio() {
+    voiceFast = voiceSlow = voiceSpread = voiceWarmth = 0.0f;
+    voiceLastMs = 0;
+    fireVolumeBaseline = -1.0f;
+    fireLastBeat = -1;
+    fireSurge = 0.0f;
+    fireLastMs = 0;
+    firePendingSparks = 0;
+    Flows::FireSettings settings;
+    settings.logTiming = false;
+    settings.keepRunning = TestDemo::audioRoutineRunning;
+    settings.fuel = fireFuel;
+    settings.kick = fireKick;
+    settings.warmth = fireWarmth;
+    Flows::animateFire(0, settings);
 }
 
 // Plasmoid by Andrew Tuline, adapted from WLED v16.0.1. Two independently
@@ -366,13 +495,20 @@ void Audio::animatePuddlePeak() {
             controls().maxCubeEdge, controls().puddlePeakDensity);
 }
 
+// Alternate (owner, 2026-12-02): Puddle Peak's burst lands on every beat of
+// the beat clock instead of on detected peaks; size still follows volume.
+void Audio::animatePuddleBeat() {
+    puddles(true, PuddleShape(random(3)), controls().peakAttackSensitivity,
+            controls().maxCubeEdge, controls().puddlePeakDensity, true);
+}
+
 // Inspired by Puddles/Puddlepeak by Andrew Tuline, merged by @dedehai.
 // Both effects share geometry and fading. Ordinary Puddles responds to volume;
 // Puddle Peak responds to the same bass/mid/high events every other animation
 // sees. There is no second detector, baseline, timestamp or rearm algorithm
 // hidden inside this visual. Its sensitivity only admits weaker shared events.
 void Audio::puddles(bool peakDetect, PuddleShape shape, float sensitivity, uint8_t maxCubeEdge,
-                    float peakDensity) {
+                    float peakDensity, bool onBeat) {
     constexpr float PUDDLE_FADE_TIME_MS = 250.0f;
     constexpr uint32_t PUDDLE_SPAWN_INTERVAL_MS = 34;
 
@@ -393,7 +529,8 @@ void Audio::puddles(bool peakDetect, PuddleShape shape, float sensitivity, uint8
     uint8_t hue = 0;
     const char *shapeName = shape == PuddleShape::Horizontal ? "Horizontal" :
         shape == PuddleShape::Vertical ? "Vertical" : "Cube";
-
+    constexpr int beatsPerCycle = 8;
+    int lastBeat = -1;
     while (TestDemo::audioRoutineRunning()) {
         const uint32_t now = millis();
         const uint32_t elapsed = uint32_t(now - lastFade);
@@ -409,10 +546,21 @@ void Audio::puddles(bool peakDetect, PuddleShape shape, float sensitivity, uint8
 
         const auto audio = RemoteInputs::audio(sensitivity);
         char detail[80];
-        snprintf(detail, sizeof(detail), "Puddles shape=%s color=solid-per-spawn", shapeName);
+        snprintf(detail, sizeof(detail), "Puddles shape=%s trigger=%s color=solid-per-spawn", shapeName,
+                 onBeat ? "beat" : (peakDetect ? "peak" : "volume"));
         Audio::debug(audio, detail);
 
-        const bool hit = audio.hasAttack();
+        bool hit = audio.hasAttack();
+        if (onBeat) {
+            // One burst per beat of the beat clock. Small backwards phase
+            // corrections near a beat must not fire it twice.
+            const int beat = min(beatsPerCycle - 1,
+                int(audio.beatAngle(beatsPerCycle) / (6.283185307f / beatsPerCycle)));
+            const int forward = (beat - lastBeat + beatsPerCycle) % beatsPerCycle;
+            hit = lastBeat >= 0 && forward > 0 && forward <= beatsPerCycle / 2 &&
+                  audio.volumeSm > 2;
+            if (lastBeat < 0 || (forward > 0 && forward <= beatsPerCycle / 2)) lastBeat = beat;
+        }
         const bool volumeReady = audio.volumeSm * sensitivity >= 2.0f;
         const bool intervalReady = uint32_t(now - lastSpawn) >= PUDDLE_SPAWN_INTERVAL_MS;
         const bool spawn = peakDetect ? hit && peakDensity > 0.0f : volumeReady && intervalReady;
@@ -1086,7 +1234,11 @@ void Audio::frequencyPlanes(bool discs) {
     }
 }
 
-void Audio::frequencyCubes() {
+void Audio::frequencyCubes() { frequencyCubes(false); }
+
+// Alternate (owner, 2026-12-02): `inward` anchors each band's cube at the
+// cube's outer corner, so the 8 cubes grow from the corners toward the center.
+void Audio::frequencyCubes(bool inward) {
     constexpr int noiseFloor = 6;
     constexpr uint32_t rainbowEight[] = {
         0xFF0000, 0xFF8000, 0xFFFF00, 0x00FF00,
@@ -1128,16 +1280,23 @@ void Audio::frequencyCubes() {
                     const CRGB color(rainbowEight[band]);
                     const float level = max(0.0f, visibleLevels[band] - 1.0f) / (fullSize - 1);
                     const float edge = 1.0f + (maxEdge - 1) * level;
-                    // Anchor the cube at the corner closest to the display center.
-                    GeometryEngine::drawCornerCube(gx == 0 ? x1 - 1 : x0, gy == 0 ? y1 - 1 : y0,
-                                                   gz == 0 ? z1 - 1 : z0,
-                                                   gx == 0, gy == 0, gz == 0, edge, color);
+                    if (inward) {
+                        // Anchor at the cube's outer corner; grow toward the center.
+                        GeometryEngine::drawCornerCube(gx == 0 ? x0 : x1 - 1, gy == 0 ? y0 : y1 - 1,
+                                                       gz == 0 ? z0 : z1 - 1,
+                                                       gx != 0, gy != 0, gz != 0, edge, color);
+                    } else {
+                        // Anchor the cube at the corner closest to the display center.
+                        GeometryEngine::drawCornerCube(gx == 0 ? x1 - 1 : x0, gy == 0 ? y1 - 1 : y0,
+                                                       gz == 0 ? z1 - 1 : z0,
+                                                       gx == 0, gy == 0, gz == 0, edge, color);
+                    }
                 }
             }
         }
         char detail[120];
-        snprintf(detail, sizeof(detail), "Frequency Shapes curve=%s active=%d levels=%d/%d/%d/%d/%d/%d/%d/%d full=%d",
-                 compensated ? "comp" : "raw", active, levels[0], levels[1], levels[2], levels[3],
+        snprintf(detail, sizeof(detail), "Frequency Shapes%s curve=%s active=%d levels=%d/%d/%d/%d/%d/%d/%d/%d full=%d",
+                 inward ? " Inward" : "", compensated ? "comp" : "raw", active, levels[0], levels[1], levels[2], levels[3],
                  levels[4], levels[5], levels[6], levels[7], fullSize);
         debug(audio, detail, 0, bins);
         showCube();

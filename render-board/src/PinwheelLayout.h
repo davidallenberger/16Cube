@@ -1,14 +1,16 @@
 #pragma once
 // Pinwheel Arms' arm layouts (4, 6, 8 and 10 arms) and the morph between
-// them, shared by Swirls::animatePinwheelArms and Audio::pinwheelArms.
+// them, used by Swirls::animatePinwheelArms.
 #include "GeometryEngine.h"
 
 namespace PinwheelLayout {
     // Arm directions and colors for Pinwheel layout `layout` (0-3: 4, 6, 8
     // and 10 arms), `progress` 0..1 of the way in from the previous layout
     // (1 = settled). Returns the arm count, old arms still fading out
-    // included (at most 10). Shared by Pinwheel Arms (Swirls) and
-    // Pinwheel Arms Audio (AudioTrials).
+    // included (at most 10). Used by Pinwheel Arms (Swirls).
+    // Each arm's rainbow color is lifted to full value before any fade
+    // (owner, 2026-12-03, after a still side-by-side: the raw Rainbow
+    // palette peaks at 67% on orange, yellow, teal and purple).
     inline int frame(int layout, float progress, uint8_t hue,
                      GeometryEngine::Point3 *frameDirections, CRGB *frameColors) {
         using GeometryEngine::Point3;
@@ -43,7 +45,14 @@ namespace PinwheelLayout {
         const CRGBPalette16 palette(RainbowColors_p);
         const int arms = 4 + 2 * layout;
         const auto armColor = [&](int arm, int count) {
-            return ColorFromPalette(palette, uint8_t(hue + (arm / 2) * 256 / (count / 2)), 255, LINEARBLEND);
+            CRGB color = ColorFromPalette(palette, uint8_t(hue + (arm / 2) * 256 / (count / 2)), 255, LINEARBLEND);
+            const uint8_t peak = max(color.r, max(color.g, color.b));
+            if (peak > 0) {
+                color.r = uint8_t(unsigned(color.r) * 255 / peak);
+                color.g = uint8_t(unsigned(color.g) * 255 / peak);
+                color.b = uint8_t(unsigned(color.b) * 255 / peak);
+            }
+            return color;
         };
         int frameArms = arms;
         if (progress < 1.0f) {

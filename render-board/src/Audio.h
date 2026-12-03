@@ -44,6 +44,7 @@ class Audio {
         uint8_t plasmoidIntensity = 85;     // WLED's # of pixels setting (128 = cutoff 2 x VolumeSm). 85: ~half lit typical, full ~1%.
         uint8_t driftRoseVolumeForFullReach = 100; // VolumeSm where the rose reaches its full radius (full reach ~3%).
         uint8_t bouncingBallsVolumeForFullHeight = 100; // VolumeSm where a hop reaches the ceiling (~5% of hops).
+        uint8_t fireVolumeForFullFuel = 100; // VolumeSm where Fire Audio burns at full size.
         uint8_t shapeVolumeForFullCube = 100; // VolumeSm where the corner cubes reach full size (~3% at max).
         bool midrangeBoostEnabled = true; // Shared by audio Julia, Waverly and Drift Rose.
         float midrangeBoostGain = 3.75f / 14.4f;   // Maximum lift in normalized effect drive.
@@ -92,12 +93,14 @@ class Audio {
     // how much of the canvas the burst populates. Detection and event
     // retention belong to the audio adapter, not to the animation.
     static void animatePuddlePeak();
+    // Puddle Peak's bursts on the beat clock instead of on peaks.
+    static void animatePuddleBeat();
 
 
     // Main reusable puddle loop. Call directly to supply sensitivity/geometry
     // externally, or use the playlist wrappers and controls() above.
     static void puddles(bool peakDetect, PuddleShape shape, float sensitivity = 1.0f,
-                        uint8_t maxCubeEdge = 4, float peakDensity = 1.0f);
+                        uint8_t maxCubeEdge = 4, float peakDensity = 1.0f, bool onBeat = false);
 
     // One shared Waverly drawing loop. TestDemo selects audition colors;
     // effects do not own the playback cursor or the sequence of combinations.
@@ -117,9 +120,9 @@ class Audio {
     // Trial (2026-11-29, AudioTrials.cpp): a full Box texture tied to the
     // music. Look 0 linear flow, 1 distance field, 2 tartan, 3 Hiphotic
     // (noise field removed 2026-12-01).
-    // spotlight: during the 8 stepping beats one palette slice stays bright
-    // and the rest dims; it jumps every 2 beats (Flow, Distance, Hiphotic).
-    static void boxMusic(uint8_t look, bool spotlight = false);
+    static void boxMusic(uint8_t look);
+    static void shaderComparison(uint8_t which); // 0 Soap, 1 Distortion Waves, 2 Box Music Fluid's field; Rainbow, no audio.
+    static void boxSoap(); // Audition (2026-12-03): Soap's carried dye on a musical clock.
     static void wavyBase();
     // Shared audio state for the audio deck (AudioTrials.cpp); called every
     // frame from TestDemo::audioRoutineRunning.
@@ -127,6 +130,7 @@ class Audio {
     // 1 -> 8 -> 27 wireframe boxes pulsing per beat, 8 beats each, static
     // Spatial Gradient colors (AudioTrials.cpp).
     static void cubeDivision();
+    static void cubeDivision(bool fullValue); // Palette colors at full value.
     // Crystal made, then its 8 corner tetrahedra, then unmade in reverse,
     // one step per beat, with white pulses (2026-12-01).
     static void crystal();
@@ -139,6 +143,7 @@ class Audio {
     // Standing-wave pools in two colors swapping on the beat; the wave steps
     // to its next mode every 8 beats (2026-12-01; was "Singing Cube 2").
     static void cymatics();
+    static void tetraDivision(); // Tetra Division Beat (audition 2026-12-03).
     // Trial (2026-12-01): a tumbling ball tiled 4x4 per face whose color
     // groups rise as columns in turn on the beat (after Synesthesia's
     // HEXOplanet); colors hand off every 8 beats.
@@ -147,17 +152,13 @@ class Audio {
     // beat kicks it, loudness fattens the arms) on Vector Arms and Pinwheel
     // Arms (trials, 2026-12-01; the originals are unchanged).
     static void vectorArms();
-    static void pinwheelArms();
-    // The animation deck's originals, unchanged, beside them to compare.
-    static void vectorArmsOriginal();
-    static void pinwheelArmsOriginal();
-    // Isolated ensemble auditions (AudioEnsembles.cpp); AudioFrame inputs only.
-    static void ensoHoops();
-    static void ensembleSheets();
+    // Fire Audio (complete 2026-12-03): volume is fuel, beats flare it, words lift and warm it.
+    static void fireAudio();
     static void animateFunkyPlank();
     static void animateFrequencyPlanes();
     static void frequencyPlanes(bool discs);
     static void frequencyCubes();
+    static void frequencyCubes(bool inward); // From the 8 outer corners inward.
     enum class FreqwaveShape { WireframeBox, Sphere };
     static void freqwave(FreqwaveShape shape);
     static void animateInwardGEQ();
@@ -166,6 +167,9 @@ class Audio {
     // Trial (2026-12-01, AudioTrials.cpp): the whole floor kicked up every
     // 2 beats by a flowing wave, then gravity (no bounce).
     static void bouncingWave();
+    // Air Dancer (2026-12-03, AudioTrials.cpp): 6 inflatable tube men in a
+    // floor ring on Verlet physics, puffed every 2 beats; Pinwheel's colors.
+    static void airDancer();
     static void animateParticleGeqClusters();
     static void animateParticleGeqTiles();
     static void animateParticleGeqPairedBands();

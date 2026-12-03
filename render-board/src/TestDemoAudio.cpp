@@ -138,14 +138,22 @@ namespace {
     }
 
     // Box Music's looks as separate cards (owner, 2026-11-30; Noise removed 2026-12-01).
+    // Alternates (owner, 2026-12-02), each right after its routine.
+    void drawCubeDivisionFullValue() { Audio::cubeDivision(true); }
+    // Frequency Cubes (owner, 2026-12-02): a coin flip per visit grows the
+    // cubes from the center outward or from the 8 corners inward.
+    void drawFrequencyCubes() { Audio::frequencyCubes(random(2) != 0); }
+
     void drawBoxFlow() { Audio::boxMusic(0); }
     void drawBoxDistance() { Audio::boxMusic(1); }
     void drawBoxTartan() { Audio::boxMusic(2); }
     void drawBoxHiphotic() { Audio::boxMusic(3); }
-    // Spotlight cards (owner, 2026-12-01 trial), each just before its original.
-    void drawBoxFlowSpotlight() { Audio::boxMusic(0, true); }
-    void drawBoxDistanceSpotlight() { Audio::boxMusic(1, true); }
-    void drawBoxHiphoticSpotlight() { Audio::boxMusic(3, true); }
+    // Fluid versions (owner, 2026-12-02): MusicClock instead of rock-and-step.
+    void drawBoxFluidField() { Audio::boxMusic(8); }
+    void drawBoxHiphoticBreathe() { Audio::boxMusic(9); }
+    void drawShaderSoap() { Audio::shaderComparison(0); }
+    void drawShaderDistortion() { Audio::shaderComparison(1); }
+    void drawShaderFluid() { Audio::shaderComparison(2); }
 
 
 
@@ -160,23 +168,32 @@ namespace {
     // shares that routine's shape/pattern so Next/Previous compare only the
     // change (see releaseLooks).
     const AudioRoutine audioRoutines[] = {
-        {true, "Julia Volume", &Audio::animateJulia},
+        {false, "Julia Volume", &Audio::animateJulia}, // Off (owner, 2026-12-03): not enough going on.
         {true, "Waverly", &drawWaverly},
         // Volume-obvious routines play just before Waverly (owner, 2026-11-28).
         {true, "Drift Rose Volume", &Audio::animateDriftRose},
         {true, "Plasmoid Depth Mirror", &Audio::animatePlasmoidMirrored},
 
         {false, "Puddles", &Audio::animatePuddles}, // Off 2026-11-28: timer-driven, not tied to the music.
-        {true, "Puddle Peak", &Audio::animatePuddlePeak},
+        // Off (owner, 2026-12-02): Puddle Beat captures what Puddle Peak was after.
+        {false, "Puddle Peak", &Audio::animatePuddlePeak},
+        {true, "Puddle Beat", &Audio::animatePuddleBeat}, // Bursts on every beat (2026-12-02); replaces Puddle Peak.
         {true, "Breathe", &drawBreathe},
         {false, "Attack Monitor", &Audio::animateAttackMonitor},
         {true, "Corner Burst", &drawRandomCornerBurst},
         {true, "Freqwave", &drawRandomFreqwave}, // Related idea: plays just before Corner Burst.
-        // Put away for now (owner, 2026-12-01): Crystal, at the back of the new
+        // Complete (owner, 2026-12-01; on, no further work planned): Crystal, at the back of the new
         // beat-driven cards, right after Audio Rain.
         // Complete (owner, 2026-12-02): Rotating Planes, among the other
         // beat-driven cards, right after Crystal.
+        // Complete (owner, 2026-12-02): Tile Planet (the 4x4 Hexoplanet,
+        // renamed) plays right after Rotating Planes.
+        {true, "Tile Planet", &Audio::tilePlanet},
         {true, "Rotating Planes", &Audio::rotatingPlanes},
+        // Complete (owner, 2026-12-03): Vector Arms Audio, "as good as Vector
+        // Arms gets" (beat lurch along its path, AA rays swelling with
+        // loudness), plays just before Rotating Planes, whose scheme it follows.
+        {true, "Vector Arms Audio", &Audio::vectorArms},
         {true, "Crystal", &Audio::crystal},
         // Complete (owner, 2026-12-01): Audio Rain plays right after Cube Division Beat.
         {true, "Audio Rain", &Audio::audioRain},
@@ -189,38 +206,54 @@ namespace {
         // Complete (owner, 2026-12-01): Cube Division Beat (wireframe, static
         // Spatial Gradient colors).
         {true, "Cube Division Beat", &Audio::cubeDivision},
+        // Audition (owner, 2026-12-03): Cube Division's pulse on the
+        // tetrahedron gap-fill idea, wireframe and static gradient.
+        {true, "Tetra Division Beat", &Audio::tetraDivision},
+        // Off (owner, 2026-12-02): judge full-value colors on the full-size cube first.
+        {false, "Cube Division Beat Full Value", &drawCubeDivisionFullValue}, // Alternate (2026-12-02).
         {true, "Funky Plank", &Audio::animateFunkyPlank},
         // Complete (owner, 2026-12-01): Music Sheet, a Cube Light "Wavy base"
         // port (Audio::wavyBase), plays right after Bouncing Balls Audio.
         {true, "Music Sheet", &Audio::wavyBase},
         {true, "Bouncing Balls Audio", &drawBouncingBalls},
-        {true, "Bouncing Balls Wave", &Audio::bouncingWave}, // Complete (2026-12-01): plays just before Bouncing Balls Audio.
+        {true, "Bouncing Balls Wave", &Audio::bouncingWave}, // Complete (2026-12-01): plays just before Bouncing Balls Audio. Dim flash (2026-12-03).
+        // Complete (owner, 2026-12-03): Fire Audio (the Voice version won over
+        // Strong), with the other physical-energy cards: plays just before
+        // Bouncing Balls Wave.
+        {true, "Fire Audio", &Audio::fireAudio},
         {true, "PS GEQ", &drawRandomParticleGeq},
         {true, "GEQ", &drawRandomGeq},
         {true, "Frequency Planes / Discs", &drawFrequencyPlanes},
-        {true, "Frequency Cubes 8 Bands Corner", &Audio::frequencyCubes},
+        {true, "Frequency Cubes 8 Bands Corner", &drawFrequencyCubes},
         {true, "Audio Shapes", &drawRandomAudioShape},
         // Trial (2026-11-29): Apotheneum-style tempo grid and loudness on Box shaders; plays first.
         // Trials (2026-11-29, AudioTrials.cpp): the backlog's audio ideas; they play first.
         // Box Music's looks (owner, 2026-11-30; Noise removed 2026-12-01).
+        // Fluid versions (trial, 2026-12-02), each right after its look so
+        // it plays just before it; Box Music Fluid is new.
+        // The four Box Music fluid versions (Flow, Distance, Tartan, Hiphotic
+        // Fluid) left the deck 2026-12-03 (owner); Box Music Fluid stays. In git.
+        {true, "Box Music Fluid", &drawBoxFluidField},
+        // Audition (owner, 2026-12-03): Soap's carried dye on the music, plays just before Box Music Fluid.
+        {true, "Box Music Soap", &Audio::boxSoap},
         {true, "Box Music Tartan", &drawBoxTartan},
         {true, "Box Music Hiphotic", &drawBoxHiphotic}, // Plays before Tartan (owner, 2026-12-01).
-        {true, "Box Music Hiphotic Spotlight", &drawBoxHiphoticSpotlight},
+        // Audition (owner, 2026-12-03): squeeze only, no color rock; plays just before Hiphotic.
+        {true, "Box Music Hiphotic Breathe", &drawBoxHiphoticBreathe},
         {true, "Box Music Distance", &drawBoxDistance},
-        {true, "Box Music Distance Spotlight", &drawBoxDistanceSpotlight},
         {true, "Box Music Flow", &drawBoxFlow},
-        {true, "Box Music Flow Spotlight", &drawBoxFlowSpotlight},
+        // Complete (owner, 2026-12-03): Air Dancer, tube men on physics after
+        // Bouncing Balls Wave, Pinwheel Arms' colors at full value.
+        {true, "Air Dancer", &Audio::airDancer},
+        // Comparison (owner, 2026-12-03): Rainbow shaders with no audio at the
+        // head of descending play: Soap, then Distortion Waves, then Box Music
+        // Fluid's field, to judge the fluid field as a shader.
+        {true, "Shader Fluid Rainbow", &drawShaderFluid},
+        {true, "Shader Distortion Waves Rainbow", &drawShaderDistortion},
+        {true, "Shader Soap Rainbow", &drawShaderSoap},
         // Diagnostic for the v6 structure data (2026-11-29). Off: presence and
         // strong beats are shelved; intensity is judged through the section scale.
         {false, "Audio Data Monitor", &Audio::animateAudioDataMonitor},
-        // Lead (owner, 2026-12-01; descending playback reads this list from
-        // the bottom): Vector Arms plays first. Singing Cube and the Checker
-        // cards were removed 2026-12-01.
-        {true, "Tile Planet", &Audio::tilePlanet}, // Trial (2026-12-01): the 4x4 Hexoplanet, renamed.
-        {true, "Pinwheel Arms Audio", &Audio::pinwheelArms}, // Trial (2026-12-01): Rotating Planes' audio scheme.
-        {true, "Pinwheel Arms", &Audio::pinwheelArmsOriginal}, // The original, to compare (2026-12-02).
-        {true, "Vector Arms Audio", &Audio::vectorArms}, // Trial (2026-12-01): Rotating Planes' audio scheme.
-        {true, "Vector Arms", &Audio::vectorArmsOriginal}, // The original, to compare (2026-12-02).
     };
     constexpr size_t AUDIO_ROUTINE_COUNT = sizeof(audioRoutines) / sizeof(audioRoutines[0]);
     TestDemo::Detail::IndexDeck<AUDIO_ROUTINE_COUNT> audioDeck;

@@ -4,8 +4,8 @@
 // Shared rules: continuous, obvious mappings (louder = bigger, fuller,
 // brighter), motion on the beat grid, never fully dark.
 #include "Audio.h"
+#include "AppMemory.h"
 #include "GeometryEngine.h"
-#include "PinwheelLayout.h"
 #include "TestDemo.h"
 #include "TextureEngine.h"
 #if INCLUDE_WLED_PALETTES
@@ -13,6 +13,7 @@
 #endif
 #include <math.h>
 #include <string.h>
+#include <new>
 
 namespace {
     constexpr float TwoPi = 6.283185307f;
@@ -64,15 +65,6 @@ namespace {
     // (usually smoothStep over part of a beat). FastLED's blend does the mix.
     CRGB crossfade(CRGB from, CRGB to, float t) {
         return blend(from, to, uint8_t(255.0f * fminf(1.0f, fmaxf(0.0f, t))));
-    }
-
-    // Pastel: full brightness, keeping 110 of 255 of the color's saturation
-    // (as Hiphotic looked when quiet before 2026-12-01).
-    CRGB pastel(CRGB color) {
-        constexpr unsigned keep = 110;
-        const uint8_t peak = max(color.r, max(color.g, color.b));
-        const auto lift = [&](uint8_t c) { return uint8_t(peak - (unsigned(peak - c) * keep) / 255); };
-        return CRGB(lift(color.r), lift(color.g), lift(color.b));
     }
 
     void plot(int x, int y, int z, CRGB color) {
@@ -319,14 +311,24 @@ namespace {
     // Crisp box with whole-light corners, GeometryEngine's rasterFastBox
     // (as Freqwave uses), clamped to the canvas, colored by a shader at each
     // light. `mode`: RENDER_WIREFRAME (edges) or RENDER_SOLID (filled).
+    // `fullValue`: lift each palette color to full value (its brightest
+    // channel at 255), as Static Cartoons once did (owner, 2026-12-02).
+    CRGB liftToFullValue(CRGB color) {
+        const uint8_t peak = max(color.r, max(color.g, color.b));
+        if (!peak) return color;
+        return CRGB(uint8_t(unsigned(color.r) * 255 / peak), uint8_t(unsigned(color.g) * 255 / peak),
+                    uint8_t(unsigned(color.b) * 255 / peak));
+    }
+
     void shadedBox(int x0, int y0, int z0, int x1, int y1, int z1, RenderMode mode, const TextureState &texture,
-                   float light) {
+                   float light, bool fullValue = false) {
         x0 = constrain(x0, 0, RNDR_X - 1); x1 = constrain(x1, 0, RNDR_X - 1);
         y0 = constrain(y0, 0, RNDR_Y - 1); y1 = constrain(y1, 0, RNDR_Y - 1);
         z0 = constrain(z0, 0, RNDR_Z - 1); z1 = constrain(z1, 0, RNDR_Z - 1);
         GeometryEngine::rasterFastBox(uint8_t(x0), uint8_t(y0), uint8_t(z0), uint8_t(x1), uint8_t(y1), uint8_t(z1),
                                       mode, [&](uint8_t x, uint8_t y, uint8_t z) {
-            setVoxel(x, y, z, scaled(texture.getColor(x, y, z), light));
+            const CRGB color = texture.getColor(x, y, z);
+            setVoxel(x, y, z, scaled(fullValue ? liftToFullValue(color) : color, light));
         });
     }
 
@@ -399,8 +401,12 @@ namespace {
 // shapes changes. No white flash. Crisp wireframe boxes (rasterFastBox).
 // Auditioned and removed 2026-11-30: the single-color card with the white
 // flash, and filled-box and filled-sphere versions (in git).
-void Audio::cubeDivision() {
-    const char *const name = "Cube Division Beat";
+void Audio::cubeDivision() { cubeDivision(false); }
+
+// Alternate (owner, 2026-12-02): `fullValue` lifts the palette colors to
+// full value ("Cube Division Beat Full Value" card).
+void Audio::cubeDivision(bool fullValue) {
+    const char *const name = fullValue ? "Cube Division Beat Full Value" : "Cube Division Beat";
     TextureState texture(MODE_SPATIAL_GRADIENT, RainbowColors_p); // Never advanced: static.
     int chosenFor = -1; // Cube count the gradient colors were chosen for.
     PaletteName paletteName;
@@ -467,9 +473,14 @@ void Audio::cubeDivision() {
                             lo[a] = int(lroundf(c - h)); // Crisp: edges on lights.
                             hi[a] = max(lo[a] + 1, int(lroundf(c + h)));
                         }
-                        shadedBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], RENDER_WIREFRAME, texture, light);
+                        shadedBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], RENDER_WIREFRAME, texture, light, fullValue);
                     }
-        drawCenterSeed(texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ)));
+        // Center seed only while no shape is lit (owner, 2026-12-03): it
+        // just shows the cube isn't dead between pulses or before a beat.
+        if (light <= 0.0f) {
+            const CRGB seed = texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ));
+            drawCenterSeed(fullValue ? liftToFullValue(seed) : seed);
+        }
         char detail[144];
         snprintf(detail, sizeof(detail), "%s palette=%s beat=%lu shapes=%d size=%.2f light=%.2f pickup=%.2f",
                  name, paletteName.text, (unsigned long)clock.beats, (stage + 1) * (stage + 1) * (stage + 1), double(size), double(light),
@@ -479,6 +490,110 @@ void Audio::cubeDivision() {
     }
 }
 
+
+// 3d. Tetra Division Beat (audition, owner 2026-12-03): Cube Division
+// Beat's pulse on the tetrahedron gap-fill idea (the ambient Tetrahedron
+// Gap Fill cards). Three stages of 8 beats (a 24-beat cycle; each change
+// lands on beat 1), 1 -> 4 -> 8 (owner, 2026-12-03: the corner shapes are
+// the interesting part, so the center gets a third of the time, not half):
+//   1-8   the center tetrahedron grows from the center,
+//   9-16  the 4 corner pyramids it leaves empty grow in from their corners,
+//   17-24 all 8 corner pyramids grow in, leaving an octahedral opening.
+// Each cycle flips the tetrahedron (the other 4 corners), and the 4 corner
+// pyramids follow it.
+// Each beat is one BeatPulse breath: fast out to a peak set by loudness
+// (30-100%), then back and fading, gone by 3/4 of the beat. Only the
+// loudest beats close the gap: at full size the pyramids' bases meet the
+// tetrahedron's faces. Crisp one-light wireframe edges at full brightness
+// (owner: wireframes, not the soft solids), colored by the static Spatial
+// Gradient shader (getSmartPalette, chosen again on each stage change, as
+// Cube Division). Edges are computed here; GeometryEngine is unchanged.
+namespace {
+    // Crisp one-light line: one light per step along the longest axis.
+    void crispLine(GeometryEngine::Point3 a, GeometryEngine::Point3 b, const TextureState &texture, float light) {
+        const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+        const int steps = max(1, int(ceilf(fmaxf(fabsf(dx), fmaxf(fabsf(dy), fabsf(dz))))));
+        for (int i = 0; i <= steps; ++i) {
+            const float t = float(i) / steps;
+            const int x = int(lroundf(a.x + dx * t)), y = int(lroundf(a.y + dy * t)), z = int(lroundf(a.z + dz * t));
+            if (x < 0 || y < 0 || z < 0 || x >= RNDR_X || y >= RNDR_Y || z >= RNDR_Z) continue;
+            // Every line shares one light level and the gradient is fixed per
+            // light, so overlapping edges write the same color.
+            plot(x, y, z, scaled(texture.getColor(uint8_t(x), uint8_t(y), uint8_t(z)), light));
+        }
+    }
+}
+
+void Audio::tetraDivision() {
+    const char *const name = "Tetra Division Beat";
+    TextureState texture(MODE_SPATIAL_GRADIENT, RainbowColors_p); // Never advanced: static.
+    int chosenFor = -1; // Stage the gradient colors were chosen for.
+    PaletteName paletteName;
+    BeatCounter clock;
+    BeatPulse pulse;
+    constexpr float startSize = 0.15f;
+    constexpr const char *stageNames[3] = {"tetrahedron", "4 corners", "8 corners"};
+    // Corner signs: set A is the tetrahedron's corners, set B the others.
+    static constexpr int8_t setA[4][3] = {{-1, -1, -1}, {-1, 1, 1}, {1, -1, 1}, {1, 1, -1}};
+    const float half[3] = {(RNDR_X - 1) * 0.5f, (RNDR_Y - 1) * 0.5f, (RNDR_Z - 1) * 0.5f};
+    const auto corner = [&](int sx, int sy, int sz, float scale) {
+        return GeometryEngine::Point3{RNDR_CX + sx * half[0] * scale, RNDR_CY + sy * half[1] * scale,
+                                      RNDR_CZ + sz * half[2] * scale};
+    };
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        clock.update(audio);
+        pulse.update(clock, 0.3f + 0.7f * pulseLevel(audio), startSize);
+        const int stage = int((clock.beats / 8) % 3);
+        if (stage != chosenFor) {
+            texture.palette = PaletteUtils::getSmartPalette(MODE_SPATIAL_GRADIENT, random(8) != 0);
+            paletteName.note();
+            PaletteUtils::logTexture(name, MODE_SPATIAL_GRADIENT, PaletteUtils::lastPaletteDescription(), unsigned(stage + 1));
+            chosenFor = stage;
+        }
+        const float size = pulse.size, light = pulse.light;
+        const int flip = (clock.beats / 24) % 2 ? -1 : 1; // Every other cycle uses the other corner set.
+        clearAll();
+        if (light > 0.0f) {
+            if (stage == 0) {
+                // The tetrahedron, scaled about the center.
+                GeometryEngine::Point3 v[4];
+                for (int i = 0; i < 4; ++i) v[i] = corner(flip * setA[i][0], setA[i][1], setA[i][2], size);
+                for (int i = 0; i < 4; ++i)
+                    for (int j = i + 1; j < 4; ++j) crispLine(v[i], v[j], texture, light);
+            } else {
+                // Corner pyramids: from cube corner K, its three edges run
+                // toward its neighbors (flip one sign each), reaching `size`
+                // of the way; the triangle across their ends is the base.
+                for (int sx = -1; sx <= 1; sx += 2)
+                    for (int sy = -1; sy <= 1; sy += 2)
+                        for (int sz = -1; sz <= 1; sz += 2) {
+                            // 4 corners: the corners not in this cycle's tetrahedron.
+                            const bool inTetrahedron = flip * sx * sy * sz == -1;
+                            if (stage == 1 && inTetrahedron) continue;
+                            const GeometryEngine::Point3 k = corner(sx, sy, sz, 1.0f);
+                            const GeometryEngine::Point3 n[3] = {corner(-sx, sy, sz, 1.0f), corner(sx, -sy, sz, 1.0f),
+                                                                 corner(sx, sy, -sz, 1.0f)};
+                            GeometryEngine::Point3 b[3];
+                            for (int i = 0; i < 3; ++i)
+                                b[i] = {k.x + (n[i].x - k.x) * size, k.y + (n[i].y - k.y) * size, k.z + (n[i].z - k.z) * size};
+                            for (int i = 0; i < 3; ++i) {
+                                crispLine(k, b[i], texture, light);
+                                crispLine(b[i], b[(i + 1) % 3], texture, light);
+                            }
+                        }
+            }
+        }
+        // Center seed only while nothing is lit (owner, 2026-12-03): it just
+        // shows the cube isn't dead; always on, it read as a stray core.
+        if (light <= 0.0f) drawCenterSeed(texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ)));
+        char detail[144];
+        snprintf(detail, sizeof(detail), "%s palette=%s beat=%lu stage=%s%s size=%.2f light=%.2f", name, paletteName.text,
+                 (unsigned long)clock.beats, stageNames[stage], flip < 0 ? " flipped" : "", double(size), double(light));
+        debug(audio, detail);
+        showCube();
+    }
+}
 
 // 3c. Beat Shapes (cube -> octahedron -> tetrahedron -> merkaba pulsing per
 // beat) was removed after audition (2026-11-30); the code is in git.
@@ -503,55 +618,167 @@ void Audio::cubeDivision() {
 // (their math is repeated here so TextureEngine stays as it is).
 //   0 Linear flow: the whole palette is always lit (owner, 2026-11-30);
 //     the slabs rock back and forth once per beat for 8 beats, louder
-//     swinging wider, then travel one color band per beat for 8.
+//     swinging wider, then travel forward once per beat for 8. The travel
+//     is a lurch (owner, 2026-12-03; it read much smaller than the rock,
+//     which covered 1.3-4x the distance and reversed twice a beat, while
+//     the old step eased evenly over the whole beat at 1.7 lights): 85% of
+//     each step lands in the first 30% of the beat, the rest coasts, and
+//     the step is 1.3-3 lights by loudness (the rock's own scaling).
 //   1 Distance field: the balls rock back and forth once per beat for 8
 //     beats, louder swinging wider, then travel along their orbits for 8;
 //     louder also makes them bigger until they merge.
 //   2 Tartan: the planes drift in steps on the beat; louder lights more of
-//     the planes around each main plane (quiet: thin skeleton).
+//     the planes around each main plane (quiet: thin skeleton). Counted
+//     planes (owner, 2026-12-03, after Plasmoid): each main plane plus 0-3
+//     whole planes, alternately after and before, all one brightness, by eased song-range
+//     loudness (was a soft sine crest widening by fractions of a light).
+//   Flow, Distance and Hiphotic run a 24-beat cycle (owner, 2026-12-03):
+//     rock 8, travel 8, then freeze 8: the picture holds still, cut into 8
+//     flat color bands, and each beat every band steps to the next color.
 //   3 Hiphotic (Noise field removed, owner 2026-12-01; in git): the lattice tightens on each beat and relaxes ("breathes");
 //     its colors rock back and forth once per beat for 8 beats (louder
 //     swinging wider), then step forward once per beat for 8; full saturation always
 //     (owner, 2026-12-01: no loudness-driven color intensity; was 110-255).
+//   9 Hiphotic Breathe (audition, owner 2026-12-03): Hiphotic with one beat
+//     motion only, the squeeze; the colors drift steadily (the old cycle's
+//     average rate) instead of rocking, which changed 8.6% of the lights a
+//     frame (4x Flow's rock) on top of the squeeze.
 namespace {
-    // Position on a rock-then-flow cycle of 16 beats (owner, 2026-11-30;
-    // was 4 + 4): beats 0-7 swing back and forth once per beat around a
-    // resting point, beats 8-15 travel one `step` per beat (eased).
-    // Continuous across every beat boundary.
+    // Box Music's 24-beat cycle (owner, 2026-12-03; was 16, earlier 4 + 4):
+    // beats 0-7 rock, 8-15 travel, 16-23 freeze (the picture holds still
+    // and only its colors step forward on each beat, see FreezeBands).
+    constexpr uint32_t boxCycle = 24;
+    bool boxFrozen(uint32_t beats) { return beats % boxCycle >= 16; }
+
+    // Position on the cycle: beats 0-7 swing back and forth once per beat
+    // around a resting point, beats 8-15 travel one `step` per beat
+    // (eased), beats 16-23 hold where the travel ended. Continuous across
+    // every beat boundary.
     float rockThenFlow(uint32_t beats, float fraction, float eased, float step, float swing) {
-        const uint32_t cycle = beats % 16;
-        const float flowed = float((beats / 16) * 8 + (cycle > 8 ? cycle - 8 : 0));
+        const uint32_t cycle = beats % boxCycle;
+        const float flowed = float((beats / boxCycle) * 8 + (cycle > 8 ? min(cycle, 16u) - 8 : 0));
         if (cycle < 8) return step * flowed + swing * sinf(TwoPi * fraction);
-        return step * (flowed + eased);
+        if (cycle < 16) return step * (flowed + eased);
+        return step * flowed;
+    }
+
+    // The freeze (owner, 2026-12-03): the frozen gradient is cut into 8 flat
+    // color bands, and on each of the 8 beats every band takes the next
+    // band's color (a quick ~0.16-beat crossfade, about 80 ms at 120 BPM,
+    // so it snaps without flickering), a marquee through still geometry.
+    // 8 steps make one full turn, so the colors end where they began.
+    struct FreezeBands {
+        uint8_t step = 0; // 1-8 during the freeze.
+        float mix = 1.0f; // Crossfade from step-1 to step.
+        void update(uint32_t beats, float fraction) {
+            step = uint8_t(beats % boxCycle - 15);
+            mix = smoothStep(fraction / 0.16f);
+        }
+        static uint8_t band(uint8_t index, uint8_t step) { return uint8_t((index & 0xE0) + 16 + step * 32); }
+        CRGB color(const CRGBPalette16 &palette, uint8_t index) const {
+            return crossfade(ColorFromPalette(palette, band(index, uint8_t(step - 1)), 255, LINEARBLEND),
+                             ColorFromPalette(palette, band(index, step), 255, LINEARBLEND), mix);
+        }
+        CRGB hue(uint8_t index) const {
+            return crossfade(CRGB(CHSV(band(index, uint8_t(step - 1)), 255, 255)), CRGB(CHSV(band(index, step), 255, 255)), mix);
+        }
+    };
+
+    // Box Music "fluid" versions (owner, 2026-12-02; lessons from
+    // Synesthesia's Fluid Body, Churning and Milk & Honey, measured on a
+    // recording: motion ~2x faster in loud parts, ~1.5x surge just after
+    // each beat). The music never draws the picture; it pushes motion that
+    // is always there. The clock always runs forward: loudness sets its
+    // speed on an exponential curve (2^(3 x level): 1x quiet .. 8x loud),
+    // each beat adds a shove that coasts away (~0.25 s), and silence drifts
+    // slowly. Nothing steps, rocks or freezes, so a wrong BPM costs little.
+    struct MusicClock {
+        float phase = 0.0f, surge = 0.0f, speed = 0.0f;
+        void update(bool beat, bool music, float level, float seconds, float base) {
+            speed = music ? base * exp2f(3.0f * level) : 0.25f * base;
+            if (beat && music) surge += base * 6.0f * (0.4f + 0.6f * level);
+            surge *= expf(-seconds / 0.25f);
+            phase += (speed + surge) * seconds;
+        }
+    };
+
+    // Milk & Honey's trick: how far loudness sits above its own recent
+    // baseline (0..1), so size answers what is new in the music rather
+    // than the overall volume of the song.
+    struct Novelty {
+        float baseline = 0.3f, value = 0.0f;
+        void update(float level, float seconds) {
+            baseline += (level - baseline) * fminf(1.0f, seconds / 4.0f);
+            value = fminf(1.0f, fmaxf(0.0f, 0.35f + 2.5f * (level - baseline)));
+        }
+    };
+}
+
+namespace {
+    // Box Music Fluid's field: domain warp, two noise fields displace where
+    // a third is read, which gives Fluid Body's marbled, folded swirls.
+    // `flow` moves the warp, `detail` the fine field, `drift` the colors.
+    void drawFluidField(const CRGBPalette16 &palette, uint16_t seed, float flow, float detail, float drift, int warp) {
+        constexpr uint16_t scale = 22 * 16 / RNDR_X; // Noise units per light.
+        const uint16_t t1 = uint16_t(uint32_t(flow)), t2 = uint16_t(uint32_t(detail));
+        const uint8_t hueShift = uint8_t(uint32_t(drift / 4.0f));
+        for (int z = 0; z < RNDR_Z; ++z)
+            for (int y = 0; y < RNDR_Y; ++y)
+                for (int x = 0; x < RNDR_X; ++x) {
+                    const uint16_t nx = uint16_t(x * scale), ny = uint16_t(y * scale), nz = uint16_t(z * scale);
+                    const int wx = int(inoise8(nx + seed, ny, nz + t1)) - 128;
+                    const int wy = int(inoise8(nx, ny + seed, nz - t1)) - 128;
+                    const uint8_t v = inoise8(uint16_t(nx * 2 + wx * warp), uint16_t(ny * 2 + wy * warp),
+                                              uint16_t(nz * 2 + t2));
+                    plot(x, y, z, ColorFromPalette(palette, uint8_t(v * 2 + hueShift), 255, LINEARBLEND));
+                }
     }
 }
 
-// Spotlight (owner, 2026-12-01 trial; Flow, Distance and Hiphotic, each a
-// card just before its original; replaced the earlier let-go cards, whose
-// free half and white flash did not work): the same motion as the original
-// (rock 8 beats, step 8). During the 8 stepping beats the palette is cut
-// into slices, about one per visible color (4 for Flow and Distance, 8 for
-// Hiphotic's hues), alternating bright and pastel (as Hiphotic looked when
-// quiet); on every beat the two sets swap, crossfading in ~0.1 beat, as
-// Cymatics swaps its two colors (owner, 2026-12-01; was one 1/8 slice in full
-// color, jumping every 2 beats).
-void Audio::boxMusic(uint8_t look, bool spotlight) {
-    look %= 4;
-    if (look == 2) spotlight = false; // Tartan has no spotlight card.
+// Spotlight cards removed (owner, 2026-12-02: they did not work).
+// `look` 0-3: the cards above. 4-7: the same looks driven by MusicClock
+// (fluid versions). 8: Box Music Fluid, a marbled domain-warped noise field
+// (Fluid Body's look) flowing on MusicClock: bass-weighted loudness pushes
+// the large swirls, the fine detail runs on a slower clock, and the colors
+// drift at a quarter of the flow.
+void Audio::boxMusic(uint8_t look) {
+    const bool breathe = look == 9;
+    const bool fluidField = look == 8;
+    const bool fluid = look >= 4 && !breathe;
+    look = breathe ? 3 : fluidField ? 0 : look % 4;
     static const char *const names[] = {"flow", "distance", "tartan", "hiphotic"};
-    const CRGBPalette16 palette = look == 2 ? CRGBPalette16(RainbowColors_p) : PaletteUtils::getRandomPalette(false);
-    char logName[40];
-    snprintf(logName, sizeof(logName), "Box Music %s%s", names[look], spotlight ? " spotlight" : "");
-    if (look == 2) PaletteUtils::logColor("Box Music tartan", "Palette only | Rainbow");
+    const char *const name = fluidField ? "fluid field" : names[look];
+    const CRGBPalette16 palette = look == 2 && !fluidField ? CRGBPalette16(RainbowColors_p) : PaletteUtils::getRandomPalette(false);
+    char logName[48];
+    snprintf(logName, sizeof(logName), "Box Music %s%s%s", fluid && !fluidField ? "fluid " : "", name, breathe ? " breathe" : "");
+    if (look == 2 && !fluidField) PaletteUtils::logColor(logName, "Palette only | Rainbow");
     else PaletteUtils::logPalette(logName);
     PaletteName paletteName;
-    if (look == 2) snprintf(paletteName.text, sizeof(paletteName.text), "Rainbow");
+    if (look == 2 && !fluidField) snprintf(paletteName.text, sizeof(paletteName.text), "Rainbow");
     else paletteName.note();
     BeatCounter clock;
     uint32_t lastMs = millis();
     float level = 0.3f;
-    const uint8_t spotBase = uint8_t(random(256)); // Where the slices start.
-    const unsigned slices = look == 3 ? 8 : 4;
+    // Fluid versions. Base speeds are the quiet rate in each look's own
+    // units; loud runs 8x (about the beat-stepped originals at 120 BPM).
+    MusicClock flow, colorDrift, detail;
+    Novelty novelty;
+    float tighten = 0.0f; // Hiphotic: the beat's squeeze, relaxing like a spring.
+    // Flow's lurching travel: the settled position, this beat's step (index
+    // units; ~18.5 per light along the stripes) and the beat it belongs to.
+    float flowBase = 0.0f, flowStep = 0.0f;
+    uint32_t flowBeat = 0;
+    bool flowStarted = false;
+    // The freeze (beats 16-23) for Flow, Distance and Hiphotic (not
+    // Tartan, the fluid field or Breathe). Distance holds its ball size.
+    FreezeBands bands;
+    // Tartan: planes added around every main plane (0-3), from
+    // song-range loudness eased (0.3 s up, 1 s down) with hysteresis.
+    float tartanSwell = 0.0f;
+    int tartanPlanes = 0;
+    float frozenLevel = 0.3f;
+    bool wasFrozen = false;
+    const uint16_t seed = uint16_t(random(65536));
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
         const float seconds = elapsedSeconds(lastMs);
@@ -559,38 +786,69 @@ void Audio::boxMusic(uint8_t look, bool spotlight) {
         const float target = volumeLevel(audio);
         level += (target - level) * fminf(1.0f, seconds * (target > level ? 6.0f : 2.0f));
         const float eased = clock.eased();
-        // Spotlight: during the stepping half, alternate palette slices are
-        // bright and pastel, swapping on every beat. Each slice fades from
-        // its state on the previous beat, so entering and leaving the
-        // stepping half fade too.
-        const bool lit = spotlight && (clock.beats % 16) >= 8;
-        const auto pastelOn = [&](uint32_t beats, unsigned slice) {
-            return spotlight && (beats % 16) >= 8 && ((slice + beats) & 1) != 0;
-        };
-        const float swap = smoothStep(clock.fraction / 0.1f);
-        const auto spot = [&](CRGB color, uint8_t index) {
-            if (!spotlight) return color;
-            const unsigned slice = uint8_t(index - spotBase) * slices / 256;
-            const float was = pastelOn(clock.beats - 1, slice) ? 1.0f : 0.0f;
-            const float now = pastelOn(clock.beats, slice) ? 1.0f : 0.0f;
-            const float amount = was + (now - was) * swap;
-            return amount <= 0.0f ? color : crossfade(color, pastel(color), amount);
-        };
+        const bool music = audio.volumeSm > 2;
+        if (fluid) {
+            static const float flowBase[] = {8.0f, 40.0f, 250.0f, 22.0f};
+            const float base = fluidField ? 30.0f : flowBase[look];
+            flow.update(clock.tick, music, level, seconds, base);
+            colorDrift.update(false, music, level, seconds, 0.25f * base);
+            detail.update(false, music, 0.5f * level, seconds, 0.5f * base);
+            novelty.update(level, seconds);
+            tighten = clock.tick && music ? 1.0f : tighten * expf(-seconds / 0.2f);
+        }
+        const bool frozen = !fluid && !breathe && look != 2 && boxFrozen(clock.beats);
+        if (frozen) {
+            if (!wasFrozen) frozenLevel = level;
+            bands.update(clock.beats, clock.fraction);
+        }
+        wasFrozen = frozen;
+        if (look == 2 && !fluid) {
+            const float wanted = music ? sharedSongRange.level(float(audio.volumeSm)) : 0.0f;
+            tartanSwell += (wanted - tartanSwell) * fminf(1.0f, seconds / (wanted > tartanSwell ? 0.3f : 1.0f));
+            const float planes = 3.0f * tartanSwell;
+            if (planes >= tartanPlanes + 0.65f && tartanPlanes < 3) ++tartanPlanes;
+            else if (planes <= tartanPlanes - 0.65f && tartanPlanes > 0) --tartanPlanes;
+        }
         clearAll();
-        if (look == 0) {
-            const int position = int(lroundf(rockThenFlow(clock.beats, clock.fraction, eased, 32.0f, 10.0f + 22.0f * level)));
+        if (fluidField) {
+            drawFluidField(palette, seed, flow.phase, detail.phase, colorDrift.phase, 2 + int(2.0f * level)); // Louder folds deeper.
+        } else if (look == 0) {
+            int position = int(lroundf(flow.phase));
+            if (!fluid) {
+                if (!flowStarted || clock.beats != flowBeat) {
+                    // A finished travel beat settles; a new one picks its size.
+                    if (flowStarted && flowBeat % boxCycle >= 8 && flowBeat % boxCycle < 16) flowBase += flowStep;
+                    flowStep = 24.0f + 32.0f * level;
+                    flowBeat = clock.beats;
+                    flowStarted = true;
+                }
+                const float f = clock.fraction;
+                float offset;
+                if (flowBeat % boxCycle < 8) {
+                    offset = (10.0f + 22.0f * level) * sinf(TwoPi * f); // Rock.
+                } else if (frozen) {
+                    offset = 0.0f;
+                } else {
+                    const float t = fminf(1.0f, f / 0.3f);
+                    const float lurch = f < 0.3f ? 0.85f * (1.0f - (1.0f - t) * (1.0f - t)) : 0.85f + 0.15f * (f - 0.3f) / 0.7f;
+                    offset = flowStep * lurch;
+                }
+                position = int(lroundf(flowBase + offset));
+            }
             for (int z = 0; z < RNDR_Z; ++z)
                 for (int y = 0; y < RNDR_Y; ++y)
                     for (int x = 0; x < RNDR_X; ++x) {
                         const uint8_t index = uint8_t(x * 11 + y * 7 + z * 13 + position);
-                        plot(x, y, z, spot(ColorFromPalette(palette, index, 255, LINEARBLEND), index));
+                        plot(x, y, z, frozen ? bands.color(palette, index) : ColorFromPalette(palette, index, 255, LINEARBLEND));
                     }
         } else if (look == 1) {
-            const uint32_t p = uint32_t(fmaxf(0.0f, 10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 200.0f,
-                                                                           120.0f + 150.0f * level)));
+            const uint32_t p = fluid ? uint32_t(10000.0f + flow.phase) :
+                uint32_t(fmaxf(0.0f, 10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 200.0f,
+                                                             120.0f + 150.0f * level)));
             // Colors follow the travel only: rocking the color clock too
             // would flash the whole box's palette on every beat.
-            const uint32_t colorPhase = uint32_t(10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 200.0f, 0.0f));
+            const uint32_t colorPhase = fluid ? uint32_t(10000.0f + colorDrift.phase) :
+                uint32_t(10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 200.0f, 0.0f));
             const float rx = RNDR_X > 4 ? RNDR_X / 2.0f - 1.0f : 1.0f;
             const float ry = RNDR_Y > 4 ? RNDR_Y / 2.0f - 1.0f : 1.0f;
             const float rz = RNDR_Z > 4 ? RNDR_Z / 2.0f - 1.0f : 1.0f;
@@ -599,7 +857,7 @@ void Audio::boxMusic(uint8_t look, bool spotlight) {
             const float bx[3] = {RNDR_CX + s(p * 11) * rx, RNDR_CX + c(p * 19) * rx, RNDR_CX + s(p * 31) * rx};
             const float by[3] = {RNDR_CY + c(p * 13) * ry, RNDR_CY + s(p * 23) * ry, RNDR_CY + c(p * 37) * ry};
             const float bz[3] = {RNDR_CZ + s(p * 17) * rz, RNDR_CZ + c(p * 29) * rz, RNDR_CZ + s(p * 41) * rz};
-            const float size = 0.4f + 1.2f * level;
+            const float size = 0.4f + 1.2f * (fluid ? novelty.value : frozen ? frozenLevel : level);
             const float mass = (RNDR_X > 8 ? 48.0f : 12.0f) * size;
             for (int z = 0; z < RNDR_Z; ++z)
                 for (int y = 0; y < RNDR_Y; ++y)
@@ -613,27 +871,38 @@ void Audio::boxMusic(uint8_t look, bool spotlight) {
                             core |= d <= size;
                         }
                         const uint8_t index = uint8_t(min(255, int(sum * 64)) + (colorPhase / 2));
-                        plot(x, y, z, core ? CRGB::White : spot(ColorFromPalette(palette, index, 255, LINEARBLEND), index));
+                        plot(x, y, z, core ? CRGB::White : frozen ? bands.color(palette, index) : ColorFromPalette(palette, index, 255, LINEARBLEND));
                     }
         } else if (look == 2) {
-            const float cutoff = 0.75f - 0.6f * level;
-            const float t = 500.0f * (float(clock.beats) + eased); // Musical milliseconds: a surge on each beat.
+            const float t = fluid ? flow.phase : 500.0f * (float(clock.beats) + eased); // Musical milliseconds: a surge on each beat.
             const auto oscillate = [t](float periodMs, float phase) { return sinf(TwoPi * fmodf(t, periodMs) / periodMs + phase); };
             const float driftX = 360.0f * oscillate(20000, 0.0f);
             const float driftY = 360.0f * oscillate(30000, PI / 2.0f);
             const float driftZ = 360.0f * oscillate(15000, PI);
             const float hueSpread = 5.5f + 2.5f * oscillate(6000, 0.0f);
-            const auto stripe = [&](int position, int span, float phaseSpan, float drift, float hueOffset, float hueStep) {
-                const float phase = position * phaseSpan / span + drift;
-                const float wave = sinf(phase * (TwoPi / 256.0f));
-                const float crest = fmaxf(0.0f, (wave - cutoff) / (1.0f - cutoff));
-                const uint8_t brightness = uint8_t(144.0f * crest * crest * (2.0f - crest));
-                return ColorFromPalette(palette, uint8_t(lroundf(hueOffset + position * (16.0f * hueStep) / span)), brightness, LINEARBLEND);
+            // Counted planes (owner, 2026-12-03, after Plasmoid): each wave
+            // crest is a main plane, rounded to a light; `tartanPlanes` more
+            // (0-3) join it, alternately after and before, all at one even
+            // brightness, so the lit share follows smoothed loudness in
+            // whole, countable steps: about 33, 58, 76 and 88% of the cube
+            // (three axes of slabs overlap; +-1 plane each side already lit 76%).
+            const auto axis = [&](CRGB *out, int span, float phaseSpan, float drift, float hueOffset, float hueStep) {
+                bool lit[16] = {};
+                // Crests sit at phase 64 + 256n: position = (crest - drift) * span / phaseSpan.
+                const int first = int(floorf((drift - 64.0f) / 256.0f)) - 2;
+                for (int n = first; n <= first + 6; ++n) {
+                    const int main = int(lroundf((64.0f + 256.0f * n - drift) * span / phaseSpan));
+                    for (int i = main - tartanPlanes / 2; i <= main + (tartanPlanes + 1) / 2; ++i)
+                        if (i >= 0 && i < span) lit[i] = true;
+                }
+                for (int i = 0; i < span; ++i)
+                    out[i] = lit[i] ? ColorFromPalette(palette, uint8_t(lroundf(hueOffset + i * (16.0f * hueStep) / span)), 144, LINEARBLEND)
+                                    : CRGB::Black;
             };
             CRGB across[RNDR_X], depth[RNDR_Y], height[RNDR_Z];
-            for (int x = 0; x < RNDR_X; ++x) across[x] = stripe(x, RNDR_X, 512, driftX, driftY / 3.0f, hueSpread);
-            for (int y = 0; y < RNDR_Y; ++y) depth[y] = stripe(y, RNDR_Y, 640, driftY, driftZ / 3.0f + 85, 3);
-            for (int z = 0; z < RNDR_Z; ++z) height[z] = stripe(z, RNDR_Z, 384, driftZ, driftX / 3.0f + 171, 7);
+            axis(across, RNDR_X, 512, driftX, driftY / 3.0f, hueSpread);
+            axis(depth, RNDR_Y, 640, driftY, driftZ / 3.0f + 85, 3);
+            axis(height, RNDR_Z, 384, driftZ, driftX / 3.0f + 171, 7);
             for (int z = 0; z < RNDR_Z; ++z)
                 for (int y = 0; y < RNDR_Y; ++y) {
                     CRGB yz = depth[y];
@@ -649,10 +918,15 @@ void Audio::boxMusic(uint8_t look, bool spotlight) {
             // wider), then step once per beat for 8, as Flow and Distance.
             // The rock swings 25% less than at first (owner, 2026-12-02):
             // Hiphotic shows more bands, so the same swing read as faster.
-            const uint32_t phase = uint32_t(fmaxf(0.0f, 10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 85.0f,
-                                                                                22.5f + 45.0f * level)));
+            const uint32_t phase = fluid ? uint32_t(10000.0f + flow.phase) :
+                breathe ? uint32_t(10000.0f + 42.5f * (float(clock.beats) + clock.fraction)) : // Steady drift.
+                uint32_t(fmaxf(0.0f, 10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 85.0f,
+                                                             22.5f + 45.0f * level)));
             const float relax = 1.0f - clock.fraction;
-            const uint8_t scale = uint8_t(64.0f + 22.0f * relax * relax * relax); // Tightest on the beat.
+            const uint8_t scale = fluid ? uint8_t(64.0f + 22.0f * tighten * (0.5f + 0.5f * level)) :
+                frozen ? uint8_t(64) : uint8_t(64.0f + 22.0f * relax * relax * relax); // Tightest on the beat.
+            // Fluid: colors drift on their own slow clock, not the flow.
+            const uint32_t huePhase = fluid ? uint32_t(10000.0f + colorDrift.phase) : phase;
             const uint32_t slow = phase / 2;
             const uint8_t p3 = uint8_t(slow / 3), p4 = uint8_t(slow / 4), p5 = uint8_t(slow / 5);
             uint8_t hx[16], hy[16], hz[16];
@@ -665,15 +939,109 @@ void Audio::boxMusic(uint8_t look, bool spotlight) {
             for (int z = 0; z < RNDR_Z; ++z)
                 for (int y = 0; y < RNDR_Y; ++y)
                     for (int x = 0; x < RNDR_X; ++x) {
-                        const uint8_t hue = sin8(uint8_t(hx[x] + hy[y] + hz[z] + (phase * 3) / 4));
-                        plot(x, y, z, spot(CRGB(CHSV(hue, saturation, 255)), hue));
+                        const uint8_t hue = sin8(uint8_t(hx[x] + hy[y] + hz[z] + (huePhase * 3) / 4));
+                        plot(x, y, z, frozen ? bands.hue(hue) : CRGB(CHSV(hue, saturation, 255)));
                     }
         }
-        char detail[128];
-        snprintf(detail, sizeof(detail), "Box Music look=%s%s palette=%s level=%.2f beats=%lu", names[look],
-                 lit ? (clock.beats & 1 ? " spotlight odd" : " spotlight even") : "", paletteName.text, double(level),
-                 (unsigned long)clock.beats);
-        debug(audio, detail);
+        char line[160];
+        snprintf(line, sizeof(line), "Box Music look=%s%s%s palette=%s level=%.2f beats=%lu stage=%s band=%u planes=%d speed=%.0f surge=%.0f novelty=%.2f",
+                 fluid && !fluidField ? "fluid " : "", name, breathe ? " breathe" : "", paletteName.text, double(level),
+                 (unsigned long)clock.beats, frozen ? "freeze" : clock.beats % boxCycle < 8 ? "rock" : "travel",
+                 unsigned(frozen ? bands.step : 0), look == 2 ? tartanPlanes : -1, double(flow.speed), double(flow.surge), double(novelty.value));
+        debug(audio, line);
+        showCube();
+    }
+}
+
+// 8b. Box Music Soap (audition, owner 2026-12-03): Soap's carried dye
+// (TextureEngine's SoapTextureState, unchanged) on a musical clock. Box
+// Music Fluid's noise re-forms in place ("boils") and is finer than 16
+// lights can show, so speeding it up reads as churning; Soap's colors keep
+// their shape while they travel, so a faster clock reads as the dye
+// racing. Soap's time runs at 0.5x (quiet) to 1x (loud, song range) of the
+// ambient card's rate, and each beat shoves it +3x on Cube Light's
+// bass-onset envelope (gone in 0.25 s), as Vector Arms' lurch. Silence
+// drifts at 0.3x. Palette: Soap's own smart pick, logged.
+void Audio::boxSoap() {
+    static_assert(SoapTextureState::ScratchBytes <= SHARED_APP_MEMORY_BYTES, "The Soap field must fit the animation arena");
+    const auto palette = PaletteUtils::getSmartPalette(MODE_SOAP);
+    PaletteUtils::logTexture("Box Music Soap", MODE_SOAP, PaletteUtils::lastPaletteDescription());
+    PaletteName paletteName;
+    paletteName.note();
+    SoapTextureState soap(palette, SharedAppMemory, uint32_t(random(65536)) << 12);
+    uint32_t lastMs = millis();
+    float carry = 0.0f; // Musical milliseconds not yet handed to Soap (it takes whole ms).
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        const float seconds = elapsedSeconds(lastMs);
+        const bool music = audio.volumeSm > 2;
+        const float level = music ? sharedSongRange.level(float(audio.volumeSm)) : 0.0f;
+        const float beat = music ? sharedCubeLight.beat : 0.0f;
+        const float rate = music ? 0.5f + 0.5f * level + 3.0f * beat : 0.3f;
+        carry += 1000.0f * seconds * rate;
+        const uint32_t ms = uint32_t(carry);
+        carry -= float(ms);
+        soap.advance(ms);
+        for (int z = 0; z < RNDR_Z; ++z)
+            for (int y = 0; y < RNDR_Y; ++y)
+                for (int x = 0; x < RNDR_X; ++x) plot(x, y, z, soap.getColor(uint8_t(x), uint8_t(y), uint8_t(z)));
+        char line[128];
+        snprintf(line, sizeof(line), "Box Music Soap palette=%s rate=%.2f level=%.2f beat=%.2f", paletteName.text,
+                 double(rate), double(level), double(beat));
+        debug(audio, line);
+        showCube();
+    }
+}
+
+// 8c. Shader comparison (owner, 2026-12-03): Soap, Distortion Waves and Box
+// Music Fluid's domain-warped field side by side, Rainbow palette, no
+// audio, each at a fixed rate, to judge the fluid field as a shader in its
+// own right (or as a replacement). Soap and Distortion Waves run at the
+// ambient deck's rate (TextureEngine unchanged); the fluid field runs at
+// 1.5x Box Music Fluid's mid-loudness rate (level 0.5; owner, 2026-12-03:
+// evolve 50% faster) with its middle warp (3).
+void Audio::shaderComparison(uint8_t which) {
+    static const char *const names[] = {"Shader Soap Rainbow", "Shader Distortion Waves Rainbow", "Shader Fluid Rainbow"};
+    which = which % 3;
+    const char *const name = names[which];
+    const CRGBPalette16 palette = RainbowColors_p;
+    PaletteUtils::logColor(name, "Rainbow, no audio");
+    static_assert(SoapTextureState::ScratchBytes <= SHARED_APP_MEMORY_BYTES, "The Soap field must fit the animation arena");
+    SoapTextureState *soap = nullptr;
+    alignas(SoapTextureState) static uint8_t soapSpace[sizeof(SoapTextureState)];
+    if (which == 0) soap = new (soapSpace) SoapTextureState(palette, SharedAppMemory, uint32_t(random(65536)) << 12);
+    TextureState waves(MODE_DISTORTION_WAVES, palette);
+    const uint16_t seed = uint16_t(random(65536));
+    // Evolution +50% (owner, 2026-12-03): all three fluid clocks x1.5.
+    constexpr float fluidBase = 45.0f, fluidLevel = 0.5f;
+    const float fluidSpeed = fluidBase * exp2f(3.0f * fluidLevel);
+    float flow = 0.0f, detail = 0.0f, drift = 0.0f;
+    uint32_t lastMs = millis();
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        const uint32_t now = millis();
+        const uint32_t deltaMs = min(uint32_t(100), uint32_t(now - lastMs));
+        lastMs = now;
+        const float seconds = deltaMs / 1000.0f;
+        if (which == 0) {
+            soap->advance(deltaMs);
+            for (int z = 0; z < RNDR_Z; ++z)
+                for (int y = 0; y < RNDR_Y; ++y)
+                    for (int x = 0; x < RNDR_X; ++x) plot(x, y, z, soap->getColor(uint8_t(x), uint8_t(y), uint8_t(z)));
+        } else if (which == 1) {
+            waves.advance(deltaMs);
+            for (int z = 0; z < RNDR_Z; ++z)
+                for (int y = 0; y < RNDR_Y; ++y)
+                    for (int x = 0; x < RNDR_X; ++x) plot(x, y, z, waves.getColor(uint8_t(x), uint8_t(y), uint8_t(z)));
+        } else {
+            flow += fluidSpeed * seconds;
+            detail += 0.5f * fluidBase * exp2f(1.5f * fluidLevel) * seconds;
+            drift += 0.25f * fluidSpeed * seconds;
+            drawFluidField(palette, seed, flow, detail, drift, 3);
+        }
+        char line[96];
+        snprintf(line, sizeof(line), "%s palette=Rainbow audio=none", name);
+        debug(audio, line);
         showCube();
     }
 }
@@ -922,8 +1290,11 @@ void Audio::audioRain() {
 // resting balls stay dim on the floor. Energy (owner,
 // 2026-12-01): Controls::bouncingWaveGain (1.5) multiplies every kick's
 // height, so the tallest balls may fly out of the top and fall back in, and
-// each ball flashes white for 90 ms as it leaves the floor.
+// each ball flashes white for 90 ms as it leaves the floor. Flash (owner,
+// 2026-12-03): the dim flash won, starting at white 64 of 255 instead of
+// full white (Bouncing Balls Audio keeps 255); it replaced the full-flash card.
 void Audio::bouncingWave() {
+    constexpr uint8_t flashPeak = 64; // Launch flash white at its start.
     struct Ball { float z, v, g; bool flying; uint32_t launchMs; };
     static Ball balls[RNDR_X * RNDR_Y];
     for (auto &b : balls) b = {0.0f, 0.0f, 0.0f, false, 0};
@@ -993,7 +1364,7 @@ void Audio::bouncingWave() {
                     ++flying;
                     const uint32_t age = now - b.launchMs;
                     if (age < flashMs) { // Launch flash: from white back to the color.
-                        const uint8_t white = uint8_t(255 * (flashMs - age) / flashMs);
+                        const uint8_t white = uint8_t(unsigned(flashPeak) * (flashMs - age) / flashMs);
                         color.nscale8(255 - white);
                         color += CRGB(white, white, white);
                     }
@@ -1003,8 +1374,8 @@ void Audio::bouncingWave() {
                 }
             }
         char detail[128];
-        snprintf(detail, sizeof(detail), "Bouncing Balls Wave palette=%s gain=%.2f kicks=%lu average=%.1f flying=%d beats=%lu",
-                 paletteName.text, double(gain), (unsigned long)kicks, double(average), flying, (unsigned long)clock.beats);
+        snprintf(detail, sizeof(detail), "Bouncing Balls Wave palette=%s flash=%u gain=%.2f kicks=%lu average=%.1f flying=%d beats=%lu",
+                 paletteName.text, unsigned(flashPeak), double(gain), (unsigned long)kicks, double(average), flying, (unsigned long)clock.beats);
         debug(audio, detail);
         showCube();
     }
@@ -1034,6 +1405,9 @@ void Audio::bouncingWave() {
 //      first beat, instead of a spectrum-set shape that was the same every
 //      song.
 //   3. The color swap is a quick crossfade (~0.1 beat), not a hard flip.
+// Cymatics Ripple (Synesthesia Pop's bass ring every 2 beats, pushing the
+// pools outward) was auditioned and removed 2026-12-03: it overworked a
+// finished card (owner). In git.
 void Audio::cymatics() {
     const CRGBPalette16 palette = PaletteUtils::getRandomPalette(false);
     PaletteUtils::logPalette("Cymatics");
@@ -1360,156 +1734,247 @@ void Audio::rotatingPlanes() {
     }
 }
 
-// Arms cards (owner, 2026-12-01): Rotating Planes' audio scheme applied to
-// two of our arm routines. Each card has one musical clock whose speed is set
-// by loudness plus a kick on each beat (Cube Light's bass-onset envelope from
-// the shared CubeLightAudio, decaying over 0.25 s), so everything moves
-// faster when loud, lurches on the beat and never jumps. Vector Arms' clock
-// (Rotating Planes' gains, x2.4 loud and x5.9 beat) drives only a small local
-// sweep of each tip; Pinwheel's drives everything with gentler gains.
-// Loudness also fattens the arms (geometry, not brightness). The originals
-// (Streamers::animateVectorArms, Swirls::animatePinwheelArms) look as before;
-// Pinwheel's layout table moved to PinwheelLayout.h to be shared.
-namespace {
-    constexpr float armsLevelGain = 2.4f, armsBeatGain = 5.9f;
-
-    // Crisp capsule: every light within `radius` of segment a-b takes the
-    // whole color (brighter wins), no soft edge.
-    void crispSegment(GeometryEngine::Point3 a, GeometryEngine::Point3 b, float radius, CRGB color) {
-        const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-        const float l2 = dx * dx + dy * dy + dz * dz;
-        const int x0 = max(0, int(floorf(fminf(a.x, b.x) - radius))), x1 = min(RNDR_X - 1, int(ceilf(fmaxf(a.x, b.x) + radius)));
-        const int y0 = max(0, int(floorf(fminf(a.y, b.y) - radius))), y1 = min(RNDR_Y - 1, int(ceilf(fmaxf(a.y, b.y) + radius)));
-        const int z0 = max(0, int(floorf(fminf(a.z, b.z) - radius))), z1 = min(RNDR_Z - 1, int(ceilf(fmaxf(a.z, b.z) + radius)));
-        for (int z = z0; z <= z1; ++z)
-            for (int y = y0; y <= y1; ++y)
-                for (int x = x0; x <= x1; ++x) {
-                    float t = l2 > 0.0001f ? ((x - a.x) * dx + (y - a.y) * dy + (z - a.z) * dz) / l2 : 0.0f;
-                    t = fminf(1.0f, fmaxf(0.0f, t));
-                    const float ex = x - (a.x + t * dx), ey = y - (a.y + t * dy), ez = z - (a.z + t * dz);
-                    if (ex * ex + ey * ey + ez * ez <= radius * radius) maxVoxel(x, y, z, color);
-                }
-    }
-}
+// Arms card (owner, 2026-12-01): Rotating Planes' audio scheme applied to
+// Vector Arms (19. below). The original (Streamers::animateVectorArms) looks
+// as before. Pinwheel Arms Audio was removed 2026-12-03; its layout table
+// stays in PinwheelLayout.h for Swirls.
 
 // 19. Vector Arms Audio (owner, 2026-12-01; trial): Vector Arms (Streamers)
-// with audio added as a local sweep. 8 rainbow rays run from an origin
+// with the music on its own path. 8 rainbow rays run from an origin
 // wandering near the middle (+-2 lights across, the full height) to tips
-// wandering the whole cube, exactly as the original at the animation deck's
-// effect speed 132, with its trails; that wander keeps the original's own
-// clock. The music moves each tip around where it is: a small loop on a
-// musical clock that runs only with sound (faster when loud, a lurch on each
-// beat), 1 light wide when quiet, 3 at full loudness. The first version sped
-// the whole wander instead (x2.4 loud, x5.9 beat), which swept too far
-// (owner, 2026-12-02). Rays are crisp capsules, 1.6 lights thick when quiet,
-// 3.4 at full loudness; hues drift around the rainbow.
+// wandering the whole cube, as the original at the animation deck's effect
+// speed 132, with its trails.
+// Beat (owner, 2026-12-03, after Rotating Planes): the wander runs on a
+// musical clock that idles at 0.4x the original speed and lurches on each
+// beat (+3x on Cube Light's bass-onset envelope, gone in 0.25 s), so the
+// rays step a couple of lights forward along the path they already follow,
+// then nearly pause; the average stays close to the original's speed. At
+// 16 lights a smooth speed change moves things less than a light and the
+// beat vanishes, so the motion is concentrated into the beat.
+// Loudness: each ray is GeometryEngine's anti-aliased line (a solid core
+// with a one-light soft edge), its core radius 0.2-0.75 lights by song-range
+// loudness (eased over ~1 s; 0.4-1.5 was too blurry, owner 2026-12-03), so the rays swell with the music like
+// Rotating Planes' planes; the soft edge keeps the growth from popping
+// crisp edge lights (owner, 2026-12-03: use the AA line, not a halo). History: x2.4 loud / x5.9 beat on the wander swept too far; a
+// music-driven loop at each tip with loudness-driven crisp thickness
+// jittered ("spazzy", owner, 2026-12-03); a gentle 1-1.6x clock lost the
+// beat entirely. Hues drift around the rainbow on the musical clock.
 void Audio::vectorArms() {
     PaletteUtils::logColor("Vector Arms Audio", "Rainbow, one hue per ray, drifting");
     const int rays = max(1, int(sqrtf(float(RNDR_X * RNDR_Y * RNDR_Z)) / 8.0f));
     // Original beatsin16 rates (BPM) at the animation deck's effect speed
     // 132, as cycles per second.
     constexpr float originHz[3] = {9 / 60.0f, 10 / 60.0f, 10 / 60.0f}, tipHz[3] = {13 / 60.0f, 12 / 60.0f, 11 / 60.0f};
-    // The local sweep: loop rates per axis (cycles per musical second).
-    constexpr float sweepHz[3] = {1.0f, 1.3f, 0.7f};
+    constexpr float idleRate = 0.4f, beatKick = 3.0f;
     const auto wave = [](float t, float hz, float phase, float low, float high) {
         return low + (high - low) * 0.5f * (1.0f + sinf(TwoPi * (hz * t + phase)));
     };
-    const uint32_t started = millis();
-    uint32_t lastMs = started;
-    float music = 0.0f; // Musical seconds: advances only with sound.
+    uint32_t lastMs = millis();
+    float t = 0.0f;     // Musical seconds: the original's clock, idling and lurching.
+    float swell = 0.0f; // Eased song-range loudness, 0..1.
     clearAll();
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
         const float dt = elapsedSeconds(lastMs);
-        const float t = float(uint32_t(millis() - started)) / 1000.0f; // The original's clock.
-        const float level = pulseLevel(audio);
         const float beat = sharedCubeLight.beat;
-        const float rate = level * armsLevelGain + beat * armsBeatGain;
-        music += rate * dt;
-        const float sweep = 0.5f + 1.0f * level; // Loop radius in lights.
-        const float radius = 0.8f + 0.9f * level;
+        const float rate = audio.volumeSm > 2 ? idleRate + beatKick * beat : idleRate;
+        t += rate * dt;
+        const float wanted = audio.volumeSm > 2 ? sharedSongRange.level(float(audio.volumeSm)) : 0.0f;
+        swell += (wanted - swell) * fminf(1.0f, dt / (wanted > swell ? 0.3f : 1.0f));
+        const float radius = 0.2f + 0.55f * swell; // AA line core radius, lights (halved 2026-12-03: too blurry).
         fadeAll(55);
         const GeometryEngine::Point3 origin{wave(t, originHz[0], 0.0f, RNDR_CX - 2.0f, RNDR_CX + 2.0f),
                                             wave(t, originHz[1], 0.0f, RNDR_CY - 2.0f, RNDR_CY + 2.0f),
                                             wave(t, originHz[2], 0.0f, 0.0f, RNDR_Z - 1.0f)};
-        const uint8_t drift = uint8_t(int(t * 40.0f));
+        const uint8_t drift = uint8_t(uint32_t(t * 40.0f));
         for (int i = 0; i < rays; ++i) {
             // The original's per-ray phases (fractions of a cycle).
             const float px = i * 0.09375f, py = i * 0.140625f, pz = i * 0.1875f + 0.25f;
-            const GeometryEngine::Point3 tip{
-                wave(t, tipHz[0], px, 0.0f, RNDR_X - 1.0f) + sweep * sinf(TwoPi * (sweepHz[0] * music + px)),
-                wave(t, tipHz[1], py, 0.0f, RNDR_Y - 1.0f) + sweep * sinf(TwoPi * (sweepHz[1] * music + py)),
-                wave(t, tipHz[2], pz, 0.0f, RNDR_Z - 1.0f) + sweep * sinf(TwoPi * (sweepHz[2] * music + pz))};
-            crispSegment(origin, tip, radius, ColorFromPalette(RainbowColors_p, uint8_t(i * 256 / rays + drift), 255, LINEARBLEND));
+            const GeometryEngine::Point3 tip{wave(t, tipHz[0], px, 0.0f, RNDR_X - 1.0f),
+                                             wave(t, tipHz[1], py, 0.0f, RNDR_Y - 1.0f),
+                                             wave(t, tipHz[2], pz, 0.0f, RNDR_Z - 1.0f)};
+            GeometryEngine::drawSdfLine3D(origin.x, origin.y, origin.z, tip.x, tip.y, tip.z, radius,
+                ColorFromPalette(RainbowColors_p, uint8_t(i * 256 / rays + drift), 255, LINEARBLEND), false, true);
         }
         char detail[128];
-        snprintf(detail, sizeof(detail), "Vector Arms Audio palette=Rainbow rays=%d thick=%.1f sweep=%.1f rate=%.2f beat=%.2f",
-                 rays, double(2.0f * radius), double(2.0f * sweep), double(rate), double(beat));
+        snprintf(detail, sizeof(detail), "Vector Arms Audio palette=Rainbow rays=%d thick=%.1f rate=%.2f swell=%.2f beat=%.2f",
+                 rays, double(2.0f * radius), double(rate), double(swell), double(beat));
         debug(audio, detail);
         showCube();
     }
 }
 
-// 20. Pinwheel Arms Audio (owner, 2026-12-01; trial): Pinwheel Arms (Swirls)
-// in its comparison look (as the animation deck plays it) with its spin,
-// tumble, twist and hue drift on a musical clock. When quiet it moves as the
-// original (one spin per 3.5 s, effect speed 32). The first version used the
-// shared x2.4 loudness / x5.9 beat gains on a 3x faster base and was far
-// too fast (owner, 2026-12-02: "makes me want to vomit"; the motion itself
-// was right), so this card has gentle gains of its own: loudness up to x1.6,
-// each beat a x1.0 kick. The layout steps 4 -> 6 -> 8 -> 10 arms every 16
-// beats (a 64-beat cycle), morphing over the first 2 beats with the
-// original's arm mapping (PinwheelLayout::frame). Each beat also curls the
-// arms (more twist). Arms are full color, whole hues where they cross
-// (curves, so the soft rim is kept), 0.5 lights thick when quiet, 1.5 at
-// full loudness.
-void Audio::pinwheelArms() {
-    PaletteUtils::logColor("Pinwheel Arms Audio", "Rainbow, one hue per arm pair, drifting");
-    using GeometryEngine::Point3;
-    using Look = TestDemo::ArmComparison;
-    constexpr float levelGain = 0.6f, beatGain = 1.0f;
-    constexpr float pulseMs = 65536.0f * 24.0f / 32.0f; // The original's twist breathing at speed 32.
-    const float maxRadius = 0.5f * sqrtf(float(RNDR_X * RNDR_X + RNDR_Y * RNDR_Y + RNDR_Z * RNDR_Z));
+// 20. Pinwheel Arms Audio was removed 2026-12-03 with Pinwheel Arms from
+// the audio deck (the original motion is already outstanding); in git.
+
+// 21. Air Dancers (owner idea, 2026-12-03): the car-lot inflatable tube men,
+// after Bouncing Balls Wave's appeal: the motion comes from physics, the
+// music only feeds it energy on a tempo-tuned schedule. Each tube is a chain
+// of light masses (Verlet) pinned at its blower: gravity pulls it down, air
+// pressure inside pushes each joint toward the line of the segment below it
+// (straightening) and out of the top. A sharp fold chokes the air above it,
+// so the top falls limp while pressure builds below (the tube's own vent is
+// shut), then the fold pops open and the top whips back up: the flail is
+// emergent, not scripted. The blower: song-range loudness keeps a steady
+// share of air, and every 2 beats a puff (sized by loudness, varied across
+// the tubes by a slowly turning wave, as Bouncing Balls Wave's kicks) stands
+// them up; between puffs they sag and fold. Gravity follows the tempo, so a
+// tube flops over in about the 2 beats between puffs. A slow turning breeze
+// gives the folds a common lean. Silence: the blower stops and the tubes lie
+// flopped where they fell (still lit: the cube isn't dead).
+// One card, "Air Dancer" (owner, 2026-12-03): 6 full-height tubes standing
+// in a ring on the floor, with Pinwheel Arms' color rule and thickness:
+// each dancer one solid rainbow hue, evenly spaced and drifting together at
+// Pinwheel's 21 hue steps a second; each segment GeometryEngine's
+// anti-aliased line at Pinwheel Arms' radius 0.24 (soft edge by request).
+// Auditioned and removed 2026-12-03 (in git): "Air Dancers" (tubes rooted at
+// the center along +-X, +-Y, +-Z, Pinwheel's 6-arm layout) and the crisp,
+// random-palette floor ring ("Air Dancer Lot").
+namespace {
+    struct AirTube {
+        static constexpr int MaxNodes = 12;
+        using P = GeometryEngine::Point3;
+        int nodes = 0;
+        float seg = 1.0f;
+        P p[MaxNodes], prev[MaxNodes];
+        float pressure = 0.0f, open = 1.0f;
+        void reset(P base, P dir, int count, float length) {
+            nodes = count < MaxNodes ? count : MaxNodes;
+            seg = length;
+            for (int i = 0; i < nodes; ++i) p[i] = prev[i] = {base.x + dir.x * seg * i, base.y + dir.y * seg * i, base.z + dir.z * seg * i};
+            pressure = 0.0f;
+        }
+        static P unit(P a, P b) {
+            const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+            const float l = sqrtf(dx * dx + dy * dy + dz * dz);
+            return l > 1e-4f ? P{dx / l, dy / l, dz / l} : P{0, 0, 1};
+        }
+        // One physics step. `blower` 0..~1.5 is the air pushed in; `wind` an
+        // acceleration (lights/s^2); `gravity` lights/s^2.
+        void step(float dt, float blower, P wind, float gravity) {
+            constexpr float fill = 12.0f, vent = 6.0f;    // Per second: air in, air out of an open top.
+            constexpr float stiffness = 2000.0f, fabric = 10.0f; // Straightening per unit pressure; limp fabric's own.
+            constexpr float thrust = 30.0f, damping = 4.0f;
+            pressure += ((blower - pressure) * fill - vent * open * pressure) * dt;
+            pressure = fmaxf(0.0f, pressure);
+            // Air reaching each joint: a fold sharper than ~55 degrees starts
+            // to choke it, past ~110 degrees it is shut.
+            float q[MaxNodes];
+            q[0] = q[1] = pressure;
+            P u[MaxNodes];
+            for (int i = 1; i < nodes; ++i) u[i] = unit(p[i - 1], p[i]);
+            for (int i = 2; i < nodes; ++i) {
+                const float c = u[i - 1].x * u[i].x + u[i - 1].y * u[i].y + u[i - 1].z * u[i].z;
+                q[i] = q[i - 1] * smoothStep((c + 0.35f) / 0.9f);
+            }
+            open = pressure > 1e-3f ? q[nodes - 1] / pressure : 1.0f;
+            const float keep = fmaxf(0.0f, 1.0f - damping * dt);
+            for (int i = 2; i < nodes; ++i) {
+                const P &d = u[i - 1];
+                const P target{p[i - 1].x + d.x * seg, p[i - 1].y + d.y * seg, p[i - 1].z + d.z * seg};
+                const float k = fabric + stiffness * q[i - 1]; // The air below a fold pushes it open.
+                P a{wind.x + k * (target.x - p[i].x), wind.y + k * (target.y - p[i].y), -gravity + wind.z + k * (target.z - p[i].z)};
+                if (i == nodes - 1) { a.x += thrust * q[i] * u[i].x; a.y += thrust * q[i] * u[i].y; a.z += thrust * q[i] * u[i].z; }
+                const P v{(p[i].x - prev[i].x) * keep, (p[i].y - prev[i].y) * keep, (p[i].z - prev[i].z) * keep};
+                prev[i] = p[i];
+                p[i] = {p[i].x + v.x + a.x * dt * dt, p[i].y + v.y + a.y * dt * dt, p[i].z + v.z + a.z * dt * dt};
+            }
+            // Segment lengths (nodes 0 and 1 are the fixed nozzle), then the cube's walls.
+            for (int pass = 0; pass < 6; ++pass)
+                for (int i = 2; i < nodes; ++i) {
+                    const P d = unit(p[i - 1], p[i]);
+                    const P want{p[i - 1].x + d.x * seg, p[i - 1].y + d.y * seg, p[i - 1].z + d.z * seg};
+                    if (i == 2) { p[i] = want; continue; }
+                    const P mid{(p[i].x - want.x) * 0.5f, (p[i].y - want.y) * 0.5f, (p[i].z - want.z) * 0.5f};
+                    p[i] = {want.x + mid.x, want.y + mid.y, want.z + mid.z};
+                    p[i - 1] = {p[i - 1].x + mid.x, p[i - 1].y + mid.y, p[i - 1].z + mid.z};
+                }
+            for (int i = 2; i < nodes; ++i) {
+                p[i].x = fminf(RNDR_X - 1.0f, fmaxf(0.0f, p[i].x));
+                p[i].y = fminf(RNDR_Y - 1.0f, fmaxf(0.0f, p[i].y));
+                p[i].z = fminf(RNDR_Z - 1.0f, fmaxf(0.0f, p[i].z));
+            }
+        }
+    };
+
+}
+
+// Complete (owner, 2026-12-03): the Bright audition won and took the name.
+// As tall and bright as the cube allows: colors lifted to full value
+// (paletteColor; the raw Rainbow palette peaks at 67% on orange, yellow,
+// teal and purple, "very obvious" on the dancers), the AA core 0.24 (a 0.5
+// core was tried and removed), tubes 15 lights long (to the top row; was
+// 14.5), puffs 1.0 + 2.0 x loudness^2 (was 0.9 + 0.9 x loudness), so loud
+// beats reach the top (sim: ~14.6 of 15) while typical ones stay near
+// 12-13. The plain version is in git.
+// Air Dancer No Audio (a constant blower and gusty wind; the same physics
+// flails on its own) was removed 2026-12-03: "the chaos isn't entertaining
+// without the music" (owner). In git.
+void Audio::airDancer() {
+    using P = GeometryEngine::Point3;
+    const char *const name = "Air Dancer";
+    constexpr int tubes = 6;
+    const CRGBPalette16 palette = RainbowColors_p;
+    PaletteUtils::logColor(name, "Rainbow, one hue per dancer, drifting (Pinwheel Arms' rule)");
+    const uint32_t startMs = millis();
+    AirTube tube[tubes];
+    float angle[tubes];
+    const float span = float(min(RNDR_X, min(RNDR_Y, RNDR_Z)));
+    for (int i = 0; i < tubes; ++i) {
+        angle[i] = TwoPi * i / tubes;
+        const float r = 0.28f * span;
+        tube[i].reset({RNDR_CX + r * cosf(angle[i]), RNDR_CY + r * sinf(angle[i]), 0.0f}, {0, 0, 1}, 10,
+                      (span - 1.0f) / 9.0f);
+    }
+    constexpr float radius = 0.24f; // Pinwheel Arms' core.
     BeatCounter clock;
     uint32_t lastMs = millis();
-    float ms = 0.0f; // Musical milliseconds: the original's clock, sped by the music.
+    float turn = random(628) / 100.0f, puff[tubes] = {}, steady = 0.0f;
+    uint32_t puffs = 0;
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
-        const float dt = elapsedSeconds(lastMs);
+        const float seconds = elapsedSeconds(lastMs);
         clock.update(audio);
-        const float level = pulseLevel(audio);
-        const float beat = sharedCubeLight.beat;
-        const float rate = 1.0f + level * levelGain + beat * beatGain;
-        ms += rate * dt * 1000.0f;
-        const float pulse = 0.5f + 0.5f * sinf(TwoPi * fmodf(ms, pulseMs) / pulseMs);
-        const uint16_t spin = uint16_t(uint32_t(fmodf(ms, float(Look::spinMs)) * 65536.0f / Look::spinMs));
-        const GeometryEngine::TumbleRotation tumble(GeometryEngine::tumbleAngles(fmodf(ms * 0.001f * Look::tumblePhaseRate, 7200.0f), 1.0f));
-        const uint8_t hue = uint8_t(uint32_t(fmodf(ms, float(Look::colorCycleMs)) * 256.0f / Look::colorCycleMs));
-        const int layout = int((clock.beats / 16) % 4);
-        const uint32_t into = clock.beats % 16;
-        const float progress = clock.beats >= 16 && into < 2 ? (float(into) + clock.fraction) / 2.0f : 1.0f;
-        Point3 directions[10];
-        CRGB colors[10];
-        const int arms = PinwheelLayout::frame(layout, progress, hue, directions, colors);
-        const float bend = 1000.0f + 29000.0f * pulse * pulse + 12000.0f * beat;
-        const float thickness = 0.25f + 0.5f * level; // Capsule radius.
-        const auto armPoint = [&](const Point3 &dir, float radius) {
-            const uint16_t twist = spin - uint16_t(bend * radius / maxRadius);
-            const float sine = sin16(twist) / 32768.0f, cosine = cos16(twist) / 32768.0f;
-            const Point3 p = tumble.apply({radius * (dir.x * cosine - dir.y * sine), radius * (dir.x * sine + dir.y * cosine),
-                                           radius * dir.z});
-            return Point3{RNDR_CX + p.x, RNDR_CY + p.y, RNDR_CZ + p.z};
-        };
+        turn += 0.12f * seconds;
+        const bool playing = audio.volumeSm > 2;
+        const float bpm = audio.bpm > 0.0f ? fminf(200.0f, fmaxf(60.0f, audio.bpm)) : 120.0f;
+        const float period = 2.0f * 60.0f / bpm; // Seconds between puffs.
+        // Gravity on the tempo: a tube's length falls in about one puff period.
+        const float gravity = 4.0f * span / (period * period);
+        const float level = playing ? sharedSongRange.level(float(audio.volumeSm)) : 0.0f;
+        steady += ((playing ? 0.05f + 0.15f * level : 0.0f) - steady) * fminf(1.0f, seconds / 0.5f);
+        if (playing && clock.tick && clock.beats % 2 == 0) {
+            ++puffs;
+            const float loud = pulseLevel(audio);
+            const float strength = 1.0f + 2.0f * loud * loud;
+            for (int i = 0; i < tubes; ++i) puff[i] = strength * (1.0f + 0.45f * sinf(angle[i] * 2.0f + turn * 3.0f));
+        }
+        const float puffFade = expf(-seconds / (0.15f * period));
+        const P wind{0.12f * gravity * cosf(turn), 0.12f * gravity * sinf(turn), 0.0f};
+        const int sub = max(1, int(ceilf(seconds * 240.0f)));
+        float tipSum = 0.0f, blowSum = 0.0f;
+        int folded = 0;
+        for (int i = 0; i < tubes; ++i) {
+            const float blower = steady + puff[i];
+            for (int s = 0; s < sub; ++s) tube[i].step(seconds / sub, blower, wind, gravity);
+            puff[i] *= puffFade;
+            blowSum += blower;
+            tipSum += tube[i].p[tube[i].nodes - 1].z;
+            if (tube[i].open < 0.5f) ++folded;
+        }
         clearAll();
-        constexpr float radiusStep = 0.5f;
-        for (int arm = 0; arm < arms; ++arm)
-            for (float radius = radiusStep; radius <= maxRadius; radius += radiusStep) {
-                const Point3 a = armPoint(directions[arm], radius - radiusStep), b = armPoint(directions[arm], radius);
-                GeometryEngine::drawSdfLine3D(a.x, a.y, a.z, b.x, b.y, b.z, thickness, colors[arm], false, true);
+        const uint8_t hue = uint8_t(uint32_t(millis() - startMs) * uint64_t(21) / 1000); // Pinwheel's drift.
+        for (int i = 0; i < tubes; ++i)
+            for (int n = 1; n < tube[i].nodes; ++n) {
+                const P &a = tube[i].p[n - 1], &b = tube[i].p[n];
+                const uint8_t index = uint8_t(hue + i * 256 / tubes);
+                GeometryEngine::drawSdfLine3D(a.x, a.y, a.z, b.x, b.y, b.z, radius,
+                    paletteColor(palette, index), false, true);
             }
-        char detail[128];
-        snprintf(detail, sizeof(detail), "Pinwheel Arms Audio palette=Rainbow arms=%d thick=%.1f rate=%.2f beat=%.2f beats=%lu",
-                 4 + 2 * layout, double(2.0f * thickness), double(rate), double(beat), (unsigned long)clock.beats);
+        char detail[144];
+        snprintf(detail, sizeof(detail), "%s palette=Rainbow per dancer full value hue=%u puffs=%lu blower=%.2f tip=%.1f folded=%d level=%.2f beats=%lu",
+                 name, unsigned(hue), (unsigned long)puffs, double(blowSum / tubes), double(tipSum / tubes), folded,
+                 double(level), (unsigned long)clock.beats);
         debug(audio, detail);
         showCube();
     }

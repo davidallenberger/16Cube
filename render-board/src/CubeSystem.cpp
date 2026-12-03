@@ -212,6 +212,13 @@ void CubeSystem::frameCheckpoint() {
             selectedMenuIndex = 5; // Initially highlight Breakout 2D.
             changeState(SYS_STATE_MENU);
         } else {
+            // First contact (boot, link regained, command-board reboot) that
+            // demands the Ambient Art already running is not a new request:
+            // keep the current scene instead of relaunching it.
+            if (!advanceAnimationRoutine && currentState == SYS_STATE_RUN_APP &&
+                selectedMenuIndex == 0) {
+                return;
+            }
             // Another Animation press skips the current scene immediately.
             // TestDemo owns any ordered-cursor adjustment before the escape.
             if (advanceAnimationRoutine) {

@@ -62,6 +62,19 @@ public:
     static void animateVectorArms(uint32_t, uint8_t, bool (*)()) {}
 };
 EOF
+cat > "$work/render/Flows.h" <<'EOF'
+class Flows {
+public:
+    struct FireSettings {
+        bool logTiming = true;
+        bool (*keepRunning)() = nullptr;
+        float (*fuel)() = nullptr;
+        int (*kick)() = nullptr;
+        float (*warmth)() = nullptr;
+    };
+    static void animateFire(uint32_t, const FireSettings&) {}
+};
+EOF
 cat > "$work/render/Swirls.h" <<'EOF'
 class Swirls {
 public:
@@ -195,8 +208,10 @@ python3 tests/julia_test.py
 python3 tests/fractal_test.py
 python3 tests/ambient_motion_test.py
 python3 tests/kaleidoscope_test.py
-
-# Ambient shape additions: core geometry, timing, lifecycle and both canvases.
 python3 tests/tetrahedron_companions_test.py
+
+# Finished ambient floating rings: geometry and non-audio lifecycle.
 python3 tests/floating_rings_test.py
+
+# Full-size geometric shape morphing and shared core rasterization.
 python3 tests/shape_morph_test.py

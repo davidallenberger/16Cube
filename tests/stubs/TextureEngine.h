@@ -10,9 +10,16 @@ struct TextureState {
  CRGBPalette16 palette;
  const TextureState *cylinderCaps = nullptr;
  TextureState(ShaderMode sm,int pal,float=1.0f,uint8_t=64,bool=true):mode(sm),palette(pal){}
+ TextureState(ShaderMode sm,const CRGBPalette16 &pal):mode(sm),palette(pal){}
  CRGB getColor(int,int,int) const {return CRGB(255,255,255);}
  CRGB getFlowColor(uint8_t index) const {return ColorFromPalette(palette,uint8_t(index+phase),255,LINEARBLEND);}
  void advance(uint32_t delta){phase+=delta;}
+};
+struct SoapTextureState {
+ static constexpr size_t ScratchBytes = 1;
+ SoapTextureState(const CRGBPalette16&,uint8_t*,uint32_t){}
+ void advance(uint32_t){}
+ CRGB getColor(uint8_t,uint8_t,uint8_t) const {return CRGB(255,255,255);}
 };
 
 struct TexturePlan { ShaderMode sMode; CRGBPalette16 palette; };
