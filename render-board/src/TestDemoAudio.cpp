@@ -142,6 +142,10 @@ namespace {
     void drawBoxDistance() { Audio::boxMusic(1); }
     void drawBoxTartan() { Audio::boxMusic(2); }
     void drawBoxHiphotic() { Audio::boxMusic(3); }
+    // Spotlight cards (owner, 2026-12-01 trial), each just before its original.
+    void drawBoxFlowSpotlight() { Audio::boxMusic(0, true); }
+    void drawBoxDistanceSpotlight() { Audio::boxMusic(1, true); }
+    void drawBoxHiphoticSpotlight() { Audio::boxMusic(3, true); }
 
 
 
@@ -168,6 +172,12 @@ namespace {
         {false, "Attack Monitor", &Audio::animateAttackMonitor},
         {true, "Corner Burst", &drawRandomCornerBurst},
         {true, "Freqwave", &drawRandomFreqwave}, // Related idea: plays just before Corner Burst.
+        // Put away for now (owner, 2026-12-01): Crystal, at the back of the new
+        // beat-driven cards, right after Audio Rain.
+        // Complete (owner, 2026-12-02): Rotating Planes, among the other
+        // beat-driven cards, right after Crystal.
+        {true, "Rotating Planes", &Audio::rotatingPlanes},
+        {true, "Crystal", &Audio::crystal},
         // Complete (owner, 2026-12-01): Audio Rain plays right after Cube Division Beat.
         {true, "Audio Rain", &Audio::audioRain},
         // Complete (owner, 2026-12-01): Static Cartoons plays right after Cube
@@ -199,18 +209,22 @@ namespace {
         // Box Music's looks (owner, 2026-11-30; Noise removed 2026-12-01).
         {true, "Box Music Tartan", &drawBoxTartan},
         {true, "Box Music Hiphotic", &drawBoxHiphotic}, // Plays before Tartan (owner, 2026-12-01).
+        {true, "Box Music Hiphotic Spotlight", &drawBoxHiphoticSpotlight},
         {true, "Box Music Distance", &drawBoxDistance},
+        {true, "Box Music Distance Spotlight", &drawBoxDistanceSpotlight},
         {true, "Box Music Flow", &drawBoxFlow},
+        {true, "Box Music Flow Spotlight", &drawBoxFlowSpotlight},
         // Diagnostic for the v6 structure data (2026-11-29). Off: presence and
         // strong beats are shelved; intensity is judged through the section scale.
         {false, "Audio Data Monitor", &Audio::animateAudioDataMonitor},
         // Lead (owner, 2026-12-01; descending playback reads this list from
-        // the bottom): Checker Bloom plays first. Singing Cube and the Checker
+        // the bottom): Vector Arms plays first. Singing Cube and the Checker
         // cards were removed 2026-12-01.
-        {true, "Checker Bloom", &Audio::checkerBloom},
-        // Head of the deck (owner, 2026-12-01): Crystal (crystal and its corner
-        // tetrahedra, made and unmade).
-        {true, "Crystal", &Audio::crystal},
+        {true, "Tile Planet", &Audio::tilePlanet}, // Trial (2026-12-01): the 4x4 Hexoplanet, renamed.
+        {true, "Pinwheel Arms Audio", &Audio::pinwheelArms}, // Trial (2026-12-01): Rotating Planes' audio scheme.
+        {true, "Pinwheel Arms", &Audio::pinwheelArmsOriginal}, // The original, to compare (2026-12-02).
+        {true, "Vector Arms Audio", &Audio::vectorArms}, // Trial (2026-12-01): Rotating Planes' audio scheme.
+        {true, "Vector Arms", &Audio::vectorArmsOriginal}, // The original, to compare (2026-12-02).
     };
     constexpr size_t AUDIO_ROUTINE_COUNT = sizeof(audioRoutines) / sizeof(audioRoutines[0]);
     TestDemo::Detail::IndexDeck<AUDIO_ROUTINE_COUNT> audioDeck;

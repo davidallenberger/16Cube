@@ -2,3 +2,4 @@ audio_replay
 *.wav
 *.csv
 captures/
+reference_songs/

@@ -153,6 +153,7 @@ __FIBSETTINGS__
 __FIBDIRECTOR__
 __FIBENTRY__
 };
+__PINWHEEL_LAYOUT__
 class Swirls { public:
 __PINWHEEL_CONSTANTS__
 __PINWHEEL__
@@ -486,6 +487,8 @@ def main():
     swirls=(SRC/'Swirls.h').read_text()
     code=code.replace('__PINWHEEL_CONSTANTS__',swirls[swirls.index('    static constexpr uint32_t pinwheelArmHoldMs'):swirls.index('    static void animatePinwheelArms(')])
     code=code.replace('__PINWHEEL__',function(swirls,'static void animatePinwheelArms('))
+    layout=(SRC/'PinwheelLayout.h').read_text()
+    code=code.replace('__PINWHEEL_LAYOUT__',layout[layout.index('namespace PinwheelLayout {'):])
     # The small material fixture exercises the real phase/sampler, not unrelated shaders.
     demo=(SRC/'TestDemo.cpp').read_text()
     order=demo.split('constexpr ConceptType orderedConcepts[] = {')[1].split('};')[0]

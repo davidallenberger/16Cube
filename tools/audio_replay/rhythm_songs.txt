@@ -1,0 +1,7 @@
+# Rhythm regression songs: the owner's own files, kept in reference_songs/
+# (git-ignored). One path per line, relative to this folder or absolute.
+reference_songs/Avicii - Levels.mp3
+reference_songs/Sandstorm (Radio Edit).mp3
+reference_songs/Tiësto - Lay Low (Official Music Video).mp3
+reference_songs/Monolink - In My Place (Official Visualizer).mp3
+reference_songs/Bebe Rexha & Faithless - New Religion (Official Visual).mp3

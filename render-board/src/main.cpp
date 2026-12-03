@@ -30,6 +30,13 @@ void setup()
   // This handles FastLED.addLeds, brightness, clearAll, show, and seeding
   initCube();
 
+#if CUBINA_WIRING_LOOP
+  // Recovery build (env "wiring"): only the slow wiring loop, forever. No OS,
+  // no UART link to the command board, no animations.
+  Serial.println("WIRING LOOP BUILD: running the slow wiring check forever");
+  runWiringLoopForever();
+#endif
+
   // Always show the wiring check before starting the OS or accepting remote
   // modes: five seconds of rainbow X-planes, then one plane sweeping across
   // the cube. This runs once on every boot, regardless of playlist/test flags.

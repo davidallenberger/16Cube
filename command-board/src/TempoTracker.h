@@ -200,7 +200,11 @@ class TempoTracker {
             return;
         }
         kickPeriod = bestPeriod;
-        const float targetBpm = fmaxf(60.0f, fminf(200.0f, 60.0f / kickPeriod));
+        float targetBpm = fmaxf(60.0f, fminf(200.0f, 60.0f / kickPeriod));
+        if (KickFoldLow > 0.0f) {
+            while (targetBpm < KickFoldLow && targetBpm * 2.0f <= 200.0f) targetBpm *= 2.0f;
+            while (targetBpm >= 2.0f * KickFoldLow && targetBpm * 0.5f >= 60.0f) targetBpm *= 0.5f;
+        }
         const bool acquiring = establishingKickGrid || !haveTempo || !lockHeld || fabsf(targetBpm - bpm) > bpm * 0.15f;
         bpm = acquiring ? targetBpm : bpm + 0.25f * (targetBpm - bpm);
         haveTempo = true;
@@ -336,6 +340,17 @@ class TempoTracker {
     static inline float ArbiterSnap = 0.15f;
     static inline float ArbiterMemorySeconds = 6.0f;
     static inline float ArbiterPullSeconds = 0.5f;
+    // Tempo experiments (2026-12-01, rhythm_suite.py). Defaults reproduce
+    // the tracker as it was; replay flags change them for sweeps.
+    // Prior: weight each spectral tempo candidate by a log-normal centered
+    // on TempoPriorBpm with TempoPriorOctaves spread (0 = off).
+    static inline float TempoPriorBpm = 0.0f;
+    static inline float TempoPriorOctaves = 0.5f;
+    // Fold a kick-interval tempo into [KickFoldLow, 2 x KickFoldLow) by
+    // octaves (0 = off): every-other-beat kicks read as half time.
+    static inline float KickFoldLow = 0.0f;
+    // Spectral estimates needed to switch to another tempo family.
+    static inline unsigned FamilySwitchCount = 3;
     // Last arbiter reading (host replay diagnostics only).
     static inline float debugKickPhase = 0.0f;
     static inline float debugConcentration = 0.0f;
@@ -416,6 +431,10 @@ class TempoTracker {
             if (haveTempo && fabsf(candidate - bpm) < bpm * 0.08f) {
                 value *= 1.025f;
             }
+            if (TempoPriorBpm > 0.0f) {
+                const float octaves = log2f(candidate / TempoPriorBpm) / TempoPriorOctaves;
+                value *= expf(-0.5f * octaves * octaves);
+            }
             if (value > merit) {
                 merit = value;
                 best = lag;
@@ -450,7 +469,7 @@ class TempoTracker {
             pendingEstimates =
                 fabsf(candidate - pendingBpm) < candidate * 0.06f ? pendingEstimates + 1 : 1;
             pendingBpm = candidate;
-            if (pendingEstimates >= 3) {
+            if (pendingEstimates >= FamilySwitchCount) {
                 bpm = candidate;
                 alignPhase(true);
                 pendingEstimates = 0;

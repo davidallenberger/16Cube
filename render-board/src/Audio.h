@@ -117,7 +117,9 @@ class Audio {
     // Trial (2026-11-29, AudioTrials.cpp): a full Box texture tied to the
     // music. Look 0 linear flow, 1 distance field, 2 tartan, 3 Hiphotic
     // (noise field removed 2026-12-01).
-    static void boxMusic(uint8_t look);
+    // spotlight: during the 8 stepping beats one palette slice stays bright
+    // and the rest dims; it jumps every 2 beats (Flow, Distance, Hiphotic).
+    static void boxMusic(uint8_t look, bool spotlight = false);
     static void wavyBase();
     // Shared audio state for the audio deck (AudioTrials.cpp); called every
     // frame from TestDemo::audioRoutineRunning.
@@ -132,11 +134,23 @@ class Audio {
     // cartoons" preset, and the owner's Rain driven by Cube Light's rain.
     static void staticCartoons();
     static void audioRain();
+    // Cube Light's rotating-planes at its defaults (trial, 2026-12-01).
+    static void rotatingPlanes();
     // Standing-wave pools in two colors swapping on the beat; the wave steps
     // to its next mode every 8 beats (2026-12-01; was "Singing Cube 2").
     static void cymatics();
-    // Trial (2026-12-01): a hollow checkerboard ball sized by song-range loudness.
-    static void checkerBloom();
+    // Trial (2026-12-01): a tumbling ball tiled 4x4 per face whose color
+    // groups rise as columns in turn on the beat (after Synesthesia's
+    // HEXOplanet); colors hand off every 8 beats.
+    static void tilePlanet();
+    // Rotating Planes' audio scheme (loudness speeds a musical clock, each
+    // beat kicks it, loudness fattens the arms) on Vector Arms and Pinwheel
+    // Arms (trials, 2026-12-01; the originals are unchanged).
+    static void vectorArms();
+    static void pinwheelArms();
+    // The animation deck's originals, unchanged, beside them to compare.
+    static void vectorArmsOriginal();
+    static void pinwheelArmsOriginal();
     // Isolated ensemble auditions (AudioEnsembles.cpp); AudioFrame inputs only.
     static void ensoHoops();
     static void ensembleSheets();

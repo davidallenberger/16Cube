@@ -1,6 +1,7 @@
 #include "Audio.h"
 #include "JuliaRenderer.h"
 #include "Streamers.h"
+#include "Swirls.h"
 #include "MidrangeBoost.h"
 #include "TestDemo.h"
 #include "AppMemory.h"
@@ -113,6 +114,17 @@ void Audio::animateDriftRose() {
     driftRoseBoost = MidrangeBoost{};
     Streamers::animateDriftRose3D(0, RainbowColors_p, 200,
         driftRoseReach, TestDemo::audioRoutineRunning, max(8, spokeCount));
+}
+
+// Unchanged copies of the animation deck's Vector Arms and Pinwheel Arms
+// (same speeds; Pinwheel in its comparison look), placed beside their audio
+// versions to compare (owner, 2026-12-02). No audio input.
+void Audio::vectorArmsOriginal() {
+    Streamers::animateVectorArms(0, 132, TestDemo::audioRoutineRunning);
+}
+
+void Audio::pinwheelArmsOriginal() {
+    Swirls::animatePinwheelArms(0, 32, true, TestDemo::audioRoutineRunning);
 }
 
 // Plasmoid by Andrew Tuline, adapted from WLED v16.0.1. Two independently

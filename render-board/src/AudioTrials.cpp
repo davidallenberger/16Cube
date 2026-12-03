@@ -5,6 +5,7 @@
 // brighter), motion on the beat grid, never fully dark.
 #include "Audio.h"
 #include "GeometryEngine.h"
+#include "PinwheelLayout.h"
 #include "TestDemo.h"
 #include "TextureEngine.h"
 #if INCLUDE_WLED_PALETTES
@@ -57,6 +58,21 @@ namespace {
     CRGB scaled(CRGB color, float amount) {
         color.nscale8(uint8_t(255.0f * fminf(1.0f, fmaxf(0.0f, amount))));
         return color;
+    }
+
+    // Color fade from `from` to `to`, `t` 0..1 already eased by the caller
+    // (usually smoothStep over part of a beat). FastLED's blend does the mix.
+    CRGB crossfade(CRGB from, CRGB to, float t) {
+        return blend(from, to, uint8_t(255.0f * fminf(1.0f, fmaxf(0.0f, t))));
+    }
+
+    // Pastel: full brightness, keeping 110 of 255 of the color's saturation
+    // (as Hiphotic looked when quiet before 2026-12-01).
+    CRGB pastel(CRGB color) {
+        constexpr unsigned keep = 110;
+        const uint8_t peak = max(color.r, max(color.g, color.b));
+        const auto lift = [&](uint8_t c) { return uint8_t(peak - (unsigned(peak - c) * keep) / 255); };
+        return CRGB(lift(color.r), lift(color.g), lift(color.b));
     }
 
     void plot(int x, int y, int z, CRGB color) {
@@ -493,8 +509,9 @@ void Audio::cubeDivision() {
 //     louder also makes them bigger until they merge.
 //   2 Tartan: the planes drift in steps on the beat; louder lights more of
 //     the planes around each main plane (quiet: thin skeleton).
-//   3 Hiphotic (Noise field removed, owner 2026-12-01; in git): the lattice tightens on each beat and relaxes ("breathes"),
-//     its colors travel one full cycle per 4 beats; full saturation always
+//   3 Hiphotic (Noise field removed, owner 2026-12-01; in git): the lattice tightens on each beat and relaxes ("breathes");
+//     its colors rock back and forth once per beat for 8 beats (louder
+//     swinging wider), then step forward once per beat for 8; full saturation always
 //     (owner, 2026-12-01: no loudness-driven color intensity; was 110-255).
 namespace {
     // Position on a rock-then-flow cycle of 16 beats (owner, 2026-11-30;
@@ -509,19 +526,32 @@ namespace {
     }
 }
 
-void Audio::boxMusic(uint8_t look) {
+// Spotlight (owner, 2026-12-01 trial; Flow, Distance and Hiphotic, each a
+// card just before its original; replaced the earlier let-go cards, whose
+// free half and white flash did not work): the same motion as the original
+// (rock 8 beats, step 8). During the 8 stepping beats the palette is cut
+// into slices, about one per visible color (4 for Flow and Distance, 8 for
+// Hiphotic's hues), alternating bright and pastel (as Hiphotic looked when
+// quiet); on every beat the two sets swap, crossfading in ~0.1 beat, as
+// Cymatics swaps its two colors (owner, 2026-12-01; was one 1/8 slice in full
+// color, jumping every 2 beats).
+void Audio::boxMusic(uint8_t look, bool spotlight) {
     look %= 4;
+    if (look == 2) spotlight = false; // Tartan has no spotlight card.
     static const char *const names[] = {"flow", "distance", "tartan", "hiphotic"};
     const CRGBPalette16 palette = look == 2 ? CRGBPalette16(RainbowColors_p) : PaletteUtils::getRandomPalette(false);
+    char logName[40];
+    snprintf(logName, sizeof(logName), "Box Music %s%s", names[look], spotlight ? " spotlight" : "");
     if (look == 2) PaletteUtils::logColor("Box Music tartan", "Palette only | Rainbow");
-    else PaletteUtils::logPalette(look == 3 ? "Box Music hiphotic" : look == 0 ? "Box Music flow"
-                                  : "Box Music distance");
+    else PaletteUtils::logPalette(logName);
     PaletteName paletteName;
     if (look == 2) snprintf(paletteName.text, sizeof(paletteName.text), "Rainbow");
     else paletteName.note();
     BeatCounter clock;
     uint32_t lastMs = millis();
     float level = 0.3f;
+    const uint8_t spotBase = uint8_t(random(256)); // Where the slices start.
+    const unsigned slices = look == 3 ? 8 : 4;
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
         const float seconds = elapsedSeconds(lastMs);
@@ -529,13 +559,32 @@ void Audio::boxMusic(uint8_t look) {
         const float target = volumeLevel(audio);
         level += (target - level) * fminf(1.0f, seconds * (target > level ? 6.0f : 2.0f));
         const float eased = clock.eased();
+        // Spotlight: during the stepping half, alternate palette slices are
+        // bright and pastel, swapping on every beat. Each slice fades from
+        // its state on the previous beat, so entering and leaving the
+        // stepping half fade too.
+        const bool lit = spotlight && (clock.beats % 16) >= 8;
+        const auto pastelOn = [&](uint32_t beats, unsigned slice) {
+            return spotlight && (beats % 16) >= 8 && ((slice + beats) & 1) != 0;
+        };
+        const float swap = smoothStep(clock.fraction / 0.1f);
+        const auto spot = [&](CRGB color, uint8_t index) {
+            if (!spotlight) return color;
+            const unsigned slice = uint8_t(index - spotBase) * slices / 256;
+            const float was = pastelOn(clock.beats - 1, slice) ? 1.0f : 0.0f;
+            const float now = pastelOn(clock.beats, slice) ? 1.0f : 0.0f;
+            const float amount = was + (now - was) * swap;
+            return amount <= 0.0f ? color : crossfade(color, pastel(color), amount);
+        };
         clearAll();
         if (look == 0) {
             const int position = int(lroundf(rockThenFlow(clock.beats, clock.fraction, eased, 32.0f, 10.0f + 22.0f * level)));
             for (int z = 0; z < RNDR_Z; ++z)
                 for (int y = 0; y < RNDR_Y; ++y)
-                    for (int x = 0; x < RNDR_X; ++x)
-                        plot(x, y, z, ColorFromPalette(palette, uint8_t(x * 11 + y * 7 + z * 13 + position), 255, LINEARBLEND));
+                    for (int x = 0; x < RNDR_X; ++x) {
+                        const uint8_t index = uint8_t(x * 11 + y * 7 + z * 13 + position);
+                        plot(x, y, z, spot(ColorFromPalette(palette, index, 255, LINEARBLEND), index));
+                    }
         } else if (look == 1) {
             const uint32_t p = uint32_t(fmaxf(0.0f, 10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 200.0f,
                                                                            120.0f + 150.0f * level)));
@@ -563,8 +612,8 @@ void Audio::boxMusic(uint8_t look) {
                             sum += mass / d;
                             core |= d <= size;
                         }
-                        plot(x, y, z, core ? CRGB::White
-                                           : ColorFromPalette(palette, uint8_t(min(255, int(sum * 64)) + (colorPhase / 2)), 255, LINEARBLEND));
+                        const uint8_t index = uint8_t(min(255, int(sum * 64)) + (colorPhase / 2));
+                        plot(x, y, z, core ? CRGB::White : spot(ColorFromPalette(palette, index, 255, LINEARBLEND), index));
                     }
         } else if (look == 2) {
             const float cutoff = 0.75f - 0.6f * level;
@@ -596,7 +645,12 @@ void Audio::boxMusic(uint8_t look) {
                     }
                 }
         } else {
-            const uint32_t phase = uint32_t(85.0f * (float(clock.beats) + eased));
+            // Owner, 2026-12-01: rock 8 beats (louder swings
+            // wider), then step once per beat for 8, as Flow and Distance.
+            // The rock swings 25% less than at first (owner, 2026-12-02):
+            // Hiphotic shows more bands, so the same swing read as faster.
+            const uint32_t phase = uint32_t(fmaxf(0.0f, 10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 85.0f,
+                                                                                22.5f + 45.0f * level)));
             const float relax = 1.0f - clock.fraction;
             const uint8_t scale = uint8_t(64.0f + 22.0f * relax * relax * relax); // Tightest on the beat.
             const uint32_t slow = phase / 2;
@@ -610,11 +664,14 @@ void Audio::boxMusic(uint8_t look) {
             constexpr uint8_t saturation = 255;
             for (int z = 0; z < RNDR_Z; ++z)
                 for (int y = 0; y < RNDR_Y; ++y)
-                    for (int x = 0; x < RNDR_X; ++x)
-                        plot(x, y, z, CRGB(CHSV(sin8(uint8_t(hx[x] + hy[y] + hz[z] + (phase * 3) / 4)), saturation, 255)));
+                    for (int x = 0; x < RNDR_X; ++x) {
+                        const uint8_t hue = sin8(uint8_t(hx[x] + hy[y] + hz[z] + (phase * 3) / 4));
+                        plot(x, y, z, spot(CRGB(CHSV(hue, saturation, 255)), hue));
+                    }
         }
         char detail[128];
-        snprintf(detail, sizeof(detail), "Box Music look=%s palette=%s level=%.2f beats=%lu", names[look], paletteName.text, double(level),
+        snprintf(detail, sizeof(detail), "Box Music look=%s%s palette=%s level=%.2f beats=%lu", names[look],
+                 lit ? (clock.beats & 1 ? " spotlight odd" : " spotlight even") : "", paletteName.text, double(level),
                  (unsigned long)clock.beats);
         debug(audio, detail);
         showCube();
@@ -1018,8 +1075,8 @@ void Audio::cymatics() {
         // Positive lobes take A on even beats, B on odd, crossfading in ~0.1 beat.
         const float swap = smoothStep(clock.fraction / 0.1f);
         const bool odd = (clock.beats & 1) != 0;
-        const CRGB positive = blend(odd ? a : b, odd ? b : a, uint8_t(255.0f * swap));
-        const CRGB negative = blend(odd ? b : a, odd ? a : b, uint8_t(255.0f * swap));
+        const CRGB positive = crossfade(odd ? a : b, odd ? b : a, swap);
+        const CRGB negative = crossfade(odd ? b : a, odd ? a : b, swap);
         clearAll();
         i = 0;
         for (int z = 0; z < RNDR_Z; ++z)
@@ -1037,81 +1094,22 @@ void Audio::cymatics() {
     }
 }
 
-// 15. Checker Bloom (owner, 2026-12-01; just before Cymatics). A finer
-// 3D checkerboard of 2-light blocks (8x8x8 on 16^3) in two palette colors;
-// only a hollow ball of it is lit: the blocks whose centers lie within two
-// blocks inside the ball's surface, with soft edges, so you see into it.
-// The ball's radius follows song-range loudness (SongRange), from ~2 lights
-// (the 8 center blocks, never dark) in the song's quiet parts to ~9 (touching
-// the faces) in its loud parts, smoothed; each beat adds a small push (+1.2
-// lights) that relaxes over the beat. The colors swap on the beat with a
-// quick crossfade (~0.1 beat). Blocks are drawn with rasterFastBox.
-void Audio::checkerBloom() {
-    const CRGBPalette16 palette = PaletteUtils::getRandomPalette(false);
-    PaletteUtils::logPalette("Checker Bloom");
-    PaletteName paletteName;
-    paletteName.note();
-    BeatCounter clock;
-    uint32_t lastMs = millis();
-    constexpr int grid = 8;
-    const int dims[3] = {RNDR_X, RNDR_Y, RNDR_Z};
-    const float minRadius = 2.0f, maxRadius = 9.0f, shell = 2.0f * RNDR_X / grid; // Two blocks.
-    float radius = minRadius + (maxRadius - minRadius) * sharedSongRange.level(float(RemoteInputs::audio().volumeSm));
-    while (TestDemo::audioRoutineRunning()) {
-        const auto audio = RemoteInputs::audio();
-        const float seconds = elapsedSeconds(lastMs);
-        clock.update(audio);
-        const float wanted = minRadius + (maxRadius - minRadius) * sharedSongRange.level(float(audio.volumeSm));
-        radius += (wanted - radius) * fminf(1.0f, seconds * (wanted > radius ? 4.0f : 1.0f));
-        const float push = audio.volumeSm > 2 ? 1.2f * (1.0f - clock.eased()) : 0.0f;
-        const float r = radius + push;
-        const uint8_t hue = uint8_t(clock.beats * 3);
-        const CRGB a = paletteColor(palette, hue), b = paletteColor(palette, uint8_t(hue + 128));
-        const float swap = smoothStep(clock.fraction / 0.1f);
-        const bool odd = (clock.beats & 1) != 0;
-        const CRGB colors[2] = {blend(odd ? a : b, odd ? b : a, uint8_t(255.0f * swap)),
-                                blend(odd ? b : a, odd ? a : b, uint8_t(255.0f * swap))};
-        clearAll();
-        int lit = 0;
-        for (int i = 0; i < grid; ++i)
-            for (int j = 0; j < grid; ++j)
-                for (int k = 0; k < grid; ++k) {
-                    const int cell[3] = {i, j, k};
-                    int lo[3], hi[3];
-                    float d2 = 0.0f;
-                    for (int n = 0; n < 3; ++n) {
-                        lo[n] = cell[n] * dims[n] / grid;
-                        hi[n] = (cell[n] + 1) * dims[n] / grid - 1;
-                        const float center = 0.5f * (lo[n] + hi[n]) - (dims[n] - 1) * 0.5f;
-                        d2 += center * center;
-                    }
-                    const float d = sqrtf(d2);
-                    // Soft outer edge at the radius, soft inner edge one shell in.
-                    const float light = smoothStep(r + 0.5f - d) * smoothStep(d - (r - shell) + 0.5f);
-                    if (light <= 0.02f) continue;
-                    ++lit;
-                    const CRGB color = scaled(colors[(i + j + k) & 1], light);
-                    GeometryEngine::rasterFastBox(uint8_t(lo[0]), uint8_t(lo[1]), uint8_t(lo[2]), uint8_t(hi[0]),
-                                                  uint8_t(hi[1]), uint8_t(hi[2]), RENDER_SOLID,
-                                                  [&](uint8_t x, uint8_t y, uint8_t z) { setVoxel(x, y, z, color); });
-                }
-        char detail[128];
-        snprintf(detail, sizeof(detail), "Checker Bloom palette=%s radius=%.1f push=%.1f blocks=%d beats=%lu", paletteName.text, double(radius),
-                 double(push), lit, (unsigned long)clock.beats);
-        debug(audio, detail);
-        showCube();
-    }
-}
+// 15. Checker Bloom (a hollow checkerboard ball sized by song-range
+// loudness) was removed 2026-12-01 in favor of the planet cards (17.); in git.
 
 // 16. Crystal (owner, 2026-12-01; replaced the original Crystal; head of the
 // deck). A crystal and its negative space, made and unmade every 32 beats,
-// four phases of 8 beats (6 steps of one layer per beat, then 2 at rest):
-//   1. The crystal (an octahedron in 1.5-light layers) grows from its seed
-//      until its points reach the outer faces.
-//   2. The 8 corner tetrahedra it leaves empty grow in from the cube's
-//      corners all the way to the crystal (no gap); fully built at beat 16.
-//   3. Taken apart in reverse: the tetrahedra melt back to the corners.
-//   4. The crystal is unmade, back to its seed.
+// four phases of 8 beats, one layer per beat; the second half mirrors the
+// first (owner, 2026-12-01, final):
+//   1-8   The crystal (an octahedron in 1.5-light layers) grows from its
+//         seed until its points reach the outer faces (1-6), rests (7-8).
+//   9-16  The 8 corner tetrahedra it leaves empty grow in from the corners
+//         all the way to the crystal, no gap (9-14), rest full (15-16).
+//   17-24 Rest full (17-18; with 15-16, four beats of the inner pulse
+//         around beat 16), then the tetrahedra melt back (19-24).
+//   25-32 The crystal rests (25-26), then is unmade (27-32); the seed
+//         shows on beat 32 only.
+// One white pulse on every beat, rests included.
 // White pulses on every beat, rests included (owner: a beat with nothing
 // happening reads as dead): the crystal's outer surface, the tetrahedra's
 // inner surface and, when both are gone, the seed. At full size the
@@ -1147,13 +1145,17 @@ void Audio::crystal() {
         phase = int((clock.beats % 32) / 8);
         const int step = int(clock.beats % 8) + 1; // 1..8 within the phase.
         const uint8_t cycleShift = uint8_t((clock.beats / 32) * 40);
+        // Mirrored (owner, 2026-12-01): building rests after each growth,
+        // unbuilding rests before each melt, so the second half is the first
+        // played backwards and the seed shows on beat 32 only.
         switch (phase) {
         case 0: crystal = min(step, full); corners = 0; break;
         case 1: crystal = full; corners = min(step, full); break;
-        case 2: crystal = full; corners = max(0, full - step); break;
-        default: crystal = max(0, full - step); corners = 0; break;
+        case 2: crystal = full; corners = max(0, min(full, full - (step - 2))); break;
+        default: crystal = max(0, min(full, full - (step - 2))); corners = 0; break;
         }
-        const float newest = fmaxf(0.0f, 1.0f - clock.fraction * 2.0f);
+        const bool resting = (phase < 2) ? step > full : step <= 2;
+        const float newest = fmaxf(0.0f, 1.0f - clock.fraction * 2.0f); // One white pulse per beat.
         const float crystalEdge = fminf((crystal + 0.5f) * 1.5f, maxEdge);
         clearAll();
         for (int x = 0; x < RNDR_X; ++x)
@@ -1196,8 +1198,318 @@ void Audio::crystal() {
             });
         }
         char detail[128];
-        snprintf(detail, sizeof(detail), "Crystal palette=%s phase=%s crystal=%d corners=%d/%d beats=%lu",
-                 paletteName.text, phases[phase], crystal, corners, full, (unsigned long)clock.beats);
+        snprintf(detail, sizeof(detail), "Crystal palette=%s phase=%s%s crystal=%d corners=%d/%d beats=%lu",
+                 paletteName.text, phases[phase], resting ? " (rest)" : "", crystal, corners, full, (unsigned long)clock.beats);
+        debug(audio, detail);
+        showCube();
+    }
+}
+
+// 17. Tile Planet (owner, 2026-12-01; idea from Synesthesia's HEXOplanet by
+// Aiekick, concept only, its code is CC BY-NC-SA). A ball of radius 6 that
+// spins steadily about an axis tilted 35 degrees from vertical, the axis
+// itself circling slowly, so every side passes every viewer and the turning
+// is plain to see: the surface moves about 4 lights a second when quiet, up
+// to about 8 when loud, and rising columns sweep sideways as they go out
+// (owner, 2026-12-02: the slow three-axis tumble read as no movement, so the
+// columns looked to shoot straight out). Its surface
+// is tiled 4x4 on each of the six cube-sphere faces in four colors from
+// Rainbow or Party (equal chance). On each beat one color group's tiles rise
+// outward as columns: up in the first 0.2 beat, back down by 0.8 beat, the
+// groups taking turns (4 beats a round). Song-range loudness sets how far
+// the columns reach (1 to 3.5 lights). Every 8 beats each group takes the
+// next group's color, fading across the first beat.
+// History (2026-12-01): began as a 3x3, radius-5 ball with a white flash on
+// the columns, then the wider Hexoplanet; at radius 6 the 3x3 tiles (about 4
+// lights, wider as they rise) flattened against the walls as comically big
+// slabs, so 4x4 tiles (about 3 lights) won over 3x3 and an inset variant.
+void Audio::tilePlanet() {
+    constexpr const char *name = "Tile Planet";
+    const bool party = random(2) == 0;
+    const CRGBPalette16 palette = party ? CRGBPalette16(PartyColors_p) : CRGBPalette16(RainbowColors_p);
+    PaletteName paletteName;
+    snprintf(paletteName.text, sizeof(paletteName.text), "%s", party ? "Party" : "Rainbow");
+    PaletteUtils::logColor(name, paletteName.text);
+    const CRGB groupColor[4] = {paletteColor(palette, 0), paletteColor(palette, 64), paletteColor(palette, 128),
+                                paletteColor(palette, 192)};
+    BeatCounter clock;
+    uint32_t lastMs = millis();
+    constexpr int tiles = 4;            // Per cube-sphere face edge.
+    constexpr float surface = 6.0f;     // Ball radius in lights.
+    constexpr float tilt = 35.0f * PI / 180.0f;
+    constexpr float spinQuiet = 40.0f, spinLoud = 80.0f; // Degrees a second.
+    constexpr float axisTurn = 8.0f;                     // Degrees a second.
+    float spin = 0.0f, axisAngle = 0.0f;                 // Degrees.
+    float level = sharedSongRange.level(float(RemoteInputs::audio().volumeSm));
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        const float seconds = elapsedSeconds(lastMs);
+        clock.update(audio);
+        const float target = sharedSongRange.level(float(audio.volumeSm));
+        level += (target - level) * fminf(1.0f, seconds * (target > level ? 6.0f : 2.0f));
+        const float spinRate = spinQuiet + (spinLoud - spinQuiet) * level;
+        spin = fmodf(spin + spinRate * seconds, 360.0f);
+        axisAngle = fmodf(axisAngle + axisTurn * seconds, 360.0f);
+        // Rotate each light into the planet's frame: about the tilted axis
+        // by -spin (Rodrigues' formula).
+        const float phi = axisAngle * (PI / 180.0f), theta = -spin * (PI / 180.0f);
+        const float kx = sinf(tilt) * cosf(phi), ky = sinf(tilt) * sinf(phi), kz = cosf(tilt);
+        const float ct = cosf(theta), st = sinf(theta);
+        const auto toPlanet = [&](float x, float y, float z) {
+            const float dot = kx * x + ky * y + kz * z;
+            return GeometryEngine::Point3{x * ct + (ky * z - kz * y) * st + kx * dot * (1.0f - ct),
+                                          y * ct + (kz * x - kx * z) * st + ky * dot * (1.0f - ct),
+                                          z * ct + (kx * y - ky * x) * st + kz * dot * (1.0f - ct)};
+        };
+        const int active = int(clock.beats % 4);
+        const float f = clock.fraction;
+        const float rise = audio.volumeSm > 2 ? (f < 0.2f ? smoothStep(f / 0.2f) : 1.0f - smoothStep((f - 0.2f) / 0.6f)) : 0.0f;
+        const float height = (1.0f + 2.5f * level) * rise;
+        // Colors: group g shows color (g + shift) % 4; on the first beat of
+        // each 8 it fades in from the previous shift's color.
+        const int shift = int(clock.beats / 8);
+        const float handoff = clock.beats % 8 == 0 ? smoothStep(f) : 1.0f;
+        CRGB shown[4];
+        for (int g = 0; g < 4; ++g)
+            shown[g] = crossfade(groupColor[(g + shift + 3) % 4], groupColor[(g + shift) % 4], handoff);
+        clearAll();
+        for (int z = 0; z < RNDR_Z; ++z)
+            for (int y = 0; y < RNDR_Y; ++y)
+                for (int x = 0; x < RNDR_X; ++x) {
+                    const GeometryEngine::Point3 p = toPlanet(x - RNDR_CX, y - RNDR_CY, z - RNDR_CZ);
+                    const float r = sqrtf(p.x * p.x + p.y * p.y + p.z * p.z);
+                    if (r < surface - 1.0f || r > surface + 3.6f) continue;
+                    // Cube-sphere tile: the dominant axis picks the face, the
+                    // other two coordinates (projected) pick the tile.
+                    const float ax = fabsf(p.x), ay = fabsf(p.y), az = fabsf(p.z);
+                    float u, v;
+                    int face;
+                    if (ax >= ay && ax >= az) { face = p.x > 0 ? 0 : 1; u = p.y / ax; v = p.z / ax; }
+                    else if (ay >= az) { face = p.y > 0 ? 2 : 3; u = p.x / ay; v = p.z / ay; }
+                    else { face = p.z > 0 ? 4 : 5; u = p.x / az; v = p.y / az; }
+                    const int iu = min(tiles - 1, int((u + 1.0f) * 0.5f * tiles));
+                    const int iv = min(tiles - 1, int((v + 1.0f) * 0.5f * tiles));
+                    const int group = ((iu + face) & 1) + 2 * ((iv + (face >> 1)) & 1);
+                    const float top = surface + (group == active ? height : 0.0f);
+                    if (r > top) continue;
+                    plot(x, y, z, shown[group]);
+                }
+        char detail[128];
+        snprintf(detail, sizeof(detail), "%s palette=%s tiles=%dx%d group=%d shift=%d height=%.1f spin=%.0f/s level=%.2f beats=%lu",
+                 name, paletteName.text, tiles, tiles, active, shift % 4, double(height), double(spinRate),
+                 double(level), (unsigned long)clock.beats);
+        debug(audio, detail);
+        showCube();
+    }
+}
+
+// 18. Rotating Planes (owner, 2026-12-01; trial at the head of the deck): a
+// port of Cube Light's rotating-planes pattern (pat_rotating_planes.cpp;
+// MIT, see 9.) with the owner's settings: 4 planes, rotation 0.05 rev/s,
+// sweep 0.12, thickness 0.4, audio thickness gain 1.5, level -> speed 2.4,
+// beat -> speed kick 5.9, level -> sweep 2.5, beat -> sweep kick 6.0,
+// rainbow colors (our RainbowColors_p; each plane its own eighth-way hue).
+// Each plane's normal turns around the vertical axis while tilting, the
+// planes offset a quarter turn apart, and each slides back and forth through
+// the cube. Loudness speeds the turning and sliding and fattens the planes;
+// each beat kicks both (Cube Light's own bass-onset beat from the shared
+// CubeLightAudio, decaying over 0.25 s). Sizes scaled from Cube Light's
+// 10^3 (x1.6). Where planes cross, the brighter color wins. The planes fade
+// across their thickness, as in Cube Light: a good reason for the soft edge,
+// since a moving plane with a hard edge would pop lights on and off.
+void Audio::rotatingPlanes() {
+    constexpr int planes = 4;
+    constexpr float speed = 0.05f, sweepSpeed = 0.12f, baseThickness = 0.4f, audioGain = 1.5f;
+    constexpr float levelSpeedGain = 2.4f, beatSpeedGain = 5.9f, levelSweepGain = 2.5f, beatSweepGain = 6.0f;
+    PaletteUtils::logColor("Rotating Planes", "Rainbow, one hue per plane");
+    CRGB colors[planes];
+    for (int i = 0; i < planes; ++i)
+        colors[i] = ColorFromPalette(RainbowColors_p, uint8_t(255.0f * (i + 0.5f) / planes), 255, LINEARBLEND);
+    uint32_t lastMs = millis();
+    float rotPhase = 0.0f, sweepPhase = 0.0f;
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        const float dt = elapsedSeconds(lastMs);
+        const float level = pulseLevel(audio);
+        const float beat = sharedCubeLight.beat;
+        const float thickness = fmaxf(0.1f, baseThickness) * clScale * (1.0f + level * audioGain);
+        const float rotRate = speed * (1.0f + level * levelSpeedGain) + speed * beat * beatSpeedGain; // Rev/s.
+        const float sweepRate = sweepSpeed * (1.0f + level * levelSweepGain) + sweepSpeed * beat * beatSweepGain;
+        rotPhase += rotRate * TwoPi * dt;
+        sweepPhase += sweepRate * 3.14159265f * 0.7f * dt;
+        clearAll();
+        for (int pi = 0; pi < planes; ++pi) {
+            const float phase = rotPhase + pi * 3.14159265f / planes;
+            const float nx = cosf(phase), ny = sinf(phase), nz = sinf(phase * 0.6f + pi * 0.3f);
+            const float length = sqrtf(nx * nx + ny * ny + nz * nz);
+            const float ux = nx / length, uy = ny / length, uz = nz / length;
+            const float offset = sinf(sweepPhase + pi * 3.14159265f / planes) * 3.5f * clScale;
+            for (int z = 0; z < RNDR_Z; ++z)
+                for (int y = 0; y < RNDR_Y; ++y)
+                    for (int x = 0; x < RNDR_X; ++x) {
+                        const float d = fabsf(ux * (x - RNDR_CX) + uy * (y - RNDR_CY) + uz * (z - RNDR_CZ) - offset);
+                        if (d > thickness) continue;
+                        maxVoxel(x, y, z, scaled(colors[pi], 1.0f - d / thickness));
+                    }
+        }
+        char detail[112];
+        snprintf(detail, sizeof(detail), "Rotating Planes palette=Rainbow thick=%.1f rot=%.2f sweep=%.2f beat=%.2f",
+                 double(thickness), double(rotRate), double(sweepRate), double(beat));
+        debug(audio, detail);
+        showCube();
+    }
+}
+
+// Arms cards (owner, 2026-12-01): Rotating Planes' audio scheme applied to
+// two of our arm routines. Each card has one musical clock whose speed is set
+// by loudness plus a kick on each beat (Cube Light's bass-onset envelope from
+// the shared CubeLightAudio, decaying over 0.25 s), so everything moves
+// faster when loud, lurches on the beat and never jumps. Vector Arms' clock
+// (Rotating Planes' gains, x2.4 loud and x5.9 beat) drives only a small local
+// sweep of each tip; Pinwheel's drives everything with gentler gains.
+// Loudness also fattens the arms (geometry, not brightness). The originals
+// (Streamers::animateVectorArms, Swirls::animatePinwheelArms) look as before;
+// Pinwheel's layout table moved to PinwheelLayout.h to be shared.
+namespace {
+    constexpr float armsLevelGain = 2.4f, armsBeatGain = 5.9f;
+
+    // Crisp capsule: every light within `radius` of segment a-b takes the
+    // whole color (brighter wins), no soft edge.
+    void crispSegment(GeometryEngine::Point3 a, GeometryEngine::Point3 b, float radius, CRGB color) {
+        const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+        const float l2 = dx * dx + dy * dy + dz * dz;
+        const int x0 = max(0, int(floorf(fminf(a.x, b.x) - radius))), x1 = min(RNDR_X - 1, int(ceilf(fmaxf(a.x, b.x) + radius)));
+        const int y0 = max(0, int(floorf(fminf(a.y, b.y) - radius))), y1 = min(RNDR_Y - 1, int(ceilf(fmaxf(a.y, b.y) + radius)));
+        const int z0 = max(0, int(floorf(fminf(a.z, b.z) - radius))), z1 = min(RNDR_Z - 1, int(ceilf(fmaxf(a.z, b.z) + radius)));
+        for (int z = z0; z <= z1; ++z)
+            for (int y = y0; y <= y1; ++y)
+                for (int x = x0; x <= x1; ++x) {
+                    float t = l2 > 0.0001f ? ((x - a.x) * dx + (y - a.y) * dy + (z - a.z) * dz) / l2 : 0.0f;
+                    t = fminf(1.0f, fmaxf(0.0f, t));
+                    const float ex = x - (a.x + t * dx), ey = y - (a.y + t * dy), ez = z - (a.z + t * dz);
+                    if (ex * ex + ey * ey + ez * ez <= radius * radius) maxVoxel(x, y, z, color);
+                }
+    }
+}
+
+// 19. Vector Arms Audio (owner, 2026-12-01; trial): Vector Arms (Streamers)
+// with audio added as a local sweep. 8 rainbow rays run from an origin
+// wandering near the middle (+-2 lights across, the full height) to tips
+// wandering the whole cube, exactly as the original at the animation deck's
+// effect speed 132, with its trails; that wander keeps the original's own
+// clock. The music moves each tip around where it is: a small loop on a
+// musical clock that runs only with sound (faster when loud, a lurch on each
+// beat), 1 light wide when quiet, 3 at full loudness. The first version sped
+// the whole wander instead (x2.4 loud, x5.9 beat), which swept too far
+// (owner, 2026-12-02). Rays are crisp capsules, 1.6 lights thick when quiet,
+// 3.4 at full loudness; hues drift around the rainbow.
+void Audio::vectorArms() {
+    PaletteUtils::logColor("Vector Arms Audio", "Rainbow, one hue per ray, drifting");
+    const int rays = max(1, int(sqrtf(float(RNDR_X * RNDR_Y * RNDR_Z)) / 8.0f));
+    // Original beatsin16 rates (BPM) at the animation deck's effect speed
+    // 132, as cycles per second.
+    constexpr float originHz[3] = {9 / 60.0f, 10 / 60.0f, 10 / 60.0f}, tipHz[3] = {13 / 60.0f, 12 / 60.0f, 11 / 60.0f};
+    // The local sweep: loop rates per axis (cycles per musical second).
+    constexpr float sweepHz[3] = {1.0f, 1.3f, 0.7f};
+    const auto wave = [](float t, float hz, float phase, float low, float high) {
+        return low + (high - low) * 0.5f * (1.0f + sinf(TwoPi * (hz * t + phase)));
+    };
+    const uint32_t started = millis();
+    uint32_t lastMs = started;
+    float music = 0.0f; // Musical seconds: advances only with sound.
+    clearAll();
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        const float dt = elapsedSeconds(lastMs);
+        const float t = float(uint32_t(millis() - started)) / 1000.0f; // The original's clock.
+        const float level = pulseLevel(audio);
+        const float beat = sharedCubeLight.beat;
+        const float rate = level * armsLevelGain + beat * armsBeatGain;
+        music += rate * dt;
+        const float sweep = 0.5f + 1.0f * level; // Loop radius in lights.
+        const float radius = 0.8f + 0.9f * level;
+        fadeAll(55);
+        const GeometryEngine::Point3 origin{wave(t, originHz[0], 0.0f, RNDR_CX - 2.0f, RNDR_CX + 2.0f),
+                                            wave(t, originHz[1], 0.0f, RNDR_CY - 2.0f, RNDR_CY + 2.0f),
+                                            wave(t, originHz[2], 0.0f, 0.0f, RNDR_Z - 1.0f)};
+        const uint8_t drift = uint8_t(int(t * 40.0f));
+        for (int i = 0; i < rays; ++i) {
+            // The original's per-ray phases (fractions of a cycle).
+            const float px = i * 0.09375f, py = i * 0.140625f, pz = i * 0.1875f + 0.25f;
+            const GeometryEngine::Point3 tip{
+                wave(t, tipHz[0], px, 0.0f, RNDR_X - 1.0f) + sweep * sinf(TwoPi * (sweepHz[0] * music + px)),
+                wave(t, tipHz[1], py, 0.0f, RNDR_Y - 1.0f) + sweep * sinf(TwoPi * (sweepHz[1] * music + py)),
+                wave(t, tipHz[2], pz, 0.0f, RNDR_Z - 1.0f) + sweep * sinf(TwoPi * (sweepHz[2] * music + pz))};
+            crispSegment(origin, tip, radius, ColorFromPalette(RainbowColors_p, uint8_t(i * 256 / rays + drift), 255, LINEARBLEND));
+        }
+        char detail[128];
+        snprintf(detail, sizeof(detail), "Vector Arms Audio palette=Rainbow rays=%d thick=%.1f sweep=%.1f rate=%.2f beat=%.2f",
+                 rays, double(2.0f * radius), double(2.0f * sweep), double(rate), double(beat));
+        debug(audio, detail);
+        showCube();
+    }
+}
+
+// 20. Pinwheel Arms Audio (owner, 2026-12-01; trial): Pinwheel Arms (Swirls)
+// in its comparison look (as the animation deck plays it) with its spin,
+// tumble, twist and hue drift on a musical clock. When quiet it moves as the
+// original (one spin per 3.5 s, effect speed 32). The first version used the
+// shared x2.4 loudness / x5.9 beat gains on a 3x faster base and was far
+// too fast (owner, 2026-12-02: "makes me want to vomit"; the motion itself
+// was right), so this card has gentle gains of its own: loudness up to x1.6,
+// each beat a x1.0 kick. The layout steps 4 -> 6 -> 8 -> 10 arms every 16
+// beats (a 64-beat cycle), morphing over the first 2 beats with the
+// original's arm mapping (PinwheelLayout::frame). Each beat also curls the
+// arms (more twist). Arms are full color, whole hues where they cross
+// (curves, so the soft rim is kept), 0.5 lights thick when quiet, 1.5 at
+// full loudness.
+void Audio::pinwheelArms() {
+    PaletteUtils::logColor("Pinwheel Arms Audio", "Rainbow, one hue per arm pair, drifting");
+    using GeometryEngine::Point3;
+    using Look = TestDemo::ArmComparison;
+    constexpr float levelGain = 0.6f, beatGain = 1.0f;
+    constexpr float pulseMs = 65536.0f * 24.0f / 32.0f; // The original's twist breathing at speed 32.
+    const float maxRadius = 0.5f * sqrtf(float(RNDR_X * RNDR_X + RNDR_Y * RNDR_Y + RNDR_Z * RNDR_Z));
+    BeatCounter clock;
+    uint32_t lastMs = millis();
+    float ms = 0.0f; // Musical milliseconds: the original's clock, sped by the music.
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        const float dt = elapsedSeconds(lastMs);
+        clock.update(audio);
+        const float level = pulseLevel(audio);
+        const float beat = sharedCubeLight.beat;
+        const float rate = 1.0f + level * levelGain + beat * beatGain;
+        ms += rate * dt * 1000.0f;
+        const float pulse = 0.5f + 0.5f * sinf(TwoPi * fmodf(ms, pulseMs) / pulseMs);
+        const uint16_t spin = uint16_t(uint32_t(fmodf(ms, float(Look::spinMs)) * 65536.0f / Look::spinMs));
+        const GeometryEngine::TumbleRotation tumble(GeometryEngine::tumbleAngles(fmodf(ms * 0.001f * Look::tumblePhaseRate, 7200.0f), 1.0f));
+        const uint8_t hue = uint8_t(uint32_t(fmodf(ms, float(Look::colorCycleMs)) * 256.0f / Look::colorCycleMs));
+        const int layout = int((clock.beats / 16) % 4);
+        const uint32_t into = clock.beats % 16;
+        const float progress = clock.beats >= 16 && into < 2 ? (float(into) + clock.fraction) / 2.0f : 1.0f;
+        Point3 directions[10];
+        CRGB colors[10];
+        const int arms = PinwheelLayout::frame(layout, progress, hue, directions, colors);
+        const float bend = 1000.0f + 29000.0f * pulse * pulse + 12000.0f * beat;
+        const float thickness = 0.25f + 0.5f * level; // Capsule radius.
+        const auto armPoint = [&](const Point3 &dir, float radius) {
+            const uint16_t twist = spin - uint16_t(bend * radius / maxRadius);
+            const float sine = sin16(twist) / 32768.0f, cosine = cos16(twist) / 32768.0f;
+            const Point3 p = tumble.apply({radius * (dir.x * cosine - dir.y * sine), radius * (dir.x * sine + dir.y * cosine),
+                                           radius * dir.z});
+            return Point3{RNDR_CX + p.x, RNDR_CY + p.y, RNDR_CZ + p.z};
+        };
+        clearAll();
+        constexpr float radiusStep = 0.5f;
+        for (int arm = 0; arm < arms; ++arm)
+            for (float radius = radiusStep; radius <= maxRadius; radius += radiusStep) {
+                const Point3 a = armPoint(directions[arm], radius - radiusStep), b = armPoint(directions[arm], radius);
+                GeometryEngine::drawSdfLine3D(a.x, a.y, a.z, b.x, b.y, b.z, thickness, colors[arm], false, true);
+            }
+        char detail[128];
+        snprintf(detail, sizeof(detail), "Pinwheel Arms Audio palette=Rainbow arms=%d thick=%.1f rate=%.2f beat=%.2f beats=%lu",
+                 4 + 2 * layout, double(2.0f * thickness), double(rate), double(beat), (unsigned long)clock.beats);
         debug(audio, detail);
         showCube();
     }

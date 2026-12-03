@@ -67,6 +67,11 @@ void showCube();
 void clearAll();
 void seedAllRng();
 void fadeAll(uint8_t fadeAmt);
+// Slow, endless wiring check; built only in the "wiring" environment
+// (CUBINA_WIRING_LOOP=1), where main.cpp runs it instead of the OS.
+#if CUBINA_WIRING_LOOP
+void runWiringLoopForever();
+#endif
 
 // Voxel Read/Write (3D Space -> Physical Space)
 void setVoxel(uint8_t x, uint8_t y, uint8_t z, const CRGB& c);

@@ -51,7 +51,7 @@ stage "$command_src" "$command_include" "$work/command" \
     BluetoothManager.cpp BluetoothManager.h SourceAdapters.cpp SourceAdapters.h ModeButton.h
 stage "$render_src" "$render_include" "$work/render" \
     CubeCore.cpp CubeCore.h CubeSystem.cpp CubeSystem.h \
-    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h AudioFrame.h AudioFrameClock.h MidrangeBoost.h Audio.cpp AudioTrials.cpp AudioEnsembles.cpp AudioEnsembleMotion.h Audio.h Depth.cpp Depth.h GeometryEngine.h JuliaRenderer.h BpmRenderer.h
+    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h AudioFrame.h AudioFrameClock.h MidrangeBoost.h Audio.cpp AudioTrials.cpp AudioEnsembles.cpp AudioEnsembleMotion.h Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h JuliaRenderer.h BpmRenderer.h
 # Stub Drift Rose for the host audio checks. The firmware build compiles
 # the actual Streamers effects.
 cat > "$work/render/Streamers.h" <<'EOF'
@@ -59,6 +59,13 @@ class Streamers {
 public:
     static void animateDriftRose3D(uint32_t, CRGBPalette16, uint8_t,
                                    float (*)(), bool (*)(), uint8_t) {}
+    static void animateVectorArms(uint32_t, uint8_t, bool (*)()) {}
+};
+EOF
+cat > "$work/render/Swirls.h" <<'EOF'
+class Swirls {
+public:
+    static void animatePinwheelArms(uint32_t, uint8_t, bool, bool (*)()) {}
 };
 EOF
 common=(-DCUBINA_ENABLE_UART_RECEIVER=1 -std=c++11 -I "$root/tests/stubs" -I "$root/shared")

@@ -295,6 +295,10 @@ int main(int argc, char **argv) {
         else if (a == "--hit-stats") uiHitSettings.statsSeconds = float(std::atof(next()));
         else if (a == "--no-arbiter") uiKickPhaseArbiter = false;
         else if (a == "--arb-memory") TempoTracker::ArbiterMemorySeconds = float(std::atof(next()));
+        else if (a == "--tempo-prior") TempoTracker::TempoPriorBpm = float(std::atof(next()));
+        else if (a == "--tempo-prior-octaves") TempoTracker::TempoPriorOctaves = float(std::atof(next()));
+        else if (a == "--kick-fold") TempoTracker::KickFoldLow = float(std::atof(next()));
+        else if (a == "--family-switch") TempoTracker::FamilySwitchCount = unsigned(std::atoi(next()));
         else if (a == "--correct") uiInputCorrectionHz = float(std::atof(next()));
         else if (a == "--gate") uiNoiseFloorRMSADC = float(std::atof(next()));
         else if (a == "--agc-ref") uiAutoGainSettings.referenceRms = float(std::atof(next()));

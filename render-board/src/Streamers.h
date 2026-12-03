@@ -877,7 +877,9 @@ public:
     // ==========================================
     // VECTOR ARMS (Auto-Scaling Anti-Aliased Rays)
     // ==========================================
-      static void animateVectorArms(uint32_t durationMs, uint8_t effectSpeed = 128) {
+      // keepRunning (optional) replaces the timer, as for Drift Rose: the
+      // audio deck's copy stops on Next.
+      static void animateVectorArms(uint32_t durationMs, uint8_t effectSpeed = 128, bool (*keepRunning)() = nullptr) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
         
@@ -887,7 +889,7 @@ public:
         uint8_t speed = (effectSpeed / 16); 
         uint8_t hueBase = 0;
 
-        while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
+        while (keepRunning ? keepRunning() : TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis();
             if (now - lastFrame == 0) { yield(); continue; }
             lastFrame = now;

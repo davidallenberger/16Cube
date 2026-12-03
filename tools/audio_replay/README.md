@@ -70,3 +70,46 @@ because Spotify's master differs from the YouTube MP3. Playing the same file
 from the Mac would remove that difference.
 
 Captures and decoded audio stay local (`.gitignore`).
+
+## Rhythm regression suite (`rhythm_suite.py`)
+
+A slow, Mac-only check of tempo and beat accuracy on real music (owner,
+2026-12-01). Each song in `rhythm_songs.txt` is replayed through the real
+command-board analysis with the hardware model and scored against beat_this
+reference beats; results are compared with `rhythm_baseline.json`.
+
+```bash
+python3 tools/audio_replay/rhythm_suite.py                       # score and vote
+python3 tools/audio_replay/rhythm_suite.py --replay "--tempo-prior 125"   # try a setting
+python3 tools/audio_replay/rhythm_suite.py --update              # record a passing change
+```
+
+**Consensus rule.** Beat F decides: the share of our beats that land within
+70 ms of a reference beat, combining precision (our beats that are real) and
+recall (real beats we caught). BPM right, lock time and on-beat share are
+shown but do not vote. A change passes only if all four hold:
+
+1. **Majority:** at least two thirds of the tuning songs improve or hold
+   (F no more than 0.01 below baseline).
+2. **Net gain:** mean F over the tuning songs rises by at least 0.01.
+3. **Guardrail:** no song, tuning or held out, loses more than 0.05 F.
+4. **Held out:** songs marked `holdout` in the list are never looked at while
+   tuning; their mean F must not fall. They catch settings fitted to the test
+   songs rather than to music in general.
+
+`--update` moves the baseline only when the vote passes (or when the only
+difference is newly added songs); `--force` overrides. Settings that fail stay
+in the code as replay flags, off by default.
+
+**Songs.** The owner's own files live in `reference_songs/` (git-ignored); the
+list holds their paths. To add one: drop it in, list it (prefix `holdout ` to
+hold it out) and run `--update`; its reference is made on first use. Variety
+matters more than count: genres, tempos (90, 120-130, 140 half-time, 170),
+kick patterns (four on the floor, syncopated) and long breakdowns. With about
+10-15 songs a two-thirds majority is meaningful; returns diminish when new
+songs stop changing which setting wins.
+
+Experiment knobs (replay flags, off by default): `--tempo-prior BPM`,
+`--tempo-prior-octaves N`, `--kick-fold BPM`, `--family-switch N`.
+First sweep (2026-12-01, 5 songs): none passed; a 125 BPM prior helped BPM
+right on New Religion and In My Place but cost New Religion 0.08 F.

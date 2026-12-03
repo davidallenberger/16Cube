@@ -2,6 +2,7 @@
 #include "ParticleEffectSupport.h"
 #include "StreamerGeometry.h"
 #include "TextureEngine.h"
+#include "PinwheelLayout.h"
 
 enum BlackHoleOrbit {
     ORBIT_SYNC = 0,    // One majestic Saturn ring (All stars share the exact same 3D plane)
@@ -491,100 +492,31 @@ public:
     static constexpr uint32_t pinwheelArmHoldMs = 7000;
     static constexpr uint32_t pinwheelArmsCycleMs = 4 * pinwheelArmHoldMs;
 
-    static void animatePinwheelArms(uint32_t durationMs, uint8_t effectSpeed, bool comparison = false) {
+    // keepRunning (optional) replaces the timer, as for Drift Rose: the
+    // audio deck's copy stops on Next.
+    static void animatePinwheelArms(uint32_t durationMs, uint8_t effectSpeed, bool comparison = false,
+                                    bool (*keepRunning)() = nullptr) {
         using GeometryEngine::Point3;
-        constexpr float diagonal = 0.57735027f;
-        constexpr float ringRadius = 0.89442719f;
-        constexpr float ringHeight = 0.44721360f;
-        // Tetrahedron, octahedron, cube corners, then a pentagonal
-        // antiprism. Adjacent entries share a hue, pairing opposite arms
-        // whenever the layout has them.
-        const Point3 directions[4][10] = {
-            {{diagonal, diagonal, diagonal}, {-diagonal, -diagonal, diagonal},
-             {diagonal, -diagonal, -diagonal}, {-diagonal, diagonal, -diagonal}},
-            {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}},
-            {{diagonal, diagonal, diagonal}, {-diagonal, -diagonal, -diagonal},
-             {diagonal, diagonal, -diagonal}, {-diagonal, -diagonal, diagonal},
-             {diagonal, -diagonal, diagonal}, {-diagonal, diagonal, -diagonal},
-             {diagonal, -diagonal, -diagonal}, {-diagonal, diagonal, diagonal}},
-            {{ringRadius, 0, ringHeight}, {-ringRadius, 0, -ringHeight},
-             {0.27639320f, 0.85065081f, ringHeight}, {-0.27639320f, -0.85065081f, -ringHeight},
-             {-0.72360680f, 0.52573111f, ringHeight}, {0.72360680f, -0.52573111f, -ringHeight},
-             {-0.72360680f, -0.52573111f, ringHeight}, {0.72360680f, 0.52573111f, -ringHeight},
-             {0.27639320f, -0.85065081f, ringHeight}, {-0.27639320f, 0.85065081f, -ringHeight}}
-        };
         constexpr uint32_t transitionMs = 1200;
-        // For each target layout, map its arms back to nearby directions in
-        // the preceding layout. -1 marks a new arm.
-        constexpr int8_t previousArm[4][10] = {
-            {2, 6, 5, 9},
-            {0, 1, 3, 2, -1, -1},
-            {0, 1, 2, 3, 4, 5, -1, -1},
-            {-1, -1, 0, 1, 7, 6, 3, 2, 4, 5},
-        };
-        const CRGBPalette16 palette(RainbowColors_p);
         const float maxRadius = 0.5f * sqrtf(RNDR_X * RNDR_X + RNDR_Y * RNDR_Y + RNDR_Z * RNDR_Z);
         const uint32_t start = millis();
         uint32_t lastFrame = start;
         uint16_t rotationPhase = 0, spin = 0;
-        while (TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) {
+        while (keepRunning ? keepRunning() : TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) {
             const uint32_t now = millis();
             const uint32_t deltaMs = now - lastFrame;
             if (deltaMs < (comparison ? TestDemo::ArmComparison::frameMs : 15u)) { yield(); continue; }
             lastFrame = now;
             const uint32_t elapsed = now - start;
             const int layout = (elapsed % pinwheelArmsCycleMs) / pinwheelArmHoldMs;
-            const int arms = 4 + 2 * layout;
             const uint8_t hue = comparison ? uint8_t(uint64_t(elapsed)*256/TestDemo::ArmComparison::colorCycleMs) :
                                             uint8_t(elapsed * uint64_t(21) / 1000);
-            const auto armColor = [&](int arm, int count) {
-                return ColorFromPalette(palette, uint8_t(hue + (arm / 2) * 256 / (count / 2)));
-            };
             Point3 frameDirections[10];
             CRGB frameColors[10];
-            int frameArms = arms;
             const uint32_t layoutAge = elapsed % pinwheelArmHoldMs;
-            if (elapsed >= pinwheelArmHoldMs && layoutAge < transitionMs) {
-                const int oldLayout = (layout + 3) % 4;
-                const int oldArms = 4 + 2 * oldLayout;
-                const float t = float(layoutAge) / transitionMs;
-                const float mix = t * t * (3.0f - 2.0f * t);
-                const uint8_t weight = uint8_t(lroundf(255.0f * mix));
-                uint16_t carried = 0;
-                for (int arm = 0; arm < arms; ++arm) {
-                    const Point3& to = directions[layout][arm];
-                    const int old = previousArm[layout][arm];
-                    frameDirections[arm] = to;
-                    frameColors[arm] = armColor(arm, arms);
-                    if (old < 0) {
-                        frameColors[arm].nscale8(weight);
-                        continue;
-                    }
-                    carried |= 1u << old;
-                    const Point3& from = directions[oldLayout][old];
-                    const Point3 direction{from.x + mix * (to.x - from.x),
-                                           from.y + mix * (to.y - from.y),
-                                           from.z + mix * (to.z - from.z)};
-                    // Keep the arm's reach while its direction changes.
-                    const float inverseLength = 1.0f / sqrtf(direction.x * direction.x +
-                                                              direction.y * direction.y +
-                                                              direction.z * direction.z);
-                    frameDirections[arm] = {direction.x * inverseLength, direction.y * inverseLength,
-                                            direction.z * inverseLength};
-                    frameColors[arm] = blend(armColor(old, oldArms), frameColors[arm], weight);
-                }
-                for (int old = 0; old < oldArms; ++old) {
-                    if (carried & (1u << old)) continue;
-                    frameDirections[frameArms] = directions[oldLayout][old];
-                    frameColors[frameArms] = armColor(old, oldArms);
-                    frameColors[frameArms++].nscale8(255 - weight);
-                }
-            } else {
-                for (int arm = 0; arm < arms; ++arm) {
-                    frameDirections[arm] = directions[layout][arm];
-                    frameColors[arm] = armColor(arm, arms);
-                }
-            }
+            const float progress = elapsed >= pinwheelArmHoldMs && layoutAge < transitionMs
+                ? float(layoutAge) / transitionMs : 1.0f;
+            const int frameArms = PinwheelLayout::frame(layout, progress, hue, frameDirections, frameColors);
             const float pulse = (sin16(uint16_t(elapsed * effectSpeed / 24)) + 32768) / 65536.0f;
             const uint32_t speed = uint32_t((20 + effectSpeed / 3) * (1.0f + 0.10f * pulse) * deltaMs / 15.0f);
             if (comparison) spin=uint16_t(uint64_t(elapsed)*65536/TestDemo::ArmComparison::spinMs);

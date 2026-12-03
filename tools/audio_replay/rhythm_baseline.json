@@ -1,0 +1,37 @@
+{
+ "avicii_levels": {
+  "beat_f": 0.76,
+  "bpm_right": 88.0,
+  "locked": 47.0,
+  "on_beat": 80.0,
+  "ref_bpm": 126.3
+ },
+ "bebe_rexha_faithless_new_religion_offici": {
+  "beat_f": 0.32,
+  "bpm_right": 22.0,
+  "locked": 49.0,
+  "on_beat": 34.0,
+  "ref_bpm": 127.7
+ },
+ "monolink_in_my_place_official_visualizer": {
+  "beat_f": 0.71,
+  "bpm_right": 84.0,
+  "locked": 65.0,
+  "on_beat": 77.0,
+  "ref_bpm": 121.2
+ },
+ "sandstorm_radio_edit": {
+  "beat_f": 0.62,
+  "bpm_right": 91.0,
+  "locked": 33.0,
+  "on_beat": 62.0,
+  "ref_bpm": 136.4
+ },
+ "ti_sto_lay_low_official_music_video": {
+  "beat_f": 0.88,
+  "bpm_right": 99.0,
+  "locked": 48.0,
+  "on_beat": 100.0,
+  "ref_bpm": 121.8
+ }
+}

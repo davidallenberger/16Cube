@@ -274,7 +274,37 @@ namespace {
 }
 #endif
 
+// Health line (recovery, 2026-12-02): every 5 s, print free heap, the
+// lowest it has been, the largest free block, the least free stack each
+// task has had (bytes), and a full heap-integrity check, so memory
+// corruption or a stack overflow shows up in the serial log before (or as)
+// the LEDs go wrong. Off by default (adding it changes the build); enable
+// with -DCUBINA_HEALTH_LOG=1 when investigating.
+#ifndef CUBINA_HEALTH_LOG
+#define CUBINA_HEALTH_LOG 0
+#endif
+#if CUBINA_HEALTH_LOG
+#include <esp_heap_caps.h>
+static void logHealth() {
+    static uint32_t last = 0;
+    const uint32_t now = millis();
+    if (uint32_t(now - last) < 5000) return;
+    last = now;
+    const TaskHandle_t uart = xTaskGetHandle("UARTReceiver");
+    const bool intact = heap_caps_check_integrity_all(true);
+    Serial.printf("HEALTH t=%lus heap=%u min=%u largest=%u dma=%u renderStack=%u uartStack=%d heap=%s\n",
+                  (unsigned long)(now / 1000), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA),
+                  (unsigned)uxTaskGetStackHighWaterMark(nullptr),
+                  uart ? int(uxTaskGetStackHighWaterMark(uart)) : -1, intact ? "OK" : "CORRUPT");
+}
+#endif
+
 void showCube () {
+#if CUBINA_HEALTH_LOG
+    logHealth();
+#endif
     // This function runs on the animation task. Before showing another frame,
     // act on remote mode demands and the held gamepad Home button.
     // An app exit unwinds to the launcher before the next frame is sent.
@@ -437,3 +467,112 @@ void fadeAll(uint8_t fadeAmt) {
   fadeToBlackBy(strip7, STRIP7_LEN, fadeAmt);
 #endif
 }
+
+// ========================================================
+//        SLOW WIRING LOOP (build env "wiring" only)
+// ========================================================
+// Recovery check (owner, 2026-12-02): a slow, endlessly repeating sequence
+// that uses only this file. It never starts CubeSystem, the UART link, the
+// audio deck or any animation, and it sends frames with FastLED.show()
+// directly, so only the LED outputs, the 3D mapping and the wiring are
+// exercised. Every step is announced on the serial monitor (115200).
+#if CUBINA_WIRING_LOOP
+namespace {
+    void wiringShow() { FastLED.show(); }
+
+    void wiringHold(uint32_t ms) {
+        // Keep re-sending the same frame: a frame that degrades while held
+        // points at the data line, not the code.
+        const uint32_t start = millis();
+        while (uint32_t(millis() - start) < ms) {
+            wiringShow();
+            delay(50);
+        }
+    }
+
+    void wiringStep(const char *text) {
+        Serial.println(text);
+    }
+
+    // One fixed order everywhere (owner, 2026-12-02): R O Y G B I V W, so a
+    // color always names the same position: plane 0-7 and again 8-15, and
+    // output 0-7.
+    const CRGB wiringColors[8] = {CRGB(255, 0, 0), CRGB(255, 80, 0), CRGB(255, 200, 0), CRGB(0, 255, 0),
+                                  CRGB(0, 0, 255), CRGB(70, 0, 255), CRGB(190, 0, 255), CRGB(160, 160, 160)};
+    const char *const wiringColorNames[8] = {"red", "orange", "yellow", "green", "blue", "indigo", "violet", "white"};
+    const CRGB wiringRed = CRGB(255, 0, 0), wiringGreen = CRGB(0, 255, 0), wiringBlue = CRGB(0, 0, 255);
+
+    void wiringPlane(char axis, uint8_t at, CRGB color) {
+        for (uint8_t a = 0; a < CUBE_SIZE; ++a)
+            for (uint8_t b = 0; b < CUBE_SIZE; ++b) {
+                if (axis == 'x') setVoxel(at, a, b, color);
+                else if (axis == 'y') setVoxel(a, at, b, color);
+                else setVoxel(a, b, at, color);
+            }
+    }
+
+    void wiringSweep(char axis, const char *title) {
+        Serial.println(title);
+        for (uint8_t at = 0; at < CUBE_SIZE; ++at) {
+            clearAll();
+            wiringPlane(axis, at, wiringColors[at % 8]);
+            Serial.printf("   %c = %u (%s)\n", axis, at, wiringColorNames[at % 8]);
+            wiringHold(1500);
+        }
+    }
+}
+
+void runWiringLoopForever() {
+    FastLED.setBrightness(BRIGHTNESS);
+    for (uint32_t round = 1;; ++round) {
+        Serial.printf("\n=== WIRING LOOP round %lu ===\n", (unsigned long)round);
+
+        wiringStep("STEP 1: ALL OFF (10 s). Nothing at all should light, spacers included. Any flash = data/ground/power problem.");
+        clearAll();
+        wiringHold(10000);
+
+        wiringStep("STEP 2: TEST PATTERN (10 s). 16 X planes, R O Y G B I V W twice (x=0..7, x=8..15). Spacers must stay dark.");
+        clearAll();
+        for (uint8_t x = 0; x < CUBE_SIZE; ++x) wiringPlane('x', x, wiringColors[x % 8]);
+        wiringHold(10000);
+
+        wiringSweep('x', "STEP 3: X SWEEP, one plane at a time, 1.5 s each (x = 0..15), colored R O Y G B I V W twice.");
+        wiringSweep('y', "STEP 4: Y SWEEP, one plane at a time, 1.5 s each (y = 0..15), colored R O Y G B I V W twice.");
+        wiringSweep('z', "STEP 5: Z SWEEP, one layer at a time, 1.5 s each (z = 0..15), colored R O Y G B I V W twice.");
+
+        wiringStep("STEP 6: SOLID RED, GREEN, BLUE (4 s each), every light through the mapping. Checks color order; spacers dark.");
+        for (int c = 0; c < 3; ++c) {
+            clearAll();
+            const CRGB solid[3] = {wiringRed, wiringGreen, wiringBlue};
+            static const char *const solidNames[3] = {"red", "green", "blue"};
+            for (uint8_t z = 0; z < CUBE_SIZE; ++z) wiringPlane('z', z, solid[c]);
+            Serial.printf("   %s\n", solidNames[c]);
+            wiringHold(4000);
+        }
+
+#ifndef HARDWARE_BURNCUBE
+        wiringStep("STEP 7: RAW OUTPUTS, no mapping. Outputs 0..7 in R O Y G B I V W; each chain fills LED by LED over 8 s, then holds 3 s. Spacers WILL light here (expected).");
+        CRGB *const strips[8] = {strip0, strip1, strip2, strip3, strip4, strip5, strip6, strip7};
+        const uint16_t lengths[8] = {STRIP0_LEN, STRIP1_LEN, STRIP2_LEN, STRIP3_LEN,
+                                     STRIP4_LEN, STRIP5_LEN, STRIP6_LEN, STRIP7_LEN};
+        const uint8_t pins[8] = {PIN_0, PIN_1, PIN_2, PIN_3, PIN_4, PIN_5, PIN_6, PIN_7};
+        for (int s = 0; s < 8; ++s) {
+            clearAll();
+            Serial.printf("   output %d (GPIO %u), %u LEDs, %s\n", s, pins[s], lengths[s], wiringColorNames[s]);
+            const uint32_t start = millis();
+            for (;;) {
+                const uint32_t t = uint32_t(millis() - start);
+                const uint16_t lit = uint16_t(min<uint32_t>(lengths[s], uint32_t(lengths[s]) * t / 8000));
+                for (uint16_t i = 0; i < lit; ++i) strips[s][i] = wiringColors[s];
+                wiringShow();
+                if (lit >= lengths[s]) break;
+                delay(20);
+            }
+            wiringHold(3000);
+        }
+#endif
+        clearAll();
+        wiringShow();
+    }
+}
+#endif
