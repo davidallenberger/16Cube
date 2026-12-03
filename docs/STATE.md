@@ -11,7 +11,7 @@ checkpoint notes up to this date are in the
 - Desktop 16³, brightness 32, UART receiver on, expanded palettes on.
 - Protocol v6 between the boards: flash both together.
 - Sine Wave, Rocking Sine Wave and Split Sine Wave color clocks now run at the normal 1x (owner, 2026-11-30; the old 4x was judged wrong).
-- Ambient: 83 concepts, 75 enabled, descending, starting with Box. Kaleidoscope plays between Voronoi and XOR Lattice, choosing hexagon/star or hexagon/diamond 50/50 at entry.
+- Ambient: 85 concepts, 77 enabled, descending, starting with Box and the normal Shapes group, followed by Shape Morph. Kaleidoscope plays between Voronoi and XOR Lattice, choosing hexagon/star or hexagon/diamond 50/50 at entry.
 - Shared audio state (2026-11-30): beat-driven trial cards read the command
   board's running beat clock (8-beat cycles carry across card switches), and
   one Cube Light helper (Music Sheet) is kept warm for the whole
@@ -114,3 +114,17 @@ rotating outlines and dark-border mapping. Audio work is unchanged.
 2026-11-30: merged the two expanding-shape auditions into one Kaleidoscope card
 (50/50 per launch), placed between Voronoi and XOR Lattice. Both retain the
 six-layer cap, linear interleaving and 1.25-voxel full-brightness boundary blend.
+
+2026-12-03 ambient checkpoint:
+- Shape Morph accepted complete, immediately after the Shapes group: five large
+  solids, random nonrepeating targets, two-second growth from empty, two-second
+  morphs and half-second holds. Centralized static gradients/solids crossfade
+  mid-morph; no hold/name debug output or moving textures.
+- Tetrahedron expansion chooses classic, merkaba-like companions or alternating
+  four/eight corner fill equally, honoring solid/wireframe and shared materials.
+- Floating Rings accepted complete, moved from Enso to ambient after Hula;
+  all ensemble audio cards and unused implementation/test files retired.
+- Smashing Planes stays exactly one voxel layer thick per sheet.
+- Volumetric kaleidoscope auditions rejected and removed; six-face Kaleidoscope
+  is unchanged. Tests cover both 16-cube and narrower desktop canvases.
+Audio experiments owned by the other AI remain outside this checkpoint.

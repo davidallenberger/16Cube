@@ -180,6 +180,10 @@ public:
                 const float sweep = edge * (1.0f - fabsf(1.0f - fmodf(trips, 2.0f)));
                 const float first = reverse ? edge - sweep : sweep;
                 const float second = edge - first;
+                // Each sheet occupies one voxel layer throughout travel, split
+                // and collision. Fractional positions must not light a neighbor.
+                const uint8_t firstLayer = uint8_t(lroundf(first));
+                const uint8_t secondLayer = uint8_t(lroundf(second));
                 const bool split = elapsed >= splitMs;
                 const bool detonate = elapsed == collisionMs;
                 const uint8_t reveal = split
@@ -187,25 +191,20 @@ public:
 
                 clearAll();
                 for (uint8_t layer = 0; layer < layers; ++layer) {
-                    // Split each sheet's light between adjacent layers so
-                    // the planes glide through the midpoint and wall bounces.
-                    const float a = max(0.0f, 1.0f - fabsf(layer - first));
-                    const float b = split ? max(0.0f, 1.0f - fabsf(layer - second)) : 0.0f;
-                    const float strength = max(a, b);
-                    if (strength <= 0.0f) continue;
-                    const uint8_t brightness = uint8_t(255.0f * strength);
-                    const uint8_t overlap = elapsed >= splitMs + travelMs / 2
-                        ? uint8_t(255.0f * min(a, b) / strength) : 0;
+                    const bool a = layer == firstLayer;
+                    const bool b = split && layer == secondLayer;
+                    if (!a && !b) continue;
+                    const uint8_t overlap = elapsed >= splitMs + travelMs / 2 && a && b ? 255 : 0;
                     GeometryEngine::paintPlane(axis, layer, [&](uint8_t x, uint8_t y, uint8_t z) {
                         CRGB color;
-                        if (b == 0.0f) {
+                        if (!b) {
                             color = firstTexture.getColor(x, y, z);
-                        } else if (a == 0.0f && reveal == 255) {
+                        } else if (!a && reveal == 255) {
                             color = secondTexture.getColor(x, y, z);
                         } else {
                             const CRGB firstColor = firstTexture.getColor(x, y, z);
                             const CRGB secondColor = blend(firstColor, secondTexture.getColor(x, y, z), reveal);
-                            color = a >= b ? firstColor : secondColor;
+                            color = a ? firstColor : secondColor;
                             if (overlap && !detonate) {
                                 // Invert the shared hue at the crossing while
                                 // keeping both textures visible on its edges.
@@ -215,7 +214,6 @@ public:
                             }
                         }
                         if (detonate) color = blend(color, CRGB::White, 192);
-                        color.nscale8(brightness);
                         return color;
                     });
                 }

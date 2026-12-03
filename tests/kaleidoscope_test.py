@@ -16,9 +16,10 @@ HARNESS=r'''
 #include <cstdint>
 #include <cstdio>
 #include <initializer_list>
-using std::min;using std::max;
+using std::min;using std::max;using std::isfinite;
 constexpr float PI=3.141592653589793f,TWO_PI=2*PI;
 constexpr unsigned RNDR_X=CANVAS,RNDR_Y=CANVAS,RNDR_Z=16;
+constexpr float RNDR_CX=(RNDR_X-1)*.5f,RNDR_CY=(RNDR_Y-1)*.5f,RNDR_CZ=(RNDR_Z-1)*.5f;
 struct CRGB {uint8_t r=0,g=0,b=0;CRGB(){} CRGB(int a,int c,int d):r(a),g(c),b(d){}void nscale8(uint8_t w){r=r*w/255;g=g*w/255;b=b*w/255;}};
 int RainbowColors_p=0;
 CRGB ColorFromPalette(int,uint8_t index,uint8_t){
@@ -41,6 +42,7 @@ CRGB facePixel(unsigned face,unsigned u,unsigned v){
  return voxels[p[2]][p[1]][p[0]];
 }
 uint64_t hashFace(){uint64_t h=1;for(auto& p:voxels)for(auto& r:p)for(auto c:r)h=h*131+c.r*17+c.g*7+c.b;return h;}
+
 int main(int argc,char** argv){
  const unsigned dims[3]={RNDR_X,RNDR_Y,RNDR_Z};
  // Radii grow monotonically; crossing a generation boundary retains the

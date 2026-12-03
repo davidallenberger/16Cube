@@ -216,6 +216,41 @@ namespace GeometryEngine {
         float orbitTrap; // Material contour: closest orbit radius or recursive scale.
     };
 
+    // Large, fixed-axis solids for the Shape Morph audition. The hourglass
+    // taper and opposed hemisphere orientation follow the existing primitives.
+    struct ShapeMorphField {
+        static constexpr unsigned ShapeCount=5;
+        unsigned from,to;
+        float blend,scale;
+        ShapeMorphField(unsigned from,unsigned to,float blend,float scale=1.f)
+            :from(from),to(to),blend(blend),scale(scale) {}
+        static float keyframe(Point3 p,unsigned key) {
+            const float ax=fabsf(p.x),ay=fabsf(p.y),az=fabsf(p.z);
+            const float box=max(ax,max(ay,az))-1.f;
+            const float octa=(ax+ay+az-1.f)*.577350269f;
+            switch(key%ShapeCount) {
+                case 0:return box; // Maximum cube / regular hexahedron.
+                case 1:return max(box,(ax+ay+az-2.05f)*.577350269f);
+                case 2:return octa;
+                case 3: {
+                    const float target=.7f*az+.3f*sqrtf(az);
+                    return max(sqrtf(p.x*p.x+p.y*p.y)-target,az-1.f);
+                }
+                default: {
+                    // Sphere centers at the top/bottom caps, pointed inward.
+                    const float dz=az-1.f;
+                    return max(sqrtf(p.x*p.x+p.y*p.y+dz*dz)-1.f,az-1.f);
+                }
+            }
+        }
+        FractalSample operator()(Point3 p) const {
+            if(scale<=0.f)return {1.f,0}; // Truly empty startup, no AA glow.
+            p={p.x/scale,p.y/scale,p.z/scale};
+            const float a=keyframe(p,from),b=keyframe(p,to);
+            return {(a+(b-a)*blend)*scale,0};
+        }
+    };
+
     // Tom Lowe's Mandelbox construction: box fold, sphere fold, then scale
     // and add the original point. Four folds intentionally retain features
     // large enough for a 16-voxel axis. This is a distance-field sample, not
@@ -1170,6 +1205,67 @@ namespace GeometryEngine {
                 }
             }
         }
+    }
+
+    enum class CornerPyramidMode {FourCorners,EightCorners};
+
+    // Four right corner tetrahedra complement an inscribed regular tetrahedron.
+    // At progress=1 their triangular bases meet its complete faces, exactly
+    // partitioning the surrounding box. Progress advances inward from corners.
+    inline FractalSample tetrahedronCornerPyramidField(Point3 p,float radius,float progress,
+                                                       bool complementary=false,float aspectZ=1,
+                                                       CornerPyramidMode mode=CornerPyramidMode::FourCorners){
+        const float x=complementary?-p.x:p.x,y=p.y,z=p.z/aspectZ;
+        const float face=mode==CornerPyramidMode::FourCorners?
+            max(max(-x-y-z,-x+y+z),max(x-y+z,x+y-z)):fabsf(x)+fabsf(y)+fabsf(z);
+        const float normal=sqrtf(2+1/(aspectZ*aspectZ));
+        const float pyramid=(3*radius-face-2*radius*progress)/normal;
+        const float box=max(max(fabsf(x)-radius,fabsf(y)-radius),(fabsf(z)-radius)*aspectZ);
+        return {max(pyramid,box),0};
+    }
+    // Use the same two-face coverage rule as the classic tetrahedron for
+    // corner-pyramid wireframes. Sample every individual pyramid so shared
+    // boundaries remain visible; take maximum coverage rather than adding RGB.
+    inline uint8_t tetrahedronCornerPyramidWireCoverage(Point3 p,float radius,float progress,
+                                                        bool complementary=false,float aspectZ=1,
+                                                        CornerPyramidMode mode=CornerPyramidMode::FourCorners){
+        const float normal=sqrtf(2+1/(aspectZ*aspectZ));
+        uint8_t coverage=0;
+        for(unsigned corner=0;corner<8;++corner){
+            const float x=corner&1?1.f:-1.f,y=corner&2?1.f:-1.f,z=corner&4?1.f:-1.f;
+            if(mode==CornerPyramidMode::FourCorners&&x*y*z>0)continue;
+            const float sx=complementary?-x:x;
+            const float qx=radius-sx*p.x,qy=radius-y*p.y,qz=radius*aspectZ-z*p.z;
+            const float faces[4]={-qx,-qy,-qz,(qx+qy+qz/aspectZ-2*radius*progress)/normal};
+            float first=-1e9f,second=-1e9f;
+            for(float face:faces){if(face>first){second=first;first=face;}else second=max(second,face);}
+            const uint8_t value=getCoverage(int(lroundf(first*2)),int(lroundf(second*2)),RENDER_WIREFRAME,2);
+            coverage=max(coverage,value);
+        }
+        return coverage;
+    }
+
+    inline void drawTetrahedronCornerPyramids(float radius,float progress,bool complementary,
+                                             const TextureState& texture,float aspectZ=1,
+                                             CornerPyramidMode mode=CornerPyramidMode::FourCorners,
+                                             RenderMode renderMode=RENDER_SOLID){
+        if(radius<=0||progress<=0||aspectZ<=0)return;
+        progress=constrain(progress,0.f,1.f);
+        if(renderMode==RENDER_WIREFRAME){
+            for(uint8_t z=0;z<RNDR_Z;++z)for(uint8_t y=0;y<RNDR_Y;++y)for(uint8_t x=0;x<RNDR_X;++x){
+                const uint8_t coverage=tetrahedronCornerPyramidWireCoverage(
+                    {x-RNDR_CX,y-RNDR_CY,z-RNDR_CZ},radius,progress,complementary,aspectZ,mode);
+                if(!coverage)continue;
+                CRGB color=texture.getColor(x,y,z);if(coverage<255)color.nscale8(coverage);
+                setVoxel(x,y,z,color);
+            }
+            return;
+        }
+        rasterFractalVolume(1,.65f,[&](Point3 p){
+            return tetrahedronCornerPyramidField(p,radius,progress,complementary,aspectZ,mode);
+        },[&](FractalSample,Point3 p){
+            return texture.getColor(uint8_t(lroundf(p.x+RNDR_CX)),uint8_t(lroundf(p.y+RNDR_CY)),uint8_t(lroundf(p.z+RNDR_CZ)));
+        });
     }
 
     // ==========================================

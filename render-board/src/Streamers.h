@@ -9,6 +9,61 @@
 
 #include <math.h>
 
+// Finished ambient Floating Rings: equal-size toruses, smooth bounded wandering.
+namespace FloatingRingsMotion {
+    using GeometryEngine::Point3;
+    constexpr float Tau=6.28318530718f;
+    inline float shortestSpan(){return min(RNDR_X,min(RNDR_Y,RNDR_Z))-1;}
+    inline CRGB hue(float index){return ColorFromPalette(RainbowColors_p,uint8_t(int(index)&255),255,LINEARBLEND);}
+
+    struct Ring {Point3 center,u,v;float radius;};
+    struct Settings {
+        float tubeFraction=.035f;
+        float edgeClearanceFraction=.01f;
+        float wanderFraction=.12f;
+    };
+    inline Ring sampleRing(unsigned member,float seconds,const Settings& settings){
+        const float span=shortestSpan(),tube=settings.tubeFraction*span;
+        // All three keep this same near-face radius for the entire visit.
+        // Adjust their centers to available room, never shrink individual hoops.
+        const float radius=span*.5f-tube-settings.edgeClearanceFraction*span;
+        const float phase=member*Tau/3;
+        const float direction=member==1?-1.f:1.f;
+        const GeometryEngine::TumbleRotation rotation({seconds*22+member*57,
+            direction*seconds*31+member*61,seconds*17+member*43});
+        const Point3 u=rotation.apply({1,0,0}),v=rotation.apply({0,1,0});
+        const unsigned dims[3]={RNDR_X,RNDR_Y,RNDR_Z};
+        const float axisU[3]={u.x,u.y,u.z},axisV[3]={v.x,v.y,v.z};
+        const float wander[3]={sinf(seconds*.37f+phase),sinf(seconds*.29f+phase+1.1f),
+                               sinf(seconds*.23f+phase+2.2f)};
+        float center[3];
+        for(unsigned axis=0;axis<3;++axis){
+            const float half=(dims[axis]-1)*.5f;
+            const float reach=radius*sqrtf(axisU[axis]*axisU[axis]+axisV[axis]*axisV[axis]);
+            const float room=max(.001f,half-tube-reach);
+            const float desired=settings.wanderFraction*(dims[axis]-1)*wander[axis];
+            // Smoothly approach a face boundary instead of clamping/reversing
+            // abruptly. More translation is possible along a hoop's normal.
+            center[axis]=half+room*tanhf(desired/room);
+        }
+        return {{center[0],center[1],center[2]},u,v,radius};
+    }
+    inline void draw(float seconds,const Settings& settings){
+        Ring rings[3];for(unsigned i=0;i<3;++i)rings[i]=sampleRing(i,seconds,settings);
+        const float tube=settings.tubeFraction*shortestSpan();
+        GeometryEngine::rasterFractalVolume(1,.65f,[&](Point3 p){
+            p.x+=RNDR_CX;p.y+=RNDR_CY;p.z+=RNDR_CZ;
+            float distance=1e9f;unsigned nearest=0;
+            for(unsigned i=0;i<3;++i){const auto& ring=rings[i];
+                const float d=GeometryEngine::torusDistance(p,ring.center,ring.u,ring.v,ring.radius,tube);
+                if(d<distance){distance=d;nearest=i;}}
+            return GeometryEngine::FractalSample{distance,float(nearest)};
+        },[&](GeometryEngine::FractalSample sample,Point3 p){
+            return hue(seconds*7+sample.orbitTrap*38+p.z*2);
+        });
+    }
+}
+
 enum ChunchunMode {
     CHUNCHUN_SERPENTINE = 0, // Literal 1D raster sweep extruded to 3D columns
     CHUNCHUN_LISSAJOUS = 1   // Continuous multi-axis figure-8 weave
@@ -33,6 +88,17 @@ class Streamers {
     }
 
 public:
+    static void animateFloatingRings(uint32_t durationMs){
+        const FloatingRingsMotion::Settings settings;
+        const uint32_t started=millis();uint32_t last=started;
+        float seconds=0;
+        while(TestDemo::routineTimeRemaining(uint32_t(millis()-started),durationMs)){
+            const uint32_t now=millis();seconds+=uint32_t(now-last)*.001f;last=now;
+            clearAll();FloatingRingsMotion::draw(seconds,settings);showCube();
+            const uint32_t spent=uint32_t(millis()-now);
+            if(spent<25)delay(25-spent);else yield();
+        }
+    }
     struct GhostRiderSettings {
         uint8_t speed = 70;
         uint8_t spiral = 130;

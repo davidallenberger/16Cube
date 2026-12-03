@@ -21,79 +21,81 @@ audition has its own per-palette Next stepping.
 | Disabled | Palette Audition | TestDemo.cpp / Shapes.h | 49 Linear Flow full-box samples when enabled. |
 | 1 | Box | Shapes.h | Nine-brush full-volume texture rotation. |
 | 2 | Sphere | Shapes.h | Static or expanding sphere with textured coverage. |
-| 3 | Tetrahedron | Shapes.h | Expanding or tumbling; solid and wireframe options. |
+| 3 | Tetrahedron | Shapes.h / GeometryEngine.h | Expansion rolls equally: classic, merkaba-like companions, or alternating four/eight corner fill. Normal solid/wireframe choice; tumbling unchanged. |
 | 4 | Octahedron | Shapes.h | Spinning solid; two contrasting halves are available through shape color hooks. |
 | 5 | Merkaba | Shapes.h | Tumbling interlocking tetrahedra; component contrast schemes. |
 | 6 | Cylinder | Shapes.h | Tumbling body and end caps. |
 | 7 | Hemispheres | Shapes.h | Opposed hemispheres; expansion or tumble. |
 | 8 | Hourglass | Shapes.h | Tumbling pinched waist profile. |
-| 9 | Hinge Dance | Planes.h | 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
-| 10 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. |
-| 11 | Bounce | Planes.h | Axis-oriented planes bounce through the volume. |
-| 12 | Smashing Planes | Planes.h | Travel, split into counter-moving planes, then destroy into particles. |
-| 13 | Plane Trails | Planes.h | Sparse matrix of heads/trails moving along a randomly selected dimension. |
-| 14 | Tartan / Passing Planes | Patterns.h / Planes.h | 50/50 on entry; Tartan is in Patterns.h, Passing Planes in Planes.h. |
-| 15 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface with axis selection. |
-| 16 | Sine Wave | Surfaces.h | One-third rocking variant; otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
-| 17 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. |
-| 18 | Fractal Cavern | Surfaces.h / GeometryEngine.h | Moving Mandelbox window; 3× motion/color speed after first audition. |
-| 19 | Wobbling Dish | Surfaces.h | Rotating/wobbling curved dish with selected material. |
-| 20 | Aurora | Surfaces.h | Two wispy curtains; validate on large cube. |
-| 21 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
-| 22 | What The Helix | Streamers.h | Helical streamer paths with non-solid material. |
-| 23 | DNA Spiral | Streamers.h | Two intertwined strands with fixed rainbow treatment. |
-| 24 | Fibonacci Scaffold / Spiral | Surfaces.h / GeometryEngine.h | 50/50 at entry: fourfold scaffold or Fibonacci spiral, both with an 8-plane trail. |
-| 25 | Chunchun (Liss) | Streamers.h | Flock points following the Lissajous-style path. |
-| 26 | Chunchun (Serp) | Streamers.h | Original serpentine volumetric flock path. |
-| 27 | PS Ghost Rider | Streamers.h | Travelling head with emitted spiral/diverging particle tail. |
-| 28 | Hula | Streamers.h | Rotating swept hoop/streamer presentation; non-solid palette treatment. |
-| 29 | Pipes | Streamers.h | Independent vertical pipe motion with its own coloring. |
-| 30 | Recursive Cube | Surfaces.h / GeometryEngine.h | Eight synchronized crisp rainbow mice; immediate start and deeper recursive rectangles. |
-| 31 | Wild Mouse | Streamers.h | Wandering heads with solid or independently selected palette materials. |
-| 32 | PS Spray | Streamers.h | Position and aim randomized on entry. |
-| 33 | Comets | Streamers.h | Volume-scaled 3D heads with fading rainbow trails. |
-| 34 | Drift Rose 3D | Streamers.h | Non-audio shared irregular petal/rose geometry. |
-| 35 | Vector Arms | Streamers.h | Vector-driven arms with its preserved color treatment. |
-| 36 | Plasma Arms | Streamers.h | Rainbow plasma-field arm presentation. |
-| 37 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; rocking full disc. |
-| 38 | Black Hole | Swirls.h | Orbital stars/rings around the center; distinct from PS Galaxy. |
-| 39 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
-| 40 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |
-| 41 | Tornado | Swirls.h | Spinning funnel/helix geometry with selected palette. |
-| 42 | Atomic Orbits | Swirls.h | Four rainbow-traced orbits, central cycling sphere, shared tumble/ellipse renderer. |
-| 43 | Coprime Weave | Surfaces.h / GeometryEngine.h | Three broad ribbons with 2.5/3.5/5.5-second periods and shared tumble. |
-| 44 | Prime Symmetry | Surfaces.h / GeometryEngine.h | Interacting 3/5/7-arm figures in orthogonal planes. |
-| 45 | Pinwheel Arms | Swirls.h | Progressive 4 → 6 → 8 → 10 arms with transitions. |
-| 46 | Atom Smasher | Explosions.h | Incoming particles meet and launch a destruction burst. |
-| 47 | Fireworks | Explosions.h | Random selection across the implemented burst families. |
-| 48 | PS Impact | Explosions.h | Falling colored meteor, kinetic tail, and floor splash. |
-| 49 | Flying Box | Boxes.h | Moving box with newly selected materials during its lifecycle. |
-| 50 | Voronoi | Shapes.h / TextureEngine.h | Original fractured crystal treatment at 1×; fixed full-value Rainbow colors. |
-| 51 | Kaleidoscope | Kaleidoscope.h / GeometryEngine.h | 50/50 hexagon/star or hexagon/diamond on entry; six interleaved outward-expanding contours, 1.25-voxel boundary blend. |
-| 52 | Box: XOR Lattice | Shapes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. |
-| 53 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes. |
-| 54 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. |
-| 55 | Bouncing Balls | Balls.h | Separate older strand-oriented bouncing scene; not the same as Bouncing Ball. |
-| 56 | PS Box | Balls.h | 200 reference balls; 250 ms displayed-color transition. |
-| 57 | Bouncing Ball | Balls.h | Multiple material-bearing bodies; gravity, contacts, bounded energy reinjection. |
-| 58 | Lava Lamp | Balls.h | Palette-colored evolving volumetric blobs/metaballs. |
-| 59 | Color Twinkles | Patterns.h | Independent colored sparkle/twinkle population. |
-| 60 | Rain | Patterns.h | Falling textured/colored rain presentation. |
-| 61 | Random Fall | Patterns.h | Falling points with a faster return journey. |
-| 62 | BPM Volumetric | Patterns.h | Ambient musical-rate mathematical pulse pattern; not live audio input. |
-| 63 | The Matrix | Patterns.h | Original narrow green rain trails with pale tips. |
-| 64 | PS Fire | Flows.h | Compact hot embers, floor-area emitters, shared wind and local turbulence. |
-| 65 | PS Waterfall | Flows.h | Existing approved particle Waterfall; procedural trial removed. |
-| 66 | PS Volcano | Flows.h | Deck sets plumeWidthScale=1.5; single wider jet. |
-| 67 | Eye of Sauron | EyeOfSauron.h | Radial fire with black through-volume pupil. |
-| 68 | Tetris | Games/ | Autonomous Tetris animation; distinct from interactive registry app. |
-| 69 | Rubiks Cube | Games/ | Autonomous scramble-and-solve show. |
-| 70 | Text: F Yeah | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 71 | Text: Just Yes | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 72 | Text: Cubina | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 73 | Text: Pizza | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 74 | Icons: CW | Letters.cpp / Icons.cpp | Clockwise wrapped icon sequence. |
-| 75 | Text: FYB | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 9 | Shape Morph | ShapeMorph.h / GeometryEngine.h | Complete: five full-size solids, random next shape without immediate repeats; static gradients/solids crossfade during morphs; grows from nothing; 0.5s holds. |
+| 10 | Hinge Dance | Planes.h | 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
+| 11 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. |
+| 12 | Bounce | Planes.h | Axis-oriented planes bounce through the volume. |
+| 13 | Smashing Planes | Planes.h | Single-voxel-thick sheets travel, split into counter-moving planes, then destroy into particles; no adjacent-layer interpolation. |
+| 14 | Plane Trails | Planes.h | Sparse matrix of heads/trails moving along a randomly selected dimension. |
+| 15 | Tartan / Passing Planes | Patterns.h / Planes.h | 50/50 on entry; Tartan is in Patterns.h, Passing Planes in Planes.h. |
+| 16 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface with axis selection. |
+| 17 | Sine Wave | Surfaces.h | One-third rocking variant; otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
+| 18 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. |
+| 19 | Fractal Cavern | Surfaces.h / GeometryEngine.h | Moving Mandelbox window; 3× motion/color speed after first audition. |
+| 20 | Wobbling Dish | Surfaces.h | Rotating/wobbling curved dish with selected material. |
+| 21 | Aurora | Surfaces.h | Two wispy curtains; validate on large cube. |
+| 22 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
+| 23 | What The Helix | Streamers.h | Helical streamer paths with non-solid material. |
+| 24 | DNA Spiral | Streamers.h | Two intertwined strands with fixed rainbow treatment. |
+| 25 | Fibonacci Scaffold / Spiral | Surfaces.h / GeometryEngine.h | 50/50 at entry: fourfold scaffold or Fibonacci spiral, both with an 8-plane trail. |
+| 26 | Chunchun (Liss) | Streamers.h | Flock points following the Lissajous-style path. |
+| 27 | Chunchun (Serp) | Streamers.h | Original serpentine volumetric flock path. |
+| 28 | PS Ghost Rider | Streamers.h | Travelling head with emitted spiral/diverging particle tail. |
+| 29 | Hula | Streamers.h | Rotating swept hoop/streamer presentation; non-solid palette treatment. |
+| 30 | Floating Rings | Streamers.h / GeometryEngine.h | Finished: three equal near-full-size toruses continuously rotate and wander with gentle rainbow color evolution; no audio. |
+| 31 | Pipes | Streamers.h | Independent vertical pipe motion with its own coloring. |
+| 32 | Recursive Cube | Surfaces.h / GeometryEngine.h | Eight synchronized crisp rainbow mice; immediate start and deeper recursive rectangles. |
+| 33 | Wild Mouse | Streamers.h | Wandering heads with solid or independently selected palette materials. |
+| 34 | PS Spray | Streamers.h | Position and aim randomized on entry. |
+| 35 | Comets | Streamers.h | Volume-scaled 3D heads with fading rainbow trails. |
+| 36 | Drift Rose 3D | Streamers.h | Non-audio shared irregular petal/rose geometry. |
+| 37 | Vector Arms | Streamers.h | Vector-driven arms with its preserved color treatment. |
+| 38 | Plasma Arms | Streamers.h | Rainbow plasma-field arm presentation. |
+| 39 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; rocking full disc. |
+| 40 | Black Hole | Swirls.h | Orbital stars/rings around the center; distinct from PS Galaxy. |
+| 41 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
+| 42 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |
+| 43 | Tornado | Swirls.h | Spinning funnel/helix geometry with selected palette. |
+| 44 | Atomic Orbits | Swirls.h | Four rainbow-traced orbits, central cycling sphere, shared tumble/ellipse renderer. |
+| 45 | Coprime Weave | Surfaces.h / GeometryEngine.h | Three broad ribbons with 2.5/3.5/5.5-second periods and shared tumble. |
+| 46 | Prime Symmetry | Surfaces.h / GeometryEngine.h | Interacting 3/5/7-arm figures in orthogonal planes. |
+| 47 | Pinwheel Arms | Swirls.h | Progressive 4 → 6 → 8 → 10 arms with transitions. |
+| 48 | Atom Smasher | Explosions.h | Incoming particles meet and launch a destruction burst. |
+| 49 | Fireworks | Explosions.h | Random selection across the implemented burst families. |
+| 50 | PS Impact | Explosions.h | Falling colored meteor, kinetic tail, and floor splash. |
+| 51 | Flying Box | Boxes.h | Moving box with newly selected materials during its lifecycle. |
+| 52 | Voronoi | Shapes.h / TextureEngine.h | Original fractured crystal treatment at 1×; fixed full-value Rainbow colors. |
+| 53 | Kaleidoscope | Kaleidoscope.h / GeometryEngine.h | 50/50 hexagon/star or hexagon/diamond on entry; six interleaved outward-expanding contours, 1.25-voxel boundary blend. |
+| 54 | Box: XOR Lattice | Shapes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. |
+| 55 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes. |
+| 56 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. |
+| 57 | Bouncing Balls | Balls.h | Separate older strand-oriented bouncing scene; not the same as Bouncing Ball. |
+| 58 | PS Box | Balls.h | 200 reference balls; 250 ms displayed-color transition. |
+| 59 | Bouncing Ball | Balls.h | Multiple material-bearing bodies; gravity, contacts, bounded energy reinjection. |
+| 60 | Lava Lamp | Balls.h | Palette-colored evolving volumetric blobs/metaballs. |
+| 61 | Color Twinkles | Patterns.h | Independent colored sparkle/twinkle population. |
+| 62 | Rain | Patterns.h | Falling textured/colored rain presentation. |
+| 63 | Random Fall | Patterns.h | Falling points with a faster return journey. |
+| 64 | BPM Volumetric | Patterns.h | Ambient musical-rate mathematical pulse pattern; not live audio input. |
+| 65 | The Matrix | Patterns.h | Original narrow green rain trails with pale tips. |
+| 66 | PS Fire | Flows.h | Compact hot embers, floor-area emitters, shared wind and local turbulence. |
+| 67 | PS Waterfall | Flows.h | Existing approved particle Waterfall; procedural trial removed. |
+| 68 | PS Volcano | Flows.h | Deck sets plumeWidthScale=1.5; single wider jet. |
+| 69 | Eye of Sauron | EyeOfSauron.h | Radial fire with black through-volume pupil. |
+| 70 | Tetris | Games/ | Autonomous Tetris animation; distinct from interactive registry app. |
+| 71 | Rubiks Cube | Games/ | Autonomous scramble-and-solve show. |
+| 72 | Text: F Yeah | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 73 | Text: Just Yes | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 74 | Text: Cubina | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 75 | Text: Pizza | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 76 | Icons: CW | Letters.cpp / Icons.cpp | Clockwise wrapped icon sequence. |
+| 77 | Text: FYB | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
 | Disabled | Ovoid | Shapes.h (disabled) |  |
 | Disabled | Torus | Shapes.h (disabled) |  |
 | Disabled | Icons: CCW | TestDemo.cpp / retained experiment |  |
@@ -101,7 +103,7 @@ audition has its own per-palette Next stepping.
 | Disabled | Noise Clouds | TestDemo.cpp / retained experiment |  |
 | Disabled | Meteor 3D | TestDemo.cpp / retained experiment |  |
 
-There are 75 enabled ambient concepts out of 83. Shuffled playback uses
+There are 77 enabled ambient concepts out of 85. Shuffled playback uses
 weighted art and billboard bags rather than this order. `demoBoost` controls
 bag multiplicity, and the Box brush rotation creates a slot for each of nine
 materials. Enabled rules, permitted shape motions/renders, and dispatch remain
@@ -501,7 +503,7 @@ Global brightness and other plane effects remain unchanged.
 
 ### Placement, removals and verification
 
-There are 83 ambient concepts, 75 enabled. Descending playback starts with Box. In the Boxes group the order is
+There are 85 ambient concepts, 77 enabled. Descending playback starts with Box and the normal Shapes group, followed by Shape Morph. In the Boxes group the order is
 **Flying Box → Voronoi → Kaleidoscope → XOR Lattice → Moving Boxes → Rolling Ball**. Hinge Dance is in its normal Planes
 position. Fibonacci Scaffold's residual trail is now eight planes, matching
 Spiral; both keep the existing motion and timing.
@@ -522,17 +524,14 @@ compile failure introduced when shared geometry began using that existing API.
 Firmware builds establish compilation, not physical aesthetic acceptance.
 
 
-## Isolated audio ideas branch
+## Isolated audio ideas branch — historical integration
 
-Three new cards are added beside their closest relatives, leaving all original
-cards in order. Existing play numbers above are retained; Trial rows mark the
-insertions. Audio now has 38 cards, 35 enabled. The original Symmetry Fold was
-quarantined and has now been replaced by two filled expanding face patterns;
-the old octant-texture recipe no longer plays. Fractal Cavern and all BoxBrush auditions have
-no extra startup/performance debug stream. The audio pipeline is unchanged.
-See [audio ensemble handoff](ideas/AUDIO_ENSEMBLES.md) for defaults, design,
-source restrictions, validation and integration instructions.
-
+The original sandbox added Enso Hoops, Ensemble Sheets and Beat Architecture.
+Those audio auditions have all been retired. The surviving non-audio rings were
+accepted as **Floating Rings** and moved into Streamers.h and ambient playback
+on 2026-12-03. The shared audio pipeline was not changed by this promotion.
+See [the historical ensemble notes](ideas/AUDIO_ENSEMBLES.md) for the earlier
+proposals and audition history; the active deck tables above describe playback.
 
 ### Reflection branch follow-up, 2026-11-30
 
@@ -541,3 +540,76 @@ reflection is back as two filled, outward-expanding nested-shape auditions. Audi
 ensemble cards and audio data processing are unchanged. See the reflection
 section above. The owner authorized integrating this non-audio follow-up into
 main on 2026-11-30. It is now on main; no flash or push was performed.
+
+### Tetrahedron expansion treatments (2026-12-03)
+
+The classic **Tetrahedron** card now chooses one of three expansion treatments
+with equal probability at the start of each expand/contract visit:
+
+1. Original tetrahedron expansion/contraction.
+2. Merkaba-like Companions: center expands, pauses at full size, then holds while
+   four regular corner tetrahedra grow and retract; the center then contracts.
+3. Alternating four/eight corner fill: center expands/contracts completely, then
+   four corner pyramids expand/retract; the next inverted center cycle is followed
+   by eight corner pyramids, repeating four/eight on successive center cycles.
+
+The center and companions share the selected texture, shader and palette. Both
+added treatments alternate orientation and use the classic 3 × speedMs hold
+(normally 150 ms); there are no white flashes. All three honor the deck's normal
+filled/wireframe selection. In wireframe mode the corner pyramids use the same
+core two-face coverage rule as the classic tetrahedron, retaining individual
+pyramid edges without painting face interiors or adding RGB at overlaps.
+Tumbling is unchanged. The standalone Companions, four-only Gap Fill and eight-
+corner audition cards and their dispatch wrappers have been removed. The four-
+only Gap Fill sequence is not a fourth random option. Tests exercise all three
+choices in both render modes, sequence timing and exact corner-pyramid geometry.
+
+### Floating Rings — finished (2026-12-03)
+
+Formerly Enso Non-Audio, now a finished ambient routine in Streamers.h. It plays
+immediately after Hula and before Pipes in descending playback. Three circular
+toruses retain equal major radii and near-face size while rotating and wandering
+continuously; their related rainbow colors evolve gently. There are no holds,
+RGB arrival celebrations, radius changes or audio inputs. The final visual
+behavior is preserved during the move; the director now uses the ambient
+duration/Next lifecycle. Its old audio card, AudioEnsembles.cpp, unused
+AudioEnsembleMotion.h and obsolete audio-only test were removed. The new
+floating_rings_test.py exercises actual core rendering, five-minute geometric
+bounds, ambient duration and early exit on both supported canvases.
+
+### Retired volumetric kaleidoscope auditions (2026-12-03)
+
+Crystal Frames and Mirror Tunnels were auditioned both as open geometry and
+continuously filled volumes with brightness contrast. Both were removed after
+physical audition: illuminating the dense interior did not provide enough visual
+value. Their deck entries, implementation, exclusive geometry helpers and
+experimental background-coverage option were removed. The original face-based
+Kaleidoscope remains between Voronoi and XOR Lattice, unchanged.
+
+### Shape Morph — complete (2026-12-03)
+
+Replaces the initial Growing Crystal experiment. Five full-size forms: cube
+(regular hexahedron), beveled cube, octahedron, hourglass and mirrored
+hemispheres. Start by growing the cube from nothing over two seconds; at entry and each arrival draw uniformly from
+the other four forms, once per transition. No fixed sequence or return path.
+Each arrival holds for half a second, then morphs for two seconds to its target.
+Hold/shape-name debug output has been removed. Initial cube is held.
+
+All forms share the same center, fixed Z orientation and full available axis
+extents, including on the cuboid. They are filled solids; no tumble or scale
+breathing. GeometryEngine owns the interpolated fields. Hourglass uses the
+existing primitive's 70% linear / 30% square-root taper, and hemispheres follow
+the existing top/bottom sphere-center convention, with their tips inward and
+flat caps on the top/bottom. Existing standalone shape rendering is unchanged.
+The existing volume rasterizer supplies edge antialiasing (0.65 voxel); there is
+no illuminated background or additive overlap. Each reached form selects a stationary material using
+PaletteUtils::getRandomStaticTexturePlan(): 33% vibrant solid, 67% static spatial
+gradient, through getSmartPalette with the full centralized pool and dark
+palettes excluded. TextureState::getColor supplies the existing shader; there
+is no texture advancement, moving noise or color cycle. The current and next stationary materials crossfade with smooth easing
+between 25% and 75% geometric morph progress. Arrival promotes the already
+visible target material without a jump; the new next material is selected for
+the following morph. Holds keep their material fixed. Startup grows the initial
+cube from zero scale using its initial material, before the first hold. Palette/shader choices use the standard color log. Only boundary
+coverage and the global output limit scale brightness. No audio, allocations or framebuffers. Accepted complete; plays immediately after the Shapes group. Tests check landmark geometry, exact holds,
+all 20 directed transitions, uniform no-repeat selection, mid-morph material fades and bounded rendering on both canvases.

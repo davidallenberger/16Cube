@@ -202,10 +202,6 @@ namespace {
         {true, "Audio Shapes", &drawRandomAudioShape},
         // Trial (2026-11-29): Apotheneum-style tempo grid and loudness on Box shaders; plays first.
         // Trials (2026-11-29, AudioTrials.cpp): the backlog's audio ideas; they play first.
-        // The other AI's ensemble auditions, grouped right after Box Music for
-        // evaluation (owner, 2026-12-01): Enso Hoops, then Ensemble Sheets.
-        {true, "Ensemble Sheets", &Audio::ensembleSheets},
-        {true, "Enso Hoops", &Audio::ensoHoops},
         // Box Music's looks (owner, 2026-11-30; Noise removed 2026-12-01).
         {true, "Box Music Tartan", &drawBoxTartan},
         {true, "Box Music Hiphotic", &drawBoxHiphotic}, // Plays before Tartan (owner, 2026-12-01).

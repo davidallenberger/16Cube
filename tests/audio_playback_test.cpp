@@ -1,7 +1,6 @@
 #include "UARTReceiver.cpp"
 #include "Audio.cpp"
 #include "AudioTrials.cpp"
-#include "AudioEnsembles.cpp"
 #include "TestDemoAudio.cpp"
 #include <cassert>
 #include <cstdio>
@@ -1241,22 +1240,6 @@ int main() {
         assert(breathe(routineNames[i]));
     }
     buttonFrame = std::numeric_limits<unsigned>::max();
-
-    // Real new directors through receiver/playback: draw during quiet and
-    // loud passages, evolve over the shared beat phase, and terminate normally.
-    for(void (*effect)() : {&Audio::ensoHoops,&Audio::ensembleSheets}){
-        makeStream(400);
-        for(unsigned i=0;i<input.size();++i){
-            input[i].values.volumeSm=i<60?0:i<280?70:15;
-            input[i].values.tempoBpm100=12000;
-            input[i].values.tempoFlags=CubinaWire::AUDIO_ACTIVE|CubinaWire::TEMPO_LOCKED;
-            input[i].values.tempoPhase=(i*16%500)*65536/500;
-        }
-        render(effect);
-        assert(!writeCounts.empty());
-        assert(*std::min_element(writeCounts.begin(),writeCounts.end())>0);
-        assert(*std::max_element(writeCounts.begin(),writeCounts.end())>*std::min_element(writeCounts.begin(),writeCounts.end()));
-    }
 
     puts("Audio playback passed: real receiver/frame adapter, shared events, sensitivity, geometry, canvas-scaled density/placement/work bounds, playlist wrapping, musical/idle/stale BPM.");
 }

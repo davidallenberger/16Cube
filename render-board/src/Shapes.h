@@ -14,6 +14,56 @@ enum ShapeType {
     SHAPE_MERKABA, SHAPE_TORUS, SHAPE_CYLINDER, SHAPE_HEMISPHERES, SHAPE_HOURGLASS
 };
 
+namespace ShapeTiming {
+    inline uint32_t expansionHoldMs(uint32_t speedMs){return speedMs*3;}
+}
+
+// Artistic sequence only; shape coverage remains in GeometryEngine.
+namespace TetrahedronCompanions {
+    struct Frame {float main,companions,eight;bool inverted;unsigned stage;};
+    inline float ease(float t){return t*t*(3-2*t);}
+    inline Frame sample(float seconds,float mainSeconds,uint32_t speedMs,bool sequential=false,bool alternateEight=false){
+        const float companionSeconds=.8f*mainSeconds;
+        const float holdSeconds=ShapeTiming::expansionHoldMs(speedMs)*.001f;
+        const float cycle=2*mainSeconds+2*companionSeconds+holdSeconds+(sequential?0:holdSeconds);
+        const unsigned visit=unsigned(floorf(seconds/cycle));
+        float t=seconds-visit*cycle;
+        // Only the simultaneous, merkaba-like companion audition pauses with
+        // the central tetrahedron fully drawn before the side pieces appear.
+        if(!sequential&&t>=mainSeconds){
+            if(t<mainSeconds+holdSeconds)return {1,0,0,bool(visit%2),1};
+            t-=holdSeconds;
+        }
+        const float durations[5]={mainSeconds,sequential?mainSeconds:companionSeconds,
+            sequential?companionSeconds:holdSeconds,sequential?holdSeconds:companionSeconds,
+            sequential?companionSeconds:mainSeconds};
+        unsigned stage=0;
+        while(stage<4&&t>=durations[stage])t-=durations[stage++];
+        const float progress=ease(constrain(t/durations[stage],0.f,1.f));
+        Frame result{0,0,0,bool(visit%2),stage};
+        if(sequential){
+            if(stage==0)result.main=progress;
+            else if(stage==1)result.main=1-progress;
+            else if(stage==2)result.companions=progress;
+            else if(stage==3)result.companions=1;
+            else result.companions=1-progress;
+        }else{
+            if(stage==0)result.main=progress;
+            else if(stage==4)result.main=1-progress;
+            else{
+                result.main=1;
+                result.companions=stage==1?progress:stage==2?1:1-progress;
+            }
+        }
+        // The eight-corner audition chooses four or eight on successive
+        // central-tetrahedron cycles, rather than drawing both groups in one.
+        if(sequential&&alternateEight&&visit%2){
+            result.eight=result.companions;result.companions=0;
+        }
+        return result;
+    }
+}
+
 class Shapes {
     friend class Boxes;
     friend class Balls;
@@ -134,7 +184,7 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
             lastFrameTime = now;
 
             if (holding) {
-                if (now - holdStartTime > speedMs * 3) { holding = false; radiusDir = -1.0f; }
+                if (now - holdStartTime > ShapeTiming::expansionHoldMs(speedMs)) { holding = false; radiusDir = -1.0f; }
             } else {
                 currentRadius += radiusDir * (0.5f / (float)speedMs) * (float)deltaMs;
                 if (currentRadius >= maxRadius) { currentRadius = maxRadius; holding = true; holdStartTime = now; }
@@ -152,6 +202,49 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
             showCube();
             tex.advance(deltaMs);
             yield(); 
+        }
+    }
+
+    static void animateTetrahedronCompanionsInternal(uint32_t durationMs,RenderMode mode,
+                                             ShaderMode shader,uint32_t speedMs,
+                                             const CRGBPalette16& palette,float maxRadius,bool stretch,bool fillVoids=false,
+                                             GeometryEngine::CornerPyramidMode eightMode=GeometryEngine::CornerPyramidMode::FourCorners){
+        const float aspectZ=stretch&&RNDR_Z>RNDR_X?RNDR_CZ/RNDR_CX:1.f;
+        const float mainSeconds=max(.20f,2*maxRadius*max(uint32_t(1),speedMs)*.001f);
+        TextureState centerTexture(shader,palette,1.f);
+        const uint32_t start=millis();uint32_t previous=start;
+        const char* label=!fillVoids?"Tetrahedron Companions":
+            eightMode==GeometryEngine::CornerPyramidMode::FourCorners?"Tetrahedron Gap Fill":
+            "Tetra Gap Fill 8 Corners";
+        Serial.printf("%s | Same palette and shader throughout\n",label);
+        while(TestDemo::routineTimeRemaining(uint32_t(millis()-start),durationMs)){
+            const uint32_t now=millis(),dt=now-previous;previous=now;
+            centerTexture.advance(dt);
+            const auto frame=TetrahedronCompanions::sample(uint32_t(now-start)*.001f,mainSeconds,speedMs,fillVoids,eightMode!=GeometryEngine::CornerPyramidMode::FourCorners);
+            // Both center and companions use this same evolving material.
+            clearAll();
+            const float angle=frame.inverted?90.f:0.f;
+            if(frame.main>0)GeometryEngine::drawTetrahedron(RNDR_CX,RNDR_CY,RNDR_CZ,maxRadius*frame.main,
+                mode,centerTexture,0,0,angle,false,aspectZ);
+            if(fillVoids&&frame.companions>0)
+                GeometryEngine::drawTetrahedronCornerPyramids(maxRadius,frame.companions,frame.inverted,centerTexture,aspectZ,GeometryEngine::CornerPyramidMode::FourCorners,mode);
+            if(!fillVoids&&frame.companions>0){
+                const GeometryEngine::Point3 corners[4]={{-1,-1,-1},{-1,1,1},{1,-1,1},{1,1,-1}};
+                const float radius=maxRadius*.5f*frame.companions;
+                for(unsigned i=0;i<4;++i){
+                    const float x=frame.inverted?-corners[i].x:corners[i].x;
+                    // Keep the outer vertex anchored to its unused cube corner;
+                    // its opposite face advances toward the central tetrahedron.
+                    const float inset=maxRadius-radius;
+                    GeometryEngine::drawTetrahedron(RNDR_CX+x*inset,RNDR_CY+corners[i].y*inset,
+                        RNDR_CZ+corners[i].z*inset*aspectZ,radius,mode,centerTexture,
+                        0,0,frame.inverted?0.f:90.f,false,aspectZ);
+                }
+            }
+            if(frame.eight>0)
+                GeometryEngine::drawTetrahedronCornerPyramids(maxRadius,frame.eight,frame.inverted,
+                    centerTexture,aspectZ,eightMode,mode);
+            showCube();yield();
         }
     }
 
@@ -404,6 +497,17 @@ public:
             return; 
         }
         ShapeConfig cfg = getShapeConfig(shape);
+        if(shape==SHAPE_TETRAHEDRON){
+            const uint8_t treatment=random8(3); // Equal odds, once per expansion visit.
+            Serial.printf("Tetrahedron | %s | %s\n",treatment==0?"Classic":
+                treatment==1?"Companions":"Alternating four/eight corner fill",
+                rMode==RENDER_WIREFRAME?"Wireframe":"Filled");
+            if(treatment){
+                animateTetrahedronCompanionsInternal(durationMs,rMode,sMode,speedMs,pal,cfg.expandMaxRadius,stretch,
+                    treatment==2,treatment==2?GeometryEngine::CornerPyramidMode::EightCorners:GeometryEngine::CornerPyramidMode::FourCorners);
+                return;
+            }
+        }
         float zOff = (shape == SHAPE_OCTAHEDRON) ? 45.0f : 0.0f;
         animateExpandingCollapsingBase(cfg.drawFunc, cfg.expandMaxRadius, durationMs, rMode, sMode, speedMs, pal, false, 0.0f, 0.0f, 0.0f, zOff, stretch);
     }

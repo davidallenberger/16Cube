@@ -1,4 +1,10 @@
-# Isolated audio ensemble auditions
+# Isolated audio ensemble auditions — historical record
+
+Current status (2026-12-03): all audio ensemble auditions are removed. The
+surviving effect is accepted as **Floating Rings**, in Streamers.h and the ambient
+deck after Hula. The sandbox instructions and validation below describe earlier
+checkpoints; the retired AudioEnsembles.cpp and AudioEnsembleMotion.h are no
+longer production files.
 
 Branch: `codex/audio-ideas`, based on `773e31b` (latest main when created).
 Worktree: `/Users/dberger/.codex/worktrees/audio-ideas/16Cube`.
@@ -29,37 +35,30 @@ authored shows. They are prototypes for physical audition, not accepted effects.
 
 In normal descending audio playback:
 
-- **Enso Hoops → Freqwave → Corner Burst**.
+- Audio Enso Hoops was removed after audition (2026-12-02).
 - Beat Architecture was removed after audition (2026-11-30); its notes below
   are kept as history and the code is in git (merge c2fd408).
-- **Drift Rose Volume → Ensemble Sheets → Waverly**.
+- **Floating Rings** is finished in the ambient deck: Hula → Floating Rings → Pipes.
 
-### Enso Hoops
+### Enso Hoops — removed 2026-12-02
 
-Three substantial circular tubes regroup through a separated horizontal stack,
-three crossing planes, and an open triangular arrangement. Each transition
-takes eight audible beats; this is a counted sequence, not a detected bar.
-Smooth interpolation keeps the rings persistent. Orthonormalized bases preserve
-circular geometry; canvas-aware radius bounds keep the tube inside each face.
-Smoothed volume slightly expands the rings, and a qualifying bass event opens
-the group and swells its radius before recovering. Slow, related Rainbow hues
-identify the members. Nearest geometry selects the material at intersections,
-so additive RGB accumulation cannot bleach a crossing white. Material brightness
-is full before the shared boundary coverage. Starts with a visible stack even
-in silence. This tests coordinated arrangement, not another emission of shells.
+The audio variant was removed after audition. Only Enso Non-Audio remains.
 
-### Ensemble Sheets
+### Floating Rings — finished (formerly Enso Non-Audio)
 
-Three finite, gently undulating sheets fan and gather as a group over the beat
-sequence. Volume increases separation and the depth of the waves; a bass event
-adds a travelling deformation with a short recovery. Each sheet uses the same
-centralized moving-texture plan, with its normal palette policy and no dark
-palette eligibility. The texture keeps moving while the geometry pauses in
-silence. This differs from the earlier Music Surface's sheet/pond/grain options:
-the visual object is an ensemble of separated curtains rather than one height
-field. Finite edges and gradient-corrected normal distance use a core geometry
-query; materials retain full value before boundary coverage. The ordinary
-palette-selection line remains; no periodic debug stream is added.
+Floating Rings is now in the ambient deck after Hula. The owner rejected the
+five-state arrival choreography, RGB celebration, pauses and unequal ring sizes
+(2026-12-03). Three equal circular hoops now rotate and wander continuously with
+no formation scheduler, hold, easing stop, size cycling or audio dependency.
+
+Major radius is shortest-span × (0.5 − 0.035 − 0.01): about 6.825 voxels on 16³.
+Tube radius is 0.525, giving a 14.7-voxel outer diameter, nearly the full cube
+span. All three retain the same radius at every orientation. Instead of shrinking
+individual rings, their centers move smoothly within the exact space left by
+their projected radius on each axis; tanh soft limits avoid abrupt clipping or
+reversals. Continuous rotations and independently phased center drift provide
+variety. Related rainbow hues evolve gently as before. Core torus distance,
+rotation and antialiased volume rendering remain shared GeometryEngine code.
 
 ### Beat Architecture
 

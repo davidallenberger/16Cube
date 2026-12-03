@@ -499,7 +499,7 @@ def main():
     assert ids[mouse-1:mouse+3]==['CONCEPT_SCENE_PS_SPRAY','CONCEPT_SCENE_WILD_MOUSE','CONCEPT_SCENE_RECURSIVE_CUBE','CONCEPT_SCENE_PIPES']
     dna=ids.index('CONCEPT_SCENE_DNA_SPIRAL')
     assert ids[dna-1]=='CONCEPT_SCENE_FIBONACCI'
-    assert len(ids)==len(set(ids))==83
+    assert len(ids)==len(set(ids))==85
     julia=ids.index('CONCEPT_SCENE_JULIA')
     assert ids[julia-1]=='CONCEPT_SCENE_FRACTAL_CAVERN' # descending playback
     assert '/* Fractal Cavern */ { true, 1 }' in demo

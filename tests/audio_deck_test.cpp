@@ -123,8 +123,6 @@ void Audio::staticCartoons() { draw(34); }
 void Audio::audioRain() { draw(35); }
 void Audio::wavyBase() { draw(29); }
 void Audio::keepAudioState() {}
-void Audio::ensoHoops() { draw(26); }
-void Audio::ensembleSheets() { draw(27); }
 
 static void reset(TestDemo::PlaybackOrder order = TestDemo::PlaybackOrder::Sequential) {
     TestDemo::stopPlayback();
@@ -159,7 +157,7 @@ int main() {
     assert(audioPlayback().order == PlaybackOrder::Descending);
     reset(PlaybackOrder::Descending);
     const char *descendingNames[] = {
-        "Vector Arms", "Vector Arms Audio", "Pinwheel Arms", "Pinwheel Arms Audio", "Tile Planet", "Box Music Flow Spotlight", "Box Music Flow", "Box Music Distance Spotlight", "Box Music Distance", "Box Music Hiphotic Spotlight", "Box Music Hiphotic", "Box Music Tartan", "Enso Hoops", "Ensemble Sheets", "Audio Shapes", "Frequency Cubes 8 Bands Corner",
+        "Vector Arms", "Vector Arms Audio", "Pinwheel Arms", "Pinwheel Arms Audio", "Tile Planet", "Box Music Flow Spotlight", "Box Music Flow", "Box Music Distance Spotlight", "Box Music Distance", "Box Music Hiphotic Spotlight", "Box Music Hiphotic", "Box Music Tartan", "Audio Shapes", "Frequency Cubes 8 Bands Corner",
     };
     for (const char *name : descendingNames) {
         assert(std::strcmp(currentAudioRoutineName(), name) == 0);
@@ -169,13 +167,13 @@ int main() {
     assert(std::strcmp(frequencyLook, "Frequency Planes") == 0 ||
            std::strcmp(frequencyLook, "Frequency Discs") == 0);
     reset(PlaybackOrder::Descending);
-    play(37);
-    assert(launches == std::vector<unsigned>({48, 42, 49, 47, 45, 18, 18, 18, 18, 18, 18, 18, 26, 27, 16, 15, 12, 11, 14, 36, 9, 29, 10, 33, 41, 34, 35, 22, 46, 13, 6, 4, 3, 8, 7, 1, 0}));
+    play(35);
+    assert(launches == std::vector<unsigned>({48, 42, 49, 47, 45, 18, 18, 18, 18, 18, 18, 18, 16, 15, 12, 11, 14, 36, 9, 29, 10, 33, 41, 34, 35, 22, 46, 13, 6, 4, 3, 8, 7, 1, 0}));
     bool seenShapes[2] = {};
     for (unsigned trial = 0; trial < 32; ++trial) {
         reset(PlaybackOrder::Descending);
         audioShapeLook = -1; // A visit remembers its shape; choose again.
-        play(15); // The lead cards play first.
+        play(13); // The lead cards play first.
         seenShapes[selectedOctahedron] = true;
     }
     assert(seenShapes[0] && seenShapes[1]);
@@ -248,7 +246,7 @@ int main() {
     const unsigned count = enabled.size();
     play(count + 2);
     // Draw ID per table entry (a trial card would reuse its base routine's).
-    const unsigned drawIds[] = {0, 1, 7, 8, 2, 3, 4, 5, 6, 13, 46, 22, 35, 34, 41, 33, 10, 29, 9, 36, 14, 11, 12, 15, 16, 27, 26, 18, 18, 18, 18, 18, 18, 18, 17, 45, 47, 49, 42, 48};
+    const unsigned drawIds[] = {0, 1, 7, 8, 2, 3, 4, 5, 6, 13, 46, 22, 35, 34, 41, 33, 10, 29, 9, 36, 14, 11, 12, 15, 16, 18, 18, 18, 18, 18, 18, 18, 17, 45, 47, 49, 42, 48};
     static_assert(sizeof(drawIds) / sizeof(drawIds[0]) == AUDIO_ROUTINE_COUNT, "draw ID per card");
     const auto drawIdFor = [&](unsigned index) { return drawIds[index]; };
     for (unsigned i = 0; i < launches.size(); ++i) {
@@ -330,7 +328,7 @@ int main() {
     assert(std::strcmp(currentAudioRoutineName(), "Julia Volume") == 0);
     requestPrevious();
     assert(std::strcmp(currentAudioRoutineName(), "Vector Arms") == 0);
-    for (int i = 0; i < 14; ++i) requestPrevious();
+    for (int i = 0; i < 12; ++i) requestPrevious();
     assert(std::strcmp(currentAudioRoutineName(), "Audio Shapes") == 0);
     // Audio Shapes releases its shape on leaving, so the next visit chooses again.
     useOctahedron();

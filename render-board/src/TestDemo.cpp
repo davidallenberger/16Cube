@@ -18,6 +18,7 @@
 #include "Shapes.h"
 #include "Surfaces.h"
 #include "Kaleidoscope.h"
+#include "ShapeMorph.h"
 #include "Streamers.h"
 
 // =========================================================================================
@@ -138,6 +139,8 @@ namespace {
         CONCEPT_SCENE_FIBONACCI,
         CONCEPT_SCENE_COPRIME_WEAVE, CONCEPT_SCENE_PRIME_SYMMETRY,
         CONCEPT_SCENE_BRUSH_XOR, CONCEPT_SCENE_BRUSH_VORONOI, CONCEPT_SCENE_KALEIDOSCOPE,
+        CONCEPT_SCENE_FLOATING_RINGS,
+        CONCEPT_SCENE_SHAPE_MORPH,
         CONCEPT_COUNT
     };
 
@@ -211,6 +214,7 @@ namespace {
         CONCEPT_SCENE_WILD_MOUSE,
         CONCEPT_SCENE_RECURSIVE_CUBE,
         CONCEPT_SCENE_PIPES,
+        CONCEPT_SCENE_FLOATING_RINGS, // Descending: immediately after Hula.
         CONCEPT_SCENE_HULA,
         CONCEPT_SCENE_PS_GHOST_RIDER,
         CONCEPT_SCENE_CHUNCHUN_SERP,
@@ -233,6 +237,7 @@ namespace {
         CONCEPT_SCENE_BOUNCE,
         CONCEPT_SCENE_SPLAT,
         CONCEPT_SCENE_HINGE_DANCE,
+        CONCEPT_SCENE_SHAPE_MORPH, // Descending: immediately after the Shapes group.
         // Shapes
         CONCEPT_SHAPE_HOURGLASS,
         CONCEPT_SHAPE_HEMISPHERES,
@@ -312,7 +317,9 @@ namespace {
         /* Fibonacci Scaffold / Spiral */ { true, 1 },
         /* Coprime Weave */ { true, 1 },
         /* Prime Symmetry */ { true, 1 },
-        /* XOR */ { true, 1 }, /* Voronoi */ { true, 1 }, /* Kaleidoscope */ { true, 1 }
+        /* XOR */ { true, 1 }, /* Voronoi */ { true, 1 }, /* Kaleidoscope */ { true, 1 },
+        /* Floating Rings */ { true, 1 },
+        /* Shape Morph */ { true, 1 },
     };
 
     static const char* sceneNames[] = {
@@ -337,7 +344,7 @@ namespace {
         "Eye of Sauron", "Black Hole", "PS Galaxy", "Bouncing Ball",
         "Plasma Arms", "Aurora", "Palette Audition", "Fractal Cavern", "Fractal Sculpture",
         "Recursive Cube", "Fibonacci Scaffold / Spiral", "Coprime Weave", "Prime Symmetry",
-        "Box: XOR Lattice", "Voronoi", "Kaleidoscope"
+        "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -470,6 +477,10 @@ namespace {
                 displayShader=TextureStudies::name(TextureStudies::Brush(concept-CONCEPT_SCENE_BRUSH_XOR));break;
             case CONCEPT_SCENE_KALEIDOSCOPE:
                 displayShader="Expanding nested contours";displayColor="Rainbow / filled intersections";break;
+            case CONCEPT_SCENE_SHAPE_MORPH:
+                displayShader="Continuous geometric morph";displayColor="Per-form static gradient or solid (choices follow)";break;
+            case CONCEPT_SCENE_FLOATING_RINGS:
+                displayShader="Three torus surfaces";displayColor="Rainbow / gentle hue drift";break;
             case CONCEPT_SCENE_PINWHEEL_ARMS: displayColor = "Rainbow / paired arms cycling"; break;
             case CONCEPT_SCENE_PS_BOX: displayColor = "C9 New (ID 53) per ball / 250ms fade"; break;
             case CONCEPT_SCENE_PS_WATERFALL: displayColor = "Ocean (ID 9) / four face copies"; break;
@@ -716,6 +727,8 @@ namespace {
                 case CONCEPT_SCENE_CYCLONE:        Swirls::animateCyclone(durationMs, random8(2, 3), 0.04f, pal, sModeTracker, SPEED_SCENE_CYCLONE); break;
                 case CONCEPT_SCENE_VERT_STREAMER:  Streamers::animateVerticalStreamer(durationMs, SPEED_SCENE_VERT_STREAMER, 0.1875f, pal, sModeTracker); break;
                 case CONCEPT_SCENE_TORNADO:        Swirls::animateTornado(durationMs, 25, pal, SPEED_SCENE_TORNADO); break;
+                case CONCEPT_SCENE_SHAPE_MORPH: ShapeMorph::animate(durationMs);break;
+                case CONCEPT_SCENE_FLOATING_RINGS: Streamers::animateFloatingRings(durationMs);break;
                 case CONCEPT_SCENE_HULA:           Streamers::animateHula(durationMs, 20, pal, SPEED_SCENE_HULA); break;
                 case CONCEPT_SCENE_RANDOM_FALL:    Patterns::animateRandomFall(durationMs, SPEED_SCENE_RANDOM_FALL, SPEED_SCENE_RANDOM_FALL * 2.0f); break;
                 case CONCEPT_SCENE_FIREWORKS:      Explosions::animateFireworks(durationMs); break;

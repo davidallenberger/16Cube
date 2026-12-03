@@ -362,6 +362,16 @@ public:
         return getRandomNonSolidTexturePlan(useFullPool, allowDark);
     }
 
+    // Geometry-led effects: same solid weighting as the general picker, but
+    // only a stationary gradient otherwise. Shared pool and dark policy apply.
+    static TexturePlan getRandomStaticTexturePlan(bool useFullPool = true, bool allowDark = false) {
+        TexturePlan plan;
+        plan.sMode=random8(100)<33?MODE_SOLID:MODE_SPATIAL_GRADIENT;
+        plan.palette=getSmartPalette(plan.sMode,useFullPool,allowDark);
+        plan.color=lastPaletteDescription();
+        return plan;
+    }
+
     // Merkaba's approved component colors. Callers choose the four-color
     // symmetry scheme or a curated two-component split; arbitrary textures
     // must not hide its interlocking geometry. MODE_SOLID activates these
