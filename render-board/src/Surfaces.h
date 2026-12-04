@@ -593,9 +593,8 @@ public:
     }
 
     static void animateFibonacci(uint32_t durationMs) {
-        // Choose once at entry; retain the selected pattern for every sweep.
-        const bool spiral=random8(2)!=0;
-        animateFibonacciSweep(durationMs,spiral,FibonacciSweepSettings{});
+        // Spiral is disabled after audition; retain its sweep/geometry for later.
+        animateFibonacciSweep(durationMs,false,FibonacciSweepSettings{});
     }
 
     enum class PrimeStudy { CoprimeWeave, PrimeSymmetry };

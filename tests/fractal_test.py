@@ -412,13 +412,13 @@ int main() {
         printf("Fibonacci %u %ux%ux%u: fixed entrance impression fades once to zero.\n",
                unsigned(spiral),RNDR_X,RNDR_Y,RNDR_Z);
     }
-    // Force each coin result, and verify the chosen look stays fixed across
-    // three sweeps within one invocation of the combined deck routine.
+    // Vary the random seed: the deck must now use Scaffold for every sweep.
+    // Direct Spiral geometry/sweep tests above retain coverage for its disabled code.
     for(unsigned choice=0;choice<2;++choice) {
         reset(false);branching=true;nowMs=0;fakeRandom=choice;
         fibonacciPatternMask=fibonacciPatternLogs=0;
         Surfaces::animateFibonacci(17000);
-        assert(fibonacciPatternLogs==3 && fibonacciPatternMask==(choice ? 2u : 1u));
+        assert(fibonacciPatternLogs==3 && fibonacciPatternMask==1u);
     }
     for(unsigned study=0;study<2;++study) {
         reset(false);branching=true;nowMs=0;

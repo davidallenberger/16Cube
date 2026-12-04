@@ -206,3 +206,7 @@ morphs and startup growth remain unchanged.
 2026-12-03: Shape Morph accepted complete and moved immediately after the Shapes
 group in actual playback. Removed hold/shape-name and introductory debug prints;
 standard material-selection logs remain. No timing or visual changes.
+
+2026-12-03: disabled the Fibonacci Spiral variant, retaining its code; the
+existing card now always runs Fibonacci Scaffold, with its eight-plane trail
+and deck position after DNA Spiral unchanged.

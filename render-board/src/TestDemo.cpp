@@ -314,7 +314,7 @@ namespace {
         /* Fractal Cavern */ { true, 1 },
         /* Fractal Sculpture */ { false, 1 }, // Rejected bulb; preserve for comparison only.
         /* Recursive Cube */ { true, 1 },
-        /* Fibonacci Scaffold / Spiral */ { true, 1 },
+        /* Fibonacci Scaffold */ { true, 1 },
         /* Coprime Weave */ { true, 1 },
         /* Prime Symmetry */ { true, 1 },
         /* XOR */ { true, 1 }, /* Voronoi */ { true, 1 }, /* Kaleidoscope */ { true, 1 },
@@ -343,7 +343,7 @@ namespace {
         "PS Volcano", "PS Fire", "Pinwheel Arms",
         "Eye of Sauron", "Black Hole", "PS Galaxy", "Bouncing Ball",
         "Plasma Arms", "Aurora", "Palette Audition", "Fractal Cavern", "Fractal Sculpture",
-        "Recursive Cube", "Fibonacci Scaffold / Spiral", "Coprime Weave", "Prime Symmetry",
+        "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
         "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph"
     };
 

@@ -43,7 +43,7 @@ audition has its own per-palette Next stepping.
 | 22 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
 | 23 | What The Helix | Streamers.h | Helical streamer paths with non-solid material. |
 | 24 | DNA Spiral | Streamers.h | Two intertwined strands with fixed rainbow treatment. |
-| 25 | Fibonacci Scaffold / Spiral | Surfaces.h / GeometryEngine.h | 50/50 at entry: fourfold scaffold or Fibonacci spiral, both with an 8-plane trail. |
+| 25 | Fibonacci Scaffold | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
 | 26 | Chunchun (Liss) | Streamers.h | Flock points following the Lissajous-style path. |
 | 27 | Chunchun (Serp) | Streamers.h | Original serpentine volumetric flock path. |
 | 28 | PS Ghost Rider | Streamers.h | Travelling head with emitted spiral/diverging particle tail. |
@@ -286,9 +286,9 @@ scaffold auditions below.
 
 **Recursive Cube** and **Wild Mouse** are adjacent at Wild Mouse's original
 Streamers position: **Pipes → Recursive Cube → Wild Mouse → PS Spray**.
-**Fibonacci Scaffold / Spiral** follows **DNA Spiral** and precedes Chunchun
-(Liss). Its coin flip happens once at routine entry: 50% Scaffold, 50% Spiral;
-the selected pattern remains unchanged through subsequent sweeps until Next.
+**Fibonacci Scaffold** follows **DNA Spiral** and precedes Chunchun
+(Liss). The spiral variant is disabled (owner, 2026-12-03); every sweep uses
+the scaffold. Spiral sweep and geometry code remain available for later.
 Serial identifies the actual selected variant on each sweep. Shared geometry
 owns all coverage; no private voxel renderer, framebuffer, particle pool, or
 extra task is added.
