@@ -453,7 +453,7 @@ public:
     }
 
     static CRGBPalette16 getDynamicContrastPalette(CRGB sentinel) {
-        CRGBPalette16 pal(CRGB(CRGB::Black));
+        CRGBPalette16 pal = CRGBPalette16(CRGB(CRGB::Black));
         pal[0] = sentinel; // Keep the sentinel at Index 0 so GeometryEngine knows it's a hack
 
         if (sentinel == CRGB(CRGB::White)) {
@@ -653,9 +653,17 @@ struct TextureState {
             // frames, then jump 4 palette steps. Same field and scale; the
             // values are stretched about 1.17x around the middle to match
             // inoise8's spread (sd 33.6 vs 28.6).
+            // Off the lattice (owner, 2026-12-03: a full box looked blocky).
+            // At the default scale one noise cell is exactly the cube, and
+            // Perlin noise is pinned to its middle value on the lattice, so
+            // the pattern lined up with the box edges and slid straight up
+            // through it. Fractional offsets move the lattice off the cube,
+            // and the drift leans a little in x and y.
+            constexpr uint32_t offsetX = 0x5EB8, offsetY = 0x9C28, offsetZ = 0x3AE1; // 0.37, 0.61, 0.23 cell
             const uint32_t time = uint32_t(internalPhase * 256.0f);
-            const int noise = int(inoise16(uint32_t(x * scale >> 2) << 8, uint32_t(y * scale >> 2) << 8,
-                                           (uint32_t(z * scale >> 2) << 8) + time) >> 8);
+            const int noise = int(inoise16((uint32_t(x * scale >> 2) << 8) + offsetX + (time >> 2),
+                                           (uint32_t(y * scale >> 2) << 8) + offsetY + (time >> 3),
+                                           (uint32_t(z * scale >> 2) << 8) + offsetZ + time) >> 8);
             const int rawNoise = 128 + (noise - 128) * 47 / 40;
             uint8_t colorIndex = uint8_t(rawNoise * 2 - int(phase));
             return ColorFromPalette(palette, colorIndex, 255, LINEARBLEND);
