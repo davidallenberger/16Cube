@@ -133,7 +133,7 @@ calls outside the managed deck are intentionally untimed development calls.
 
 | Play | Card | Input and spatial idea |
 | --- | --- | --- |
-| (off) | Audio Data Monitor | Disabled 2026-11-29. Diagnostic (v6 data, 2026-11-29): floor half = strong beat (left red, beat 1 or 3) or weak beat (right blue), dim white alternating while unknown, ceiling flash on each predicted beat, pillars = intensity (orange) and presence low/mid/high (red/green/cyan) |
+| 0 | Audio Data Monitor | Off (owner, 2026-12-04, after the try set; it was on and first for it, off before from 2026-11-29). Diagnostic (v6 data, 2026-11-29; phrase v7, 2026-12-04; v8: magenta 2x2 voice column, its top white for each syllable, yellow vertical edges for a drop): floor = 8 cells, one per beat of the 8-beat phrase (X quarter = beat in bar, Y half = first/second bar; beat 1 red, 3 orange, 2 and 4 blue; full brightness when set by a section change); before the phrase is known, floor half = strong beat (left red) or weak beat (right blue), dim white alternating while unknown, ceiling flash on each predicted beat, pillars = intensity (orange) and presence low/mid/high (red/green/cyan) |
 | 1 | Vector Arms | The animation deck's Vector Arms unchanged (effect speed 132; no audio), beside its audio version to compare (2026-12-02) |
 | 2 | Vector Arms Audio | Trial (2026-12-01, reworked 2026-12-02): the original's wander unchanged (8 rainbow rays from an origin near the middle to tips roaming the cube, at its own speed, with trails); the music adds a small loop around each tip, on a clock that runs only with sound (loudness speeds it x2.4, each beat kicks it x5.9, Cube Light's bass-onset envelope), 1 light wide when quiet, 3 when loud. Crisp rays 1.6 lights thick when quiet, 3.4 when loud. The first version sped the whole wander and swept too far |
 | 3 | Pinwheel Arms | The animation deck's Pinwheel Arms unchanged (comparison look, effect speed 32; no audio), beside its audio version to compare (2026-12-02) |
@@ -166,6 +166,29 @@ calls outside the managed deck are intentionally untimed development calls.
 | 30 | Drift Rose Volume | Shared rose renderer, 80 spokes, volume/midrange fallback changes reach |
 | 31 | Waverly | Volume-driven opening/closing surfaces; optional midrange fallback; curated moving looks |
 | 32 | Julia Volume | Volume selects closure on the shared fractal parameter path, with effect-local smoothing |
+
+Try set (2026-12-04, protocol v8; see [TRY_SET_2026-12-04.md](TRY_SET_2026-12-04.md)).
+Outcome (owner, 2026-12-04): the alternates replaced their originals under
+the original names. Crystal and Cube Division Beat now run on `PhraseSteps`
+(elastic steps: they start stage 1 at once and reach the phrase line by one
+longer or shorter step, never skipping; a drop restarts the cycle; Crystal
+keeps its inner pulse). Fire Audio's voice warmth now comes from the command
+board's voice level and syllables instead of the mid-band swing. The
+shared-beat-count versions and the mid-band cue are in git. Voice Fountain,
+the Audio Data Monitor and Syllable Sparks are off (descending play starts at
+Audio Shapes). The other 8-beat-step cards went
+elastic the same day (owner): Tetra Division Beat and Cymatics (any stage
+4-12 beats), and Music Box: Linear Flow and Distance Field (only the rock
+stretches, 4-12 beats; travel and freeze stay 8, so the freeze's colors
+still make one full turn). Replay on 6 songs: 75-96% of steps start on
+beat 1 of the phrase while it is known, no stage skipped. Linear Flow's
+freeze now flips its colors on its first beat (it used to only stop on the
+first beat and flip from the second, which looked like a skipped flip).
+
+| Plays | Card | Input and spatial idea |
+| --- | --- | --- |
+| off | Syllable Sparks | Mid-height ring swelling with the voice and kicking on the beat; 1-2 sparks per syllable with 4-light trails, color stepping per syllable |
+| off | Voice Fountain | Floor ring expands on every beat; 2x2 center column springs with the voice level (1-14 lights); each syllable throws 2 droplets that fall and splash. Random palette, logged |
 
 Attack Monitor remains disabled between Corner Burst and Breathe in descending
 order. Puddles is disabled (2026-11-28): it spawns on a timer, not on the music. Waverly chooses equally among six mechanisms, then equally between

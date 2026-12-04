@@ -19,6 +19,12 @@ tools/render_replay/render_replay song.csv "GEQ" frames.csv
 tools/render_replay/run_all.sh WAV_DIR       # everything -> reports/audio_routines.md
 ```
 
+The input CSV (from `audio_replay --csv`) is read by column name, so added or
+removed columns cannot shift the others. Until 2026-12-04 it read fixed
+positions; removing three kick columns that day made it read the pair,
+intensity, presence, phrase, voice and drop fields from the wrong columns
+until the switch to names.
+
 `report.py` summarizes each routine for both songs, NEW vs OLD processing.
 It is the measurable side of each routine's intent: the user describes what a
 routine should look like, and the report is checked against that description.

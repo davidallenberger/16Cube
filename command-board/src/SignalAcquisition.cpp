@@ -4,10 +4,10 @@
  * Capture 31,250 samples per second per channel. Every 256 new samples,
  * analyze a 512-sample window for RMS volume and sixteen frequency bands.
  * Source gain/noise floors calibrate the input; shared envelopes shape display
- * levels. A continuous bass detector reports kicks. A general attack detector
- * measures sudden increases across the linear bands before display shaping;
- * TempoTracker reuses that measurement to estimate BPM and a beat grid.
- * Neither detector identifies an instrument or understands speech syllables.
+ * levels. HitDetector reports attacks (its low group is the published kick).
+ * BeatTracker estimates BPM and a beat grid from the linear bands and the
+ * kick band's power rises. (TempoTracker and the dedicated kick detector of
+ * the previous processing were removed 2026-12-04.)
  *
  * UART sends snapshots at nominal 60 Hz: volume, spectrum, kicks, general
  * attack count/strength/band mask, and tempo/phase/confidence/status. Pending
@@ -160,15 +160,12 @@
  * A frequency band's number identifies its range; its value identifies its
  * strength. 128 means midway up this encoded scale, not half acoustic energy.
  *
- * 7. KICKS ARE A SEPARATE MEASUREMENT, NOT THE FFT'S LOWEST DISPLAY BAND
+ * 7. KICKS
  *
- * Feed each NEW normalized sample through the existing 35-180 Hz bass filters
- * and fast/slow power-envelope onset detector. Reused overlap samples NEVER
- * enter those filters twice. Each channel maintains continuous history; their
- * detections are combined with a shared 180-ms lockout to avoid duplicate hits.
- * The detector has a startup settling period and its own sensitivity/noise
- * controls. Visual gain, spectrum gamma and binEQ do not change its input.
- * It detects bass attacks, not BPM or the song's underlying repeating pulse.
+ * Each NEW normalized sample also feeds a 40-100 Hz kick-band power tracker
+ * per channel (reused overlap samples never enter it twice); its power rises
+ * guide the beat clock's phase. Published kicks are HitDetector's low-group
+ * hits.
  *
  * recordKickEvent() increments beatCount and sets beatPending. Publication
  * carries the byte flag and cumulative count; beatPending is then cleared.
@@ -199,15 +196,10 @@
  * or reveal how old already-buffered audio is. Host tests cannot establish
  * actual ESP32 throughput. The design uses no additional processing board.
  *
- * TempoTracker reuses linear band RMS before display EQ/gamma/smoothing.
- * Adaptive-gated linear power increases form a novelty curve; a fixed 8.4-second history
- * supports an incremental autocorrelation search over roughly 60-200 BPM.
- * A regular dedicated kick train guides tempo and phase; spectral correlation
- * remains the fallback when kicks are absent or irregular. Hysteresis retains
- * lock through short gaps. Neither detector's thresholds or gain are changed.
- * A calibrated volume floor of 5 distinguishes activity from tiny idle noise.
- * This is an experimental musical clock: half/double-time ambiguity, weak
- * percussion and rapid tempo changes remain limitations. WorkMax includes it.
+ * BeatTracker (BeatTracker.h) uses linear band RMS before display
+ * EQ/gamma/smoothing. A calibrated volume floor of 5 distinguishes activity
+ * from tiny idle noise. Half/double-time ambiguity and long beatless builds
+ * remain limitations. WorkMax includes it.
  * AGC (AudioAnalysis::AutoGain) scales display levels only; detectors and the
  * tempo activity floor keep the fixed scale. No spectrum peak holding exists.
  */
@@ -431,9 +423,16 @@ use_apll: ESP32 I2S clock source, not ADC mode or LEDC routing.
 SAMPLING_FREQ: actual requested acquisition rate and analysis time scale.
 uiMasterSensitivity: visual response only, not speaker volume or ADC range.
 uiAutoGain: display-only automatic gain control; see AudioAnalysis::AutoGain.
-NEW processing (AGC + input correction) is the reference from 2026-11-20;
-the serial command "ab old" still selects the previous processing for
-debugging. Temporary: in an audio mode the Game button steps back one
+One processing path since 2026-12-04: AGC and input correction
+(2026-11-20) with the BeatTracker beat clock (2026-12-03). The previous
+processing ("ab old") and TempoTracker's beat clock ("beat old") were removed
+to cut the work per hop. Serial switches: "pair old|new" the
+strong/weak cues (bass and midrange only, or with the treble backbeat cues,
+the default since 2026-12-04), and "phrase on|off" whether the beat's place
+in an 8-beat phrase is sent (on since 2026-12-04). Try set (2026-12-04,
+protocol v8): "voice on|off" sends the voice level and syllables
+(VoiceTracker) or zero, "drops on|off" the section-change count (off: it
+stays 0, so cards never restart on a drop). Temporary: in an audio mode the Game button steps back one
 audio routine (Mic/BT pressed again steps forward).
 
 References (manufacturer documentation; figures/tables are worth reading):
@@ -454,10 +453,12 @@ https://docs.espressif.com/projects/arduino-esp32/en/latest/migration_guides/2.x
 #include <freertos/task.h>
 #include "SignalAcquisition.h"
 #include "AudioAnalysis.h"
-#include "TempoTracker.h"
+#include "BeatTracker.h"
 #include "HitDetector.h"
 #include "AudioFeatures.h"
 #include "StrongBeatTracker.h"
+#include "PhraseTracker.h"
+#include "VoiceTracker.h"
 #include "CommandState.h"
 #include "BoardConfig.h"
 #include "BluetoothManager.h"
@@ -467,6 +468,7 @@ https://docs.espressif.com/projects/arduino-esp32/en/latest/migration_guides/2.x
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <new>
 #include <stdio.h>
 #include <driver/i2s.h>
 #include <arduinoFFT.h>
@@ -536,12 +538,11 @@ float uiBandAttackMs = 16.0f;
 float uiBandReleaseMs = 50.0f;
 float uiAverageMs = 800.0f;
 float binEQ[16] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
-// NEW PROCESSING = AGC + input correction. The A/B switch compares it with
-// the previous fixed, uncorrected processing.
+// Processing = AGC + input correction (the only path since 2026-12-04).
 //
 // Automatic gain control for display levels (volume and bands) only. The
 // reference is the loud-section RMS that, with the settings above, gives the
-// look the effects were tuned for. false leaves AGC out of new processing.
+// look the effects were tuned for. false leaves AGC out (tests).
 bool uiAutoGain = true;
 AudioAnalysis::AutoGain::Settings uiAutoGainSettings;
 AudioAnalysis::AutoGain autoGain;
@@ -551,12 +552,6 @@ AudioAnalysis::AutoGain autoGain;
 float uiInputCorrectionHz = 235.0f;
 AudioAnalysis::InputCorrection correctionLeft;
 AudioAnalysis::InputCorrection correctionRight;
-// TEMPORARY A/B switch: in an audio mode the Game button flips between new
-// processing (true) and the previous processing (false). Every source change
-// restarts from uiNewProcessing. AGC keeps measuring while off, so switching
-// back applies an up-to-date gain immediately. Move to the rotary encoder later.
-bool uiNewProcessing = true;
-bool newProcessingActive = true;
 
 // CALIBRATION (expedient phase): tools/audio_replay/calibrate.py drives the
 // board over USB serial and stores the results in NVS, so a hardware change
@@ -581,24 +576,19 @@ struct AudioHealth {
     uint32_t analyses = 0;
     uint32_t readErrors = 0;
     uint32_t maxDSPUs = 0;
+    uint32_t windowDSPUs = 0; // Worst hop since the last debug line (live checks, 2026-12-04).
     uint32_t startedMs = 0;
 };
 AudioHealth audioHealth;
 
-// Bass-kick controls: independent of visual gain and display compression.
-float uiKickSensitivity = 1.0f; // Higher = detects subtler bass attacks; 0 = disable
+// Kick-band floor: independent of visual gain and display compression.
 float uiKickMinRMS = 0.0003f;   // Normalized bass noise gate; calibrate in silence
-constexpr float KICK_LOW_HZ = 35.0f;
-constexpr float KICK_HIGH_HZ = 180.0f;
-constexpr uint32_t KICK_MIN_INTERVAL_MS = 180;
 constexpr uint32_t KICK_LED_HOLD_MS = 80;
 constexpr uint32_t AUDIO_DEBUG_INTERVAL_MS = 50;
 
 uint32_t attackCount = 0; // General attack events; independent of bass kicks.
 uint32_t beatCount = 0; // Monotonic during this boot, including between prints
 uint32_t lastBeatEventMs = 0;
-uint32_t lastTempoKickMs = 0; // Dedicated detector's last kick, for the tempo input only.
-uint32_t tempoKickCount = 0;
 bool beatPending = false; // Cleared after publishing the acquired block
 
 void recordKickEvent(uint32_t nowMs) {
@@ -638,13 +628,12 @@ struct BassBiquad {
     }
 };
 
+// Band-limited power (fast and recent) of one channel. Its rises feed the
+// beat clock's kick-phase arbiter. (Until 2026-12-04 it also emitted the OLD
+// path's kick events.)
 class BassKickDetector {
   public:
-    float bassRms = 0.0f;
-    float onsetRatio = 0.0f; // Fast bass power / recent bass power; steady tone ~= 1
-    float triggerRatio = 1.7f;
-
-    void begin(float fs, float lowHz = KICK_LOW_HZ, float highHz = KICK_HIGH_HZ) {
+    void begin(float fs, float lowHz, float highHz) {
         sampleRate = fs;
         highpass.configure(fs, lowHz, true);
         lowpass.configure(fs, highHz, false);
@@ -654,10 +643,6 @@ class BassKickDetector {
         fastPower = 0.0f;
         slowPower = 0.0f;
         samplesSeen = 0;
-        lastEventSample = 0;
-        bassRms = 0.0f;
-        onsetRatio = 0.0f;
-        armed = false;
     }
 
     // Feed continuous normalized samples BEFORE per-block mean removal or FFT.
@@ -669,40 +654,11 @@ class BassKickDetector {
         ++samplesSeen;
     }
 
-    // Inspect every audio block, not merely when a debug line is printed.
-    bool finishBlock(float sensitivity, float minRms) {
-        const float floorRms = max(0.0000001f, minRms);
-        const float reference = max(slowPower, floorRms * floorRms);
-        bassRms = sqrtf(max(0.0f, fastPower));
-        onsetRatio = min(1000.0f, max(0.0f, fastPower / reference));
-        triggerRatio = max(1.15f, 1.0f + 0.7f / max(0.05f, sensitivity));
-        // Let filters and the recent-power reference settle after a source change.
-        if (samplesSeen < (uint64_t)(sampleRate * 0.5f)) {
-            return false;
-        }
-        if (sensitivity <= 0.0f) {
-            armed = false;
-            return false;
-        }
-        const float rearmRatio = min(1.20f, 1.0f + 0.4f * (triggerRatio - 1.0f));
-        if (onsetRatio < rearmRatio || bassRms < floorRms) {
-            armed = true;
-        }
-        if (!armed || bassRms < floorRms || onsetRatio < triggerRatio) {
-            return false;
-        }
-        // Consume the onset even during the lockout; do not emit it late.
-        armed = false;
-        const uint64_t minSamples = (uint64_t)(sampleRate * KICK_MIN_INTERVAL_MS / 1000.0f);
-        if (samplesSeen - lastEventSample < minSamples) {
-            return false;
-        }
-        lastEventSample = samplesSeen;
-        return true;
-    }
+    // Fast (20 ms) band RMS, for the debug line.
+    float rms() const { return sqrtf(max(0.0f, fastPower)); }
 
     // Power rise since the previous call, relative to recent power (0 when
-    // steady or falling). Feeds the NEW tempo's kick-phase arbiter; it does
+    // steady or falling). Feeds the beat clock's kick-phase arbiter; it does
     // not emit kicks and has no lockout.
     float takeRise(float minRms) {
         const float floorRms = max(0.0000001f, minRms);
@@ -721,16 +677,10 @@ class BassKickDetector {
     float fastPower = 0.0f;
     float slowPower = 0.0f;
     uint64_t samplesSeen = 0;
-    uint64_t lastEventSample = 0;
-    bool armed = false;
 };
 
-// The detector algorithm/settings are unchanged. Stereo runs one detector per
-// channel and ORs their events once per hop; phase opposition cannot erase a kick.
-BassKickDetector kickDetector;
-BassKickDetector kickDetectorRight;
-// NEW tempo only: a narrower kick band (the kick fundamental, below most bass
-// notes) whose power rises tell beat from off-beat. Same filter class.
+// The kick fundamental's band (below most bass notes): its power rises tell
+// beat from off-beat. Stereo runs one per channel and averages the rises.
 constexpr float KICK_PHASE_LOW_HZ = 40.0f;
 constexpr float KICK_PHASE_HIGH_HZ = 100.0f;
 // RMS gain of AudioAnalysis::InputCorrection over each display band's FFT
@@ -756,7 +706,6 @@ const float *correctionBandGain(float cornerHz) {
     }
     return inverse;
 }
-bool uiKickPhaseArbiter = true; // NEW tempo's beat/off-beat arbiter (replay A/B).
 float debugKickRise = 0.0f;
 float debugTempoBands[16] = {}; // Last hop's rhythm bands (host replay diagnostics). // Last hop's kick-band rise (host replay diagnostics).
 BassKickDetector kickPhaseLeft;
@@ -787,20 +736,36 @@ enum SystemMode { MODE_ANIMATION, MODE_I2S_MIC, MODE_ADC, MODE_VIDEOGAME, MODE_M
 SystemMode currentMode = MODE_ANIMATION;
 
 bool i2sInstalled = false;
-// Acquisition task only; fixed storage, no heap. Both run every hop so the
-// Game A/B switch compares like with like: OLD is the original tracker,
-// NEW adds the kick-phase arbiter. The published rhythm follows the switch.
-TempoTracker tempoTracker;    // OLD
-TempoTracker tempoTrackerNew; // NEW
-HitDetector hitDetector;      // NEW published hits (see HitDetector.h)
+// Beat clock (2026-12-03): tempo, phase and lock (beat F 0.54 -> ~0.80 on the
+// 16-song replay suite, against the TempoTracker it replaced, removed
+// 2026-12-04 with the OLD path). Its ~10 KB live on the heap, allocated once:
+// static DRAM is full (Bluepad32's stack takes most of it). If the
+// allocation ever fails, the beat stays unknown (inactive).
+BeatTracker *beatTracker = nullptr;
+HitDetector hitDetector;      // Published hits (see HitDetector.h)
 HitDetector::Result debugHit; // Last hop's hit decision (host replay diagnostics).
 bool debugRhythmAudible = false;
+float debugVoice = 0.0f; // VoiceTracker's latest voice level, sent or not.
 HitDetector::Settings uiHitSettings; // Applied on every audio reset.
 // Song intensity and per-group presence (see AudioFeatures.h), pre-AGC.
 // The acquisition task writes `audioFeatures` once per hop; read the latest
 // values with audioFeatures.latest(): intensity 0..1, presence[3] 0..1.
 AudioFeatures audioFeatures;
-StrongBeatTracker strongBeats; // NEW: strong (1/3) vs weak (2/4) beats, v6.
+StrongBeatTracker strongBeats; // Strong (1/3) vs weak (2/4) beats, v6.
+bool uiPairNew = true;         // Serial "pair new|old" (shown on the debug line's Try: part).
+// The beat's place in an 8-beat phrase (v7). About 0.8 KB on the heap,
+// allocated once (static DRAM is full). uiPhrase off sends it as unknown.
+PhraseTracker *phraseTracker = nullptr;
+PhraseTracker::Settings uiPhraseSettings; // Applied on every audio reset.
+bool uiPhrase = true;
+// v8 (try set 2026-12-04): voice level and syllables. About 1.4 KB on
+// the heap, allocated once. uiVoice off sends voice 0 and no syllables;
+// uiSections off keeps the section-change count at 0.
+VoiceTracker *voiceTracker = nullptr;
+VoiceTracker::Settings uiVoiceSettings; // Applied on every audio reset.
+bool uiVoice = true;
+bool uiSections = true;
+uint8_t syllableCount = 0;
 AudioFeatures::Settings uiFeatureSettings; // Applied on every audio reset.
 bool i2sReady = false;
 unsigned long audioReadyAt = 0;
@@ -816,25 +781,50 @@ bool configureI2SForMode(SystemMode mode) {
     gateHighpassRight.configure(SAMPLING_FREQ, GATE_HIGHPASS_HZ, true);
     correctionLeft.configure(uiInputCorrectionHz);
     correctionRight.configure(uiInputCorrectionHz);
-    tempoTracker.reset();
-    tempoTrackerNew.settings.kickPhaseArbiter = uiKickPhaseArbiter;
-    tempoTrackerNew.reset();
+    if (!beatTracker) {
+        void *memory = malloc(sizeof(BeatTracker));
+        beatTracker = memory ? new (memory) BeatTracker() : nullptr;
+        if (!beatTracker) {
+            Serial.printf("Beat clock: %u-byte allocation failed; the beat stays unknown\n",
+                          unsigned(sizeof(BeatTracker)));
+        }
+    }
+    if (beatTracker) beatTracker->reset();
+    if (!phraseTracker) {
+        void *memory = malloc(sizeof(PhraseTracker));
+        phraseTracker = memory ? new (memory) PhraseTracker() : nullptr;
+        if (!phraseTracker) {
+            Serial.printf("Phrase: %u-byte allocation failed; beat in phrase stays unknown\n",
+                          unsigned(sizeof(PhraseTracker)));
+        }
+    }
+    if (phraseTracker) {
+        phraseTracker->settings = uiPhraseSettings;
+        phraseTracker->reset();
+    }
+    if (!voiceTracker) {
+        void *memory = malloc(sizeof(VoiceTracker));
+        voiceTracker = memory ? new (memory) VoiceTracker() : nullptr;
+        if (!voiceTracker) {
+            Serial.printf("Voice: %u-byte allocation failed; voice stays 0\n", unsigned(sizeof(VoiceTracker)));
+        }
+    }
+    if (voiceTracker) {
+        voiceTracker->settings = uiVoiceSettings;
+        voiceTracker->reset();
+    }
     hitDetector.settings = uiHitSettings;
     hitDetector.reset();
     audioFeatures.settings = uiFeatureSettings;
     audioFeatures.reset();
     strongBeats.reset();
-    tempoKickCount = 0;
     // Do not carry smoothing/AGC values from another source or a previous mode.
     autoGain.reset(uiAutoGainSettings);
-    newProcessingActive = uiNewProcessing;
     volumeSmFloat = 0.0f;
     sampleAvgFloat = 0.0f;
     for (int i = 0; i < 16; ++i) {
         binSm[i] = 0.0f;
     }
-    kickDetector.begin(SAMPLING_FREQ);
-    kickDetectorRight.begin(SAMPLING_FREQ);
     kickPhaseLeft.begin(SAMPLING_FREQ, KICK_PHASE_LOW_HZ, KICK_PHASE_HIGH_HZ);
     kickPhaseRight.begin(SAMPLING_FREQ, KICK_PHASE_LOW_HZ, KICK_PHASE_HIGH_HZ);
     audioHealth = {};
@@ -1007,9 +997,9 @@ static void queueAudioDebug(const int32_t *words, size_t frames, size_t channels
                  "BassRMS=%.5f Attacks=%lu BPM=%.1f Phase=%u Conf=%u Flags=%u Bins:[",
                  source, double(measuredRMS), double(sourceGain), double(uiMasterSensitivity),
                  int((audio.tempoFlags & CubinaWire::SPECTRUM_CORRECTED) != 0),
-                 newProcessingActive && uiAutoGain ? double(autoGain.gainDb()) : 0.0,
+                 uiAutoGain ? double(autoGain.gainDb()) : 0.0,
                  double(inputLevel), unsigned(audio.volumeRaw), unsigned(audio.volumeSm),
-                 unsigned(audio.sampleAvg), (unsigned long)beatCount, double(kickDetector.bassRms),
+                 unsigned(audio.sampleAvg), (unsigned long)beatCount, double(kickPhaseLeft.rms()),
                  (unsigned long)audio.attackCount, double(audio.tempoBpm100) / 100.0,
                  unsigned(audio.tempoPhase), unsigned(audio.tempoConfidence), unsigned(audio.tempoFlags));
     if (n <= 0 || size_t(n) >= sizeof(audioDebugText)) {
@@ -1028,9 +1018,26 @@ static void queueAudioDebug(const int32_t *words, size_t frames, size_t channels
     const uint32_t healthMs = uint32_t(millis() - audioHealth.startedMs);
     const unsigned samplesPerSecond =
         healthMs ? unsigned(uint64_t(audioHealth.hops) * AUDIO_HOP_SAMPLES * 1000 / healthMs) : 0;
+    // Work: the worst hop since the previous line; WorkMax: since the input started.
     n = snprintf(audioDebugText + audioDebugLength, sizeof(audioDebugText) - audioDebugLength,
-                 "Health: samples/s=%u WorkMax=%luus readErrors=%lu\r\n", samplesPerSecond,
-                 (unsigned long)audioHealth.maxDSPUs, (unsigned long)audioHealth.readErrors);
+                 "Health: samples/s=%u WorkMax=%luus readErrors=%lu Work=%luus\r\n", samplesPerSecond,
+                 (unsigned long)audioHealth.maxDSPUs, (unsigned long)audioHealth.readErrors,
+                 (unsigned long)audioHealth.windowDSPUs);
+    audioHealth.windowDSPUs = 0;
+    if (n > 0 && size_t(n) < sizeof(audioDebugText) - audioDebugLength) {
+        audioDebugLength += size_t(n);
+    }
+    // Try set (2026-12-04): the switches and what this hop sends, so a live
+    // capture can be checked against replay whatever card the cube shows.
+    // Ms: board time of this hop. Pair, Phrase: position/confidence (255 unknown).
+    n = snprintf(audioDebugText + audioDebugLength, sizeof(audioDebugText) - audioDebugLength,
+                 "Try: pair=%s phrase=%s voice=%s drops=%s Ms=%lu Pair=%u/%u Phrase=%u/%u "
+                 "Voice=%u Syl=%u Drops=%u\r\n",
+                 uiPairNew ? "new" : "old", uiPhrase ? "on" : "off",
+                 uiVoice ? "on" : "off", uiSections ? "on" : "off", (unsigned long)now,
+                 unsigned(audio.beatInPair), unsigned(audio.pairConfidence), unsigned(audio.beatInPhrase),
+                 unsigned(audio.phraseConfidence), unsigned(audio.voice), unsigned(audio.syllableCount),
+                 unsigned(audio.sectionCount));
     if (n > 0 && size_t(n) < sizeof(audioDebugText) - audioDebugLength) {
         audioDebugLength += size_t(n);
     }
@@ -1061,8 +1068,8 @@ static void breakAudioDebugLine() {
 // band RMS values; "bins" are the largest published display bytes.
 static void reportCalibrationMeasurement() {
     breakAudioDebugLine();
-    Serial.printf("CAL MEASURE path=%s hops=%u rms=%.2f rmsmax=%.2f gate=%.2f gatemax=%.2f vraw=%u bands=",
-                  newProcessingActive ? "new" : "old", calibrationMeter.hops,
+    Serial.printf("CAL MEASURE hops=%u rms=%.2f rmsmax=%.2f gate=%.2f gatemax=%.2f vraw=%u bands=",
+                  calibrationMeter.hops,
                   double(calibrationMeter.rmsDb()), double(calibrationMeter.rmsMaxDb()),
                   double(calibrationMeter.gateDb()), double(calibrationMeter.gateMaxDb()),
                   unsigned(calibrationMeter.volumeRawMax));
@@ -1103,13 +1110,12 @@ static void acquireAudio(bool sd) {
         gateHighpassRight.configure(SAMPLING_FREQ, GATE_HIGHPASS_HZ, true);
         correctionLeft.configure(uiInputCorrectionHz);
         correctionRight.configure(uiInputCorrectionHz);
-        tempoTracker.reset();
-        tempoTrackerNew.reset();
+        if (beatTracker) beatTracker->reset();
+        if (phraseTracker) phraseTracker->reset();
+        if (voiceTracker) voiceTracker->reset();
         hitDetector.reset();
         audioFeatures.reset();
         strongBeats.reset();
-        kickDetector.begin(SAMPLING_FREQ);
-        kickDetectorRight.begin(SAMPLING_FREQ);
         kickPhaseLeft.begin(SAMPLING_FREQ, KICK_PHASE_LOW_HZ, KICK_PHASE_HIGH_HZ);
         kickPhaseRight.begin(SAMPLING_FREQ, KICK_PHASE_LOW_HZ, KICK_PHASE_HIGH_HZ);
         ++audioHealth.readErrors;
@@ -1145,36 +1151,18 @@ static void acquireAudio(bool sd) {
         // Converting each channel independently avoids integer overflow/mixing.
         hopLeft[i] = float(words[i * channels]) / 2147483648.0f;
         hopRight[i] = channels == 2 ? float(words[i * channels + 1]) / 2147483648.0f : hopLeft[i];
-        kickDetector.processSample(hopLeft[i]);
         kickPhaseLeft.processSample(hopLeft[i]);
         if (channels == 2) {
-            kickDetectorRight.processSample(hopRight[i]);
             kickPhaseRight.processSample(hopRight[i]);
         }
         // Run the correction continuously so its one-sample history is valid
-        // the moment the A/B switch turns it on.
+        // the moment a calibration command turns it on.
         correctedLeft[i] = correctionLeft.process(hopLeft[i]);
         correctedRight[i] = channels == 2 ? correctionRight.process(hopRight[i]) : correctedLeft[i];
         gateLeft[i] = gateHighpassLeft.process(hopLeft[i]);
         gateRight[i] = channels == 2 ? gateHighpassRight.process(hopRight[i]) : gateLeft[i];
     }
-    const bool kickLeft = kickDetector.finishBlock(uiKickSensitivity, uiKickMinRMS);
-    const bool kickRight =
-        channels == 2 && kickDetectorRight.finishBlock(uiKickSensitivity, uiKickMinRMS);
-    const bool tempoKick = (kickLeft || kickRight) &&
-        (tempoKickCount == 0 || uint32_t(millis() - lastTempoKickMs) >= KICK_MIN_INTERVAL_MS);
-    if (tempoKick) {
-        ++tempoKickCount;
-        lastTempoKickMs = millis();
-    }
-    // OLD publishes the dedicated detector's kicks; NEW publishes the
-    // unified detector's low-group hits instead (below). The tempo always
-    // uses the dedicated kicks.
-    if (tempoKick && !newProcessingActive) {
-        // Two channel detections of one hit remain ONE transported event.
-        recordKickEvent(millis());
-    }
-    const bool correcting = newProcessingActive && uiInputCorrectionHz > 0.0f;
+    const bool correcting = uiInputCorrectionHz > 0.0f;
     rawWindow.appendHop(hopLeft, hopRight, channels == 2);
     gateWindow.appendHop(gateLeft, gateRight, channels == 2);
     if (!audioWindow.appendHop(correcting ? correctedLeft : hopLeft,
@@ -1184,16 +1172,16 @@ static void acquireAudio(bool sd) {
 
     // RMS uses BOTH channel powers. The spectrum uses one intact dominant
     // channel per complete window, so we still perform only one float FFT.
-    // The FFT always runs on the UNCORRECTED window; NEW applies the treble
-    // correction to the display bands as a per-band gain (below). Rhythm,
-    // attacks and calibration then see the same spectrum in both A/B
-    // positions. (Running the FFT on the corrected window changed which
+    // The FFT always runs on the UNCORRECTED window; the treble correction
+    // is applied to the display bands as a per-band gain (below). Rhythm,
+    // attacks and calibration then see the same spectrum with the correction
+    // on or off. (Running the FFT on the corrected window changed which
     // channel was dominant and jittered bands +/-20-30% per frame, which cut
     // NEW BPM accuracy on the replay: Lay Low 99% -> 82%, Levels 88% -> 76%.)
     // Gate and activity floor use the uncorrected input: the correction lifts
     // high-frequency hiss by up to ~30 dB, which must not open the gate.
     const float inputRMS = rawWindow.copyForFFT(vReal, vImag);
-    // Volume and AGC keep the corrected (flat-response) loudness in NEW.
+    // Volume and AGC keep the corrected (flat-response) loudness.
     const float measuredRMS = correcting ? audioWindow.rms() : inputRMS;
     const float gateLevelRMS = gateWindow.rms();
     spectrumWindow.apply(vReal);
@@ -1209,16 +1197,17 @@ static void acquireAudio(bool sd) {
     const bool audible =
         (!isnan(measuredRMS) && !isinf(measuredRMS)) && gateLevelRMS > max(0.0f, gateRMS);
     // AGC scales DISPLAY levels only. Detectors below keep the fixed scale.
-    // Always track, so the A/B switch can turn AGC on without a settling delay.
+    // Always track, so turning AGC on needs no settling delay.
     const float trackedGain =
         autoGain.update(measuredRMS, audible, AudioAnalysis::HopSeconds, uiAutoGainSettings);
-    const float autoGainFactor = newProcessingActive && uiAutoGain ? trackedGain : 1.0f;
+    const float autoGainFactor = uiAutoGain ? trackedGain : 1.0f;
     const float displayScale = scale * autoGainFactor;
     const float volumeInputFloat = audible ? measuredRMS * displayScale : 0.0f;
     const float volumeRawFloat = AudioAnalysis::boundedLevel(volumeInputFloat);
 
     AudioPayload payload = {}; // Complete summary for our shared binary contract.
-    payload.beatInPair = CubinaWire::BEAT_IN_PAIR_UNKNOWN; // v6: filled below in NEW.
+    payload.beatInPair = CubinaWire::BEAT_IN_PAIR_UNKNOWN; // v6: filled below.
+    payload.beatInPhrase = CubinaWire::BEAT_IN_PHRASE_UNKNOWN; // v7: likewise.
     payload.mode = sd ? 3 : (adcMode ? 2 : 1);
     float tempoBands[16] = {};
     const float *correction = correcting ? correctionBandGain(uiInputCorrectionHz) : nullptr;
@@ -1244,18 +1233,16 @@ static void acquireAudio(bool sd) {
         kickPhaseLeft.takeRise(uiKickMinRMS);
     debugKickRise = kickRise;
     for (unsigned band = 0; band < 16; ++band) debugTempoBands[band] = tempoBands[band];
-    const TempoTracker::Result rhythmOld = tempoTracker.process(
-        tempoBands, rhythmAudible, AudioAnalysis::HopSeconds, tempoKick);
-    const TempoTracker::Result rhythmNew = tempoTrackerNew.process(
-        tempoBands, rhythmAudible, AudioAnalysis::HopSeconds, tempoKick, kickRise);
-    const TempoTracker::Result &rhythm = newProcessingActive ? rhythmNew : rhythmOld;
-    // Run continuously in both positions so switching A/B needs no settling.
+    // The beat clock. Without its heap block (allocation failed) the beat
+    // stays unknown: inactive, never locked.
+    const BeatTracker::Output rhythm =
+        beatTracker ? beatTracker->process(tempoBands, rhythmAudible, kickRise) : BeatTracker::Output();
     const HitDetector::Result hit = hitDetector.process(tempoBands, rhythmAudible, AudioAnalysis::HopSeconds);
     debugHit = hit;
     debugRhythmAudible = rhythmAudible;
-    // Intensity and presence: pre-AGC loudness (corrected in NEW, like the
-    // AGC input) and the rhythm bands with the same correction as the display,
-    // so group shares describe the real spectrum. Runs in both A/B positions.
+    // Intensity and presence: pre-AGC loudness (corrected, like the AGC
+    // input) and the rhythm bands with the same correction as the display,
+    // so group shares describe the real spectrum.
     {
         float featureBands[16];
         for (unsigned band = 0; band < 16; ++band) {
@@ -1266,27 +1253,21 @@ static void acquireAudio(bool sd) {
         audioFeatures.process(featureBands, tonality, measuredRMS, audible, hit.groups,
                               AudioAnalysis::HopSeconds);
     }
-    if (newProcessingActive) {
-        // v6 structure data (NEW only; OLD leaves it 0 for the A/B).
+    {
+        // v6 structure data.
         const auto &features = audioFeatures.latest();
         const auto toByte = [](float v) { return uint8_t(lroundf(fminf(1.0f, fmaxf(0.0f, v)) * 255.0f)); };
         payload.intensity = toByte(features.intensity);
         for (unsigned group = 0; group < 3; ++group) payload.presence[group] = toByte(features.presence[group]);
     }
-    if (newProcessingActive) {
-        // NEW: the unified hit detector is the only source of published hits.
-        if (hit.event) {
-            ++attackCount;
-            payload.attackStrength = uint8_t(lroundf(hit.strength * 255.0f));
-            payload.attackBands = hit.bands();
-            if (hit.groups & 1u) {
-                recordKickEvent(millis());
-            }
-        }
-    } else if (rhythm.attack.event) {
+    // The unified hit detector is the only source of published hits.
+    if (hit.event) {
         ++attackCount;
-        payload.attackStrength = uint8_t(lroundf(rhythm.attack.strength * 255.0f));
-        payload.attackBands = rhythm.attack.bands;
+        payload.attackStrength = uint8_t(lroundf(hit.strength * 255.0f));
+        payload.attackBands = hit.bands();
+        if (hit.groups & 1u) {
+            recordKickEvent(millis());
+        }
     }
     payload.attackCount = attackCount;
     payload.tempoBpm100 = uint16_t(lroundf(rhythm.bpm * 100.0f));
@@ -1296,14 +1277,39 @@ static void acquireAudio(bool sd) {
                          (rhythm.active ? CubinaWire::AUDIO_ACTIVE : 0) |
                          (rhythm.locked ? CubinaWire::TEMPO_LOCKED : 0);
     {
-        // Follows the NEW tempo in both A/B positions, so switching needs no settling.
-        const auto pair = strongBeats.process(tempoBands, rhythmNew.phase, rhythmNew.bpm,
-                                              rhythmNew.active, AudioAnalysis::HopSeconds);
-        if (newProcessingActive && pair.known && rhythm.locked) {
+        const auto pair = strongBeats.process(tempoBands, rhythm.phase, rhythm.bpm,
+                                              rhythm.active, AudioAnalysis::HopSeconds);
+        if (pair.known && rhythm.locked) {
             payload.beatInPair = pair.beatInPair;
             payload.pairConfidence = uint8_t(lroundf(fmaxf(1.0f, pair.confidence * 255.0f)));
         }
+        if (phraseTracker) {
+            const auto phrase = phraseTracker->process(
+                tempoBands, AudioAnalysis::HopSeconds, strongBeats.counting(), strongBeats.beatIndex(),
+                strongBeats.beatStarted(), pair.known, pair.beatInPair, rhythm.bpm);
+            if (uiPhrase && phrase.known && rhythm.locked) {
+                payload.beatInPhrase = phrase.beatInPhrase;
+                payload.phraseConfidence = phrase.anchored ? 255 : 128;
+                // One answer for strong beats: the phrase's (it agrees with the
+                // strong/weak tracker until a section change overrides it).
+                payload.beatInPair = phrase.beatInPhrase % 2;
+                if (payload.pairConfidence == 0) payload.pairConfidence = 1;
+            }
+            if (uiSections) payload.sectionCount = uint8_t(phraseTracker->sections());
+        }
     }
+    if (voiceTracker) {
+        // v8: runs every hop (no settling when switched on); FFT magnitudes
+        // are still in vReal, with the display bands' correction.
+        const VoiceTracker::Result voice =
+            voiceTracker->process(vReal, correction, float(payload.tempoBpm100) / 100.0f);
+        debugVoice = voice.voice;
+        if (uiVoice && rhythmAudible) {
+            payload.voice = uint8_t(lroundf(fminf(1.0f, fmaxf(0.0f, voice.voice)) * 255.0f));
+            if (voice.syllable) ++syllableCount;
+        }
+    }
+    payload.syllableCount = syllableCount;
 
     volumeSmFloat =
         AudioAnalysis::smoothLevel(volumeSmFloat, volumeRawFloat, AudioAnalysis::HopSeconds,
@@ -1328,11 +1334,8 @@ static void acquireAudio(bool sd) {
     }
 
     // Fixed color zones: 1-4 blue, 5-8 green, 9-11 yellow, 12-14 red.
-    // A/B test: the whole bar is purple while AGC is switched off.
     for (int i = 0; i < litLeds; i++) {
-        if (!newProcessingActive) {
-            leds[i] = CRGB::Purple;
-        } else if (i < 4) {
+        if (i < 4) {
             leds[i] = CRGB::Blue;
         } else if (i < 8) {
             leds[i] = CRGB::Green;
@@ -1354,10 +1357,10 @@ static void acquireAudio(bool sd) {
     // the latest complete result at a nominal 60 Hz. No UART work under this mutex.
     CommandState::publishAudio(payload, beatCount);
     beatPending = false;
-    // Bands as the display uses them: in NEW the correction is applied after
-    // the FFT (per band, above), so calibrate.py's flatness check must see it.
-    // The RMS stays the uncorrected input on both paths (the corner fit and
-    // calibrate.py's tone-presence check rely on that).
+    // Bands as the display uses them: the correction is applied after the
+    // FFT (per band, above), so calibrate.py's flatness check must see it
+    // (and "set corr_hz 0" measures the raw response). The RMS stays the
+    // uncorrected input (the corner fit and tone-presence check rely on that).
     float calibrationBands[16];
     for (unsigned band = 0; band < 16; ++band) {
         calibrationBands[band] = correction ? tempoBands[band] * correction[band] : tempoBands[band];
@@ -1369,7 +1372,9 @@ static void acquireAudio(bool sd) {
     queueAudioDebug(words, AUDIO_HOP_SAMPLES, channels, payload, volumeInputFloat, inputRMS);
     // Includes FFT, tempo analysis, display, publication, and diagnostics, but not
     // the blocking I2S read or the task's outside polling/yield operations.
-    audioHealth.maxDSPUs = max(audioHealth.maxDSPUs, uint32_t(micros() - dspStart));
+    const uint32_t workUs = uint32_t(micros() - dspStart);
+    audioHealth.maxDSPUs = max(audioHealth.maxDSPUs, workUs);
+    audioHealth.windowDSPUs = max(audioHealth.windowDSPUs, workUs);
 }
 
 namespace {
@@ -1578,9 +1583,27 @@ namespace {
                 return;
             }
             reply("OK mode", argument);
-        } else if (is(command, "ab") && (is(argument, "new") || is(argument, "old"))) {
-            newProcessingActive = is(argument, "new");
-            reply("OK ab", argument);
+        } else if (is(command, "phrase") && (is(argument, "on") || is(argument, "off"))) {
+            // Beat in 8-beat phrase: sent (on) or unknown (off: the cube counts
+            // 8-beat cycles from an arbitrary beat, as before 2026-12-04).
+            uiPhrase = is(argument, "on");
+            reply("OK phrase", argument);
+        } else if (is(command, "voice") && (is(argument, "on") || is(argument, "off"))) {
+            // v8 try set: voice level and syllables sent (on) or zero (off).
+            uiVoice = is(argument, "on");
+            reply("OK voice", argument);
+        } else if (is(command, "drops") && (is(argument, "on") || is(argument, "off"))) {
+            // v8 try set: section-change count sent (on) or held at 0 (off:
+            // Elastic cards then never restart their cycle on a drop).
+            uiSections = is(argument, "on");
+            reply("OK drops", argument);
+        } else if (is(command, "pair") && (is(argument, "new") || is(argument, "old"))) {
+            // Strong/weak beats: with the treble backbeat cues (new, 2026-12-04)
+            // or bass rise and midrange change only (old).
+            uiPairNew = is(argument, "new");
+            strongBeats.settings = is(argument, "new") ? StrongBeatTracker::Settings()
+                                                       : StrongBeatTracker::bassAndMidOnly();
+            reply("OK pair", argument);
         } else if (is(command, "debug") && (is(argument, "on") || is(argument, "off"))) {
             audioDebugEnabled = is(argument, "on");
             reply("OK debug", argument);

@@ -14,11 +14,13 @@ It is much less prone to locking onto off-beat hi-hats, so its beats are
 not shifted to the kick; the kick fold is still printed as a sanity check.
 The JSON then also has "downbeats" (bar starts) and "beat_source".
 
-Install once into a throwaway environment (not the PlatformIO one):
-    python3 -m venv /tmp/ref_venv && /tmp/ref_venv/bin/pip install librosa soundfile
-    /tmp/ref_venv/bin/pip install torch torchaudio einops soxr rotary-embedding-torch beat-this
+Install once into a lasting environment (not the PlatformIO one, and not
+under /tmp, which macOS clears):
+    python3 -m venv ~/.venvs/cube-ref && ~/.venvs/cube-ref/bin/pip install librosa soundfile
+    ~/.venvs/cube-ref/bin/pip install torch torchaudio einops soxr rotary-embedding-torch beat-this
 """
 import json
+import os
 import sys
 
 import librosa
@@ -62,7 +64,10 @@ def main():
     y, sr = librosa.load(wav, sr=None, mono=True)
     hop = 256  # ~8 ms at 31,250 Hz.
     onset_env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop)
-    tempo, beats = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr, hop_length=hop, units="time")
+    if not use_beat_this:
+        # Skipped with beat_this (unused there): on Python 3.14 / numba 0.68
+        # its numba localmax segfaulted on most songs (2026-12-04).
+        tempo, beats = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr, hop_length=hop, units="time")
     onsets = librosa.onset.onset_detect(onset_envelope=onset_env, sr=sr, hop_length=hop, units="time")
     # Dense list (lower peak threshold): "is this hit a real onset at all?"
     dense = librosa.onset.onset_detect(onset_envelope=onset_env, sr=sr, hop_length=hop, units="time",
@@ -92,7 +97,7 @@ def main():
         bands[name] = [round(float(t), 4) for t in
                        librosa.onset.onset_detect(onset_envelope=env, sr=sr, hop_length=hop, units="time")]
     result = {
-        "wav": wav,
+        "wav": os.path.basename(wav),  # No local paths in committed references.
         "duration": round(float(len(y) / sr), 3),
         "tempo": round(float(np.atleast_1d(tempo)[0]), 2),
         "beat_source": "beat_this" if use_beat_this else "librosa",

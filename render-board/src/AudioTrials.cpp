@@ -6,6 +6,7 @@
 #include "Audio.h"
 #include "AppMemory.h"
 #include "GeometryEngine.h"
+#include "PhraseSteps.h"
 #include "TestDemo.h"
 #include "TextureEngine.h"
 #if INCLUDE_WLED_PALETTES
@@ -405,8 +406,17 @@ void Audio::cubeDivision() { cubeDivision(false); }
 
 // Alternate (owner, 2026-12-02): `fullValue` lifts the palette colors to
 // full value ("Cube Division Beat Full Value" card).
+// Elastic (owner, 2026-12-04; the try set's Cube Division Beat Elastic
+// replaced the shared-beat-count version, which is in git): the stages run
+// on PhraseSteps from the first stage when the card starts, 4-12 beats
+// each (repeat pulses are the spare beats; the pickup always takes the
+// last beat), so each split lands on beat 1 of the phrase without
+// skipping, and a drop restarts at the single shape.
 void Audio::cubeDivision(bool fullValue) {
     const char *const name = fullValue ? "Cube Division Beat Full Value" : "Cube Division Beat";
+    PhraseSteps steps;
+    bool stepsStarted = false;
+    const PhraseSteps::Limits limits; // 8 nominal, 4-12.
     TextureState texture(MODE_SPATIAL_GRADIENT, RainbowColors_p); // Never advanced: static.
     int chosenFor = -1; // Cube count the gradient colors were chosen for.
     PaletteName paletteName;
@@ -421,10 +431,14 @@ void Audio::cubeDivision(bool fullValue) {
         clock.update(audio);
         pulse.update(clock, 0.3f + 0.7f * pulseLevel(audio), startSize);
         const float f = clock.fraction;
-        const int step = int(clock.beats % 8);
-        const int stage = int((clock.beats / 8) % 3);
+        if (!stepsStarted) steps.start(audio.beatInPhrase(), limits, audio.sectionCount);
+        else steps.update(clock.tick, audio.beatInPhrase(), limits, audio.sectionCount);
+        stepsStarted = true;
+        const int step = steps.beat();
+        const int stage = int(steps.cycleStep() % 3); // A drop restarts at the single shape.
+        const bool lastBeat = steps.lastBeat();
         const int next = (stage + 1) % 3;
-        const bool pickup = step == 7 && f >= pickupStart;
+        const bool pickup = lastBeat && f >= pickupStart;
         // During the pickup the shapes move from this cut to the next one,
         // still lit and shrinking from the pulse's receded size to where
         // the next pulse begins.
@@ -481,10 +495,12 @@ void Audio::cubeDivision(bool fullValue) {
             const CRGB seed = texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ));
             drawCenterSeed(fullValue ? liftToFullValue(seed) : seed);
         }
-        char detail[144];
-        snprintf(detail, sizeof(detail), "%s palette=%s beat=%lu shapes=%d size=%.2f light=%.2f pickup=%.2f",
-                 name, paletteName.text, (unsigned long)clock.beats, (stage + 1) * (stage + 1) * (stage + 1), double(size), double(light),
-                 double(travel));
+        char detail[200];
+        snprintf(detail, sizeof(detail),
+                 "%s palette=%s beat=%lu shapes=%d size=%.2f light=%.2f pickup=%.2f step=%d/%u stretch=%+d phrase=%u drops=%lu",
+                 name, paletteName.text, (unsigned long)clock.beats, (stage + 1) * (stage + 1) * (stage + 1), double(size),
+                 double(light), double(travel), step + 1, unsigned(steps.length()), int(steps.stretch()),
+                 unsigned(audio.beatInPhrase()), (unsigned long)steps.restartCount());
         debug(audio, detail);
         showCube();
     }
@@ -508,6 +524,11 @@ void Audio::cubeDivision(bool fullValue) {
 // (owner: wireframes, not the soft solids), colored by the static Spatial
 // Gradient shader (getSmartPalette, chosen again on each stage change, as
 // Cube Division). Edges are computed here; GeometryEngine is unchanged.
+// Elastic (owner, 2026-12-04): the stages run on PhraseSteps, as Cube
+// Division's: stage 1 at once when the card starts, 4-12 beats a stage so
+// each change lands on beat 1 of the phrase without skipping, and a drop
+// restarts at the tetrahedron. (Before: stages on the shared beat count,
+// which jumps forward when the phrase moves; in git.)
 namespace {
     // Crisp one-light line: one light per step along the longest axis.
     void crispLine(GeometryEngine::Point3 a, GeometryEngine::Point3 b, const TextureState &texture, float light) {
@@ -533,6 +554,9 @@ void Audio::tetraDivision() {
     BeatPulse pulse;
     constexpr float startSize = 0.15f;
     constexpr const char *stageNames[3] = {"tetrahedron", "4 corners", "8 corners"};
+    PhraseSteps steps;
+    bool stepsStarted = false;
+    const PhraseSteps::Limits limits; // 8 nominal, 4-12.
     // Corner signs: set A is the tetrahedron's corners, set B the others.
     static constexpr int8_t setA[4][3] = {{-1, -1, -1}, {-1, 1, 1}, {1, -1, 1}, {1, 1, -1}};
     const float half[3] = {(RNDR_X - 1) * 0.5f, (RNDR_Y - 1) * 0.5f, (RNDR_Z - 1) * 0.5f};
@@ -544,7 +568,10 @@ void Audio::tetraDivision() {
         const auto audio = RemoteInputs::audio();
         clock.update(audio);
         pulse.update(clock, 0.3f + 0.7f * pulseLevel(audio), startSize);
-        const int stage = int((clock.beats / 8) % 3);
+        if (!stepsStarted) steps.start(audio.beatInPhrase(), limits, audio.sectionCount);
+        else steps.update(clock.tick, audio.beatInPhrase(), limits, audio.sectionCount);
+        stepsStarted = true;
+        const int stage = int(steps.cycleStep() % 3); // A drop restarts at the tetrahedron.
         if (stage != chosenFor) {
             texture.palette = PaletteUtils::getSmartPalette(MODE_SPATIAL_GRADIENT, random(8) != 0);
             paletteName.note();
@@ -552,7 +579,7 @@ void Audio::tetraDivision() {
             chosenFor = stage;
         }
         const float size = pulse.size, light = pulse.light;
-        const int flip = (clock.beats / 24) % 2 ? -1 : 1; // Every other cycle uses the other corner set.
+        const int flip = (steps.cycleStep() / 3) % 2 ? -1 : 1; // Every other cycle uses the other corner set.
         clearAll();
         if (light > 0.0f) {
             if (stage == 0) {
@@ -587,9 +614,12 @@ void Audio::tetraDivision() {
         // Center seed only while nothing is lit (owner, 2026-12-03): it just
         // shows the cube isn't dead; always on, it read as a stray core.
         if (light <= 0.0f) drawCenterSeed(texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ)));
-        char detail[144];
-        snprintf(detail, sizeof(detail), "%s palette=%s beat=%lu stage=%s%s size=%.2f light=%.2f", name, paletteName.text,
-                 (unsigned long)clock.beats, stageNames[stage], flip < 0 ? " flipped" : "", double(size), double(light));
+        char detail[200];
+        snprintf(detail, sizeof(detail),
+                 "%s palette=%s beat=%lu stage=%s%s size=%.2f light=%.2f step=%u/%u stretch=%+d phrase=%u drops=%lu", name,
+                 paletteName.text, (unsigned long)clock.beats, stageNames[stage], flip < 0 ? " flipped" : "", double(size),
+                 double(light), unsigned(steps.beat() + 1), unsigned(steps.length()), int(steps.stretch()),
+                 unsigned(audio.beatInPhrase()), (unsigned long)steps.restartCount());
         debug(audio, detail);
         showCube();
     }
@@ -627,34 +657,46 @@ void Audio::tetraDivision() {
 //   1 Distance field: the balls rock back and forth once per beat for 8
 //     beats, louder swinging wider, then travel along their orbits for 8;
 //     louder also makes them bigger until they merge.
-//   Both run a 24-beat cycle (owner, 2026-12-03):
+//   Both run a 24-beat cycle (owner, 2026-12-03; elastic 2026-12-04, see
+//   BoxStage):
 //     rock 8, travel 8, then freeze 8: the picture holds still and each
 //     beat every light's color moves 1/8 of the way along the card's own
 //     palette (owner, 2026-12-03: flat 8-color bands looked like a
 //     different palette from the drawing; dropped). Linear Flow flips
 //     half the palette each beat instead (owner, 2026-12-03: on its
-//     straight color ramp a 1/8 step only looked like more travel).
+//     straight color ramp a 1/8 step only looked like more travel), on
+//     all 8 freeze beats (2026-12-04: the first flip looked skipped).
 //   Tartan, Tartan Cycle and Hiphotic were removed 2026-12-03 (owner:
 //   simplify; focus on palettes that work). In git.
 //   Palettes: Linear Flow reads well with any palette and keeps the full
 //   random pick; Distance Field uses its shader's block list
 //   (PaletteUtils::paletteBlockedFor, owner review 2026-12-03).
 namespace {
-    // Box Music's 24-beat cycle (owner, 2026-12-03; was 16, earlier 4 + 4):
-    // beats 0-7 rock, 8-15 travel, 16-23 freeze (the picture holds still
-    // and only its colors step forward on each beat, see FreezeBands).
-    constexpr uint32_t boxCycle = 24;
-    bool boxFrozen(uint32_t beats) { return beats % boxCycle >= 16; }
+    // Box Music's cycle (owner, 2026-12-03; was 16, earlier 4 + 4): rock,
+    // travel, freeze, 8 beats each (the freeze holds the picture still and
+    // only its colors step forward on each beat, see FreezeBands).
+    // Elastic (owner, 2026-12-04): the three run on PhraseSteps from the
+    // rock when the card starts, and only the rock stretches (4-12 beats)
+    // so the travel starts on beat 1 of the phrase; the travel and the
+    // freeze stay 8 beats, so the freeze's colors still make exactly one
+    // turn. A drop restarts at the rock. (Before: the stages came from the
+    // shared beat count, which jumps forward when the phrase moves; in git.)
+    enum BoxStage { BoxRock = 0, BoxTravel = 1, BoxFreeze = 2 };
+    const char *const boxStageNames[3] = {"rock", "travel", "freeze"};
+    PhraseSteps::Limits boxLimits(uint32_t cycleStep) {
+        PhraseSteps::Limits limits; // 8 nominal, 4-12: the rock.
+        if (cycleStep % 3 != BoxRock) limits.shortest = limits.longest = 8;
+        return limits;
+    }
 
-    // Position on the cycle: beats 0-7 swing back and forth once per beat
-    // around a resting point, beats 8-15 travel one `step` per beat
-    // (eased), beats 16-23 hold where the travel ended. Continuous across
-    // every beat boundary.
-    float rockThenFlow(uint32_t beats, float fraction, float eased, float step, float swing) {
-        const uint32_t cycle = beats % boxCycle;
-        const float flowed = float((beats / boxCycle) * 8 + (cycle > 8 ? min(cycle, 16u) - 8 : 0));
-        if (cycle < 8) return step * flowed + swing * sinf(TwoPi * fraction);
-        if (cycle < 16) return step * (flowed + eased);
+    // Position: the rock swings back and forth once per beat around a
+    // resting point, the travel moves one `step` per beat (eased), the
+    // freeze holds where the travel ended. `travelled` counts the travel
+    // beats completed. Continuous across every beat boundary.
+    float boxPosition(int stage, uint32_t travelled, float fraction, float eased, float step, float swing) {
+        const float flowed = float(travelled);
+        if (stage == BoxRock) return step * flowed + swing * sinf(TwoPi * fraction);
+        if (stage == BoxTravel) return step * (flowed + eased);
         return step * flowed;
     }
 
@@ -672,20 +714,32 @@ namespace {
     // each beat, original and opposite colors in turn, as Cymatics flips.
     struct FreezeBands {
         uint8_t amount = 32; // Palette shift per beat; 128 flips.
+        // Linear Flow (owner, 2026-12-04: the first flip looked skipped):
+        // step on every freeze beat, the first included, so the 8 steps end
+        // back on the drawn colors with the freeze and the rock starts
+        // without one. Distance Field keeps its first freeze beat as drawn.
+        bool stepOnFirstBeat = false;
         uint8_t from = 0, to = 0; // Palette shift before and after this beat's step.
+        uint8_t held = 0; // The freeze's last shift, undone on the next rock's first beat.
         float mix = 1.0f;
         bool active = false;
-        void update(uint32_t beats, float fraction) {
-            const uint32_t cycle = beats % boxCycle;
+        // `stage` and `beat` (0-based within it) from the card's PhraseSteps.
+        void update(int stage, unsigned beat, float fraction) {
             mix = smoothStep(fraction / 0.16f);
-            active = cycle >= 16 || (cycle == 0 && fraction < 0.16f);
-            if (cycle >= 16) {
-                to = uint8_t((cycle - 16) * amount);
-                from = cycle == 16 ? to : uint8_t(to - amount);
-            } else {
-                from = uint8_t(7 * amount); // Last freeze step back to the start.
-                to = 0;
+            if (stage == BoxFreeze) {
+                active = true;
+                const unsigned steps = stepOnFirstBeat ? beat + 1 : beat;
+                to = uint8_t(steps * amount);
+                from = steps == 0 ? to : uint8_t(to - amount);
+                held = to;
+                return;
             }
+            // The rock's first beat steps back to the drawn colors: from the
+            // 8th freeze step, or wherever a drop cut the freeze short.
+            from = held;
+            to = 0;
+            active = beat == 0 && fraction < 0.16f && held != 0;
+            if (!active) held = 0;
         }
         uint8_t step() const { return uint8_t(to / amount); }
         CRGB color(const CRGBPalette16 &palette, uint8_t index, uint8_t brightness = 255) const {
@@ -718,11 +772,20 @@ void Audio::boxMusic(uint8_t look) {
     // Flow's lurching travel: the settled position, this beat's step (index
     // units; ~18.5 per light along the stripes) and the beat it belongs to.
     float flowBase = 0.0f, flowStep = 0.0f;
-    uint32_t flowBeat = 0;
     bool flowStarted = false;
-    // The freeze (beats 16-23). Distance holds its ball size.
+    // The freeze. Distance holds its ball size.
     FreezeBands bands;
-    if (look == 0) bands.amount = 128; // Linear Flow flips.
+    PhraseSteps steps;
+    bool stepsStarted = false;
+    int stage = BoxRock;
+    // Travel beats completed (Distance Field's orbit position), wrapped at
+    // 8192: 200 x 8192 is a whole number of its 16-bit wave periods.
+    uint32_t travelled = 0;
+    int flowStage = BoxRock; // The stage Linear Flow's current beat belongs to.
+    if (look == 0) {
+        bands.amount = 128; // Linear Flow flips ...
+        bands.stepOnFirstBeat = true; // ... on every freeze beat.
+    }
     float frozenLevel = 0.3f;
     bool wasFrozen = false;
     while (TestDemo::audioRoutineRunning()) {
@@ -732,24 +795,35 @@ void Audio::boxMusic(uint8_t look) {
         const float target = volumeLevel(audio);
         level += (target - level) * fminf(1.0f, seconds * (target > level ? 6.0f : 2.0f));
         const float eased = clock.eased();
-        const bool frozen = boxFrozen(clock.beats);
+        if (!stepsStarted) {
+            steps.start(audio.beatInPhrase(), boxLimits(0), audio.sectionCount);
+            stepsStarted = true;
+        } else {
+            if (clock.tick && stage == BoxTravel) travelled = (travelled + 1) % 8192; // A travel beat ended.
+            // The range is for the step that may begin now (a drop's restart
+            // lands on a phrase line, where every stage runs 8).
+            steps.update(clock.tick, audio.beatInPhrase(), boxLimits(steps.cycleStep() + 1), audio.sectionCount);
+        }
+        stage = int(steps.cycleStep() % 3);
+        const bool frozen = stage == BoxFreeze;
         if (frozen && !wasFrozen) frozenLevel = level;
-        bands.update(clock.beats, clock.fraction);
+        bands.update(stage, steps.beat(), clock.fraction);
         wasFrozen = frozen;
         clearAll();
         if (look == 0) {
             int position = 0;
             {
-                if (!flowStarted || clock.beats != flowBeat) {
+                if (!flowStarted || clock.tick) {
                     // A finished travel beat settles; a new one picks its size.
-                    if (flowStarted && flowBeat % boxCycle >= 8 && flowBeat % boxCycle < 16) flowBase += flowStep;
+                    // (Only the position mod 256 shows: the palette index is 8-bit.)
+                    if (flowStarted && flowStage == BoxTravel) flowBase = fmodf(flowBase + flowStep, 256.0f);
                     flowStep = 24.0f + 32.0f * level;
-                    flowBeat = clock.beats;
+                    flowStage = stage;
                     flowStarted = true;
                 }
                 const float f = clock.fraction;
                 float offset;
-                if (flowBeat % boxCycle < 8) {
+                if (flowStage == BoxRock) {
                     offset = (10.0f + 22.0f * level) * sinf(TwoPi * f); // Rock.
                 } else if (frozen) {
                     offset = 0.0f;
@@ -768,12 +842,12 @@ void Audio::boxMusic(uint8_t look) {
                     }
         } else {
             const uint32_t p =
-                uint32_t(fmaxf(0.0f, 10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 200.0f,
-                                                             120.0f + 150.0f * level)));
+                uint32_t(fmaxf(0.0f, 10000.0f + boxPosition(stage, travelled, clock.fraction, eased, 200.0f,
+                                                            120.0f + 150.0f * level)));
             // Colors follow the travel only: rocking the color clock too
             // would flash the whole box's palette on every beat.
             const uint32_t colorPhase =
-                uint32_t(10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 200.0f, 0.0f));
+                uint32_t(10000.0f + boxPosition(stage, travelled, clock.fraction, eased, 200.0f, 0.0f));
             const float rx = RNDR_X > 4 ? RNDR_X / 2.0f - 1.0f : 1.0f;
             const float ry = RNDR_Y > 4 ? RNDR_Y / 2.0f - 1.0f : 1.0f;
             const float rz = RNDR_Z > 4 ? RNDR_Z / 2.0f - 1.0f : 1.0f;
@@ -799,11 +873,12 @@ void Audio::boxMusic(uint8_t look) {
                         plot(x, y, z, core ? CRGB::White : bands.active ? bands.color(palette, index) : ColorFromPalette(palette, index, 255, LINEARBLEND));
                     }
         }
-        char line[160];
-        snprintf(line, sizeof(line), "Box Music look=%s palette=%s level=%.2f beats=%lu stage=%s band=%u",
-                 name, paletteName.text, double(level),
-                 (unsigned long)clock.beats, frozen ? "freeze" : clock.beats % boxCycle < 8 ? "rock" : "travel",
-                 unsigned(bands.active ? bands.step() : 0));
+        char line[200];
+        snprintf(line, sizeof(line),
+                 "Box Music look=%s palette=%s level=%.2f beats=%lu stage=%s band=%u step=%u/%u stretch=%+d phrase=%u drops=%lu",
+                 name, paletteName.text, double(level), (unsigned long)clock.beats, boxStageNames[stage],
+                 unsigned(bands.active ? bands.step() : 0), unsigned(steps.beat() + 1), unsigned(steps.length()),
+                 int(steps.stretch()), unsigned(audio.beatInPhrase()), (unsigned long)steps.restartCount());
         debug(audio, line);
         showCube();
     }
@@ -1221,6 +1296,12 @@ void Audio::bouncingWave() {
 //      first beat, instead of a spectrum-set shape that was the same every
 //      song.
 //   3. The color swap is a quick crossfade (~0.1 beat), not a hard flip.
+// Elastic (owner, 2026-12-04): the modes run on PhraseSteps: the first mode
+// at once when the card starts, 4-12 beats a mode so each change lands on
+// beat 1 of the phrase without skipping, and a drop restarts at 1x1x1
+// (blending from the mode on show). The color swap and hue step count the
+// card's own beats, so a phrase correction never flips colors mid-beat.
+// (Before: modes on the shared beat count; in git.)
 // Cymatics Ripple (Synesthesia Pop's bass ring every 2 beats, pushing the
 // pools outward) was auditioned and removed 2026-12-03: it overworked a
 // finished card (owner). In git.
@@ -1240,14 +1321,26 @@ void Audio::cymatics() {
     const auto table = [](float *out, int n, int k) {
         for (int i = 0; i < n; ++i) out[i] = cosf(3.14159265f * k * (i + 0.5f) / n);
     };
+    PhraseSteps steps;
+    bool stepsStarted = false;
+    const PhraseSteps::Limits limits; // 8 nominal, 4-12.
+    int stage = 0, previous = 0; // The mode shown and the one it blends from.
+    uint32_t ownBeats = 0;       // This card's beats: the color swap and hue.
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
         const float seconds = elapsedSeconds(lastMs);
         clock.update(audio);
         const float wanted = share(sharedSongRange.level(float(audio.volumeSm)));
         visible += (wanted - visible) * fminf(1.0f, seconds * (wanted > visible ? 6.0f : 0.7f));
-        const int stage = int((clock.beats / 8) % 4), previous = (stage + 3) % 4;
-        const float blendIn = clock.beats % 8 == 0 ? smoothStep(clock.fraction) : 1.0f;
+        if (clock.tick) ++ownBeats;
+        if (!stepsStarted) {
+            steps.start(audio.beatInPhrase(), limits, audio.sectionCount);
+            stepsStarted = true;
+        } else if (steps.update(clock.tick, audio.beatInPhrase(), limits, audio.sectionCount)) {
+            previous = stage;
+            stage = int(steps.cycleStep() % 4); // A drop restarts at 1x1x1.
+        }
+        const float blendIn = steps.beat() == 0 ? smoothStep(clock.fraction) : 1.0f;
         float nx[RNDR_X], ny[RNDR_Y], nz[RNDR_Z], px[RNDR_X], py[RNDR_Y], pz[RNDR_Z];
         table(nx, RNDR_X, modes[stage][0]); table(ny, RNDR_Y, modes[stage][1]); table(nz, RNDR_Z, modes[stage][2]);
         table(px, RNDR_X, modes[previous][0]); table(py, RNDR_Y, modes[previous][1]); table(pz, RNDR_Z, modes[previous][2]);
@@ -1260,11 +1353,11 @@ void Audio::cymatics() {
                     sign[i] = v >= 0.0f ? 1 : -1;
                 }
         const uint8_t cut = shareThreshold(strength, Voxels, visible);
-        const uint8_t hue = uint8_t(clock.beats * 3);
+        const uint8_t hue = uint8_t(ownBeats * 3);
         const CRGB a = paletteColor(palette, hue), b = paletteColor(palette, uint8_t(hue + 128));
         // Positive lobes take A on even beats, B on odd, crossfading in ~0.1 beat.
         const float swap = smoothStep(clock.fraction / 0.1f);
-        const bool odd = (clock.beats & 1) != 0;
+        const bool odd = (ownBeats & 1) != 0;
         const CRGB positive = crossfade(odd ? a : b, odd ? b : a, swap);
         const CRGB negative = crossfade(odd ? b : a, odd ? a : b, swap);
         clearAll();
@@ -1276,9 +1369,12 @@ void Audio::cymatics() {
                     const float above = (strength[i] - cut) / fmaxf(1.0f, 255.0f - cut);
                     plot(x, y, z, scaled(sign[i] > 0 ? positive : negative, above * (2.0f - above)));
                 }
-        char detail[128];
-        snprintf(detail, sizeof(detail), "Cymatics palette=%s visible=%.2f stage=%d beats=%lu", paletteName.text, double(visible), stage,
-                 (unsigned long)clock.beats);
+        char detail[200];
+        snprintf(detail, sizeof(detail),
+                 "Cymatics palette=%s visible=%.2f stage=%d beats=%lu step=%u/%u stretch=%+d phrase=%u drops=%lu",
+                 paletteName.text, double(visible), stage, (unsigned long)clock.beats, unsigned(steps.beat() + 1),
+                 unsigned(steps.length()), int(steps.stretch()), unsigned(audio.beatInPhrase()),
+                 (unsigned long)steps.restartCount());
         debug(audio, detail);
         showCube();
     }
@@ -1310,6 +1406,12 @@ void Audio::cymatics() {
 // per visit; the tetrahedra use the other half of it. Volume plays no part. Idea from hex-wall's
 // snowflake pattern (concept only). Earlier versions (volume-sized crystal;
 // crystal kept while the corners cycle; a dark gap between them) are in git.
+// Elastic (owner, 2026-12-04; the try set's Crystal Elastic replaced the
+// shared-beat-count version, which is in git): the four phases run on
+// PhraseSteps from "crystal grows" when the card starts. Growth and melting
+// stay one layer per beat; only the rests stretch or shrink (0-6 beats), so
+// each phase lands on beat 1 of the phrase without skipping, and a drop
+// restarts at "crystal grows".
 void Audio::crystal() {
     const CRGBPalette16 palette = PaletteUtils::getRandomPalette(false);
     PaletteUtils::logPalette("Crystal");
@@ -1323,28 +1425,38 @@ void Audio::crystal() {
     const float maxEdge = minHalf + 1.0f + 0.01f;            // Points on the face lights.
     const int full = max(1, int(ceilf(maxEdge / 1.5f - 0.5f - 0.01f)));
     const float cornerStep = (cornerFar - maxEdge) / full;   // Same beat count as the crystal.
-    // 32-beat cycle on the shared beat clock (owner, 2026-12-01: multi-step
-    // cycles total a multiple of 8, phases on 8-beat lines): four phases of
-    // 8 beats, each 6 steps (one layer per beat) then 2 beats of rest.
+    // Nominally a 32-beat cycle (owner, 2026-12-01: multi-step cycles total
+    // a multiple of 8, phases on 8-beat lines): four phases of 8 beats, each
+    // 6 steps (one layer per beat) then 2 beats of rest.
     static const char *const phases[] = {"crystal grows", "corners grow", "corners melt", "crystal unmade"};
     int phase = 0, crystal = 0, corners = 0;
+    PhraseSteps steps;
+    bool stepsStarted = false;
+    PhraseSteps::Limits limits;
+    limits.shortest = uint8_t(full);      // Growth or melt alone, no rest ...
+    limits.longest = uint8_t(full + 6);   // ... up to 6 rest beats.
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
         elapsedSeconds(lastMs);
         clock.update(audio);
-        phase = int((clock.beats % 32) / 8);
-        const int step = int(clock.beats % 8) + 1; // 1..8 within the phase.
-        const uint8_t cycleShift = uint8_t((clock.beats / 32) * 40);
+        if (!stepsStarted) steps.start(audio.beatInPhrase(), limits, audio.sectionCount);
+        else steps.update(clock.tick, audio.beatInPhrase(), limits, audio.sectionCount);
+        stepsStarted = true;
+        phase = int(steps.cycleStep() % 4); // A drop restarts with "crystal grows".
+        const int step = steps.beat() + 1;   // 1.. within the phase.
+        // New colors per cycle and per drop.
+        const uint8_t cycleShift = uint8_t((steps.cycleStep() / 4 + steps.restartCount()) * 40);
+        const int restBefore = int(steps.length()) - full; // Melting phases rest first.
         // Mirrored (owner, 2026-12-01): building rests after each growth,
         // unbuilding rests before each melt, so the second half is the first
         // played backwards and the seed shows on beat 32 only.
         switch (phase) {
         case 0: crystal = min(step, full); corners = 0; break;
         case 1: crystal = full; corners = min(step, full); break;
-        case 2: crystal = full; corners = max(0, min(full, full - (step - 2))); break;
-        default: crystal = max(0, min(full, full - (step - 2))); corners = 0; break;
+        case 2: crystal = full; corners = max(0, min(full, full - (step - restBefore))); break;
+        default: crystal = max(0, min(full, full - (step - restBefore))); corners = 0; break;
         }
-        const bool resting = (phase < 2) ? step > full : step <= 2;
+        const bool resting = (phase < 2) ? step > full : step <= restBefore;
         const float newest = fmaxf(0.0f, 1.0f - clock.fraction * 2.0f); // One white pulse per beat.
         const float crystalEdge = fminf((crystal + 0.5f) * 1.5f, maxEdge);
         clearAll();
@@ -1387,9 +1499,12 @@ void Audio::crystal() {
                 setVoxel(x, y, z, seed);
             });
         }
-        char detail[128];
-        snprintf(detail, sizeof(detail), "Crystal palette=%s phase=%s%s crystal=%d corners=%d/%d beats=%lu",
-                 paletteName.text, phases[phase], resting ? " (rest)" : "", crystal, corners, full, (unsigned long)clock.beats);
+        char detail[200];
+        snprintf(detail, sizeof(detail),
+                 "Crystal palette=%s phase=%s%s crystal=%d corners=%d/%d beats=%lu step=%d/%u stretch=%+d phrase=%u drops=%lu",
+                 paletteName.text, phases[phase], resting ? " (rest)" : "", crystal, corners, full,
+                 (unsigned long)clock.beats, step, unsigned(steps.length()), int(steps.stretch()),
+                 unsigned(audio.beatInPhrase()), (unsigned long)steps.restartCount());
         debug(audio, detail);
         showCube();
     }
@@ -1790,6 +1905,244 @@ void Audio::airDancer() {
         snprintf(detail, sizeof(detail), "%s palette=Rainbow per dancer full value hue=%u puffs=%lu blower=%.2f tip=%.1f folded=%d level=%.2f beats=%lu",
                  name, unsigned(hue), (unsigned long)puffs, double(blowSum / tubes), double(tipSum / tubes), folded,
                  double(level), (unsigned long)clock.beats);
+        debug(audio, detail);
+        showCube();
+    }
+}
+
+// Try set (owner, 2026-12-04; protocol v8): voice cards. Both need the
+// command board's voice level and syllable count; with "voice off" (or the
+// OLD path) the voice parts stay at rest and only the beat parts play.
+namespace {
+    // New syllables since the last frame (the count wraps at 256).
+    struct SyllableCounter {
+        bool seen = false;
+        uint8_t last = 0;
+        uint32_t total = 0;
+        unsigned update(const RemoteInputs::AudioFrame &audio) {
+            if (!seen) {
+                last = audio.syllableCount;
+                seen = true;
+            }
+            const unsigned fresh = uint8_t(audio.syllableCount - last);
+            last = audio.syllableCount;
+            total += fresh;
+            return fresh;
+        }
+    };
+    float tempoBeatSeconds(const RemoteInputs::AudioFrame &audio) {
+        const float bpm = audio.bpm > 0.0f ? fminf(200.0f, fmaxf(60.0f, audio.bpm)) : 120.0f;
+        return 60.0f / bpm;
+    }
+}
+
+// Voice Fountain: two performers. The beat sends a crisp ring across the
+// floor pool (one palette color); the voice raises a fountain in the middle
+// (a 2x2 column of the opposite color whose height springs to 1 + 13 x
+// voice in ~0.3 s); each syllable throws two droplets from its top that arc
+// out and fall back on the tempo's gravity (about a beat), splashing a light
+// where they land. No voice: a stub of a fountain and the beat's rings.
+void Audio::voiceFountain() {
+    const char *const name = "Voice Fountain";
+    const CRGBPalette16 palette = PaletteUtils::getRandomPalette(false);
+    PaletteUtils::logPalette(name);
+    PaletteName paletteName;
+    paletteName.note();
+    const uint8_t base = uint8_t(random(256));
+    const CRGB pool = paletteColor(palette, base);
+    const CRGB water = paletteColor(palette, uint8_t(base + 128));
+    const CRGB spray = crossfade(water, CRGB(255, 255, 255), 0.4f);
+    struct Droplet {
+        float x, y, z, vx, vy, vz;
+        bool live;
+    };
+    struct Splash {
+        int x, y;
+        float age;
+        bool live;
+    };
+    constexpr int MaxDrops = 24;
+    Droplet drops[MaxDrops] = {};
+    Splash splashes[MaxDrops] = {};
+    BeatCounter clock;
+    SyllableCounter syllables;
+    uint32_t lastMs = millis();
+    float height = 1.0f, heightSpeed = 0.0f, ring = -1.0f;
+    uint32_t rings = 0;
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        const float seconds = elapsedSeconds(lastMs);
+        clock.update(audio);
+        const bool playing = audio.volumeSm > 2;
+        const float beatSeconds = tempoBeatSeconds(audio);
+        if (clock.tick && playing) {
+            ring = 0.0f;
+            ++rings;
+        }
+        if (ring >= 0.0f) {
+            ring += seconds / beatSeconds;
+            if (ring > 0.9f) ring = -1.0f;
+        }
+        // Critically damped spring toward the voice's height.
+        const float voice = playing ? audio.voiceLevel() : 0.0f;
+        const float target = 1.0f + 13.0f * smoothStep((voice - 0.25f) / 0.6f);
+        constexpr float omega = 12.0f;
+        heightSpeed += (omega * omega * (target - height) - 2.0f * omega * heightSpeed) * seconds;
+        height = constrain(height + heightSpeed * seconds, 0.5f, float(RNDR_Z - 1));
+        // Syllables throw droplets from the top of the fountain.
+        const float gravity = 16.0f / (beatSeconds * beatSeconds);
+        const unsigned fresh = min(3u, syllables.update(audio));
+        for (unsigned s = 0; s < fresh * 2; ++s) {
+            for (Droplet &d : drops) {
+                if (d.live) continue;
+                const float heading = random(628) / 100.0f, speed = 6.0f + random(60) / 10.0f;
+                d = {RNDR_CX, RNDR_CY, height, speed * cosf(heading), speed * sinf(heading),
+                     2.0f + random(40) / 10.0f, true};
+                break;
+            }
+        }
+        int flying = 0;
+        for (Droplet &d : drops) {
+            if (!d.live) continue;
+            d.vz -= gravity * seconds;
+            d.x += d.vx * seconds;
+            d.y += d.vy * seconds;
+            d.z += d.vz * seconds;
+            if (d.x < 0.0f || d.x > RNDR_X - 1.0f) { d.x = constrain(d.x, 0.0f, RNDR_X - 1.0f); d.vx = 0.0f; }
+            if (d.y < 0.0f || d.y > RNDR_Y - 1.0f) { d.y = constrain(d.y, 0.0f, RNDR_Y - 1.0f); d.vy = 0.0f; }
+            if (d.z <= 0.0f) {
+                d.live = false;
+                for (Splash &s : splashes) {
+                    if (s.live) continue;
+                    s = {int(lroundf(d.x)), int(lroundf(d.y)), 0.0f, true};
+                    break;
+                }
+            } else {
+                ++flying;
+            }
+        }
+        clearAll();
+        if (ring >= 0.0f) {
+            const float radius = ring / 0.9f * 11.0f;
+            const float light = 1.0f - 0.6f * ring / 0.9f;
+            for (int x = 0; x < RNDR_X; ++x)
+                for (int y = 0; y < RNDR_Y; ++y) {
+                    const float d = hypotf(x - RNDR_CX, y - RNDR_CY);
+                    if (fabsf(d - radius) < 0.5f) plot(x, y, 0, scaled(pool, light));
+                }
+        }
+        for (Splash &s : splashes) {
+            if (!s.live) continue;
+            s.age += seconds;
+            if (s.age >= 0.25f) s.live = false;
+            else plot(s.x, s.y, 0, scaled(spray, 1.0f - s.age / 0.25f));
+        }
+        const int top = int(lroundf(height));
+        for (int z = 0; z <= top; ++z)
+            for (int dx = 0; dx < 2; ++dx)
+                for (int dy = 0; dy < 2; ++dy) plot(RNDR_X / 2 - 1 + dx, RNDR_Y / 2 - 1 + dy, z, water);
+        for (const Droplet &d : drops)
+            if (d.live) plot(int(lroundf(d.x)), int(lroundf(d.y)), int(lroundf(d.z)), spray);
+        char detail[176];
+        snprintf(detail, sizeof(detail),
+                 "%s palette=%s pool=%u water=%u voice=%.0f%% height=%.1f syllables=%lu drops=%d rings=%lu",
+                 name, paletteName.text, unsigned(base), unsigned(uint8_t(base + 128)), double(voice * 100.0f),
+                 double(height), (unsigned long)syllables.total, flying, (unsigned long)rings);
+        debug(audio, detail);
+        showCube();
+    }
+}
+
+// Syllable Sparks: a ring at mid height (the mouth) turns slowly, swells
+// with the voice (radius 2.5 -> 5.5) and kicks out 1.5 lights on every beat
+// (no dead beats). Each syllable fires a spark (two when the voice is
+// strong) from the ring, outward and a little up, slowing with drag, a
+// 3-light trail behind it, gone in ~0.9 s or at a wall. Each syllable moves
+// the spark color 9 steps along the palette, so a sung line paints a run
+// of colors.
+void Audio::syllableSparks() {
+    const char *const name = "Syllable Sparks";
+    const CRGBPalette16 palette = PaletteUtils::getRandomPalette(false);
+    PaletteUtils::logPalette(name);
+    PaletteName paletteName;
+    paletteName.note();
+    const uint8_t base = uint8_t(random(256));
+    const CRGB mouth = paletteColor(palette, base);
+    struct Spark {
+        float x, y, z, vx, vy, vz, age;
+        CRGB color;
+        bool live;
+    };
+    constexpr int MaxSparks = 32;
+    Spark sparks[MaxSparks] = {};
+    BeatCounter clock;
+    SyllableCounter syllables;
+    uint32_t lastMs = millis();
+    float turn = random(628) / 100.0f, kick = 0.0f, swell = 0.0f;
+    const int ringZ = RNDR_Z / 2 - 1;
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        const float seconds = elapsedSeconds(lastMs);
+        clock.update(audio);
+        const bool playing = audio.volumeSm > 2;
+        const float voice = playing ? audio.voiceLevel() : 0.0f;
+        turn += 0.25f * seconds;
+        kick *= expf(-seconds / 0.12f);
+        if (clock.tick && playing) kick = 1.0f;
+        swell += (smoothStep((voice - 0.25f) / 0.6f) - swell) * fminf(1.0f, seconds / 0.2f);
+        const float radius = 2.5f + 3.0f * swell + 1.5f * kick;
+        const unsigned fresh = min(3u, syllables.update(audio));
+        for (unsigned s = 0; s < fresh; ++s) {
+            const int count = voice > 0.75f ? 2 : 1;
+            const uint8_t index = uint8_t(base + 128 + 9 * (syllables.total - fresh + s));
+            for (int c = 0; c < count; ++c) {
+                for (Spark &k : sparks) {
+                    if (k.live) continue;
+                    const float a = random(628) / 100.0f;
+                    const float speed = 9.0f + random(40) / 10.0f;
+                    k = {RNDR_CX + radius * cosf(a), RNDR_CY + radius * sinf(a), float(ringZ), speed * cosf(a),
+                         speed * sinf(a), 1.5f + random(30) / 10.0f, 0.0f, paletteColor(palette, index), true};
+                    break;
+                }
+            }
+        }
+        clearAll();
+        // The ring: one light per step around it, crisp.
+        const int steps = max(12, int(TwoPi * radius * 1.5f));
+        for (int i = 0; i < steps; ++i) {
+            const float a = turn + TwoPi * i / steps;
+            plot(int(lroundf(RNDR_CX + radius * cosf(a))), int(lroundf(RNDR_CY + radius * sinf(a))), ringZ, mouth);
+        }
+        int live = 0;
+        const float drag = expf(-seconds / 0.35f);
+        for (Spark &k : sparks) {
+            if (!k.live) continue;
+            k.age += seconds;
+            k.vx *= drag;
+            k.vy *= drag;
+            k.vz *= drag;
+            k.x += k.vx * seconds;
+            k.y += k.vy * seconds;
+            k.z += k.vz * seconds;
+            if (k.age > 0.9f || k.x < -0.5f || k.y < -0.5f || k.z < -0.5f || k.x > RNDR_X - 0.5f ||
+                k.y > RNDR_Y - 0.5f || k.z > RNDR_Z - 0.5f) {
+                k.live = false;
+                continue;
+            }
+            ++live;
+            const float fade = 1.0f - k.age / 0.9f;
+            const float speed = sqrtf(k.vx * k.vx + k.vy * k.vy + k.vz * k.vz);
+            const float ux = speed > 0.01f ? k.vx / speed : 0.0f, uy = speed > 0.01f ? k.vy / speed : 0.0f,
+                        uz = speed > 0.01f ? k.vz / speed : 0.0f;
+            static const float trail[4] = {1.0f, 0.6f, 0.35f, 0.2f};
+            for (int t = 3; t >= 0; --t)
+                plot(int(lroundf(k.x - ux * t)), int(lroundf(k.y - uy * t)), int(lroundf(k.z - uz * t)),
+                     scaled(k.color, fade * trail[t]));
+        }
+        char detail[176];
+        snprintf(detail, sizeof(detail), "%s palette=%s mouth=%u sparks from %u by 9 voice=%.0f%% radius=%.1f syllables=%lu live=%d",
+                 name, paletteName.text, unsigned(base), unsigned(uint8_t(base + 128)), double(voice * 100.0f),
+                 double(radius), (unsigned long)syllables.total, live);
         debug(audio, detail);
         showCube();
     }

@@ -140,6 +140,8 @@ namespace {
     // Box Music's looks as separate cards (owner, 2026-11-30; Noise removed 2026-12-01).
     // Alternates (owner, 2026-12-02), each right after its routine.
     void drawCubeDivisionFullValue() { Audio::cubeDivision(true); }
+    // Try set (owner, 2026-12-04): elastic steps locked to the phrase,
+    // each right after its original so it plays just before it.
     // Frequency Cubes (owner, 2026-12-02): a coin flip per visit grows the
     // cubes from the center outward or from the 8 corners inward.
     void drawFrequencyCubes() { Audio::frequencyCubes(random(2) != 0); }
@@ -203,6 +205,7 @@ namespace {
         // Arms gets" (beat lurch along its path, AA rays swelling with
         // loudness), plays just before Rotating Planes, whose scheme it follows.
         {true, "Vector Arms Audio", &Audio::vectorArms},
+        // Elastic since 2026-12-04 (owner retired the shared-beat-count version).
         {true, "Crystal", &Audio::crystal},
         // Complete (owner, 2026-12-01): Audio Rain plays right after Cube Division Beat.
         {true, "Audio Rain", &Audio::audioRain},
@@ -214,6 +217,7 @@ namespace {
         {true, "Cymatics", &Audio::cymatics},
         // Complete (owner, 2026-12-01): Cube Division Beat (wireframe, static
         // Spatial Gradient colors).
+        // Elastic since 2026-12-04 (owner retired the shared-beat-count version).
         {true, "Cube Division Beat", &Audio::cubeDivision},
         // Audition (owner, 2026-12-03): Cube Division's pulse on the
         // tetrahedron gap-fill idea, wireframe and static gradient.
@@ -234,6 +238,7 @@ namespace {
         // Complete (owner, 2026-12-03): Fire Audio (the Voice version won over
         // Strong), with the other physical-energy cards: plays just before
         // Bouncing Balls Wave.
+        // Voice model since 2026-12-04 (owner retired the mid-band voice cue).
         {true, "Fire Audio", &Audio::fireAudio},
         {true, "PS GEQ", &drawRandomParticleGeq},
         {true, "GEQ", &drawRandomGeq},
@@ -252,8 +257,14 @@ namespace {
         // Music Box: Soap moved to the finished cards (owner, 2026-12-03).
         // The Rainbow shader comparison cards (Soap, Distortion Waves, Fluid)
         // were removed 2026-12-03 (owner: they view alike). In git.
-        // Diagnostic for the v6 structure data (2026-11-29). Off: presence and
-        // strong beats are shelved; intensity is judged through the section scale.
+        // Try set (owner, 2026-12-04; protocol v8): voice cards, both off
+        // after the try set (owner, 2026-12-04).
+        {false, "Syllable Sparks", &Audio::syllableSparks},
+        {false, "Voice Fountain", &Audio::voiceFountain},
+        // Diagnostic (2026-11-29): beat flash, bar/phrase floor (v7),
+        // intensity and presence pillars, the voice column with syllable
+        // flashes and drop edges (v8). Off again after the 2026-12-04 try
+        // set (owner).
         {false, "Audio Data Monitor", &Audio::animateAudioDataMonitor},
     };
     constexpr size_t AUDIO_ROUTINE_COUNT = sizeof(audioRoutines) / sizeof(audioRoutines[0]);

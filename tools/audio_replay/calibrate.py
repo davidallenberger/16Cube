@@ -9,11 +9,11 @@ e.g. the Bluetooth receiver, at whatever volume is set now):
   1. Opens the command board's USB serial (this reboots it), pauses its debug
      summary, selects ADC.
   2. Silence: measures the real noise floor with nothing playing.
-  3. Tone steps on the OLD (uncorrected) path: measures the input's frequency
-     response and fits the ADC module's first-order low-pass corner.
+  3. Tone steps with the correction off (corr_hz 0): measures the input's
+     frequency response and fits the ADC module's first-order low-pass corner.
   4. Sets the correction corner, a noise gate 6 dB above the loudest silence
      window, and a kick floor above the bass noise.
-  5. Verifies on the NEW path: tone steps should read flat, silence dark.
+  5. Verifies with the correction on: tone steps should read flat, silence dark.
   6. With --save, stores the values on the board; otherwise they last until
      reboot. Writes a JSON report to tools/audio_replay/captures/.
 
@@ -117,12 +117,13 @@ class Board:
                 break
         if line is None:
             raise SystemExit("Measurement did not complete. Last lines:\n  " + "\n  ".join(self.log[-8:]))
-        m = re.search(r"path=(\w+) hops=(\d+) rms=([-\d.]+) rmsmax=([-\d.]+) gate=([-\d.]+) "
+        # Firmware before 2026-12-04 also printed "path=old|new" first.
+        m = re.search(r"hops=(\d+) rms=([-\d.]+) rmsmax=([-\d.]+) gate=([-\d.]+) "
                       r"gatemax=([-\d.]+) vraw=(\d+) bands=([-\d.,]+) bins=([\d,]+)", line)
-        return {"path": m[1], "hops": int(m[2]), "rms": float(m[3]), "rmsmax": float(m[4]),
-                "gate": float(m[5]), "gatemax": float(m[6]), "vraw": int(m[7]),
-                "bands": [float(x) for x in m[8].split(",")],
-                "bins": [int(x) for x in m[9].split(",")]}
+        return {"hops": int(m[1]), "rms": float(m[2]), "rmsmax": float(m[3]),
+                "gate": float(m[4]), "gatemax": float(m[5]), "vraw": int(m[6]),
+                "bands": [float(x) for x in m[7].split(",")],
+                "bins": [int(x) for x in m[8].split(",")]}
 
 
 def find_command_board():
@@ -233,9 +234,8 @@ def calibrate_mic(board, args, silence, out_name, volume, before):
     board.command("set corr_hz 0")
     board.command(f"set gate {gate:.7f}")
     board.command(f"set kick_min {kick_min:.7f}")
-    board.command("ab new")
     for attempt in range(5):
-        print(f"Measuring silence on NEW (gate {20 * math.log10(gate):.1f} dBFS)...")
+        print(f"Measuring silence (gate {20 * math.log10(gate):.1f} dBFS)...")
         dark = board.measure(4.0)
         silent_ok = dark["vraw"] == 0 and max(dark["bins"]) == 0
         print(f"  max VRaw {dark['vraw']}, max bin {max(dark['bins'])} -> {'DARK' if silent_ok else 'NOT DARK'}")
@@ -300,8 +300,9 @@ def main():
     print(" ", before)
     list(board.lines(1.5))  # Let I2S start and fill its first window.
 
-    # 1. Silence on the OLD path (nothing playing).
-    board.command("ab old")
+    # 1. Silence, uncorrected (nothing playing). The previous processing
+    # ("ab old") was removed 2026-12-04; correction off measures the same.
+    board.command("set corr_hz 0")
     print(f"Measuring {args.silence:.0f} s of silence (keep the room/source quiet)...")
     silence = board.measure(args.silence)
     print(f"  noise floor {silence['rms']:.1f} dBFS (loudest window {silence['rmsmax']:.1f}); "
@@ -333,18 +334,17 @@ def main():
     chosen = board.command("get")
     print(" ", chosen)
 
-    # 4. Verify on the NEW path.
-    board.command("ab new")
-    print("Tone steps, corrected (NEW):")
+    # 4. Verify with the correction on.
+    print("Tone steps, corrected:")
     new = tone_sweep(board, files, "new", silence, [m["rms"] for _, m in raw])
     new_levels = [tone_level_db(m, slot) for slot, m in new]
     new_ref = new_levels[TONE_SLOTS.index(REFERENCE_SLOT)]
     deviation = [l - new_ref for l in new_levels]
     worst = max(abs(d) for d in deviation[:-1])  # Top tone sits near Nyquist; report separately.
     print("  corrected response vs 122 Hz: " + " ".join(f"{f:.0f}:{d:+.1f}" for f, d in zip(freqs, deviation)))
-    # Convergent gate: raise 3 dB at a time until NEW silence is fully dark.
+    # Convergent gate: raise 3 dB at a time until silence is fully dark.
     for attempt in range(5):
-        print(f"Measuring silence on NEW (gate {20 * math.log10(gate):.1f} dBFS)...")
+        print(f"Measuring silence (gate {20 * math.log10(gate):.1f} dBFS)...")
         dark = board.measure(4.0)
         silent_ok = dark["vraw"] == 0 and max(dark["bins"]) == 0
         print(f"  max VRaw {dark['vraw']}, max bin {max(dark['bins'])} -> {'DARK' if silent_ok else 'NOT DARK'}")

@@ -116,7 +116,7 @@ of 60 fully rendered frames per second.
 
 | Layer | Files |
 | --- | --- |
-| Capture and analysis | `command-board/src/SignalAcquisition.cpp`, `AudioAnalysis.h`, `AttackDetector.h`, `TempoTracker.h` |
+| Capture and analysis | `command-board/src/SignalAcquisition.cpp`, `AudioAnalysis.h`, `HitDetector.h`, `BeatTracker.h`, `StrongBeatTracker.h`, `PhraseTracker.h`, `VoiceTracker.h`, `AudioFeatures.h` |
 | Command state / input | `CommandState.*`, `ModeButton.h`, `BluetoothManager.*`, `SourceAdapters.*` |
 | Transport | `shared/SharedProtocol.h`, `shared/GamepadState.h`, `UARTSender.*`, render `UARTReceiver.*` |
 | Application lifecycle | Render `main.cpp`, `CubeSystem.*`, `AppMemory.*` |

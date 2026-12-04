@@ -47,6 +47,19 @@ namespace RemoteInputs {
         uint8_t presence[3] = {};
         // 0..255 trust in beatInPair(); 0 means strong beats are unknown.
         uint8_t pairConfidence = 0;
+        // 0..255 trust in beatInPhrase(); 0 means unknown. 255: set by a
+        // section change (a drop); lower: from strong/weak beats only.
+        uint8_t phraseConfidence = 0;
+        // Voice (protocol v8, try set 2026-12-04; NEW only, 0 from OLD or
+        // with "voice off"): 0..255, someone singing or speaking, smoothed
+        // over ~0.3 s (replay: right about 4 times in 5, weak on guitar).
+        // syllableCount counts syllable starts while there is voice, and
+        // sectionCount section changes (drops that set beat 1). Both wrap at
+        // 256: compare with the value you last saw; each +1 is one event.
+        uint8_t voice = 0;
+        uint8_t syllableCount = 0;
+        uint8_t sectionCount = 0;
+        float voiceLevel() const { return float(voice) / 255.0f; }
 
         // Usable, smoothly changing motion speed. Silence/disconnection uses
         // a slow 12 BPM; audible music without an estimate starts at 60 BPM.
@@ -69,7 +82,12 @@ namespace RemoteInputs {
         // takes five seconds to travel from 0 to TWO_PI and start again.
         // An invalid zero period returns zero. The internal beat count keeps
         // multi-beat cycles continuous across individual beat boundaries.
-        // It has an arbitrary musical origin: this does not detect bar starts.
+        // While the command board knows the phrase (beatInPhrase(), from
+        // 2026-12-04) the count is aligned to it, so cycles of 4, 8, 16 ...
+        // beats start on beat 1 of a bar, and 8-beat cycles on beat 1 of the
+        // phrase. Re-aligning (after a drop, say) moves the count FORWARD by
+        // 0-7 whole beats in one frame, never back. Otherwise, and for other
+        // cycle lengths, the origin is arbitrary.
         float beatAngle(uint16_t beatsPerCycle = 1) const {
             if (beatsPerCycle == 0) {
                 return 0.0f;
@@ -91,6 +109,14 @@ namespace RemoteInputs {
         // (pairConfidence 0). Beat 1 and beat 3 are not told apart.
         uint8_t beatInPair() const {
             return pairConfidence ? uint8_t((wholeBeats + pairOffset) % 2u) : uint8_t(255);
+        }
+
+        // On THIS frame's beat clock: the beat's place in an 8-beat phrase
+        // (two 4/4 bars), 0..7: 0 is beat 1 of the phrase, 4 beat 1 of its
+        // second bar. 255 while unknown (phraseConfidence 0). Equal to
+        // beatAngle(8)'s whole beat while known.
+        uint8_t beatInPhrase() const {
+            return phraseConfidence ? uint8_t(wholeBeats % 8u) : uint8_t(255);
         }
 
         // One revolution per two beats, starting on a strong beat when known.

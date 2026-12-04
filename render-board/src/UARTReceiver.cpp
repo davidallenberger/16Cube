@@ -173,7 +173,12 @@ void accept(const Packet &p) {
         return;
     }
 
-    if (newSession || p.modeRevision != ctl.revision) {
+    // A repeated demand for the SAME audio source is "next card"
+    // (CommandState::repeatModeDemand): the stream continues, so keep its
+    // values and the shared beat clock. Clearing here reset the clock to
+    // 12 BPM, a ~1.5 s tempo dip on every card change (live pass 2026-12-04).
+    const bool sameAudioSource = !newSession && p.mode == ctl.mode && audioMode(p.mode);
+    if (newSession || (p.modeRevision != ctl.revision && !sameAudioSource)) {
         clearSources();
     }
 

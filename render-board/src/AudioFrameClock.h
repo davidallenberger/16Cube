@@ -64,6 +64,23 @@ namespace RemoteInputs {
                         // a negative beat number near the zero boundary.
                         fraction = target;
                     }
+                    if (payload.beatInPhrase < 8 && payload.phraseConfidence > 0) {
+                        // Align OUR beat count to the command board's phrase
+                        // (v7): move it forward by whole beats (0..7), never
+                        // back, so beat counters in routines stay monotonic.
+                        // Only once this clock's phase agrees with the packet's,
+                        // so a phase still converging cannot round to a shift.
+                        const float command = float(payload.beatInPhrase) + ahead;
+                        const float local = float(beats % 8u) + fraction;
+                        const float difference = command - local;
+                        const float whole = roundf(difference);
+                        if (fabsf(difference - whole) < 0.25f) {
+                            beats += uint32_t(((int32_t(whole) % 8) + 8) % 8);
+                        }
+                        phraseConfidence = payload.phraseConfidence;
+                    } else {
+                        phraseConfidence = 0;
+                    }
                     if (payload.beatInPair < 2 && payload.pairConfidence > 0) {
                         // Align strong beats to OUR beat count: the command board's
                         // strong/weak beat, advanced by the packet's age, minus
@@ -78,6 +95,7 @@ namespace RemoteInputs {
                     }
                 } else {
                     pairConfidence = 0;
+                    phraseConfidence = 0;
                 }
                 previouslyLocked = locked;
 
@@ -92,6 +110,7 @@ namespace RemoteInputs {
                     }
                     frame.spectrumCorrected = (payload.tempoFlags & CubinaWire::SPECTRUM_CORRECTED) != 0;
                     frame.intensity = payload.intensity;
+                    frame.voice = payload.voice;
                     frame.beforeScale[0] = frame.volumeRaw;
                     frame.beforeScale[1] = frame.volumeSm;
                     frame.beforeScale[2] = frame.volumeAvg;
@@ -122,7 +141,11 @@ namespace RemoteInputs {
                         for (unsigned band = 0; band < 16; ++band) frame.fftResult[band] = scaled(frame.fftResult[band]);
                     }
                 }
+                // Event counts pass even when stale: no new events arrive then.
+                frame.syllableCount = payload.syllableCount;
+                frame.sectionCount = payload.sectionCount;
                 frame.pairConfidence = pairConfidence;
+                frame.phraseConfidence = phraseConfidence;
                 frame.pairOffset = pairOffset;
                 frame.bpm = rate;
                 frame.wholeBeats = beats;
@@ -177,6 +200,7 @@ namespace RemoteInputs {
             float rate = 12.0f;
             uint8_t pairOffset = 0;
             uint8_t pairConfidence = 0;
+            uint8_t phraseConfidence = 0;
         };
     }
 }

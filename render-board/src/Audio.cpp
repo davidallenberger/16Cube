@@ -130,8 +130,9 @@ void Audio::animateDriftRose() {
 // burns low and red, a loud one tall and yellow. Each beat throws a log on:
 // the flame flares, then settles back over ~0.4 s, and a puff of sparks
 // shoots up. Silence lets the fire die out. Strong: the music's impact is
-// 25% larger. Voice: words and singing push the flame up and hotter.
-// The plain 2026-12-02 version and the Strong-only card are in git.
+// 25% larger. Voice: singing warms the flame and lifts it a little.
+// The plain 2026-12-02 version, the Strong-only card and the mid-band voice
+// cue (retired 2026-12-04, below) are in git.
 namespace {
     int fireLastBeat = -1;
     float fireSurge = 0.0f;
@@ -140,18 +141,22 @@ namespace {
     // Strong (owner, 2026-12-03): the music's impact 25% larger.
     float fireVolumeBaseline = -1.0f; // Recent volume fuel, ~12 s memory (a song section).
     constexpr float FIRE_STRONG_GAIN = 1.25f;
-    // Voice (owner, 2026-12-03): the mids' syllable-rate rise
-    // and fall (words, singing) warms the flame's colors. Replay on five
-    // songs: the mid bands (fft 4-10) move ~8-10% of their level at 1-5 Hz
-    // on vocal songs (5.6% on instrumental Sandstorm), largely apart from
-    // the bass and only partly with volume, so the fire did not show it.
-    // Presence measures steady sound, the opposite, so it is not used.
-    float voiceFast = 0.0f, voiceSlow = 0.0f, voiceSpread = 0.0f, voiceWarmth = 0.0f;
+    // Voice (owner, 2026-12-03; voice model since 2026-12-04): singing
+    // warms the flame's colors. The first version read the mid bands'
+    // syllable-rate swing, which replay found to be chance at telling voice
+    // from music (AUC 0.52; tint 18% with and without singing). It now uses
+    // the command board's voice level and syllables (v8, VoiceTracker; AUC
+    // 0.82; tint 25% while singing, 9% without). The owner retired the old
+    // cue 2026-12-04; it is in git.
+    float voiceWarmth = 0.0f;
     uint32_t voiceLastMs = 0;
     constexpr float VOICE_MAX_WARMTH = 0.6f; // Cap: a tint, never a recolor.
     // Each syllable also lifts the flame a little (owner, 2026-12-03): up to
     // +0.15 fuel, under half a beat's flare, on top of the Strong fuel.
     constexpr float VOICE_LIFT = 0.15f;
+    uint8_t fireLastSyllables = 0;
+    bool fireSyllablesSeen = false;
+    float fireSyllableBump = 0.0f;
 
     float fireFuel() {
         constexpr int beatsPerCycle = 8;
@@ -196,8 +201,8 @@ namespace {
             fuel = min(FIRE_STRONG_GAIN, volumeFuel + fireSurge + VOICE_LIFT * voiceWarmth);
         }
         char detail[128];
-        snprintf(detail, sizeof(detail), "Fire Audio palette=Fire fuel=%.0f%% surge=%.0f%% baseline=%.0f%% voice=%.0f%% fullVol=%d%s",
-                 double(fuel * 100.0f), double(fireSurge * 100.0f),
+        snprintf(detail, sizeof(detail), "%s palette=Fire fuel=%.0f%% surge=%.0f%% baseline=%.0f%% voice=%.0f%% fullVol=%d%s",
+                 "Fire Audio", double(fuel * 100.0f), double(fireSurge * 100.0f),
                  double(max(0.0f, fireVolumeBaseline) * 100.0f), double(VOICE_MAX_WARMTH * voiceWarmth * 100.0f),
                  fullVolume, kicked ? " KICK" : "");
         Audio::debug(audio, detail);
@@ -209,26 +214,19 @@ namespace {
         const uint32_t now = millis();
         const float dt = voiceLastMs ? min(0.1f, (now - voiceLastMs) * 0.001f) : 0.0f;
         voiceLastMs = now;
-        float mid = 0.0f;
-        for (int band = 4; band <= 10; ++band) mid += audio.fftResult[band];
-        mid /= 7.0f;
-        if (audio.volumeSm <= 2) { // Silence: nothing to say; forget the song.
-            voiceFast = voiceSlow = mid;
-            voiceWarmth = 0.0f;
-            return 0.0f;
+        // Bed: voice 0.35 -> 0 up to 0.8 -> 0.7, eased. Each syllable jumps
+        // 0.3 above it and relaxes back over ~0.15 s.
+        if (!fireSyllablesSeen) {
+            fireLastSyllables = audio.syllableCount;
+            fireSyllablesSeen = true;
         }
-        // Fast (~40 ms) minus slow (~200 ms) followers keep only the 1-5 Hz
-        // rise and fall; a steady sustained voice adds nothing.
-        voiceFast += (mid - voiceFast) * min(1.0f, dt / 0.04f);
-        voiceSlow += (mid - voiceSlow) * min(1.0f, dt / 0.2f);
-        const float rise = voiceFast - voiceSlow;
-        // Scale by the song's own typical swing (~3 s memory, floored so a
-        // near-flat signal is not magnified), so it reads the same at any
-        // level and constant singing stays a texture, not a strobe.
-        voiceSpread += (fabsf(rise) - voiceSpread) * min(1.0f, dt / 3.0f);
-        const float z = constrain(rise / (2.5f * max(1.5f, voiceSpread)), 0.0f, 1.0f);
-        // Quick to warm, relaxes back over ~0.15 s.
-        voiceWarmth = max(z, voiceWarmth * expf(-dt / 0.15f));
+        const uint8_t syllables = uint8_t(audio.syllableCount - fireLastSyllables);
+        fireLastSyllables = audio.syllableCount;
+        float t = fminf(1.0f, fmaxf(0.0f, (audio.voiceLevel() - 0.35f) / 0.45f));
+        const float bed = 0.7f * t * t * (3.0f - 2.0f * t);
+        fireSyllableBump *= expf(-dt / 0.15f);
+        if (syllables) fireSyllableBump = 0.3f;
+        voiceWarmth = audio.volumeSm <= 2 ? 0.0f : fminf(1.0f, bed + fireSyllableBump);
         return VOICE_MAX_WARMTH * voiceWarmth;
     }
 
@@ -240,7 +238,9 @@ namespace {
 }
 
 void Audio::fireAudio() {
-    voiceFast = voiceSlow = voiceSpread = voiceWarmth = 0.0f;
+    fireSyllablesSeen = false;
+    fireSyllableBump = 0.0f;
+    voiceWarmth = 0.0f;
     voiceLastMs = 0;
     fireVolumeBaseline = -1.0f;
     fireLastBeat = -1;
@@ -681,16 +681,24 @@ void Audio::animateAttackMonitor() {
     }
 }
 
-// Diagnostic for the v6 structure data; one look judges all four at once.
-// Floor: two halves along X: left red = strong beat (1 or 3 of the bar),
-// right blue = weak beat (2 or 4); brightness = confidence; dim white
-// alternating while unknown. Ceiling: white flash on each predicted beat. Four bars on every side face
-// (left to right): intensity orange, presence low red, mid green, high cyan.
+// Diagnostic for the v6/v7 structure data; one look judges all at once.
+// Floor, while the phrase is known (v7): 8 cells, one per beat of the
+// 8-beat phrase: X quarter = beat in the bar (1-4, left to right), Y half =
+// first or second bar (front, back). Beat 1 red, beat 3 orange, beats 2 and
+// 4 blue; full brightness when a section change set the phrase, dimmer from
+// strong/weak beats only. Otherwise two halves along X: left red = strong
+// beat (1 or 3), right blue = weak (2 or 4); brightness = confidence; dim
+// white alternating while unknown. Ceiling: white flash on each predicted
+// beat. Four bars on every side face (left to right): intensity orange,
+// presence low red, mid green, high cyan.
 void Audio::animateAudioDataMonitor() {
     constexpr uint32_t flashMs = 70;
     float lastBeatAngle = 0.0f;
     uint32_t flashStarted = 0;
     bool flashing = false;
+    bool monitorCountsSeen = false, sectionShown = false;
+    uint8_t monitorSyllables = 0, monitorSections = 0;
+    uint32_t syllableStarted = 0, sectionStarted = 0, syllablesShown = 0;
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
         const uint32_t now = millis();
@@ -704,18 +712,68 @@ void Audio::animateAudioDataMonitor() {
 
         clearAll();
         const uint8_t pairBeat = audio.beatInPair();
-        const bool known = pairBeat < 2;
-        const uint8_t slot = known ? pairBeat : uint8_t(audio.beatAngle(2) / 3.14159265f) % 2;
-        const uint8_t level = known ? uint8_t(60 + uint16_t(audio.pairConfidence) * 195 / 255) : 50;
-        CRGB floorColor = known ? (pairBeat == 0 ? CRGB(255, 0, 0) : CRGB(0, 60, 255)) : CRGB(255, 255, 255);
-        floorColor.nscale8(level);
-        const uint8_t half = max(uint8_t(1), uint8_t(RNDR_X / 2));
-        for (uint8_t x = slot * half; x < min(uint8_t(RNDR_X), uint8_t((slot + 1) * half)); ++x) {
-            for (uint8_t y = 0; y < RNDR_Y; ++y) setVoxel(x, y, 0, floorColor);
+        const uint8_t phraseBeat = audio.beatInPhrase();
+        if (phraseBeat < 8) {
+            const uint8_t inBar = phraseBeat % 4;
+            CRGB cell = inBar == 0 ? CRGB(255, 0, 0) : inBar == 2 ? CRGB(255, 110, 0) : CRGB(0, 60, 255);
+            cell.nscale8(audio.phraseConfidence == 255 ? 255 : 110);
+            const uint8_t quarter = max(uint8_t(1), uint8_t(RNDR_X / 4));
+            const uint8_t half = max(uint8_t(1), uint8_t(RNDR_Y / 2));
+            const uint8_t y0 = uint8_t((phraseBeat / 4) * half);
+            for (uint8_t x = inBar * quarter; x < min(uint8_t(RNDR_X), uint8_t((inBar + 1) * quarter)); ++x) {
+                for (uint8_t y = y0; y < min(uint8_t(RNDR_Y), uint8_t(y0 + half)); ++y) setVoxel(x, y, 0, cell);
+            }
+        } else {
+            const bool known = pairBeat < 2;
+            const uint8_t slot = known ? pairBeat : uint8_t(audio.beatAngle(2) / 3.14159265f) % 2;
+            const uint8_t level = known ? uint8_t(60 + uint16_t(audio.pairConfidence) * 195 / 255) : 50;
+            CRGB floorColor = known ? (pairBeat == 0 ? CRGB(255, 0, 0) : CRGB(0, 60, 255)) : CRGB(255, 255, 255);
+            floorColor.nscale8(level);
+            const uint8_t half = max(uint8_t(1), uint8_t(RNDR_X / 2));
+            for (uint8_t x = slot * half; x < min(uint8_t(RNDR_X), uint8_t((slot + 1) * half)); ++x) {
+                for (uint8_t y = 0; y < RNDR_Y; ++y) setVoxel(x, y, 0, floorColor);
+            }
         }
         if (flashing) {
             for (uint8_t x = 0; x < RNDR_X; ++x) {
                 for (uint8_t y = 0; y < RNDR_Y; ++y) setVoxel(x, y, RNDR_Z - 1, CRGB(90, 90, 90));
+            }
+        }
+        // v8 (try set): a magenta center column as tall as the voice level,
+        // its top white for 80 ms on each syllable; the cube's 4 vertical
+        // edges yellow for 300 ms on each section change (drop).
+        if (!monitorCountsSeen) {
+            monitorSyllables = audio.syllableCount;
+            monitorSections = audio.sectionCount;
+            monitorCountsSeen = true;
+        }
+        if (audio.syllableCount != monitorSyllables) {
+            monitorSyllables = audio.syllableCount;
+            syllableStarted = now;
+            ++syllablesShown;
+        }
+        if (audio.sectionCount != monitorSections) {
+            monitorSections = audio.sectionCount;
+            sectionStarted = now;
+            sectionShown = true;
+        }
+        {
+            const uint8_t span = RNDR_Z > 2 ? uint8_t(RNDR_Z - 2) : uint8_t(1);
+            const uint8_t height = uint8_t((uint16_t(audio.voice) * span + 127) / 255);
+            const bool syllableLit = uint32_t(now - syllableStarted) < 80 && syllablesShown;
+            const uint8_t cx = uint8_t(RNDR_X / 2 - 1), cy = uint8_t(RNDR_Y / 2 - 1);
+            for (uint8_t z = 1; z <= height; ++z)
+                for (uint8_t dx = 0; dx < 2; ++dx)
+                    for (uint8_t dy = 0; dy < 2; ++dy)
+                        setVoxel(uint8_t(cx + dx), uint8_t(cy + dy), z,
+                                 z == height && syllableLit ? CRGB(255, 255, 255) : CRGB(255, 0, 200));
+            if (sectionShown && uint32_t(now - sectionStarted) < 300) {
+                for (uint8_t z = 0; z < RNDR_Z; ++z) {
+                    setVoxel(0, 0, z, CRGB(255, 220, 0));
+                    setVoxel(uint8_t(RNDR_X - 1), 0, z, CRGB(255, 220, 0));
+                    setVoxel(0, uint8_t(RNDR_Y - 1), z, CRGB(255, 220, 0));
+                    setVoxel(uint8_t(RNDR_X - 1), uint8_t(RNDR_Y - 1), z, CRGB(255, 220, 0));
+                }
             }
         }
         const uint8_t values[4] = {audio.intensity, audio.presence[0], audio.presence[1], audio.presence[2]};
@@ -738,10 +796,14 @@ void Audio::animateAudioDataMonitor() {
                 }
             }
         }
-        char detail[96];
-        snprintf(detail, sizeof(detail), "DataMonitor strongWeak=%u conf=%u intensity=%u presence=%u/%u/%u",
-                 unsigned(pairBeat), unsigned(audio.pairConfidence), unsigned(audio.intensity),
-                 unsigned(audio.presence[0]), unsigned(audio.presence[1]), unsigned(audio.presence[2]));
+        char detail[176];
+        snprintf(detail, sizeof(detail),
+                 "DataMonitor phrase=%u pconf=%u strongWeak=%u conf=%u intensity=%u presence=%u/%u/%u voice=%u "
+                 "syllables=%u drops=%u",
+                 unsigned(phraseBeat), unsigned(audio.phraseConfidence), unsigned(pairBeat),
+                 unsigned(audio.pairConfidence), unsigned(audio.intensity),
+                 unsigned(audio.presence[0]), unsigned(audio.presence[1]), unsigned(audio.presence[2]),
+                 unsigned(audio.voice), unsigned(audio.syllableCount), unsigned(audio.sectionCount));
         Audio::debug(audio, detail);
         showCube();
     }

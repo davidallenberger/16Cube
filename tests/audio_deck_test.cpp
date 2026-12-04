@@ -126,6 +126,9 @@ void Audio::boxSoap() { draw(63); }
 void Audio::staticCartoons() { draw(34); }
 void Audio::audioRain() { draw(35); }
 void Audio::wavyBase() { draw(29); }
+// Try set (2026-12-04): voice cards.
+void Audio::syllableSparks() { draw(73); }
+void Audio::voiceFountain() { draw(74); }
 void Audio::keepAudioState() {}
 
 static void reset(TestDemo::PlaybackOrder order = TestDemo::PlaybackOrder::Sequential) {
@@ -177,7 +180,7 @@ int main() {
     for (unsigned trial = 0; trial < 32; ++trial) {
         reset(PlaybackOrder::Descending);
         audioShapeLook = -1; // A visit remembers its shape; choose again.
-        play(18); // The lead cards play first.
+        play(21); // The lead cards play first.
         seenShapes[selectedOctahedron] = true;
     }
     assert(seenShapes[0] && seenShapes[1]);
@@ -250,7 +253,7 @@ int main() {
     const unsigned count = enabled.size();
     play(count + 2);
     // Draw ID per table entry (a trial card would reuse its base routine's).
-    const unsigned drawIds[] = {0, 1, 7, 8, 63, 18, 18, 2, 3, 52, 4, 5, 6, 13, 45, 46, 42, 22, 35, 34, 41, 33, 57, 53, 10, 29, 9, 36, 65, 51, 14, 11, 12, 15, 16, 17};
+    const unsigned drawIds[] = {0, 1, 7, 8, 63, 18, 18, 2, 3, 52, 4, 5, 6, 13, 45, 46, 42, 22, 35, 34, 41, 33, 57, 53, 10, 29, 9, 36, 65, 51, 14, 11, 12, 15, 16, 73, 74, 17};
     static_assert(sizeof(drawIds) / sizeof(drawIds[0]) == AUDIO_ROUTINE_COUNT, "draw ID per card");
     const auto drawIdFor = [&](unsigned index) { return drawIds[index]; };
     for (unsigned i = 0; i < launches.size(); ++i) {
@@ -327,7 +330,8 @@ int main() {
     assert(std::strcmp(currentAudioRoutineName(), "Drift Rose Volume") == 0);
     requestPrevious();
     assert(std::strncmp(currentAudioRoutineName(), "Waverly ", 8) == 0);
-    requestPrevious(); // Disabled Julia Volume is skipped; wraps to the top.
+    requestPrevious(); // Disabled Julia Volume is skipped; wraps to the top,
+    // past the disabled try-set cards.
     assert(std::strcmp(currentAudioRoutineName(), "Audio Shapes") == 0);
     // Audio Shapes releases its shape on leaving, so the next visit chooses again.
     useOctahedron();

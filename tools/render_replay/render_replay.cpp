@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -115,35 +116,71 @@ static bool loadHops(const char *path) {
     std::ifstream in(path);
     std::string line;
     if (!std::getline(in, line)) return false;
+    // Columns by header name: audio_replay's CSV gains and loses columns
+    // (2026-12-04: three kick columns went with the old path, and fixed
+    // positions silently read the phrase, voice and drops from the wrong
+    // columns).
+    std::map<std::string, size_t> column;
+    {
+        std::stringstream ss(line);
+        std::string name;
+        for (size_t i = 0; std::getline(ss, name, ','); ++i) {
+            while (!name.empty() && (name.back() == '\r' || name.back() == ' ')) name.pop_back();
+            column[name] = i;
+        }
+    }
+    for (const char *required : {"t", "volumeRaw", "volumeSm", "sampleAvg", "fft0", "beatCount", "beat", "attackCount",
+                                 "attackStrength", "attackBands", "bpm", "phase", "confidence", "flags"}) {
+        if (!column.count(required)) {
+            fprintf(stderr, "%s: no column %s\n", path, required);
+            return false;
+        }
+    }
     while (std::getline(in, line)) {
         std::stringstream ss(line);
         std::string cell;
         std::vector<double> v;
         while (std::getline(ss, cell, ',')) v.push_back(atof(cell.c_str()));
-        if (v.size() < 29) continue;
+        const auto has = [&](const char *name) { return column.count(name) && column.at(name) < v.size(); };
+        const auto at = [&](const char *name) { return v[column.at(name)]; };
+        if (!has("flags")) continue;
         Hop h = {};
-        h.t = v[0];
+        h.t = at("t");
         h.p.mode = 2;
-        h.p.volumeRaw = uint8_t(v[1]);
-        h.p.volumeSm = uint8_t(v[2]);
-        h.p.sampleAvg = uint8_t(v[3]);
-        for (int b = 0; b < 16; ++b) h.p.fftResult[b] = uint8_t(v[4 + b]);
-        h.beats = uint32_t(v[20]);
-        h.p.beat = uint8_t(v[21]);
-        h.p.attackCount = uint32_t(v[22]);
-        h.p.attackStrength = uint8_t(v[23]);
-        h.p.attackBands = uint16_t(v[24]);
-        h.p.tempoBpm100 = uint16_t(lround(v[25] * 100));
-        h.p.tempoPhase = uint16_t(v[26]);
-        h.p.tempoConfidence = uint8_t(v[27]);
-        h.p.tempoFlags = uint8_t(v[28]);
-        // v6 structure columns (after tb0..tb15), when the CSV has them.
+        h.p.volumeRaw = uint8_t(at("volumeRaw"));
+        h.p.volumeSm = uint8_t(at("volumeSm"));
+        h.p.sampleAvg = uint8_t(at("sampleAvg"));
+        for (int b = 0; b < 16; ++b) h.p.fftResult[b] = uint8_t(v[column.at("fft0") + b]);
+        h.beats = uint32_t(at("beatCount"));
+        h.p.beat = uint8_t(at("beat"));
+        h.p.attackCount = uint32_t(at("attackCount"));
+        h.p.attackStrength = uint8_t(at("attackStrength"));
+        h.p.attackBands = uint16_t(at("attackBands"));
+        h.p.tempoBpm100 = uint16_t(lround(at("bpm") * 100));
+        h.p.tempoPhase = uint16_t(at("phase"));
+        h.p.tempoConfidence = uint8_t(at("confidence"));
+        h.p.tempoFlags = uint8_t(at("flags"));
+        // v6 structure columns, when the CSV has them.
         h.p.beatInPair = CubinaWire::BEAT_IN_PAIR_UNKNOWN;
-        if (v.size() >= 55) {
-            h.p.beatInPair = uint8_t(v[49]);
-            h.p.pairConfidence = h.p.beatInPair < 2 ? uint8_t(v[50]) : 0;
-            h.p.intensity = uint8_t(v[51]);
-            for (int g = 0; g < 3; ++g) h.p.presence[g] = uint8_t(v[52 + g]);
+        if (has("presenceHigh")) {
+            h.p.beatInPair = uint8_t(at("beatInPair"));
+            h.p.pairConfidence = h.p.beatInPair < 2 ? uint8_t(at("pairConfidence")) : 0;
+            h.p.intensity = uint8_t(at("intensity"));
+            h.p.presence[0] = uint8_t(at("presenceLow"));
+            h.p.presence[1] = uint8_t(at("presenceMid"));
+            h.p.presence[2] = uint8_t(at("presenceHigh"));
+        }
+        // v7 phrase columns, when the CSV has them.
+        h.p.beatInPhrase = CubinaWire::BEAT_IN_PHRASE_UNKNOWN;
+        if (has("phraseConfidence")) {
+            h.p.beatInPhrase = uint8_t(at("beatInPhrase"));
+            h.p.phraseConfidence = h.p.beatInPhrase < 8 ? uint8_t(at("phraseConfidence")) : 0;
+        }
+        // v8 voice columns, when the CSV has them.
+        if (has("sectionCount")) {
+            h.p.voice = uint8_t(at("voice"));
+            h.p.syllableCount = uint8_t(at("syllableCount"));
+            h.p.sectionCount = uint8_t(at("sectionCount"));
         }
         hops.push_back(h);
     }

@@ -153,6 +153,11 @@ class Audio {
     static void vectorArms();
     // Fire Audio (complete 2026-12-03): volume is fuel, beats flare it, words lift and warm it.
     static void fireAudio();
+    // Try set (2026-12-04, AudioTrials.cpp), voice cards on protocol v8:
+    // a fountain the voice raises, syllables spraying droplets, beats rippling
+    // the pool; and sparks flying from a ring at each syllable.
+    static void voiceFountain();
+    static void syllableSparks();
     static void animateFunkyPlank();
     static void animateFrequencyPlanes();
     static void frequencyPlanes(bool discs);

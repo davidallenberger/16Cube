@@ -209,9 +209,10 @@ int main () {
     for (float &gain : binEQ) {
         gain = 1.0f;
     }
-    // These fixtures check the PREVIOUS (fixed, uncorrected) path. AGC and
-    // the input correction have their own tests below.
-    uiNewProcessing = false;
+    // These fixtures check fixed, uncorrected levels: AGC and the input
+    // correction off (they have their own tests below).
+    uiAutoGain = false;
+    uiInputCorrectionHz = 0.0f;
     // Independent overlap histories and FFT scratch storage, including DC.
     AudioAnalysis::OverlapWindow window;
     float l[256];
@@ -276,18 +277,15 @@ int main () {
     assert (published.volumeRaw == normalVolume);
     assert (published.fftResult[0] > 0);
 
-    // Identical detector input on left: reference must see each NEW sample once.
+    // Identical kick-band input on left: the tracker must see each NEW sample once.
     BassKickDetector reference;
-    reference.begin (SAMPLING_FREQ);
+    reference.begin (SAMPLING_FREQ, KICK_PHASE_LOW_HZ, KICK_PHASE_HIGH_HZ);
     for (size_t i = 0; i < sampleIndex; ++i) {
         const double phase = 6.283185307179586 * toneHz * i / SAMPLING_FREQ;
         const int32_t value = int32_t (amplitude * std::sin (phase));
         reference.processSample (float (value) / 2147483648.0f);
-        if ((i + 1) % 256 == 0) {
-            reference.finishBlock (uiKickSensitivity, uiKickMinRMS);
-        }
     }
-    assert (std::abs (reference.bassRms - kickDetector.bassRms) < 1e-8f);
+    assert (reference.rms () > 0.0f && std::abs (reference.rms () - kickPhaseLeft.rms ()) < 1e-8f);
 
     // Errors discard history/state; no publication from partial buffers.
     const unsigned before = publications;
@@ -447,7 +445,7 @@ int main () {
         invertedRight = false;
         uiInputCorrectionHz = 0.0f;  // AGC alone; the correction is tested separately.
         auto settle = [&](bool agcOn, double level) {
-            uiNewProcessing = agcOn;
+            uiAutoGain = agcOn;
             resetSource(MODE_ADC);
             amplitude = level;
             for (unsigned i = 0; i < 1200; ++i) {
@@ -466,10 +464,8 @@ int main () {
         assert(fixedLoud > 5 * fixedQuiet / 2);
         assert(std::abs(agcLoud - agcQuiet) <= 3);
 
-        // Toggle AGC alone within NEW: NEW's own hit detector and tempo
-        // differ from OLD by design, but must not depend on display gain.
+        // Hits and tempo must not depend on display gain.
         auto kicks = [&](bool agcOn) {
-            uiNewProcessing = true;
             uiAutoGain = agcOn;
             resetSource(MODE_ADC);
             toneHz = 70.0;
@@ -490,18 +486,13 @@ int main () {
         on.attackCount -= startCount;
         assert(off.attackCount == on.attackCount && off.tempoBpm100 == on.tempoBpm100 &&
                off.tempoPhase == on.tempoPhase && off.tempoFlags == on.tempoFlags);
-        uiNewProcessing = false;
         uiAutoGain = true;
         uiInputCorrectionHz = 235.0f;
     }
     {
-        // NEW is the reference: Game no longer flips processing. In an audio
-        // mode it asks for the previous routine (no source change); outside
-        // audio it still selects Game mode. The serial "ab" command and
-        // uiNewProcessing still choose the path for debugging.
-        uiNewProcessing = true;
+        // In an audio mode Game asks for the previous routine (no source
+        // change); outside audio it still selects Game mode.
         demand(Mode::AudioBluetooth);
-        assert(newProcessingActive);
         const unsigned installsBefore = installs;
         const unsigned selectionsBefore = modeSelections;
         clockMs += 600;
@@ -512,19 +503,16 @@ int main () {
         }
         const unsigned repeatsBefore = modeRepeats;
         pressButton(COMMAND_BTN_GAME);
-        assert(newProcessingActive && modeRepeats == repeatsBefore + 1 && lastRepeatBack);
+        assert(modeRepeats == repeatsBefore + 1 && lastRepeatBack);
         assert(installs == installsBefore && modeSelections == selectionsBefore);
         hop();
         assert(leds[0].r == CRGB::Blue.r && leds[0].g == CRGB::Blue.g && leds[0].b == CRGB::Blue.b);
         pressButton(COMMAND_BTN_ADC);   // Same source again: Next, not a reset.
         assert(modeRepeats == repeatsBefore + 2 && !lastRepeatBack);
         pressButton(COMMAND_BTN_ANIMATION);
-        assert(newProcessingActive && lastSelectedMode == Mode::Animation);
+        assert(lastSelectedMode == Mode::Animation);
         pressButton(COMMAND_BTN_GAME);
-        assert(newProcessingActive && lastSelectedMode == Mode::Game);
-        uiNewProcessing = false;
-        demand(Mode::AudioBluetooth);
-        assert(!newProcessingActive);
+        assert(lastSelectedMode == Mode::Game);
     }
     {
         // Input correction: undoing a modeled 235 Hz first-order low-pass
@@ -546,14 +534,14 @@ int main () {
     }
     {
         // Through production acquisition with a 235 Hz module modeled in the
-        // stub's samples: new processing reads a 6.4 kHz tone about as strongly
-        // as a 400 Hz tone of the same original level (old processing reads it
-        // ~22 dB weaker), sets SPECTRUM_CORRECTED, and the silence gate still
+        // stub's samples: with the correction on, a 6.4 kHz tone reads about as
+        // strongly as a 400 Hz tone of the same original level (off, 0 Hz:
+        // ~22 dB weaker), SPECTRUM_CORRECTED is set, and the silence gate still
         // measures the uncorrected input.
         uiAutoGain = false;  // Compare levels without AGC.
         invertedRight = false;
         auto band = [&](bool corrected, double hz, unsigned index) {
-            uiNewProcessing = corrected;
+            uiInputCorrectionHz = corrected ? 235.0f : 0.0f;
             resetSource(MODE_ADC);
             toneHz = hz;
             moduleLowpassHz = 235.0;
@@ -576,7 +564,7 @@ int main () {
         assert(oldHigh.first * 3 < oldLow.first);              // Treble lost without correction.
         assert(std::abs(newHigh.first - newLow.first) * 5 <= newLow.first);  // Within ~20%.
         uiAutoGain = true;
-        uiNewProcessing = false;
+        uiInputCorrectionHz = 235.0f;
     }
     {
         // Calibration profiles: each physical input loads its assigned
@@ -626,10 +614,6 @@ int main () {
         handleCalibrationCommand("profile use bt-pcm1808");
         assert(uiInputCorrectionHz == 201.0f);
 
-        handleCalibrationCommand("ab old");
-        assert(!newProcessingActive);
-        handleCalibrationCommand("ab new");
-        assert(newProcessingActive);
         handleCalibrationCommand("measure 0.5");
         assert(calibrationMeter.busy());
         clockMs += 600;
@@ -640,12 +624,12 @@ int main () {
         }
         assert(!calibrationMeter.busy() && calibrationMeter.hops >= 60);
         assert(calibrationMeter.rmsDb() > -60.0f && calibrationMeter.rmsDb() < -30.0f);
-        // NEW bands must include the input correction (applied after the
-        // FFT), so calibrate.py's flatness check can see it; RMS stays raw.
-        // This synthetic tone is unfiltered, so NEW reads it boosted by the
-        // 201 Hz inverse (about +30 dB at 6.4 kHz); OLD reads it as is.
-        const auto measureBand = [&](const char *path) {
-            handleCalibrationCommand(path);
+        // Bands must include the input correction (applied after the FFT),
+        // so calibrate.py's flatness check can see it; RMS stays raw. This
+        // synthetic tone is unfiltered, so it reads boosted by the 201 Hz
+        // inverse (about +30 dB at 6.4 kHz); "set corr_hz 0" reads it as is.
+        const auto measureBand = [&](const char *corner) {
+            handleCalibrationCommand(corner);
             handleCalibrationCommand("measure 0.5");
             toneHz = 6408.7;
             for (unsigned i = 0; i < 70 && calibrationMeter.busy(); ++i) {
@@ -654,8 +638,8 @@ int main () {
             assert(!calibrationMeter.busy());
             return std::make_pair(calibrationMeter.bandDb(13), calibrationMeter.rmsDb());
         };
-        const auto oldLevels = measureBand("ab old");
-        const auto newLevels = measureBand("ab new");
+        const auto oldLevels = measureBand("set corr_hz 0");
+        const auto newLevels = measureBand("set corr_hz 201");
         assert(newLevels.first - oldLevels.first > 25.0f && newLevels.first - oldLevels.first < 35.0f);
         assert(std::fabs(newLevels.second - oldLevels.second) < 0.5f);
         handleCalibrationCommand("forget");
@@ -669,11 +653,11 @@ int main () {
         Preferences::store().clear();
         Preferences::strings().clear();
     }
-    puts("Calibration profiles passed: per-input defaults, set/clamp, save/load per profile, mic without correction, second configuration on one input, A/B, timed measurement.");
+    puts("Calibration profiles passed: per-input defaults, set/clamp, save/load per profile, mic without correction, second configuration on one input, raw response with the correction off, timed measurement.");
     puts("Input correction passed: exact inverse of the module low-pass, pass-through at 0 Hz, "
          "treble restored through acquisition, flag on the wire.");
-    puts("Game button passed: previous routine in audio modes without a source reset or processing change, "
-         "Game mode still reachable, uiNewProcessing still selects the path.");
+    puts("Game button passed: previous routine in audio modes without a source reset, "
+         "Game mode still reachable.");
     puts("AGC passed: settles to reference, fast cut, slow recovery, silence freeze, limits; "
          "display level independent of input level; detectors unchanged.");
     puts("Acquisition dispatch passed: repeat preserves I2S and levels, Mic/ADC pins, single PCM source, failed-setup retry.");

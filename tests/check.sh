@@ -47,11 +47,11 @@ stage() {
 }
 stage "$command_src" "$command_include" "$work/command" \
     main.cpp BoardConfig.h CommandState.cpp CommandState.h \
-    SignalAcquisition.cpp SignalAcquisition.h AudioAnalysis.h TempoTracker.h AttackDetector.h HitDetector.h AudioFeatures.h StrongBeatTracker.h UARTSender.cpp UARTSender.h SendTiming.h \
+    SignalAcquisition.cpp SignalAcquisition.h AudioAnalysis.h BeatTracker.h HitDetector.h AudioFeatures.h StrongBeatTracker.h PhraseTracker.h VoiceTracker.h UARTSender.cpp UARTSender.h SendTiming.h \
     BluetoothManager.cpp BluetoothManager.h SourceAdapters.cpp SourceAdapters.h ModeButton.h
 stage "$render_src" "$render_include" "$work/render" \
     CubeCore.cpp CubeCore.h CubeSystem.cpp CubeSystem.h \
-    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h AudioFrame.h AudioFrameClock.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h JuliaRenderer.h BpmRenderer.h
+    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h AudioFrame.h AudioFrameClock.h PhraseSteps.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h JuliaRenderer.h BpmRenderer.h
 # Stub Drift Rose for the host audio checks. The firmware build compiles
 # the actual Streamers effects.
 cat > "$work/render/Streamers.h" <<'EOF'
@@ -140,8 +140,8 @@ mv "$work/render/CubeCore.saved.h" "$work/render/CubeCore.h"
 "$CXX" "${common[@]}" -I "$work/command" tests/mode_button_test.cpp -o "$work/mode_button_test"
 "$work/mode_button_test"
 
-"$CXX" "${common[@]}" -I "$work/command" tests/tempo_tracker_test.cpp -o "$work/tempo_tracker_test"
-"$work/tempo_tracker_test"
+"$CXX" "${common[@]}" -I "$work/command" tests/beat_tracker_test.cpp -o "$work/beat_tracker_test"
+"$work/beat_tracker_test"
 
 "$CXX" "${common[@]}" -DCOMMAND_ENABLE_GAMEPAD_BLUETOOTH=1 \
     -I "$work/command" tests/gamepad_mapping_test.cpp -o "$work/gamepad_mapping_test"
@@ -166,9 +166,6 @@ ASAN_OPTIONS=detect_leaks=0 "$work/audio_analysis_test"
     tests/sender_rate_limit_test.cpp -o "$work/sender_rate_limit_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/sender_rate_limit_test"
 
-"$CXX" "${common[@]}" -I "$work/command" tests/attack_detector_test.cpp -o "$work/attack_detector_test"
-"$work/attack_detector_test"
-
 # Song intensity and per-group presence: silence, drop vs breakdown, volume
 # step, pegging, new-song memory, tonality and pad vs drums (synthetic hops).
 "$CXX" "${common[@]}" -Wall -Wextra -pedantic -fsanitize=address,undefined -g -I "$work/command" \
@@ -178,12 +175,20 @@ ASAN_OPTIONS=detect_leaks=0 "$work/audio_features_test"
 "$CXX" "${common[@]}" -Wall -Wextra -pedantic -fsanitize=address,undefined -g -I "$work/command" \
     tests/strong_beat_test.cpp -o "$work/strong_beat_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/strong_beat_test"
+# Beat in 8-beat phrase: strong beats first, a drop sets beat 1 on a bar line.
+"$CXX" "${common[@]}" -Wall -Wextra -pedantic -fsanitize=address,undefined -g -I "$work/command" \
+    tests/phrase_tracker_test.cpp -o "$work/phrase_tracker_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/phrase_tracker_test"
 
 # Exercise the actual private adapter/public frame contract independently of
 # drawing: timing helpers, stale data, event groups, latches and sensitivity.
 "$CXX" "${common[@]}" -I "$work/render" -fsanitize=address,undefined -g \
     tests/audio_frame_test.cpp -o "$work/audio_frame_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/audio_frame_test"
+# Elastic steps: lead-in locks to the phrase, a moved beat 1 costs one step.
+"$CXX" "${common[@]}" -Wall -Wextra -pedantic -I "$work/render" -fsanitize=address,undefined -g \
+    tests/phrase_steps_test.cpp -o "$work/phrase_steps_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/phrase_steps_test"
 
 # Test the actual TestDemo audio player with deterministic drawing routines,
 # independently of the physical cube or musical event detector.

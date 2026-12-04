@@ -16,13 +16,28 @@ catalog stay authoritative for controls. The full audition journals are in
    sections, so breakdowns look smaller than drops. `unscaled()` gives the
    values as sent (used by Corner Burst, Puddle Peak and Funky Plank, which
    failed the no-harm check).
-2. **Beat clock**: `beatAngle(N)`, `beatPulse(N)` and `bpm`. Right on the
-   beat 62-100% of the time on four test songs; no true bar start.
+2. **Beat clock**: `beatAngle(N)`, `beatPulse(N)` and `bpm`. New beat clock
+   2026-12-03: right on the beat about 80% of the time on 16 songs. From
+   2026-12-04 (protocol v7) the count is aligned to the 8-beat phrase
+   (`beatInPhrase()`), so cycles of 4, 8, 16 ... beats start on beat 1 of a
+   bar about 82% of the time in replay; re-aligning moves the count forward
+   only. Live-pass corrections, 2026-12-04 evening: a card change no longer
+   resets the cube's beat clock (it used to dip to 12 BPM for about 1.5 s);
+   strong/weak beats now correct a drop's wrong beat 1 after 16 beats; the
+   replay suite starts each song after 8 s of silence, as live (bar right on
+   the 11 reliable songs 64%, beat F 0.77). Beat 1 vs beat 3 is still set
+   only by drops.
 3. **Hits**: bass, mid and treble attacks from one shared detector
    (adaptive cutoff, no pause). Catches about two thirds of strong onsets.
 4. **Shelved but sent** (protocol v6): `intensity` itself, `presence[3]`
    (sustained pitched sound per range) and `beatInPair()` (strong vs weak
-   beat). Available, untuned, used by no routine.
+   beat; treble backbeat cues added 2026-12-04, right on 83% of beats in
+   replay). Available, used by no routine.
+5. **Try set, 2026-12-04 (protocol v8)**: `voiceLevel()` (someone singing,
+   0..1; AUC 0.82 against vocal stems), `syllableCount` and `sectionCount`
+   (wrapping counters: compare with the last value seen), and `PhraseSteps.h`
+   (elastic steps that lock a card's own 8-beat cycle to the phrase). Used by
+   the try-set cards; see [TRY_SET_2026-12-04.md](TRY_SET_2026-12-04.md).
 
 Lessons that apply to every new routine: see
 [Design principles](#design-principles-2026-12-02) below.
@@ -76,13 +91,28 @@ brightness did not read on the cube).
    arriving just before the clock took 20-30% of beats, shrinking those
    kicks. Beat alone already captured it. Hits earn their place only on a
    different element or sound (e.g. treble sparkle), not as extra kicks.
+   For singing, use the command board's voice level and syllables
+   (`VoiceTracker`), not the mid bands' swing: against Demucs vocal stems
+   the mid-band cue was chance (AUC 0.52; Fire's tint 18% with or without
+   singing), the voice level 0.82 (25% vs 9%). Fire Audio switched
+   2026-12-04.
 
 **Beat cards**
 9. The recipe: sharp onset, short life (well under a beat), dark around it,
    spread through the whole volume, new content each time.
 10. No dead beats: every beat shows something, rests included.
-11. Multi-step cycles total a multiple of 8 beats, changing on 8-beat lines.
+11. Multi-step cycles total a multiple of 8 beats, changing on 8-beat lines,
+    and run on elastic steps (`PhraseSteps.h`; owner, 2026-12-04): the card
+    starts its first stage at once, never skips, and reaches the phrase
+    line by making one step a little longer or shorter. Stretch where it
+    does not show (rests, the rock, repeat pulses); keep counted steps
+    exact (growth layers, a freeze's 8 color steps). A drop restarts the
+    cycle. Reading stages off the shared beat count instead makes them
+    jump ahead whenever the phrase moves.
 12. Let the picture evolve: step the mode, count or colors every 8-16 beats.
+    A new stage shows itself on its first beat: Linear Flow's freeze only
+    stopped moving on its first beat and flipped from the second, which
+    read as a skipped flip (owner, 2026-12-04).
 
 **Space and look**
 13. Leave empty space so you can see into the cube; clear shapes beat dense fills.

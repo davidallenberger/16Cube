@@ -73,7 +73,7 @@ int main () {
     assert (packet.length == CubinaWire::AUDIO_BYTES && packet.sequence == 42);
     uint8_t bytes[CubinaWire::MAX_FRAME];
     const size_t length = CubinaWire::encode (packet, bytes, sizeof (bytes));
-    assert (length && length <= 72); // v6: 44-byte audio payload.
+    assert (length && length <= 75); // v8: 49-byte audio payload (header 22, CRC 2, COBS 1, delimiter 1).
     CubinaWire::Packet decoded;
     assert (CubinaWire::decode (bytes, length - 1, decoded));
     assert (CubinaWire::readAudio (decoded).fftResult[5] == 200);

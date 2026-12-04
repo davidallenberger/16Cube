@@ -208,6 +208,54 @@ int main() {
         assert(bar.update(music, true, 8020, 8020).beatInPair() == 255);
         assert(bar.update(music, false, 8030, 8030).intensity == 0);
     }
+    // v7 phrase: the render clock's whole beats follow the command board's
+    // beat in phrase, so beatAngle(8) starts on beat 1; a re-alignment moves
+    // the count forward only (0..7 beats), and unlocked = unknown.
+    {
+        AudioFrameClock clock;
+        AudioPayload music = payload;
+        music.tempoBpm100 = 12000;
+        music.tempoFlags = AUDIO_ACTIVE | TEMPO_LOCKED;
+        music.phraseConfidence = 255;
+        unsigned checked = 0, realigned = 0;
+        float lastPosition = -1.0f, jump = 0.0f;
+        for (uint32_t time = 0; time <= 16000; time += 10) {
+            const uint32_t beat = time / 500;
+            // Phrase origin 3 beats in, then (from 10 s) one beat later, so each
+            // beat's place drops by one: the count must jump FORWARD 7 beats,
+            // not back 1.
+            const uint32_t origin = time < 10000 ? 3 : 4;
+            music.tempoPhase = uint16_t((time % 500) * 65536u / 500);
+            music.beatInPhrase = uint8_t((beat + 8 - origin) % 8);
+            music.beatInPair = music.beatInPhrase % 2;
+            music.pairConfidence = 200;
+            const auto frame = clock.update(music, true, time, time);
+            const float position = frame.beatAngle(960) / 6.283185307f * 960.0f;
+            if (lastPosition >= 0.0f) {
+                float step = position - lastPosition;
+                if (step < -480.0f) step += 960.0f;
+                assert(step > -0.05f && step < 8.0f); // Never back; at most 7 beats + one frame.
+                if (step > 0.5f) {
+                    ++realigned;
+                    jump = step;
+                }
+            }
+            lastPosition = position;
+            const unsigned inBeat = time % 500;
+            if (time >= 4000 && inBeat >= 100 && inBeat <= 400 && (time < 10000 || time >= 11000)) {
+                assert(frame.beatInPhrase() == music.beatInPhrase && frame.phraseConfidence == 255);
+                assert(int(frame.beatAngle(8) / (6.283185307f / 8.0f)) == music.beatInPhrase);
+                assert(frame.beatInPair() == music.beatInPhrase % 2);
+                ++checked;
+            }
+        }
+        assert(checked > 400);
+        // The first alignment happens on the first locked frame; the one at
+        // 10 s jumps 7 beats forward.
+        assert(realigned == 1 && jump > 6.9f && jump < 7.1f);
+        music.tempoFlags = AUDIO_ACTIVE;
+        assert(clock.update(music, true, 16010, 16010).beatInPhrase() == 255);
+    }
     // Section scale (NEW only): drops unchanged, breakdowns smaller, faint
     // levels kept, unscaled() restores what was sent, OLD frames untouched.
     {

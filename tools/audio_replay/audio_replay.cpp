@@ -56,6 +56,9 @@ static double inputGain = 1.0;
 static double lowpassPole = 0.0;
 static double lowpassLeft = 0.0, lowpassRight = 0.0;
 static double stepSeconds = -1.0;   // --step T:DB changes the chain gain at time T.
+// --lead-silence S: S seconds of silence before the song, as live playback
+// starts (2026-12-04). Times stay song times: rows before the song are negative.
+static double leadSeconds = 0.0;
 static double stepFactor = 1.0;
 static double noiseRms = 0.0;
 static uint32_t noiseState = 0x12345678u;
@@ -88,7 +91,7 @@ esp_err_t i2s_read(int, void *data, size_t requested, size_t *received, int) {
         const float l = n < wavLeft.size() ? wavLeft[n] : 0.0f;
         const float r = n < wavRight.size() ? wavRight[n] : 0.0f;
         const double gain = inputGain *
-            (stepSeconds >= 0 && n >= stepSeconds * AudioAnalysis::SampleRate ? stepFactor : 1.0);
+            (stepSeconds >= 0 && n >= (stepSeconds + leadSeconds) * AudioAnalysis::SampleRate ? stepFactor : 1.0);
         lowpassLeft = l + lowpassPole * (lowpassLeft - l);
         lowpassRight = r + lowpassPole * (lowpassRight - r);
         words[2 * i] = toWord(lowpassLeft, gain);
@@ -111,21 +114,42 @@ struct Row {
     AudioPayload p;
     uint32_t beats;
     float agcDb;
-    float kickPhase, kickConcentration, kickRise;
+    float kickRise;
     float tb[16];
     HitDetector::Result hit;
     bool audible;
     AudioFeatures::Values features;
+    float voice; // VoiceTracker's level before the byte and the uiVoice switch.
 };
 static std::vector<Row> rows;
+// --spectrum out.f32: per hop, the FFT magnitudes the board just computed
+// (positions 0-255, 61 Hz apart), with the NEW input correction applied per
+// display band as AudioFeatures sees them, then 1 if audible else 0: 257
+// float32 per hop. For host prototypes of spectrum features.
+static FILE *spectrumFile = nullptr;
 void CommandState::publishAudio(const AudioPayload &audio, uint32_t beats) {
-    rows.push_back({double(cursor) / AudioAnalysis::SampleRate, audio, beats,
-                    newProcessingActive && uiAutoGain ? autoGain.gainDb() : 0.0f,
-                    TempoTracker::debugKickPhase, TempoTracker::debugConcentration, debugKickRise, {}});
+    if (spectrumFile) {
+        float row[AudioAnalysis::WindowSamples / 2 + 1];
+        const bool correcting = uiInputCorrectionHz > 0.0f;
+        const float *gain = correcting ? correctionBandGain(uiInputCorrectionHz) : nullptr;
+        for (unsigned slot = 0; slot < AudioAnalysis::WindowSamples / 2; ++slot) {
+            float g = 1.0f;
+            if (gain) {
+                for (unsigned band = 0; band < 16; ++band)
+                    if (slot >= AudioAnalysis::BandEdges[band] && slot < AudioAnalysis::BandEdges[band + 1]) g = gain[band];
+            }
+            row[slot] = vReal[slot] * g;
+        }
+        row[AudioAnalysis::WindowSamples / 2] = debugRhythmAudible ? 1.0f : 0.0f;
+        std::fwrite(row, sizeof(float), AudioAnalysis::WindowSamples / 2 + 1, spectrumFile);
+    }
+    rows.push_back({double(cursor) / AudioAnalysis::SampleRate - leadSeconds, audio, beats,
+                    uiAutoGain ? autoGain.gainDb() : 0.0f, debugKickRise, {}});
     std::copy(debugTempoBands, debugTempoBands + 16, rows.back().tb);
     rows.back().hit = debugHit;
     rows.back().audible = debugRhythmAudible;
     rows.back().features = audioFeatures.latest();
+    rows.back().voice = debugVoice;
 }
 
 // ---- WAV reading (32-bit float stereo, as written by afconvert LEF32) --------
@@ -252,8 +276,8 @@ static double pct(std::vector<double> v, double q) {
 static void usage() {
     std::fprintf(stderr,
         "usage: audio_replay in.wav [--chain-db D] [--target-lufs L | --no-normalize]\n"
-        "                    [--noise-dbfs N] [--bpm TRUE_BPM] [--csv out.csv] [--hit-trace hits.csv] [--features-csv f.csv] [--label NAME]\n"
-        "                    [--path new|old] [--agc on|off] [--correct HZ] [--gate RMS] [--agc-ref RMS] [--agc-rise MS] [--agc-fall DB_PER_S] [--step SECONDS:DB] [--pad-silence S] [--pcm-lowpass HZ]\n");
+        "                    [--noise-dbfs N] [--bpm TRUE_BPM] [--csv out.csv] [--hit-trace hits.csv] [--features-csv f.csv] [--spectrum s.f32] [--label NAME]\n"
+        "                    [--bt-* tuning] [--pair old|new] [--pair-memory N] [--pair-air W] [--pair-bright W] [--pair-near S] [--phrase on|off] [--phrase-events on|off] [--phrase-db DB] [--phrase-after S] [--phrase-before S] [--phrase-refractory S] [--phrase-override BEATS] [--voice on|off] [--drops on|off] [--voice-gate P] [--voice-spread K] [--agc on|off] [--correct HZ] [--gate RMS] [--agc-ref RMS] [--agc-rise MS] [--agc-fall DB_PER_S] [--step SECONDS:DB] [--pad-silence S] [--lead-silence S] [--pcm-lowpass HZ]\n");
 }
 
 int main(int argc, char **argv) {
@@ -278,12 +302,9 @@ int main(int argc, char **argv) {
         else if (a == "--csv") csvPath = next();
         else if (a == "--hit-trace") hitTracePath = next();
         else if (a == "--features-csv") featuresPath = next();
+        else if (a == "--spectrum") spectrumFile = std::fopen(next(), "wb");
         else if (a == "--label") label = next();
         else if (a == "--agc") uiAutoGain = std::string(next()) == "on";
-        else if (a == "--path") uiNewProcessing = std::string(next()) == "new";
-        else if (a == "--arb-conc") TempoTracker::ArbiterConcentration = float(std::atof(next()));
-        else if (a == "--arb-snap") TempoTracker::ArbiterSnap = float(std::atof(next()));
-        else if (a == "--arb-pull") TempoTracker::ArbiterPullSeconds = float(std::atof(next()));
         else if (a == "--hit-sigma") uiHitSettings.sigma = float(std::atof(next()));
         else if (a == "--hit-fixed") uiHitSettings.fixedExcess = float(std::atof(next()));
         else if (a == "--hit-keep") uiHitSettings.keepQuantile = float(std::atof(next()));
@@ -293,17 +314,41 @@ int main(int argc, char **argv) {
         else if (a == "--hit-refractory") { const float r = float(std::atof(next())); for (float &x : uiHitSettings.refractorySeconds) x = r; } // All groups.
         else if (a == "--hit-refractory-high") uiHitSettings.refractorySeconds[2] = float(std::atof(next()));
         else if (a == "--hit-stats") uiHitSettings.statsSeconds = float(std::atof(next()));
-        else if (a == "--no-arbiter") uiKickPhaseArbiter = false;
-        else if (a == "--arb-memory") TempoTracker::ArbiterMemorySeconds = float(std::atof(next()));
-        else if (a == "--tempo-prior") TempoTracker::TempoPriorBpm = float(std::atof(next()));
-        else if (a == "--tempo-prior-octaves") TempoTracker::TempoPriorOctaves = float(std::atof(next()));
-        else if (a == "--kick-fold") TempoTracker::KickFoldLow = float(std::atof(next()));
-        else if (a == "--family-switch") TempoTracker::FamilySwitchCount = unsigned(std::atoi(next()));
+        else if (a == "--pair") strongBeats.settings = std::string(next()) == "old" ? StrongBeatTracker::bassAndMidOnly() : StrongBeatTracker::Settings();
+        else if (a == "--phrase") uiPhrase = std::string(next()) == "on";
+        else if (a == "--phrase-db") uiPhraseSettings.jumpDb = float(std::atof(next()));
+        else if (a == "--phrase-after") uiPhraseSettings.afterSeconds = float(std::atof(next()));
+        else if (a == "--phrase-before") uiPhraseSettings.beforeSeconds = float(std::atof(next()));
+        else if (a == "--phrase-refractory") uiPhraseSettings.refractorySeconds = float(std::atof(next()));
+        else if (a == "--phrase-override") uiPhraseSettings.overrideBeats = unsigned(std::atoi(next()));
+        else if (a == "--phrase-events") uiPhraseSettings.enabled = std::string(next()) == "on";
+        else if (a == "--voice") uiVoice = std::string(next()) == "on";
+        else if (a == "--drops") uiSections = std::string(next()) == "on";
+        else if (a == "--voice-gate") uiVoiceSettings.syllableGate = float(std::atof(next()));
+        else if (a == "--voice-spread") uiVoiceSettings.syllableSpread = float(std::atof(next()));
+        else if (a == "--pair-memory") strongBeats.settings.memoryPairs = float(std::atof(next()));
+        else if (a == "--pair-air") strongBeats.settings.airRiseWeight = float(std::atof(next()));
+        else if (a == "--pair-bright") strongBeats.settings.brightCenterWeight = float(std::atof(next()));
+        else if (a == "--pair-near") strongBeats.settings.nearSeconds = float(std::atof(next()));
+        else if (a == "--bt-kick") BeatTracker::KickWeight = float(std::atof(next()));
+        else if (a == "--bt-alpha") BeatTracker::Alpha = float(std::atof(next()));
+        else if (a == "--bt-tight") BeatTracker::Tightness = float(std::atof(next()));
+        else if (a == "--bt-prior") BeatTracker::PriorBpm = float(std::atof(next()));
+        else if (a == "--bt-prior-octaves") BeatTracker::PriorOctaves = float(std::atof(next()));
+        else if (a == "--bt-half") BeatTracker::HalfWeight = float(std::atof(next()));
+        else if (a == "--bt-acf") BeatTracker::AcfSeconds = float(std::atof(next()));
+        else if (a == "--bt-width") BeatTracker::PredictWidth = float(std::atof(next()));
+        else if (a == "--bt-arb-conc") BeatTracker::ArbiterConcentration = float(std::atof(next()));
+        else if (a == "--bt-arb-width") BeatTracker::ArbiterWidth = float(std::atof(next()));
+        else if (a == "--bt-confidence") BeatTracker::ConfidenceSalience = float(std::atof(next()));
+        else if (a == "--bt-settle") BeatTracker::SettleSeconds = float(std::atof(next()));
+        else if (a == "--bt-jump") BeatTracker::TempoJump = float(std::atof(next()));
         else if (a == "--correct") uiInputCorrectionHz = float(std::atof(next()));
         else if (a == "--gate") uiNoiseFloorRMSADC = float(std::atof(next()));
         else if (a == "--agc-ref") uiAutoGainSettings.referenceRms = float(std::atof(next()));
         else if (a == "--pcm-lowpass") lowpassHz = std::atof(next());
         else if (a == "--pad-silence") padSeconds = std::atof(next());
+        else if (a == "--lead-silence") leadSeconds = std::atof(next());
         else if (a == "--agc-rise") uiAutoGainSettings.riseMs = float(std::atof(next()));
         else if (a == "--agc-fall") uiAutoGainSettings.fallDbPerSecond = float(std::atof(next()));
         else if (a == "--step") {
@@ -334,6 +379,11 @@ int main(int argc, char **argv) {
     // --pad-silence S appends S seconds of digital silence (only ADC noise).
     wavLeft.resize(songSamples + size_t(padSeconds * AudioAnalysis::SampleRate), 0.0f);
     wavRight.resize(wavLeft.size(), 0.0f);
+    if (leadSeconds > 0) {
+        const size_t lead = size_t(leadSeconds * AudioAnalysis::SampleRate);
+        wavLeft.insert(wavLeft.begin(), lead, 0.0f);
+        wavRight.insert(wavRight.begin(), lead, 0.0f);
+    }
     noiseRms = std::pow(10.0, noiseDbfs / 20.0);
 
     // Production defaults, exactly as SignalAcquisition.cpp initializes them.
@@ -345,22 +395,26 @@ int main(int argc, char **argv) {
     const size_t hops = wavLeft.size() / AudioAnalysis::HopSamples;
     for (size_t h = 0; h < hops; ++h) acquireAudio(false);
 
+    if (spectrumFile) std::fclose(spectrumFile);
     if (csvPath) {
         FILE *c = std::fopen(csvPath, "w");
         std::fprintf(c, "t,volumeRaw,volumeSm,sampleAvg");
         for (int b = 0; b < 16; ++b) std::fprintf(c, ",fft%d", b);
-        std::fprintf(c, ",beatCount,beat,attackCount,attackStrength,attackBands,bpm,phase,confidence,flags,agcDb,kickPhase,kickConc,kickRise");
+        std::fprintf(c, ",beatCount,beat,attackCount,attackStrength,attackBands,bpm,phase,confidence,flags,agcDb,kickRise");
         for (int b = 0; b < 16; ++b) std::fprintf(c, ",tb%d", b);
-        std::fprintf(c, ",beatInPair,pairConfidence,intensity,presenceLow,presenceMid,presenceHigh\n");
+        std::fprintf(c, ",beatInPair,pairConfidence,intensity,presenceLow,presenceMid,presenceHigh,beatInPhrase,phraseConfidence"
+                        ",voice,syllableCount,sectionCount,voiceLevel\n");
         for (const Row &r : rows) {
             std::fprintf(c, "%.4f,%u,%u,%u", r.t, r.p.volumeRaw, r.p.volumeSm, r.p.sampleAvg);
             for (int b = 0; b < 16; ++b) std::fprintf(c, ",%u", r.p.fftResult[b]);
-            std::fprintf(c, ",%u,%u,%u,%u,%u,%.2f,%u,%u,%u,%.2f,%.3f,%.3f,%.3f", r.beats, r.p.beat, r.p.attackCount,
+            std::fprintf(c, ",%u,%u,%u,%u,%u,%.2f,%u,%u,%u,%.2f,%.3f", r.beats, r.p.beat, r.p.attackCount,
                          r.p.attackStrength, r.p.attackBands, r.p.tempoBpm100 / 100.0, r.p.tempoPhase,
-                         r.p.tempoConfidence, r.p.tempoFlags, r.agcDb, r.kickPhase, r.kickConcentration, r.kickRise);
+                         r.p.tempoConfidence, r.p.tempoFlags, r.agcDb, r.kickRise);
             for (int b = 0; b < 16; ++b) std::fprintf(c, ",%.3g", r.tb[b]);
-            std::fprintf(c, ",%u,%u,%u,%u,%u,%u\n", r.p.beatInPair, r.p.pairConfidence, r.p.intensity,
-                         r.p.presence[0], r.p.presence[1], r.p.presence[2]);
+            std::fprintf(c, ",%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%.5f\n", r.p.beatInPair, r.p.pairConfidence,
+                         r.p.intensity, r.p.presence[0], r.p.presence[1], r.p.presence[2],
+                         r.p.beatInPhrase, r.p.phraseConfidence, r.p.voice, r.p.syllableCount, r.p.sectionCount,
+                         r.voice);
         }
         std::fclose(c);
     }
@@ -387,7 +441,7 @@ int main(int argc, char **argv) {
         // the corrected rhythm bands and group tonality AudioFeatures saw) are included so a
         // host harness can re-run AudioFeatures with other settings.
         FILE *c = std::fopen(featuresPath, "w");
-        const bool correcting = uiNewProcessing && uiInputCorrectionHz > 0.0f;
+        const bool correcting = uiInputCorrectionHz > 0.0f;
         const float *gain = correcting ? correctionBandGain(uiInputCorrectionHz) : nullptr;
         std::fprintf(c, "t,audible,hitGroups,levelRms");
         for (int b = 0; b < 16; ++b) std::fprintf(c, ",b%d", b);
@@ -449,10 +503,10 @@ int main(int argc, char **argv) {
     const uint32_t attacks = rows.empty() ? 0 : rows.back().p.attackCount;
     std::vector<double> agc;
     for (const Row &r : rows) agc.push_back(r.agcDb);
-    std::printf("== %s  chain %+.1f dB  path %s (AGC %s, correction %.0f Hz)  module low-pass %.0f Hz ==\n",
-                label.c_str(), chainDb, uiNewProcessing ? "new" : "old", uiAutoGain ? "on" : "off",
+    std::printf("== %s  chain %+.1f dB  (AGC %s, correction %.0f Hz)  module low-pass %.0f Hz ==\n",
+                label.c_str(), chainDb, uiAutoGain ? "on" : "off",
                 uiInputCorrectionHz, lowpassHz);
-    if (uiNewProcessing && uiAutoGain) std::printf("agc     gain p10/p50/p90 = %+.1f/%+.1f/%+.1f dB\n", pct(agc, .1), pct(agc, .5), pct(agc, .9));
+    if (uiAutoGain) std::printf("agc     gain p10/p50/p90 = %+.1f/%+.1f/%+.1f dB\n", pct(agc, .1), pct(agc, .5), pct(agc, .9));
     std::printf("source  %.1f LUFS, peak %.1f dBFS, normalization %+.1f dB, total gain %+.1f dB, ADC clipped samples %zu\n",
                 lufs, 20 * std::log10(std::max(peak, 1e-9)), normDb, normDb + chainDb, clippedSamples);
     std::printf("volume  Sm p10/p50/p90 = %.0f/%.0f/%.0f   Raw at 255: %.1f%%   Sm>=75: %.1f%%\n",

@@ -325,6 +325,41 @@ int main(){
     CubeSystem::frameCheckpoint();
     assert(animationAdvanceRequests == 2); // A heartbeat never repeats Next
 
+    // A next-card press on the same audio source keeps the beat clock. It
+    // used to reset to 12 BPM, a ~1.5 s tempo dip per card (live, 2026-12-04).
+    // Another source still starts a fresh clock.
+    Packet q = {};
+    q.session = 12;
+    q.sequence = 1;
+    q.modeRevision = 1;
+    q.mode = Mode::AudioBluetooth;
+    q.flags = SOURCE_READY;
+    AudioPayload tempo = {};
+    tempo.mode = 2;
+    tempo.volumeRaw = 100;
+    tempo.tempoBpm100 = 12800;
+    tempo.tempoConfidence = 220;
+    tempo.tempoFlags = AUDIO_ACTIVE | TEMPO_LOCKED;
+    auto feed = [&](int frames) {
+        for (int i = 0; i < frames; ++i) {
+            clockMs += 20;
+            tempo.tempoPhase = uint16_t(fmodf(clockMs * 128.0f / 60000.0f, 1.0f) * 65535.0f);
+            ++q.sequence;
+            writeAudio(q, tempo, 0);
+            accept(q);
+            RemoteInputs::beginFrame();
+        }
+    };
+    feed(150);
+    assert(RemoteInputs::audio().bpm > 126.0f);
+    ++q.modeRevision;
+    feed(1);
+    assert(RemoteInputs::audio().bpm > 126.0f);
+    ++q.modeRevision;
+    q.mode = Mode::AudioDJ;
+    feed(1);
+    assert(RemoteInputs::audio().bpm < 20.0f);
+
     puts("Receiver/OS tests passed: stale input, session reboot, edge latches, beat latches, direct dispatch, one-shot mode tripwire.");
     puts("Audio dispatch tests passed: repeated source advances once; heartbeat, source switch, reboot, menu return, and reconnect preserve selection.");
 }

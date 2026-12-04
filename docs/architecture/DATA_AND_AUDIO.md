@@ -152,19 +152,16 @@ Silence, levels more than 40 dB below the ceiling, and anything below
 `minAdaptRms` (about -68 dBFS) freeze it, so idle hiss cannot raise the gain. Kicks,
 attacks, tempo and the tempo activity floor use the fixed scale and are
 unchanged. The board's debug line prints the current gain as `AGC=`.
-Temporary A/B switch: in an audio mode the Game button flips NEW processing
-(AGC + input correction) and the previous fixed, uncorrected processing
-(the command board's volume bar turns purple for the previous processing;
-serial prints `A/B: NEW ...` or `A/B: OLD ...`). Outside audio, Game selects Game mode as before. Every
-source change restarts with AGC on.
 `tools/audio_replay` measures all of this offline (see its README).
 
-The dedicated kick detector runs on PCM in roughly 35–180 Hz, comparing fast
-and reference power (20/350 ms). Default sensitivity 1.0 means about 1.7×
-reference, minimum RMS 0.0003, minimum interval 180 ms. General attacks use
-`AttackDetector.h` on spectral power, with their own fresh-rise logic and
-80 ms minimum separation. Tempo is a third mechanism in `TempoTracker.h`;
-its estimate is not itself an attack. Tune these independently.
+One processing path since 2026-12-04: the previous fixed, uncorrected
+processing (serial `ab old`), its dedicated 35–180 Hz kick detector,
+`AttackDetector.h` and `TempoTracker.h` were removed to cut the work per
+hop. Hits (published kicks are the low group) come from `HitDetector.h`.
+The beat clock is `BeatTracker.h`, guided by a 40–100 Hz kick-band power
+rise per channel; its estimate is not itself an attack. Strong/weak beats,
+the phrase, voice and intensity/presence come from `StrongBeatTracker.h`,
+`PhraseTracker.h`, `VoiceTracker.h` and `AudioFeatures.h`.
 
 ## The renderer-facing API
 

@@ -1,0 +1,31 @@
+# SHA-256 of each suite song (shasum -a 256 -c reference_songs.sha256),
+# written by rhythm_suite.py --update. The songs are the owner's own files,
+# not in git: back up reference_songs/.
+3fc94beae0262eaf16a7bd31a46be98aab1d4c83f5e4becd8bfb346e46bb36f8  reference_songs/50 Cent - In Da Club (Official Music Video).m4a
+1b7048dfb8d80a74b869f207fcc59b3b7984e794dd6909453f219f6f3ad55beb  reference_songs/Artful Dodger feat. Craig David - Re-Rewind (The Crowd Say Bo Selecta) (Official HD Music Video).m4a
+f0f7d480243aaee6da323d5a886eb8c531df57043a477483fad8cce43678fab3  reference_songs/Avicii - Levels.mp3
+0462cc6960e3c46ba9a73bdb28d6b6b917dd853640e7c25972a63ab9e9a2ac71  reference_songs/Bebe Rexha & Faithless - New Religion (Official Visual).mp3
+9345ce8e413efe8efb11f8308f190a27d31ab7058884fbc5f2d3cbceb48e334c  reference_songs/Ben Böhmer - Beyond Beliefs (Official Visualiser).m4a
+750e4ece44da71a61639dabbf728b8f93d81e524c8e3019e8024b9d663a13355  reference_songs/C.R.E.A.M. (Cash Rules Everything Around Me) (Official Audio).m4a
+f3460eeb68dde2ec04215704467328bdf7763241faf181634f813fc11de9f9f8  reference_songs/Daft Punk - Veridis Quo (Official Audio).m4a
+95481929344c0e13d2d30b7ec5b7da0487c89afaf5259a444f7c1fac40752266  reference_songs/Don't You Worry Child (feat. John Martin) (Radio Edit).m4a
+efdfa1ccd823a3349592790c536b57329f0729df880ad3fdf48e2472ead1806c  reference_songs/Dr. Dre - Still D.R.E. ft. Snoop Dogg.m4a
+5f235fef22a954bf13cfca4b2e92b9efa4e0b6861f82c262f19f8a503313bf59  reference_songs/Everlong.m4a
+88b0f1496af3e0e217ea7080f75e66d31797b823b679621a322fb50aabc29af7  reference_songs/Fill Me In.m4a
+f9b7cc63c793f815775f669a5ce883c99a24f88fe97c3fdbb202f1859145609f  reference_songs/Get Ur Freak On.m4a
+d2a4d3ac6af1442cada71986619ca1f877b4862051bf13bfd7d04aec40e37a3d  reference_songs/Led Zeppelin - Stairway To Heaven (Official Audio).m4a
+43f919b552cceeaa5f506e56fd4f3d0ccd91fafb07e56832f5bd0550cf551919  reference_songs/Led Zeppelin - When The Levee Breaks (Official Audio).m4a
+9cfe9514550a89f2c4d5b5f25a62a8fc22c052da6830885e6c91d6497d1d1de9  reference_songs/Lose Yourself (From ＂8 Mile＂ Soundtrack).m4a
+0d7c28801cb865fcfe9939cd1f89942c1d4398f37116489cbb0a1e916d52afdd  reference_songs/Monolink - In My Place (Official Visualizer).mp3
+1a33af8a96b2ec20ac87e5c7bac0ebb2b702684ce427e683d8d0b8aefac2c9b1  reference_songs/Night.m4a
+15477d063ea5ed0025d50595852f2298b7387124212962324763e89f6eb84588  reference_songs/Pendulum - Tarantula (Radio Edit) [HD].m4a
+48407e7fd98c9fa860eff4d0e49d3f674e5b27ffd8e566377b122149d82db183  reference_songs/Robert Miles - Children [Dream Version].m4a
+25a2d291b3b8d1416b2e84f2be8d06b349a8d24e79b66a7c898623b0045ab9b5  reference_songs/Samba Pa Ti.m4a
+8f83528266cfb4d312ba08dcf223d048c7d7c37a0336690eacb400c1e17cc66c  reference_songs/Sandstorm (Radio Edit).mp3
+e6fba441199d9cec3dcd810bc7bdcbc45eb7f792f921c9cb27038426f385618f  reference_songs/Skrillex - Scary Monsters And Nice Sprites (Official Audio).m4a
+d8913e8f1d90870aa906b7269b4ab6f2a584f021d4829e3fcb8f2a092f31d1e7  reference_songs/Sub Focus - Tidal Wave ft. Alpines.m4a
+4934f4717836baf3da35159c66ae42b39f9d8862ece4882615f9d1266eec7069  reference_songs/Superstition (Single Version).m4a
+fea48993a01f297c6df1263c78c7562316c8105781b03e757ddbf4311a9c8ec8  reference_songs/The Prodigy - Firestarter (Official Video).m4a
+9f8083227aeb4e4adfc66916e2cc3e4a14b7c86612c221b517b82740b9acd807  reference_songs/Tiesto - Adagio For Strings (Official Video HQ).m4a
+f7bfe765047e0656736e2a88d7368865eb9c349e15ccba81c25ab4d32229ef7c  reference_songs/Tiësto - Lay Low (Official Music Video).mp3
+7a79d33924faa2b42c6f8006b9cb409fe39a70b10b874691f2f96654dfd30758  reference_songs/deadmau5 - Strobe.m4a

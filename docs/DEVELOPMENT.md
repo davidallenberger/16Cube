@@ -21,13 +21,18 @@ before the first FastLED include in CubeCore.h. Build-wide FastLED flags must
 also reach FastLED's own compilation units; keep DMA configuration in the
 PlatformIO build flags.
 
-Command uses its own `espressif32` selection, FastLED 3.6.0, arduinoFFT ^2.0.2,
-and the Bluepad32 Arduino framework ZIP from an upstream `main` branch. That
-framework URL is **not pinned to an immutable release**. A clean dependency
-cache can therefore change the command toolchain. Do not casually update it
-while comparing behavior. Switching projects can cause PlatformIO to download
-the appropriate framework/esptool packages again; it is not evidence of a
-firmware edit. Check the resolved versions in the build output.
+Command pins the Tasmota `platform-espressif32` 2024.06.00 release (pinned
+2026-12-04; the bare `espressif32` it had matched only because that platform
+was already installed here), FastLED 3.6.0, arduinoFFT 2.0.4, and the
+Bluepad32 Arduino framework 4.0.2 from the upstream `main.zip`. That branch
+has stayed on commit `e010351` since 2025-03-21; `platformio.ini` says how to
+pin the commit if it ever moves. Switching projects can cause PlatformIO to
+download the appropriate framework/esptool packages again; it is not evidence
+of a firmware edit. Check the resolved versions with
+`~/.platformio/penv/bin/pio pkg list -d command-board`.
+
+New Mac: see [Rebuilding on a new Mac](../tools/audio_replay/README.md#rebuilding-on-a-new-mac-2026-12-04)
+(the suite's songs are the one piece git does not hold).
 
 ## Stable board selection
 
@@ -107,7 +112,6 @@ It tests real protocol encoding/decoding, sender timing, receiver freshness and
 ordering, frame-frozen events, clock behavior, Next/Hold/source preservation,
 physical mapping/spacers, Julia geometry, and selected canvas-scaled drawing.
 The rendering scripts cover specific effects, not the entire catalog.
-`tempo_waveform_suite.py` provides additional generated-signal tempo exercises.
 Read the script when selecting a narrower check.
 
 Host syntax checks do not validate ESP32 driver/task timing or the full graphics

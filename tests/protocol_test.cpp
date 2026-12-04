@@ -65,7 +65,7 @@ int main(){
     music.beatInPair = 1; music.pairConfidence = 180; music.intensity = 222;
     music.presence[0] = 1; music.presence[1] = 128; music.presence[2] = 255;
     p = {}; p.mode = Mode::AudioBluetooth; writeAudio(p, music, 99);
-    assert(p.length == 44 && valid(p));
+    assert(p.length == 49 && valid(p));
     bytes = frame(p); assert(decode(bytes.data(), bytes.size()-1, q));
     const auto structure = readAudio(q);
     assert(structure.beatInPair == 1 && structure.pairConfidence == 180 && structure.intensity == 222);
@@ -75,6 +75,24 @@ int main(){
     p.payload[39] = 5; assert(!valid(p));   // Unknown with confidence: invalid.
     p.payload[38] = 2; p.payload[39] = 0; assert(!valid(p)); // Strong 0, weak 1 only.
     p.payload[38] = BEAT_IN_PAIR_UNKNOWN;
+    // v7 phrase bytes round-trip; 0..7 or unknown, which carries no confidence.
+    music.beatInPhrase = 6; music.phraseConfidence = 255; writeAudio(p, music, 99);
+    assert(valid(p));
+    bytes = frame(p); assert(decode(bytes.data(), bytes.size()-1, q));
+    const auto phrase = readAudio(q);
+    assert(phrase.beatInPhrase == 6 && phrase.phraseConfidence == 255);
+    music.beatInPhrase = BEAT_IN_PHRASE_UNKNOWN; writeAudio(p, music, 99);
+    assert(valid(p) && p.payload[45] == 0);
+    p.payload[45] = 9; assert(!valid(p));   // Unknown with confidence: invalid.
+    p.payload[44] = 8; p.payload[45] = 0; assert(!valid(p)); // 0..7 only.
+    p.payload[44] = BEAT_IN_PHRASE_UNKNOWN;
+    assert(valid(p));
+    // v8 voice, syllable and section counts round-trip; any value is valid.
+    music.voice = 201; music.syllableCount = 255; music.sectionCount = 7; writeAudio(p, music, 99);
+    assert(valid(p));
+    bytes = frame(p); assert(decode(bytes.data(), bytes.size()-1, q));
+    const auto voice = readAudio(q);
+    assert(voice.voice == 201 && voice.syllableCount == 255 && voice.sectionCount == 7);
     p.payload[30] = AUDIO_ACTIVE | SPECTRUM_CORRECTED;   // v4 flag is valid alone or combined.
     assert(valid(p));
     p.payload[30] = SPECTRUM_CORRECTED;

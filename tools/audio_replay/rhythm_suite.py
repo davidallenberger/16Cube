@@ -28,11 +28,16 @@ one path per line in rhythm_songs.txt, relative to this folder or absolute,
 '#' comments allowed; prefix a line with "holdout " to hold the song out.
 To add a song, drop it in reference_songs/, list it and run --update (its
 reference is made on first use; a new song has no baseline and does not
-vote until then). Converted audio, references and replays are cached in
-captures/rhythm/ (git-ignored); references need the throwaway venv described
-in reference.py (default /tmp/ref_venv). --only NAME runs a subset while
-iterating (no --update then).
+vote until then), then commit its references/*.ref.json and
+reference_songs.sha256. Converted audio and replays are cached in
+captures/rhythm/ (git-ignored, rebuilt on demand). References are committed
+in references/; making one needs the environment from setup_ref_env.sh
+(~/.venvs/cube-ref; REF_PYTHON overrides). Before scoring, every song is
+checked against reference_songs.sha256: a missing song or a different file
+stops the run (--allow-changed scores anyway). --only NAME runs a subset
+while iterating (no --update then).
 """
+import hashlib
 import json
 import os
 import re
@@ -40,14 +45,31 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE = os.path.join(HERE, "captures", "rhythm")
+CACHE = os.path.join(HERE, "captures", "rhythm")   # WAVs and replay CSVs (git-ignored, rebuilt).
+# Committed (2026-12-04), so a new Mac can score the suite with only the
+# songs: references made once by beat_this, and the songs' SHA-256 so a
+# restored or re-downloaded file that differs is caught, not scored.
+REFS = os.path.join(HERE, "references")
+MANIFEST = os.path.join(HERE, "reference_songs.sha256")
 SONGS = os.path.join(HERE, "rhythm_songs.txt")
 BASELINE = os.path.join(HERE, "rhythm_baseline.json")
 REPLAY = os.path.join(HERE, "audio_replay")
-REF_PYTHON = os.environ.get("REF_PYTHON", "/tmp/ref_venv/bin/python")
+REF_PYTHON = os.environ.get("REF_PYTHON", os.path.expanduser("~/.venvs/cube-ref/bin/python"))
 # The hardware model (README: bt/mac-pcm1808 chain, measured module filter).
-MODEL = ["--no-normalize", "--chain-db", "-34", "--pcm-lowpass", "203", "--correct", "203.2", "--gate", "0.000061"]
-METRICS = ["beat_f", "bpm_right", "on_beat", "locked"]
+MODEL = ["--no-normalize", "--chain-db", "-34", "--pcm-lowpass", "203", "--correct", "203.2", "--gate", "0.000061",
+         # Each song starts after 8 s of silence, as live playback does
+         # (2026-12-04). Starting on the file's first sample flattered the
+         # bar (the count began on the song's beat 1 by luck) and beat F
+         # (0.80 -> 0.77): Lay Low's intro locks at 163 BPM after silence.
+         "--lead-silence", "8"]
+METRICS = ["beat_f", "bpm_right", "on_beat", "locked", "bars4", "pair_right", "bar_right", "slips"]
+# Bar columns (2026-12-03, shown, never voting): bars4 = share of reference
+# beats in 4-beat bars (below ~80% the reference's bar starts are unreliable),
+# pair_right = our strong beat on 1+3 (in 4-beat bars), bar_right = our
+# beat in phrase (mod 4) on the reference's place in the bar (2026-12-04,
+# chance 25%), slips = extra or missing beats in our count per minute (each
+# moves an 8-beat cycle).
+FORMAT = {"beat_f": ("{:.2f}", "{:+.2f}"), "slips": ("{:.1f}/m", "{:+.1f}")}
 # Consensus vote on beat F (see the module docstring).
 HOLD = 0.01        # A song "holds" if its F is no more than this below baseline.
 MAJORITY = 2 / 3   # Share of tuning songs that must improve or hold.
@@ -73,6 +95,59 @@ def songs():
         path = os.path.expanduser(line[len("holdout "):].strip() if held else line)
         out.append((path if os.path.isabs(path) else os.path.join(HERE, path), held))
     return out
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def manifest():
+    """{path relative to this folder: sha256} from reference_songs.sha256."""
+    out = {}
+    if os.path.exists(MANIFEST):
+        for line in open(MANIFEST):
+            if line.strip() and not line.startswith("#"):
+                digest, rel = line.rstrip("\n").split("  ", 1)
+                out[rel] = digest
+    return out
+
+
+def check_songs(paths):
+    """Stop before scoring if a song is missing or not the file the baseline
+    was recorded with. Returns {rel: sha256} for the songs found."""
+    known, found, missing, changed = manifest(), {}, [], []
+    for path in paths:
+        rel = os.path.relpath(path, HERE)
+        if not os.path.exists(path):
+            missing.append(rel)
+            continue
+        found[rel] = sha256(path)
+        if rel in known and known[rel] != found[rel]:
+            changed.append(rel)
+    if missing:
+        print("Missing songs (restore reference_songs/ from your backup; see README, Rebuilding):")
+        for rel in missing:
+            print("  " + rel)
+    if changed:
+        print("Songs that differ from the ones the baseline was recorded with (another encode?):")
+        for rel in changed:
+            print("  " + rel)
+        print("Restore the original files, or re-record: delete their references/*.ref.json and run --update --force.")
+    if missing or (changed and "--allow-changed" not in sys.argv):
+        sys.exit(1)
+    return found
+
+
+def write_manifest(found):
+    lines = ["# SHA-256 of each suite song (shasum -a 256 -c reference_songs.sha256),",
+             "# written by rhythm_suite.py --update. The songs are the owner's own files,",
+             "# not in git: back up reference_songs/."]
+    lines += [f"{found[rel]}  {rel}" for rel in sorted(found)]
+    open(MANIFEST, "w").write("\n".join(lines) + "\n")
 
 
 def vote(results, base, held):
@@ -106,7 +181,7 @@ def run(cmd):
 def score(path):
     name = slug(path)
     wav = os.path.join(CACHE, name + ".wav")
-    ref = os.path.join(CACHE, name + ".ref.json")
+    ref = os.path.join(REFS, name + ".ref.json")
     csv = os.path.join(CACHE, name + ".csv")
     if not os.path.exists(wav):
         run(["afconvert", "-f", "WAVE", "-d", "LEF32@31250", "--src-complexity", "bats", "-r", "127", path, wav])
@@ -115,7 +190,12 @@ def score(path):
     run([REPLAY, wav] + MODEL + EXTRA + ["--csv", csv])
     text = run([sys.executable, os.path.join(HERE, "score_rhythm.py"), csv, ref])
     pct = lambda pattern: float(re.search(pattern, text).group(1))
+    opt = lambda pattern: float(re.search(pattern, text).group(1)) if re.search(pattern, text) else 0.0
     return name, {
+        "bars4": opt(r"beats in 4-beat bars (\d+)%"),
+        "pair_right": opt(r"strong beats .* right (\d+)%"),
+        "bar_right": opt(r"bar position .* right (\d+)%"),
+        "slips": opt(r"slips \(([0-9.]+)/min\)"),
         "ref_bpm": round(json.load(open(ref))["tempo"], 1),
         "locked": pct(r"locked (\d+)%"),
         "bpm_right": pct(r"while active: BPM right (\d+)%"),
@@ -126,7 +206,9 @@ def score(path):
 
 def main():
     os.makedirs(CACHE, exist_ok=True)
+    os.makedirs(REFS, exist_ok=True)
     only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
+    found = check_songs([p for p, _ in songs() if not only or only in slug(p)])
     base = json.load(open(BASELINE)) if os.path.exists(BASELINE) else {}
     results, held = {}, set()
     print(f"{'song':42} {'ref':>6} " + " ".join(f"{m:>16}" for m in METRICS))
@@ -140,8 +222,9 @@ def main():
         cells = []
         for k in METRICS:
             old = base.get(name, {}).get(k)
-            delta = "" if old is None else f"{m[k] - old:+.2f}" if k == "beat_f" else f"{m[k] - old:+.0f}"
-            value = f"{m[k]:.2f}" if k == "beat_f" else f"{m[k]:.0f}%"
+            shown, change = FORMAT.get(k, ("{:.0f}%", "{:+.0f}"))
+            delta = "" if old is None else change.format(m[k] - old)
+            value = shown.format(m[k])
             cells.append(f"{value + (' (' + delta + ')' if delta else ''):>16}")
         tag = " [held out]" if held_out else (" [new]" if name not in base else "")
         print(f"{(name + tag)[:42]:42} {m['ref_bpm']:>6} " + " ".join(cells), flush=True)
@@ -160,6 +243,7 @@ def main():
         if changed and not passed and "--force" not in sys.argv:
             sys.exit("not updating: the change failed the vote (use --force to accept)")
         json.dump(results, open(BASELINE, "w"), indent=1, sort_keys=True)
+        write_manifest(found)
         print(f"baseline updated: {BASELINE}")
     sys.exit(0 if passed or not changed else 1)
 

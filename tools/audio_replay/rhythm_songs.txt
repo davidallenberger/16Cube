@@ -5,3 +5,39 @@ reference_songs/Sandstorm (Radio Edit).mp3
 reference_songs/Tiësto - Lay Low (Official Music Video).mp3
 reference_songs/Monolink - In My Place (Official Visualizer).mp3
 reference_songs/Bebe Rexha & Faithless - New Religion (Official Visual).mp3
+# Added 2026-12-03 (owner's music folder): hip-hop, rock, DnB, dubstep,
+# progressive house. Held out: funk, breakbeat, DnB, melodic house.
+reference_songs/Dr. Dre - Still D.R.E. ft. Snoop Dogg.m4a
+reference_songs/Led Zeppelin - Stairway To Heaven (Official Audio).m4a
+reference_songs/Led Zeppelin - When The Levee Breaks (Official Audio).m4a
+reference_songs/Lose Yourself (From ＂8 Mile＂ Soundtrack).m4a
+reference_songs/Pendulum - Tarantula (Radio Edit) [HD].m4a
+reference_songs/Skrillex - Scary Monsters And Nice Sprites (Official Audio).m4a
+reference_songs/deadmau5 - Strobe.m4a
+holdout reference_songs/Superstition (Single Version).m4a
+holdout reference_songs/The Prodigy - Firestarter (Official Video).m4a
+holdout reference_songs/Sub Focus - Tidal Wave ft. Alpines.m4a
+holdout reference_songs/Ben Böhmer - Beyond Beliefs (Official Visualiser).m4a
+# Added 2026-12-04 from 40 owner songs, chosen by a survey (beat_this
+# reference + replay after 8 s of silence). Each has a steady reference
+# (no octave flips) and adds a failure the suite lacked:
+#   In Da Club: hip-hop 91, we lock to 124 (wrong tempo all song).
+#   Get Ur Freak On: 88, we double to 178.
+#   Fill Me In (2-step garage), Everlong (rock), Adagio For Strings
+#   (trance): right tempo, but on the off-beat about half the time.
+#   Night, Don't You Worry Child: beat fine, bar right 2% / 8%.
+#   Samba Pa Ti: a live band drifting 86 -> 94 BPM.
+# Held out: hip-hop and UK garage that work (guards for the fixes above),
+# a long trance song with a wrong bar, sparse mid-tempo electronic.
+reference_songs/50 Cent - In Da Club (Official Music Video).m4a
+reference_songs/Get Ur Freak On.m4a
+reference_songs/Fill Me In.m4a
+reference_songs/Everlong.m4a
+reference_songs/Tiesto - Adagio For Strings (Official Video HQ).m4a
+reference_songs/Night.m4a
+reference_songs/Don't You Worry Child (feat. John Martin) (Radio Edit).m4a
+reference_songs/Samba Pa Ti.m4a
+holdout reference_songs/C.R.E.A.M. (Cash Rules Everything Around Me) (Official Audio).m4a
+holdout reference_songs/Artful Dodger feat. Craig David - Re-Rewind (The Crowd Say Bo Selecta) (Official HD Music Video).m4a
+holdout reference_songs/Robert Miles - Children [Dream Version].m4a
+holdout reference_songs/Daft Punk - Veridis Quo (Official Audio).m4a

@@ -30,6 +30,14 @@ struct AudioPayload {
     uint8_t pairConfidence;  // 0..255; 0 whenever beatInPair is unknown.
     uint8_t intensity;      // 0..255 section intensity (breakdown low, drop high), before AGC.
     uint8_t presence[3];    // 0..255 steady (sustained) share of low, mid, high energy.
+    // v7 (2026-12-04): the beat's place in an 8-beat phrase (two 4/4 bars).
+    uint8_t beatInPhrase;     // 0..7 (0 and 4 start a bar), BEAT_IN_PHRASE_UNKNOWN if not known.
+    uint8_t phraseConfidence; // 0..255; 0 whenever beatInPhrase is unknown. 255: set by a
+                              // section change (drop); lower: from strong/weak beats only.
+    // v8 (2026-12-04, try set): voice and section changes, all 0 from OLD processing.
+    uint8_t voice;         // 0..255: someone singing or speaking (VoiceTracker), smoothed.
+    uint8_t syllableCount; // Wrapping count of syllable starts (each +1 is one syllable).
+    uint8_t sectionCount;  // Wrapping count of section changes (drops) that set beat 1.
 };
 static_assert(offsetof(AudioPayload, fftResult) == 5, "Legacy audio offsets changed");
 
@@ -37,7 +45,8 @@ namespace CubinaWire {
     constexpr uint32_t BAUD = 921600;
     // v5 (2026-11-20): PLAYBACK_BACK flag. v4 added SPECTRUM_CORRECTED, v3
     // general attack fields. Any change: update and flash BOTH boards.
-    constexpr uint8_t VERSION = 6;
+    // v6 strong/weak and structure, v7 beat in phrase, v8 voice, syllables, sections.
+    constexpr uint8_t VERSION = 8;
     enum class Mode : uint8_t {
         Animation = 0,
         AudioMic = 1,
@@ -59,8 +68,9 @@ namespace CubinaWire {
     constexpr size_t MAX_RAW = HEADER_BYTES + MAX_PAYLOAD + 2;
     constexpr size_t MAX_ENCODED = MAX_RAW + MAX_RAW / 254 + 1;
     constexpr size_t MAX_FRAME = MAX_ENCODED + 1; // COBS delimiter included
-    constexpr size_t AUDIO_BYTES = 44;
+    constexpr size_t AUDIO_BYTES = 49;
     constexpr uint8_t BEAT_IN_PAIR_UNKNOWN = 255;
+    constexpr uint8_t BEAT_IN_PHRASE_UNKNOWN = 255;
     constexpr uint8_t AUDIO_ACTIVE = 1;
     constexpr uint8_t TEMPO_LOCKED = 2;
     // The command board restored the ADC module's lost treble, so fftResult
@@ -133,6 +143,7 @@ namespace CubinaWire {
                    (!(p.payload[30] & TEMPO_LOCKED) ||
                     ((p.payload[30] & AUDIO_ACTIVE) && get16(p.payload + 25) != 0)) &&
                    (p.payload[38] < 2 || (p.payload[38] == BEAT_IN_PAIR_UNKNOWN && p.payload[39] == 0)) &&
+                   (p.payload[44] < 8 || (p.payload[44] == BEAT_IN_PHRASE_UNKNOWN && p.payload[45] == 0)) &&
                    p.payload[0] == (p.mode == Mode::AudioMic  ? 1
                                     : p.mode == Mode::AudioSD ? 3
                                                               : 2);
@@ -357,7 +368,8 @@ namespace CubinaWire {
     }
     // Audio keeps the existing 21-byte visualizer payload followed by a 32-bit
     // kick counter, six explicitly encoded tempo bytes, seven attack bytes and
-    // (v6) six structure bytes: strong/weak beat, its confidence, intensity, presence x3.
+    // (v6) six structure bytes: strong/weak beat, its confidence, intensity, presence x3,
+    // (v7) beat in phrase and its confidence, (v8) voice, syllable and section counts.
     // Never copy sizeof
     // AudioPayload: the compiler may add alignment padding before its uint16 fields.
     inline void writeAudio(Packet &p, const AudioPayload &a, uint32_t beats) {
@@ -376,6 +388,11 @@ namespace CubinaWire {
         p.payload[39] = a.beatInPair < 2 ? a.pairConfidence : 0;
         p.payload[40] = a.intensity;
         memcpy(p.payload + 41, a.presence, 3);
+        p.payload[44] = a.beatInPhrase;
+        p.payload[45] = a.beatInPhrase < 8 ? a.phraseConfidence : 0;
+        p.payload[46] = a.voice;
+        p.payload[47] = a.syllableCount;
+        p.payload[48] = a.sectionCount;
     }
     inline AudioPayload readAudio(const Packet &p) {
         AudioPayload a = {};
@@ -391,6 +408,11 @@ namespace CubinaWire {
         a.pairConfidence = p.payload[39];
         a.intensity = p.payload[40];
         memcpy(a.presence, p.payload + 41, 3);
+        a.beatInPhrase = p.payload[44];
+        a.phraseConfidence = p.payload[45];
+        a.voice = p.payload[46];
+        a.syllableCount = p.payload[47];
+        a.sectionCount = p.payload[48];
         return a;
     }
     // Depth is one occupancy bit per voxel, X changing fastest, then Y, then Z.
