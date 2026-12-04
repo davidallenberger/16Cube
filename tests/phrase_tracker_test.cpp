@@ -10,10 +10,17 @@
 //      again from the strong beats.
 //   5. By default (2026-12-04) strong beats that disagree with a drop's beat 1
 //      for 16 beats in a row win it back; 1-3 above run with that off.
+//   6. Pickup: a quiet bass note on the beat before the full drop is the
+//      biggest rise, but beat 1 is the louder beat after it (off: the
+//      pickup beat).
+//   7. Bar cue: the spectrum changing every bar on the second strong beat
+//      moves beat 1 there (two beats) once 16 bars are heard; a change on a
+//      weak beat moves nothing; evidence starts over when counting stops.
 #include "PhraseTracker.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
 
 namespace {
 constexpr float Hop = 256.0f / 31250.0f;
@@ -23,6 +30,7 @@ struct Song {
     // where each breakdown starts (no low end until the next drop).
     int drops[2] = {41, 83};
     int breaks[2] = {-1, 75};
+    bool pickup = false; // A quiet bass note from the beat before drop 1 on.
 };
 
 struct Trace {
@@ -59,6 +67,7 @@ Trace play(PhraseTracker &tracker, const Song &song, float seconds, float stopAt
             bands[1] += 0.7f * kick;
             bands[2] += 0.2f;
         }
+        if (song.pickup && beat >= song.drops[0] - 1) bands[0] += 0.15f;
         bool started = false;
         if (stopped) {
             counting = false;
@@ -151,6 +160,77 @@ int main() {
         assert(trace.strongAgainAt >= trace.firstAnchoredBeat + 16);
         assert(trace.strongAgainAt <= trace.firstAnchoredBeat + 16 + 4);
     }
+    {
+        // Pickup on beat 40 before the drop on 41: beat 1 is 41, not 40.
+        for (const bool pickupRule : {true, false}) {
+            PhraseTracker tracker;
+            tracker.settings.overrideBeats = 0;
+            tracker.settings.barCue = false;
+            if (!pickupRule) tracker.settings.pickupDb = 0.0f;
+            Song song;
+            song.pickup = true;
+            song.drops[1] = -1;
+            song.breaks[1] = -1;
+            const int expected = pickupRule ? song.drops[0] : song.drops[0] - 1;
+            const Trace trace = play(tracker, song, 50.0f);
+            std::printf("Phrase pickup rule %s: anchored from beat %d (position %d), beat 1 on beat %d\n",
+                        pickupRule ? "on" : "off", trace.firstAnchoredBeat, trace.anchoredPosition,
+                        trace.firstAnchoredBeat - trace.anchoredPosition);
+            assert(trace.firstAnchoredBeat > song.drops[0]);
+            assert((trace.firstAnchoredBeat - trace.anchoredPosition - expected) % 8 == 0);
+        }
+    }
+    {
+        // Bar cue: steady drums (no section changes), strong beats on even
+        // indices; the "chord" changes every bar at index 4k + slot. A
+        // change on slot 2 (strong) moves beat 1 there after 16 bars; on
+        // slot 1 (weak) nothing moves. Then counting stops for 3 s and
+        // restarts from index 0 with the change on slot 0: no stale move.
+        for (const unsigned slot : {2u, 1u}) {
+            PhraseTracker tracker;
+            uint32_t index = 0;
+            int lastBeat = -1, movedAt = -1, firstBad = -1;
+            const float stop = 70.0f, resume = 73.0f;
+            uint32_t offset = 0; // Index of the first beat after the restart.
+            for (unsigned i = 0; i < unsigned(110.0f / Hop); ++i) {
+                const float t = i * Hop;
+                const bool counting = t < stop || t >= resume;
+                const int beat = int(t * 2.0f);
+                const float since = (t * 2.0f - float(beat)) * 0.5f;
+                bool started = false;
+                if (!counting) {
+                    lastBeat = -1;
+                    index = 0;
+                    offset = 0;
+                } else if (beat != lastBeat) {
+                    if (lastBeat >= 0) ++index;
+                    else if (t >= resume) offset = 1; // Restarted: the change moves to slot 0.
+                    started = true;
+                }
+                if (counting) lastBeat = beat;
+                const unsigned changeSlot = offset ? 0u : slot;
+                const bool chord = ((index + 4u - changeSlot) / 4u) % 2u == 1u;
+                float bands[16];
+                for (float &b : bands) b = 0.001f;
+                const float kick = expf(-since / 0.06f);
+                bands[0] += 0.3f * kick;
+                for (unsigned b = 6; b < 10; ++b) bands[b] += chord ? 0.01f : 0.0005f;
+                for (unsigned b = 10; b < 14; ++b) bands[b] += chord ? 0.0005f : 0.01f;
+                const PhraseTracker::Result r =
+                    tracker.process(bands, Hop, counting, index, started, counting, uint8_t(index % 2), 120.0f);
+                if (!started || !r.known) continue;
+                if (t < stop && slot == 2 && movedAt < 0 && r.beatInPhrase % 4 == 0 && index % 4 == 2) movedAt = beat;
+                if (t >= resume && r.beatInPhrase % 4 == 0 && index % 4 != 0 && firstBad < 0) firstBad = beat;
+                // A weak-beat change never moves beat 1 off the first strong beat.
+                if (slot == 1 && t < stop && r.beatInPhrase % 4 == 0) assert(index % 4 == 0);
+            }
+            if (slot == 2) {
+                std::printf("Phrase bar cue: change on the second strong beat moves beat 1 there from beat %d\n", movedAt);
+                assert(movedAt > 64 && movedAt < 64 + 12); // Once every slot has 16 bars, on a bar line.
+            }
+            assert(firstBad < 0); // After the restart, no move from the old song's evidence.
+        }
+    }
     std::puts("Phrase tracker passed: strong beats first, drop sets beat 1 on a bar line, second drop re-aligns, "
-              "events off, counting stops, strong beats win back a weak-beat drop after 16 beats.");
+              "events off, counting stops, strong beats win back a weak-beat drop after 16 beats, pickup, bar cue.");
 }

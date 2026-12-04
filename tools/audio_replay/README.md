@@ -320,6 +320,41 @@ reference's place in the bar, in 4-beat bars; chance is 25%.
   strong/weak confidence changed nothing. It fixes 1-vs-2 errors only: beat
   1 vs beat 3 is still set only by drops (the playlist's Still D.R.E. stays
   on beat 3).
+- Bar start round 2 (2026-12-04 night). Judged on the 15 songs with
+  reliable reference bars (bars4 >= 80%) at our tempo (BPM right >= 50%);
+  9 tuning, 6 held out (the held-out numbers were visible while tuning).
+  Diagnosis: of 64 drops on the 21 songs with reliable bars, 27 set beat
+  1 right, 7 set it on beat 4 and 20 came while our beat was off the
+  reference grid. Beat 4 means a pickup (a bass note on beat 4 before the full drop, Don't You
+  Worry Child, C.R.E.A.M.) is the biggest rise. Before and between drops,
+  the strong beats gave beat 3 instead of 1 on 19% of beats. Chord changes
+  (fine chroma from the WAV) put the reference's beat 1 first on 21 of 28
+  songs, so the reference is right there; Night and In My Place are the
+  doubtful ones (their chords change most on the reference's beat 2).
+  Two changes:
+  1. Pickup: when the next beat's low bands (one beat each) are more than
+     4 dB louder than the onset's beat, beat 1 is the next beat. 4-6 dB
+     score the same; 3 dB moves a right Levels drop (a ramp-in).
+  2. Bar cue: the change of the 16 log bands from one beat to the next,
+     averaged per beat slot over 32 bars. When the slot with the most
+     change is the other strong slot and leads by 10% (and 0.001), beat 1
+     moves two beats, after 16 bars in every slot. The top slot must be a
+     strong one: Still D.R.E.'s most changed beat is 4, and letting the
+     cue choose freely costs it 93 points. 4- or 8-bar minimums decide
+     too early (Children -11).
+  Result, bar right: tuning songs +9 (Lay Low 31 -> 70, New Religion
+  64 -> 83, Don't You Worry Child 8 -> 24, Levels 80 -> 85), held out +16
+  (C.R.E.A.M. 17 -> 100, Veridis Quo 51 -> 61), worst -1 (Night). At 6 dB
+  louder or quieter the new rules beat the old by 5-12 points (held out
+  about 20). Songs not judged: Sandstorm +39, Böhmer +23, Fill Me In +18,
+  Strobe -49 (its reference bars are unreliable). Beat F unchanged on
+  every song. Tried and dropped: a tighter onset-to-beat limit (0.2 beat
+  rejects 20 off-grid drops but costs Firestarter 82). Remaining: songs
+  whose strong/weak beats are swapped (Children, Don't You Worry Child
+  before its drops) and Night/In My Place (doubtful references). Flags:
+  `--phrase-pickup DB` (0 off), `--phrase-cue on|off`, `--phrase-cue-bars`,
+  `--phrase-cue-margin`, `--phrase-cue-min`, `--phrase-cue-lead`; serial
+  `bar old|new`.
 - Flags: `--phrase on|off` (off: unknown, the cube counts as before),
   `--phrase-events on|off` (strong beats only), `--phrase-db`,
   `--phrase-after`, `--phrase-before`, `--phrase-refractory`,

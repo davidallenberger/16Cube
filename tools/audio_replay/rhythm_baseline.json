@@ -22,7 +22,7 @@
   "slips": 0.0
  },
  "avicii_levels": {
-  "bar_right": 80.0,
+  "bar_right": 85.0,
   "bars4": 87.0,
   "beat_f": 0.87,
   "bpm_right": 96.0,
@@ -33,7 +33,7 @@
   "slips": 0.6
  },
  "bebe_rexha_faithless_new_religion_offici": {
-  "bar_right": 64.0,
+  "bar_right": 83.0,
   "bars4": 100.0,
   "beat_f": 0.88,
   "bpm_right": 100.0,
@@ -44,7 +44,7 @@
   "slips": 0.0
  },
  "ben_b_hmer_beyond_beliefs_official_visua": {
-  "bar_right": 48.0,
+  "bar_right": 71.0,
   "bars4": 78.0,
   "beat_f": 0.81,
   "bpm_right": 94.0,
@@ -55,18 +55,18 @@
   "slips": 3.9
  },
  "c_r_e_a_m_cash_rules_everything_around_m": {
-  "bar_right": 17.0,
+  "bar_right": 100.0,
   "bars4": 99.0,
   "beat_f": 0.85,
   "bpm_right": 90.0,
   "locked": 87.0,
   "on_beat": 84.0,
-  "pair_right": 94.0,
+  "pair_right": 100.0,
   "ref_bpm": 90.2,
   "slips": 0.2
  },
  "daft_punk_veridis_quo_official_audio": {
-  "bar_right": 51.0,
+  "bar_right": 61.0,
   "bars4": 95.0,
   "beat_f": 0.81,
   "bpm_right": 86.0,
@@ -77,7 +77,7 @@
   "slips": 4.9
  },
  "deadmau5_strobe": {
-  "bar_right": 65.0,
+  "bar_right": 16.0,
   "bars4": 49.0,
   "beat_f": 0.71,
   "bpm_right": 51.0,
@@ -88,13 +88,13 @@
   "slips": 7.6
  },
  "don_t_you_worry_child_feat_john_martin_r": {
-  "bar_right": 8.0,
+  "bar_right": 24.0,
   "bars4": 98.0,
   "beat_f": 0.82,
   "bpm_right": 87.0,
   "locked": 84.0,
   "on_beat": 86.0,
-  "pair_right": 13.0,
+  "pair_right": 24.0,
   "ref_bpm": 129.0,
   "slips": 5.0
  },
@@ -121,7 +121,7 @@
   "slips": 0.8
  },
  "fill_me_in": {
-  "bar_right": 39.0,
+  "bar_right": 57.0,
   "bars4": 67.0,
   "beat_f": 0.54,
   "bpm_right": 100.0,
@@ -187,13 +187,13 @@
   "slips": 0.0
  },
  "night": {
-  "bar_right": 2.0,
+  "bar_right": 1.0,
   "bars4": 91.0,
   "beat_f": 0.96,
   "bpm_right": 99.0,
   "locked": 87.0,
   "on_beat": 98.0,
-  "pair_right": 11.0,
+  "pair_right": 14.0,
   "ref_bpm": 140.3,
   "slips": 0.2
  },
@@ -231,7 +231,7 @@
   "slips": 2.3
  },
  "sandstorm_radio_edit": {
-  "bar_right": 4.0,
+  "bar_right": 43.0,
   "bars4": 53.0,
   "beat_f": 0.72,
   "bpm_right": 98.0,
@@ -286,7 +286,7 @@
   "slips": 0.3
  },
  "ti_sto_lay_low_official_music_video": {
-  "bar_right": 31.0,
+  "bar_right": 70.0,
   "bars4": 92.0,
   "beat_f": 0.63,
   "bpm_right": 83.0,

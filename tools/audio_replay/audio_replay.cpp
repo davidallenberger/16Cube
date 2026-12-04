@@ -277,7 +277,7 @@ static void usage() {
     std::fprintf(stderr,
         "usage: audio_replay in.wav [--chain-db D] [--target-lufs L | --no-normalize]\n"
         "                    [--noise-dbfs N] [--bpm TRUE_BPM] [--csv out.csv] [--hit-trace hits.csv] [--features-csv f.csv] [--spectrum s.f32] [--label NAME]\n"
-        "                    [--bt-* tuning] [--pair old|new] [--pair-memory N] [--pair-air W] [--pair-bright W] [--pair-near S] [--phrase on|off] [--phrase-events on|off] [--phrase-db DB] [--phrase-after S] [--phrase-before S] [--phrase-refractory S] [--phrase-override BEATS] [--voice on|off] [--drops on|off] [--voice-gate P] [--voice-spread K] [--agc on|off] [--correct HZ] [--gate RMS] [--agc-ref RMS] [--agc-rise MS] [--agc-fall DB_PER_S] [--step SECONDS:DB] [--pad-silence S] [--lead-silence S] [--pcm-lowpass HZ]\n");
+        "                    [--bt-* tuning] [--pair old|new] [--pair-memory N] [--pair-air W] [--pair-bright W] [--pair-near S] [--phrase on|off] [--phrase-events on|off] [--phrase-db DB] [--phrase-after S] [--phrase-before S] [--phrase-refractory S] [--phrase-override BEATS] [--phrase-pickup DB] [--phrase-cue on|off] [--phrase-cue-bars N] [--phrase-cue-margin M] [--phrase-cue-min BARS] [--phrase-cue-lead L] [--voice on|off] [--drops on|off] [--voice-gate P] [--voice-spread K] [--agc on|off] [--correct HZ] [--gate RMS] [--agc-ref RMS] [--agc-rise MS] [--agc-fall DB_PER_S] [--step SECONDS:DB] [--pad-silence S] [--lead-silence S] [--pcm-lowpass HZ]\n");
 }
 
 int main(int argc, char **argv) {
@@ -321,6 +321,12 @@ int main(int argc, char **argv) {
         else if (a == "--phrase-before") uiPhraseSettings.beforeSeconds = float(std::atof(next()));
         else if (a == "--phrase-refractory") uiPhraseSettings.refractorySeconds = float(std::atof(next()));
         else if (a == "--phrase-override") uiPhraseSettings.overrideBeats = unsigned(std::atoi(next()));
+        else if (a == "--phrase-pickup") uiPhraseSettings.pickupDb = float(std::atof(next()));
+        else if (a == "--phrase-cue") uiPhraseSettings.barCue = std::string(next()) == "on";
+        else if (a == "--phrase-cue-bars") uiPhraseSettings.cueBars = float(std::atof(next()));
+        else if (a == "--phrase-cue-margin") uiPhraseSettings.cueMargin = float(std::atof(next()));
+        else if (a == "--phrase-cue-min") uiPhraseSettings.cueMinBars = unsigned(std::atoi(next()));
+        else if (a == "--phrase-cue-lead") uiPhraseSettings.cueMinLead = float(std::atof(next()));
         else if (a == "--phrase-events") uiPhraseSettings.enabled = std::string(next()) == "on";
         else if (a == "--voice") uiVoice = std::string(next()) == "on";
         else if (a == "--drops") uiSections = std::string(next()) == "on";
