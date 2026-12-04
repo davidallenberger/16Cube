@@ -1183,7 +1183,7 @@ int main() {
     assert(writeCounts == correctedQuiet);
     checkWaverly = false;
 
-    // Table entries 4..9 (Puddles and Puddle Peak are disabled and skipped).
+    // Table entries 7..12 (Puddles and Puddle Peak are disabled and skipped).
     const char *names[] = {
         "Puddles", "Puddle Peak", "Puddle Beat", "Breathe Sphere", "Attack Monitor"
     };
@@ -1192,7 +1192,7 @@ int main() {
         TestDemo::requestNext(TestDemo::Deck::Audio);
     }
     for (unsigned entry = 0; entry < nameCount; ++entry) {
-        if (!audioRoutines[entry + 4].enabled) {
+        if (!audioRoutines[entry + 7].enabled) {
             continue;
         }
         makeStream();

@@ -30,6 +30,7 @@ struct PaletteUtils {
  static void logTexture(const char*,ShaderMode,const Description&,unsigned=0){}
  static void logPalette(const char*,unsigned=0){}
  static void logColor(const char*,const char*,unsigned=0){}
+ static void describePalette(const char*,int16_t=-1){}
  static const char *shaderName(ShaderMode){return "Shader";}
  static const char *getHueName(uint8_t){return "Red";}
  static CRGBPalette16 getMerkabaPalette(bool fourColor){return fourColor ? 100 : 101;}

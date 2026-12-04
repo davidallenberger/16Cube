@@ -121,7 +121,6 @@ class Audio {
     // music. Look 0 linear flow, 1 distance field, 2 tartan, 3 Hiphotic
     // (noise field removed 2026-12-01).
     static void boxMusic(uint8_t look);
-    static void shaderComparison(uint8_t which); // 0 Soap, 1 Distortion Waves, 2 Box Music Fluid's field; Rainbow, no audio.
     static void boxSoap(); // Audition (2026-12-03): Soap's carried dye on a musical clock.
     static void wavyBase();
     // Shared audio state for the audio deck (AudioTrials.cpp); called every

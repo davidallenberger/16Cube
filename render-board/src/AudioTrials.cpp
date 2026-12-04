@@ -627,22 +627,19 @@ void Audio::tetraDivision() {
 //   1 Distance field: the balls rock back and forth once per beat for 8
 //     beats, louder swinging wider, then travel along their orbits for 8;
 //     louder also makes them bigger until they merge.
-//   2 Tartan: the planes drift in steps on the beat; louder lights more of
-//     the planes around each main plane (quiet: thin skeleton). Counted
-//     planes (owner, 2026-12-03, after Plasmoid): each main plane plus 0-3
-//     whole planes, alternately after and before, all one brightness, by eased song-range
-//     loudness (was a soft sine crest widening by fractions of a light).
-//   Flow, Distance and Hiphotic run a 24-beat cycle (owner, 2026-12-03):
-//     rock 8, travel 8, then freeze 8: the picture holds still, cut into 8
-//     flat color bands, and each beat every band steps to the next color.
-//   3 Hiphotic (Noise field removed, owner 2026-12-01; in git): the lattice tightens on each beat and relaxes ("breathes");
-//     its colors rock back and forth once per beat for 8 beats (louder
-//     swinging wider), then step forward once per beat for 8; full saturation always
-//     (owner, 2026-12-01: no loudness-driven color intensity; was 110-255).
-//   9 Hiphotic Breathe (audition, owner 2026-12-03): Hiphotic with one beat
-//     motion only, the squeeze; the colors drift steadily (the old cycle's
-//     average rate) instead of rocking, which changed 8.6% of the lights a
-//     frame (4x Flow's rock) on top of the squeeze.
+//   Both run a 24-beat cycle (owner, 2026-12-03):
+//     rock 8, travel 8, then freeze 8: the picture holds still and each
+//     beat every light's color moves 1/8 of the way along the card's own
+//     palette (owner, 2026-12-03: flat 8-color bands looked like a
+//     different palette from the drawing; dropped). Linear Flow flips
+//     half the palette each beat instead (owner, 2026-12-03: on its
+//     straight color ramp a 1/8 step only looked like more travel).
+//   Tartan, Tartan Cycle and Hiphotic were removed 2026-12-03 (owner:
+//   simplify; focus on palettes that work). In git.
+//   Palettes: Linear Flow reads well with any palette and keeps the full
+//   random pick; Distance Field draws from musicBoxPalette(), the legible
+//   subset (owner, 2026-12-03: some WLED palettes are illegible or ugly
+//   on it).
 namespace {
     // Box Music's 24-beat cycle (owner, 2026-12-03; was 16, earlier 4 + 4):
     // beats 0-7 rock, 8-15 travel, 16-23 freeze (the picture holds still
@@ -662,123 +659,94 @@ namespace {
         return step * flowed;
     }
 
-    // The freeze (owner, 2026-12-03): the frozen gradient is cut into 8 flat
-    // color bands, and on each of the 8 beats every band takes the next
-    // band's color (a quick ~0.16-beat crossfade, about 80 ms at 120 BPM,
-    // so it snaps without flickering), a marquee through still geometry.
-    // 8 steps make one full turn, so the colors end where they began.
+    // The freeze (owner, 2026-12-03): the picture holds still and on each
+    // beat every light's color moves 1/8 of the way along the card's own
+    // palette (its index or hue + 32), with a quick ~0.16-beat crossfade
+    // (about 80 ms at 120 BPM) so it snaps without flickering. The first
+    // freeze beat shows the picture exactly as drawn; the 8th step (back to
+    // the start) lands on the next cycle's first beat, so the colors make
+    // one full turn and the rock resumes on the original colors. (First
+    // version: flat 8-color bands, which looked like a different palette.)
+    // Linear Flow flips instead (owner, 2026-12-03): its colors are a
+    // straight ramp, so a 32 shift looked exactly like sliding the pattern
+    // ~1.7 lights (another travel step). It jumps half the palette (128)
+    // each beat, original and opposite colors in turn, as Cymatics flips.
     struct FreezeBands {
-        uint8_t step = 0; // 1-8 during the freeze.
-        float mix = 1.0f; // Crossfade from step-1 to step.
+        uint8_t amount = 32; // Palette shift per beat; 128 flips.
+        uint8_t from = 0, to = 0; // Palette shift before and after this beat's step.
+        float mix = 1.0f;
+        bool active = false;
         void update(uint32_t beats, float fraction) {
-            step = uint8_t(beats % boxCycle - 15);
+            const uint32_t cycle = beats % boxCycle;
             mix = smoothStep(fraction / 0.16f);
+            active = cycle >= 16 || (cycle == 0 && fraction < 0.16f);
+            if (cycle >= 16) {
+                to = uint8_t((cycle - 16) * amount);
+                from = cycle == 16 ? to : uint8_t(to - amount);
+            } else {
+                from = uint8_t(7 * amount); // Last freeze step back to the start.
+                to = 0;
+            }
         }
-        static uint8_t band(uint8_t index, uint8_t step) { return uint8_t((index & 0xE0) + 16 + step * 32); }
-        CRGB color(const CRGBPalette16 &palette, uint8_t index) const {
-            return crossfade(ColorFromPalette(palette, band(index, uint8_t(step - 1)), 255, LINEARBLEND),
-                             ColorFromPalette(palette, band(index, step), 255, LINEARBLEND), mix);
-        }
-        CRGB hue(uint8_t index) const {
-            return crossfade(CRGB(CHSV(band(index, uint8_t(step - 1)), 255, 255)), CRGB(CHSV(band(index, step), 255, 255)), mix);
-        }
-    };
-
-    // Box Music "fluid" versions (owner, 2026-12-02; lessons from
-    // Synesthesia's Fluid Body, Churning and Milk & Honey, measured on a
-    // recording: motion ~2x faster in loud parts, ~1.5x surge just after
-    // each beat). The music never draws the picture; it pushes motion that
-    // is always there. The clock always runs forward: loudness sets its
-    // speed on an exponential curve (2^(3 x level): 1x quiet .. 8x loud),
-    // each beat adds a shove that coasts away (~0.25 s), and silence drifts
-    // slowly. Nothing steps, rocks or freezes, so a wrong BPM costs little.
-    struct MusicClock {
-        float phase = 0.0f, surge = 0.0f, speed = 0.0f;
-        void update(bool beat, bool music, float level, float seconds, float base) {
-            speed = music ? base * exp2f(3.0f * level) : 0.25f * base;
-            if (beat && music) surge += base * 6.0f * (0.4f + 0.6f * level);
-            surge *= expf(-seconds / 0.25f);
-            phase += (speed + surge) * seconds;
+        uint8_t step() const { return uint8_t(to / amount); }
+        CRGB color(const CRGBPalette16 &palette, uint8_t index, uint8_t brightness = 255) const {
+            return crossfade(ColorFromPalette(palette, uint8_t(index + from), brightness, LINEARBLEND),
+                             ColorFromPalette(palette, uint8_t(index + to), brightness, LINEARBLEND), mix);
         }
     };
-
-    // Milk & Honey's trick: how far loudness sits above its own recent
-    // baseline (0..1), so size answers what is new in the music rather
-    // than the overall volume of the song.
-    struct Novelty {
-        float baseline = 0.3f, value = 0.0f;
-        void update(float level, float seconds) {
-            baseline += (level - baseline) * fminf(1.0f, seconds / 4.0f);
-            value = fminf(1.0f, fmaxf(0.0f, 0.35f + 2.5f * (level - baseline)));
-        }
-    };
-}
-
-namespace {
-    // Box Music Fluid's field: domain warp, two noise fields displace where
-    // a third is read, which gives Fluid Body's marbled, folded swirls.
-    // `flow` moves the warp, `detail` the fine field, `drift` the colors.
-    void drawFluidField(const CRGBPalette16 &palette, uint16_t seed, float flow, float detail, float drift, int warp) {
-        constexpr uint16_t scale = 22 * 16 / RNDR_X; // Noise units per light.
-        const uint16_t t1 = uint16_t(uint32_t(flow)), t2 = uint16_t(uint32_t(detail));
-        const uint8_t hueShift = uint8_t(uint32_t(drift / 4.0f));
-        for (int z = 0; z < RNDR_Z; ++z)
-            for (int y = 0; y < RNDR_Y; ++y)
-                for (int x = 0; x < RNDR_X; ++x) {
-                    const uint16_t nx = uint16_t(x * scale), ny = uint16_t(y * scale), nz = uint16_t(z * scale);
-                    const int wx = int(inoise8(nx + seed, ny, nz + t1)) - 128;
-                    const int wy = int(inoise8(nx, ny + seed, nz - t1)) - 128;
-                    const uint8_t v = inoise8(uint16_t(nx * 2 + wx * warp), uint16_t(ny * 2 + wy * warp),
-                                              uint16_t(nz * 2 + t2));
-                    plot(x, y, z, ColorFromPalette(palette, uint8_t(v * 2 + hueShift), 255, LINEARBLEND));
-                }
-    }
 }
 
 // Spotlight cards removed (owner, 2026-12-02: they did not work).
-// `look` 0-3: the cards above. 4-7: the same looks driven by MusicClock
-// (fluid versions). 8: Box Music Fluid, a marbled domain-warped noise field
-// (Fluid Body's look) flowing on MusicClock: bass-weighted loudness pushes
-// the large swirls, the fine detail runs on a slower clock, and the colors
-// drift at a quarter of the flow.
+namespace {
+    // Music Box palettes (owner, 2026-12-03): the WLED set made some cards
+    // illegible or ugly. Each palette was scored offline (OKLab color
+    // distance between points 1/8 of the palette apart; share of the
+    // palette darker than 64; mean value); kept are the ones with no dark
+    // flag, at most ~10% dark, contrast >= 0.17 and mean value >= 150,
+    // minus Lava (a black stretch: no contrast in 10% of it) and Orangery
+    // (one narrow orange range). Edit by eye: the debug line names the pick.
+    CRGBPalette16 musicBoxPalette() {
+#if INCLUDE_WLED_PALETTES
+        static const uint8_t legible[] = {6, 9, 11, 30, 34, 43, 54, 55, 59, 61, 69};
+        const uint8_t id = legible[random8(sizeof(legible))];
+        for (const auto &entry : WledPalettes::entries) {
+            if (entry.id != id) continue;
+            PaletteUtils::describePalette(entry.name, entry.id);
+            if (entry.id >= 12) snprintf(PaletteUtils::getPaletteNameBuffer(), 64, "WLED %02u %s", unsigned(entry.id), entry.name);
+            return WledPalettes::load(entry);
+        }
+#endif
+        PaletteUtils::describePalette("Rainbow", 11);
+        return RainbowColors_p;
+    }
+}
+
+// `look` 0 Linear Flow, 1 Distance Field. The fluid versions (MusicClock)
+// and Box Music Fluid (a domain-warped noise field) were removed 2026-12-03
+// (owner: Soap works better; in git).
 void Audio::boxMusic(uint8_t look) {
-    const bool breathe = look == 9;
-    const bool fluidField = look == 8;
-    const bool fluid = look >= 4 && !breathe;
-    look = breathe ? 3 : fluidField ? 0 : look % 4;
-    static const char *const names[] = {"flow", "distance", "tartan", "hiphotic"};
-    const char *const name = fluidField ? "fluid field" : names[look];
-    const CRGBPalette16 palette = look == 2 && !fluidField ? CRGBPalette16(RainbowColors_p) : PaletteUtils::getRandomPalette(false);
+    look = look % 2;
+    static const char *const names[] = {"flow", "distance"};
+    const char *const name = names[look];
+    const CRGBPalette16 palette = look == 1 ? musicBoxPalette() : PaletteUtils::getRandomPalette(false);
     char logName[48];
-    snprintf(logName, sizeof(logName), "Box Music %s%s%s", fluid && !fluidField ? "fluid " : "", name, breathe ? " breathe" : "");
-    if (look == 2 && !fluidField) PaletteUtils::logColor(logName, "Palette only | Rainbow");
-    else PaletteUtils::logPalette(logName);
+    snprintf(logName, sizeof(logName), "Box Music %s", name);
+    PaletteUtils::logPalette(logName);
     PaletteName paletteName;
-    if (look == 2 && !fluidField) snprintf(paletteName.text, sizeof(paletteName.text), "Rainbow");
-    else paletteName.note();
+    paletteName.note();
     BeatCounter clock;
     uint32_t lastMs = millis();
     float level = 0.3f;
-    // Fluid versions. Base speeds are the quiet rate in each look's own
-    // units; loud runs 8x (about the beat-stepped originals at 120 BPM).
-    MusicClock flow, colorDrift, detail;
-    Novelty novelty;
-    float tighten = 0.0f; // Hiphotic: the beat's squeeze, relaxing like a spring.
     // Flow's lurching travel: the settled position, this beat's step (index
     // units; ~18.5 per light along the stripes) and the beat it belongs to.
     float flowBase = 0.0f, flowStep = 0.0f;
     uint32_t flowBeat = 0;
     bool flowStarted = false;
-    // The freeze (beats 16-23) for Flow, Distance and Hiphotic (not
-    // Tartan, the fluid field or Breathe). Distance holds its ball size.
+    // The freeze (beats 16-23). Distance holds its ball size.
     FreezeBands bands;
-    // Tartan: planes added around every main plane (0-3), from
-    // song-range loudness eased (0.3 s up, 1 s down) with hysteresis.
-    float tartanSwell = 0.0f;
-    int tartanPlanes = 0;
+    if (look == 0) bands.amount = 128; // Linear Flow flips.
     float frozenLevel = 0.3f;
     bool wasFrozen = false;
-    const uint16_t seed = uint16_t(random(65536));
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
         const float seconds = elapsedSeconds(lastMs);
@@ -786,35 +754,14 @@ void Audio::boxMusic(uint8_t look) {
         const float target = volumeLevel(audio);
         level += (target - level) * fminf(1.0f, seconds * (target > level ? 6.0f : 2.0f));
         const float eased = clock.eased();
-        const bool music = audio.volumeSm > 2;
-        if (fluid) {
-            static const float flowBase[] = {8.0f, 40.0f, 250.0f, 22.0f};
-            const float base = fluidField ? 30.0f : flowBase[look];
-            flow.update(clock.tick, music, level, seconds, base);
-            colorDrift.update(false, music, level, seconds, 0.25f * base);
-            detail.update(false, music, 0.5f * level, seconds, 0.5f * base);
-            novelty.update(level, seconds);
-            tighten = clock.tick && music ? 1.0f : tighten * expf(-seconds / 0.2f);
-        }
-        const bool frozen = !fluid && !breathe && look != 2 && boxFrozen(clock.beats);
-        if (frozen) {
-            if (!wasFrozen) frozenLevel = level;
-            bands.update(clock.beats, clock.fraction);
-        }
+        const bool frozen = boxFrozen(clock.beats);
+        if (frozen && !wasFrozen) frozenLevel = level;
+        bands.update(clock.beats, clock.fraction);
         wasFrozen = frozen;
-        if (look == 2 && !fluid) {
-            const float wanted = music ? sharedSongRange.level(float(audio.volumeSm)) : 0.0f;
-            tartanSwell += (wanted - tartanSwell) * fminf(1.0f, seconds / (wanted > tartanSwell ? 0.3f : 1.0f));
-            const float planes = 3.0f * tartanSwell;
-            if (planes >= tartanPlanes + 0.65f && tartanPlanes < 3) ++tartanPlanes;
-            else if (planes <= tartanPlanes - 0.65f && tartanPlanes > 0) --tartanPlanes;
-        }
         clearAll();
-        if (fluidField) {
-            drawFluidField(palette, seed, flow.phase, detail.phase, colorDrift.phase, 2 + int(2.0f * level)); // Louder folds deeper.
-        } else if (look == 0) {
-            int position = int(lroundf(flow.phase));
-            if (!fluid) {
+        if (look == 0) {
+            int position = 0;
+            {
                 if (!flowStarted || clock.beats != flowBeat) {
                     // A finished travel beat settles; a new one picks its size.
                     if (flowStarted && flowBeat % boxCycle >= 8 && flowBeat % boxCycle < 16) flowBase += flowStep;
@@ -839,15 +786,15 @@ void Audio::boxMusic(uint8_t look) {
                 for (int y = 0; y < RNDR_Y; ++y)
                     for (int x = 0; x < RNDR_X; ++x) {
                         const uint8_t index = uint8_t(x * 11 + y * 7 + z * 13 + position);
-                        plot(x, y, z, frozen ? bands.color(palette, index) : ColorFromPalette(palette, index, 255, LINEARBLEND));
+                        plot(x, y, z, bands.active ? bands.color(palette, index) : ColorFromPalette(palette, index, 255, LINEARBLEND));
                     }
-        } else if (look == 1) {
-            const uint32_t p = fluid ? uint32_t(10000.0f + flow.phase) :
+        } else {
+            const uint32_t p =
                 uint32_t(fmaxf(0.0f, 10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 200.0f,
                                                              120.0f + 150.0f * level)));
             // Colors follow the travel only: rocking the color clock too
             // would flash the whole box's palette on every beat.
-            const uint32_t colorPhase = fluid ? uint32_t(10000.0f + colorDrift.phase) :
+            const uint32_t colorPhase =
                 uint32_t(10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 200.0f, 0.0f));
             const float rx = RNDR_X > 4 ? RNDR_X / 2.0f - 1.0f : 1.0f;
             const float ry = RNDR_Y > 4 ? RNDR_Y / 2.0f - 1.0f : 1.0f;
@@ -857,7 +804,7 @@ void Audio::boxMusic(uint8_t look) {
             const float bx[3] = {RNDR_CX + s(p * 11) * rx, RNDR_CX + c(p * 19) * rx, RNDR_CX + s(p * 31) * rx};
             const float by[3] = {RNDR_CY + c(p * 13) * ry, RNDR_CY + s(p * 23) * ry, RNDR_CY + c(p * 37) * ry};
             const float bz[3] = {RNDR_CZ + s(p * 17) * rz, RNDR_CZ + c(p * 29) * rz, RNDR_CZ + s(p * 41) * rz};
-            const float size = 0.4f + 1.2f * (fluid ? novelty.value : frozen ? frozenLevel : level);
+            const float size = 0.4f + 1.2f * (frozen ? frozenLevel : level);
             const float mass = (RNDR_X > 8 ? 48.0f : 12.0f) * size;
             for (int z = 0; z < RNDR_Z; ++z)
                 for (int y = 0; y < RNDR_Y; ++y)
@@ -871,83 +818,14 @@ void Audio::boxMusic(uint8_t look) {
                             core |= d <= size;
                         }
                         const uint8_t index = uint8_t(min(255, int(sum * 64)) + (colorPhase / 2));
-                        plot(x, y, z, core ? CRGB::White : frozen ? bands.color(palette, index) : ColorFromPalette(palette, index, 255, LINEARBLEND));
-                    }
-        } else if (look == 2) {
-            const float t = fluid ? flow.phase : 500.0f * (float(clock.beats) + eased); // Musical milliseconds: a surge on each beat.
-            const auto oscillate = [t](float periodMs, float phase) { return sinf(TwoPi * fmodf(t, periodMs) / periodMs + phase); };
-            const float driftX = 360.0f * oscillate(20000, 0.0f);
-            const float driftY = 360.0f * oscillate(30000, PI / 2.0f);
-            const float driftZ = 360.0f * oscillate(15000, PI);
-            const float hueSpread = 5.5f + 2.5f * oscillate(6000, 0.0f);
-            // Counted planes (owner, 2026-12-03, after Plasmoid): each wave
-            // crest is a main plane, rounded to a light; `tartanPlanes` more
-            // (0-3) join it, alternately after and before, all at one even
-            // brightness, so the lit share follows smoothed loudness in
-            // whole, countable steps: about 33, 58, 76 and 88% of the cube
-            // (three axes of slabs overlap; +-1 plane each side already lit 76%).
-            const auto axis = [&](CRGB *out, int span, float phaseSpan, float drift, float hueOffset, float hueStep) {
-                bool lit[16] = {};
-                // Crests sit at phase 64 + 256n: position = (crest - drift) * span / phaseSpan.
-                const int first = int(floorf((drift - 64.0f) / 256.0f)) - 2;
-                for (int n = first; n <= first + 6; ++n) {
-                    const int main = int(lroundf((64.0f + 256.0f * n - drift) * span / phaseSpan));
-                    for (int i = main - tartanPlanes / 2; i <= main + (tartanPlanes + 1) / 2; ++i)
-                        if (i >= 0 && i < span) lit[i] = true;
-                }
-                for (int i = 0; i < span; ++i)
-                    out[i] = lit[i] ? ColorFromPalette(palette, uint8_t(lroundf(hueOffset + i * (16.0f * hueStep) / span)), 144, LINEARBLEND)
-                                    : CRGB::Black;
-            };
-            CRGB across[RNDR_X], depth[RNDR_Y], height[RNDR_Z];
-            axis(across, RNDR_X, 512, driftX, driftY / 3.0f, hueSpread);
-            axis(depth, RNDR_Y, 640, driftY, driftZ / 3.0f + 85, 3);
-            axis(height, RNDR_Z, 384, driftZ, driftX / 3.0f + 171, 7);
-            for (int z = 0; z < RNDR_Z; ++z)
-                for (int y = 0; y < RNDR_Y; ++y) {
-                    CRGB yz = depth[y];
-                    yz += height[z];
-                    for (int x = 0; x < RNDR_X; ++x) {
-                        CRGB color = across[x];
-                        color += yz;
-                        plot(x, y, z, color);
-                    }
-                }
-        } else {
-            // Owner, 2026-12-01: rock 8 beats (louder swings
-            // wider), then step once per beat for 8, as Flow and Distance.
-            // The rock swings 25% less than at first (owner, 2026-12-02):
-            // Hiphotic shows more bands, so the same swing read as faster.
-            const uint32_t phase = fluid ? uint32_t(10000.0f + flow.phase) :
-                breathe ? uint32_t(10000.0f + 42.5f * (float(clock.beats) + clock.fraction)) : // Steady drift.
-                uint32_t(fmaxf(0.0f, 10000.0f + rockThenFlow(clock.beats, clock.fraction, eased, 85.0f,
-                                                             22.5f + 45.0f * level)));
-            const float relax = 1.0f - clock.fraction;
-            const uint8_t scale = fluid ? uint8_t(64.0f + 22.0f * tighten * (0.5f + 0.5f * level)) :
-                frozen ? uint8_t(64) : uint8_t(64.0f + 22.0f * relax * relax * relax); // Tightest on the beat.
-            // Fluid: colors drift on their own slow clock, not the flow.
-            const uint32_t huePhase = fluid ? uint32_t(10000.0f + colorDrift.phase) : phase;
-            const uint32_t slow = phase / 2;
-            const uint8_t p3 = uint8_t(slow / 3), p4 = uint8_t(slow / 4), p5 = uint8_t(slow / 5);
-            uint8_t hx[16], hy[16], hz[16];
-            for (int i = 0; i < 16; ++i) {
-                hx[i] = cos8(uint8_t((i * scale >> 4) + p3));
-                hy[i] = sin8(uint8_t((i * scale >> 4) + p4));
-                hz[i] = cos8(uint8_t((i * scale >> 4) + p5));
-            }
-            constexpr uint8_t saturation = 255;
-            for (int z = 0; z < RNDR_Z; ++z)
-                for (int y = 0; y < RNDR_Y; ++y)
-                    for (int x = 0; x < RNDR_X; ++x) {
-                        const uint8_t hue = sin8(uint8_t(hx[x] + hy[y] + hz[z] + (huePhase * 3) / 4));
-                        plot(x, y, z, frozen ? bands.hue(hue) : CRGB(CHSV(hue, saturation, 255)));
+                        plot(x, y, z, core ? CRGB::White : bands.active ? bands.color(palette, index) : ColorFromPalette(palette, index, 255, LINEARBLEND));
                     }
         }
         char line[160];
-        snprintf(line, sizeof(line), "Box Music look=%s%s%s palette=%s level=%.2f beats=%lu stage=%s band=%u planes=%d speed=%.0f surge=%.0f novelty=%.2f",
-                 fluid && !fluidField ? "fluid " : "", name, breathe ? " breathe" : "", paletteName.text, double(level),
+        snprintf(line, sizeof(line), "Box Music look=%s palette=%s level=%.2f beats=%lu stage=%s band=%u",
+                 name, paletteName.text, double(level),
                  (unsigned long)clock.beats, frozen ? "freeze" : clock.beats % boxCycle < 8 ? "rock" : "travel",
-                 unsigned(frozen ? bands.step : 0), look == 2 ? tartanPlanes : -1, double(flow.speed), double(flow.surge), double(novelty.value));
+                 unsigned(bands.active ? bands.step() : 0));
         debug(audio, line);
         showCube();
     }
@@ -961,10 +839,16 @@ void Audio::boxMusic(uint8_t look) {
 // racing. Soap's time runs at 0.5x (quiet) to 1x (loud, song range) of the
 // ambient card's rate, and each beat shoves it +3x on Cube Light's
 // bass-onset envelope (gone in 0.25 s), as Vector Arms' lurch. Silence
-// drifts at 0.3x. Palette: Soap's own smart pick, logged.
+// drifts at 0.3x. Palette (owner, 2026-12-03: some random picks were
+// illegible): Rainbow lifted to full value (rule 19) for both versions;
+// neighboring dye colors always differ in hue and nothing is dark.
+// Soap Extreme (0.15-1.2x exponential, +8x beat shove) was auditioned and
+// removed the same day (owner, 2026-12-03); in git.
 void Audio::boxSoap() {
     static_assert(SoapTextureState::ScratchBytes <= SHARED_APP_MEMORY_BYTES, "The Soap field must fit the animation arena");
-    const auto palette = PaletteUtils::getSmartPalette(MODE_SOAP);
+    CRGBPalette16 palette = RainbowColors_p;
+    for (int i = 0; i < 16; ++i) palette[i] = paletteColor(RainbowColors_p, uint8_t(i * 16));
+    PaletteUtils::describePalette("Rainbow full value", -1);
     PaletteUtils::logTexture("Box Music Soap", MODE_SOAP, PaletteUtils::lastPaletteDescription());
     PaletteName paletteName;
     paletteName.note();
@@ -993,58 +877,9 @@ void Audio::boxSoap() {
     }
 }
 
-// 8c. Shader comparison (owner, 2026-12-03): Soap, Distortion Waves and Box
-// Music Fluid's domain-warped field side by side, Rainbow palette, no
-// audio, each at a fixed rate, to judge the fluid field as a shader in its
-// own right (or as a replacement). Soap and Distortion Waves run at the
-// ambient deck's rate (TextureEngine unchanged); the fluid field runs at
-// 1.5x Box Music Fluid's mid-loudness rate (level 0.5; owner, 2026-12-03:
-// evolve 50% faster) with its middle warp (3).
-void Audio::shaderComparison(uint8_t which) {
-    static const char *const names[] = {"Shader Soap Rainbow", "Shader Distortion Waves Rainbow", "Shader Fluid Rainbow"};
-    which = which % 3;
-    const char *const name = names[which];
-    const CRGBPalette16 palette = RainbowColors_p;
-    PaletteUtils::logColor(name, "Rainbow, no audio");
-    static_assert(SoapTextureState::ScratchBytes <= SHARED_APP_MEMORY_BYTES, "The Soap field must fit the animation arena");
-    SoapTextureState *soap = nullptr;
-    alignas(SoapTextureState) static uint8_t soapSpace[sizeof(SoapTextureState)];
-    if (which == 0) soap = new (soapSpace) SoapTextureState(palette, SharedAppMemory, uint32_t(random(65536)) << 12);
-    TextureState waves(MODE_DISTORTION_WAVES, palette);
-    const uint16_t seed = uint16_t(random(65536));
-    // Evolution +50% (owner, 2026-12-03): all three fluid clocks x1.5.
-    constexpr float fluidBase = 45.0f, fluidLevel = 0.5f;
-    const float fluidSpeed = fluidBase * exp2f(3.0f * fluidLevel);
-    float flow = 0.0f, detail = 0.0f, drift = 0.0f;
-    uint32_t lastMs = millis();
-    while (TestDemo::audioRoutineRunning()) {
-        const auto audio = RemoteInputs::audio();
-        const uint32_t now = millis();
-        const uint32_t deltaMs = min(uint32_t(100), uint32_t(now - lastMs));
-        lastMs = now;
-        const float seconds = deltaMs / 1000.0f;
-        if (which == 0) {
-            soap->advance(deltaMs);
-            for (int z = 0; z < RNDR_Z; ++z)
-                for (int y = 0; y < RNDR_Y; ++y)
-                    for (int x = 0; x < RNDR_X; ++x) plot(x, y, z, soap->getColor(uint8_t(x), uint8_t(y), uint8_t(z)));
-        } else if (which == 1) {
-            waves.advance(deltaMs);
-            for (int z = 0; z < RNDR_Z; ++z)
-                for (int y = 0; y < RNDR_Y; ++y)
-                    for (int x = 0; x < RNDR_X; ++x) plot(x, y, z, waves.getColor(uint8_t(x), uint8_t(y), uint8_t(z)));
-        } else {
-            flow += fluidSpeed * seconds;
-            detail += 0.5f * fluidBase * exp2f(1.5f * fluidLevel) * seconds;
-            drift += 0.25f * fluidSpeed * seconds;
-            drawFluidField(palette, seed, flow, detail, drift, 3);
-        }
-        char line[96];
-        snprintf(line, sizeof(line), "%s palette=Rainbow audio=none", name);
-        debug(audio, line);
-        showCube();
-    }
-}
+// 8c. Shader comparison cards (Soap, Distortion Waves, Box Music Fluid's
+// field; Rainbow, no audio) removed 2026-12-03 (owner: they view alike;
+// Soap and Distortion Waves stay in the ambient deck). In git.
 
 // 9. Cube Light ports (owner, 2026-12-01; Cube Light is MIT, Peter
 // Organisciak, github.com/organisciak/cube-light @1489fb0). Cube Light runs

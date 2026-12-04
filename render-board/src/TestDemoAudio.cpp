@@ -146,14 +146,7 @@ namespace {
 
     void drawBoxFlow() { Audio::boxMusic(0); }
     void drawBoxDistance() { Audio::boxMusic(1); }
-    void drawBoxTartan() { Audio::boxMusic(2); }
-    void drawBoxHiphotic() { Audio::boxMusic(3); }
     // Fluid versions (owner, 2026-12-02): MusicClock instead of rock-and-step.
-    void drawBoxFluidField() { Audio::boxMusic(8); }
-    void drawBoxHiphoticBreathe() { Audio::boxMusic(9); }
-    void drawShaderSoap() { Audio::shaderComparison(0); }
-    void drawShaderDistortion() { Audio::shaderComparison(1); }
-    void drawShaderFluid() { Audio::shaderComparison(2); }
 
 
 
@@ -173,6 +166,18 @@ namespace {
         // Volume-obvious routines play just before Waverly (owner, 2026-11-28).
         {true, "Drift Rose Volume", &Audio::animateDriftRose},
         {true, "Plasmoid Depth Mirror", &Audio::animatePlasmoidMirrored},
+        // Complete (owner, 2026-12-03: "a good balance of capturing the beat
+        // and volume to move a pattern"): Music Box: Soap, Soap's carried dye
+        // on a musical clock, full-value Rainbow; plays just before Plasmoid.
+        {true, "Music Box: Soap", &Audio::boxSoap},
+        // Complete (owner, 2026-12-03): Music Box: Linear Flow (rock 8, lurching
+        // travel 8, freeze 8 flipping to the opposite colors each beat; any
+        // palette reads well), plays just before Soap.
+        {true, "Music Box: Linear Flow", &drawBoxFlow},
+        // Complete (owner, 2026-12-03): Music Box: Distance Field (balls rock 8,
+        // travel 8, freeze 8 with 1/8 color steps; legible palettes only, see
+        // musicBoxPalette), plays just before Linear Flow.
+        {true, "Music Box: Distance Field", &drawBoxDistance},
 
         {false, "Puddles", &Audio::animatePuddles}, // Off 2026-11-28: timer-driven, not tied to the music.
         // Off (owner, 2026-12-02): Puddle Beat captures what Puddle Peak was after.
@@ -217,6 +222,11 @@ namespace {
         {true, "Music Sheet", &Audio::wavyBase},
         {true, "Bouncing Balls Audio", &drawBouncingBalls},
         {true, "Bouncing Balls Wave", &Audio::bouncingWave}, // Complete (2026-12-01): plays just before Bouncing Balls Audio. Dim flash (2026-12-03).
+        // Complete (owner, 2026-12-03): Air Dancer, tube men on physics after
+        // Bouncing Balls Wave's appeal, Pinwheel Arms' colors at full value;
+        // promoted among the finished physical cards, plays just before
+        // Bouncing Balls Wave (after Fire Audio).
+        {true, "Air Dancer", &Audio::airDancer},
         // Complete (owner, 2026-12-03): Fire Audio (the Voice version won over
         // Strong), with the other physical-energy cards: plays just before
         // Bouncing Balls Wave.
@@ -231,26 +241,13 @@ namespace {
         // Box Music's looks (owner, 2026-11-30; Noise removed 2026-12-01).
         // Fluid versions (trial, 2026-12-02), each right after its look so
         // it plays just before it; Box Music Fluid is new.
-        // The four Box Music fluid versions (Flow, Distance, Tartan, Hiphotic
-        // Fluid) left the deck 2026-12-03 (owner); Box Music Fluid stays. In git.
-        {true, "Box Music Fluid", &drawBoxFluidField},
-        // Audition (owner, 2026-12-03): Soap's carried dye on the music, plays just before Box Music Fluid.
-        {true, "Box Music Soap", &Audio::boxSoap},
-        {true, "Box Music Tartan", &drawBoxTartan},
-        {true, "Box Music Hiphotic", &drawBoxHiphotic}, // Plays before Tartan (owner, 2026-12-01).
-        // Audition (owner, 2026-12-03): squeeze only, no color rock; plays just before Hiphotic.
-        {true, "Box Music Hiphotic Breathe", &drawBoxHiphoticBreathe},
-        {true, "Box Music Distance", &drawBoxDistance},
-        {true, "Box Music Flow", &drawBoxFlow},
-        // Complete (owner, 2026-12-03): Air Dancer, tube men on physics after
-        // Bouncing Balls Wave, Pinwheel Arms' colors at full value.
-        {true, "Air Dancer", &Audio::airDancer},
-        // Comparison (owner, 2026-12-03): Rainbow shaders with no audio at the
-        // head of descending play: Soap, then Distortion Waves, then Box Music
-        // Fluid's field, to judge the fluid field as a shader.
-        {true, "Shader Fluid Rainbow", &drawShaderFluid},
-        {true, "Shader Distortion Waves Rainbow", &drawShaderDistortion},
-        {true, "Shader Soap Rainbow", &drawShaderSoap},
+        // The four Box Music fluid versions and Box Music Fluid left the deck
+        // 2026-12-03 (owner: Soap works better). In git.
+        // Tartan, Tartan Cycle and Hiphotic were removed 2026-12-03 (owner:
+        // simplify). In git.
+        // Music Box: Soap moved to the finished cards (owner, 2026-12-03).
+        // The Rainbow shader comparison cards (Soap, Distortion Waves, Fluid)
+        // were removed 2026-12-03 (owner: they view alike). In git.
         // Diagnostic for the v6 structure data (2026-11-29). Off: presence and
         // strong beats are shelved; intensity is judged through the section scale.
         {false, "Audio Data Monitor", &Audio::animateAudioDataMonitor},
