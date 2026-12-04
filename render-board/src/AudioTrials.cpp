@@ -1567,11 +1567,11 @@ void Audio::rotatingPlanes() {
 // then nearly pause; the average stays close to the original's speed. At
 // 16 lights a smooth speed change moves things less than a light and the
 // beat vanishes, so the motion is concentrated into the beat.
-// Loudness: each ray is GeometryEngine's anti-aliased line (a solid core
-// with a one-light soft edge), its core radius 0.2-0.75 lights by song-range
-// loudness (eased over ~1 s; 0.4-1.5 was too blurry, owner 2026-12-03), so the rays swell with the music like
-// Rotating Planes' planes; the soft edge keeps the growth from popping
-// crisp edge lights (owner, 2026-12-03: use the AA line, not a halo). History: x2.4 loud / x5.9 beat on the wander swept too far; a
+// Each ray is GeometryEngine's anti-aliased line (a solid core with a
+// one-light soft edge; owner, 2026-12-03: use the AA line, not a halo) at a
+// fixed 0.2-light core radius. Loudness no longer thickens the rays (owner,
+// 2026-12-03, final regression; it was 0.2-0.75 by song-range loudness,
+// first 0.4-1.5, too blurry). History: x2.4 loud / x5.9 beat on the wander swept too far; a
 // music-driven loop at each tip with loudness-driven crisp thickness
 // jittered ("spazzy", owner, 2026-12-03); a gentle 1-1.6x clock lost the
 // beat entirely. Hues drift around the rainbow on the musical clock.
@@ -1587,7 +1587,6 @@ void Audio::vectorArms() {
     };
     uint32_t lastMs = millis();
     float t = 0.0f;     // Musical seconds: the original's clock, idling and lurching.
-    float swell = 0.0f; // Eased song-range loudness, 0..1.
     clearAll();
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
@@ -1595,9 +1594,9 @@ void Audio::vectorArms() {
         const float beat = sharedCubeLight.beat;
         const float rate = audio.volumeSm > 2 ? idleRate + beatKick * beat : idleRate;
         t += rate * dt;
-        const float wanted = audio.volumeSm > 2 ? sharedSongRange.level(float(audio.volumeSm)) : 0.0f;
-        swell += (wanted - swell) * fminf(1.0f, dt / (wanted > swell ? 0.3f : 1.0f));
-        const float radius = 0.2f + 0.55f * swell; // AA line core radius, lights (halved 2026-12-03: too blurry).
+        // Fixed thickness (owner, 2026-12-03): volume no longer thickens the
+        // arms; the beat lurch is the card's music response.
+        constexpr float radius = 0.2f; // AA line core radius, lights.
         fadeAll(55);
         const GeometryEngine::Point3 origin{wave(t, originHz[0], 0.0f, RNDR_CX - 2.0f, RNDR_CX + 2.0f),
                                             wave(t, originHz[1], 0.0f, RNDR_CY - 2.0f, RNDR_CY + 2.0f),
@@ -1613,8 +1612,8 @@ void Audio::vectorArms() {
                 ColorFromPalette(RainbowColors_p, uint8_t(i * 256 / rays + drift), 255, LINEARBLEND), false, true);
         }
         char detail[128];
-        snprintf(detail, sizeof(detail), "Vector Arms Audio palette=Rainbow rays=%d thick=%.1f rate=%.2f swell=%.2f beat=%.2f",
-                 rays, double(2.0f * radius), double(rate), double(swell), double(beat));
+        snprintf(detail, sizeof(detail), "Vector Arms Audio palette=Rainbow rays=%d thick=%.1f rate=%.2f beat=%.2f",
+                 rays, double(2.0f * radius), double(rate), double(beat));
         debug(audio, detail);
         showCube();
     }
