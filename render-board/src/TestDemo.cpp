@@ -19,6 +19,8 @@
 #include "Surfaces.h"
 #include "Kaleidoscope.h"
 #include "ShapeMorph.h"
+#include "LiquidSculpture.h"
+#include "SpringSculpture.h"
 #include "Streamers.h"
 
 // =========================================================================================
@@ -141,6 +143,8 @@ namespace {
         CONCEPT_SCENE_BRUSH_XOR, CONCEPT_SCENE_BRUSH_VORONOI, CONCEPT_SCENE_KALEIDOSCOPE,
         CONCEPT_SCENE_FLOATING_RINGS,
         CONCEPT_SCENE_SHAPE_MORPH,
+        CONCEPT_SCENE_LIQUID_SCULPTURE,
+        CONCEPT_SCENE_SPRING_SCULPTURE,
         CONCEPT_COUNT
     };
 
@@ -248,6 +252,8 @@ namespace {
         CONCEPT_SHAPE_SPHERE,
         CONCEPT_SHAPE_BOX,
         CONCEPT_SCENE_PALETTE_AUDITION,
+        CONCEPT_SCENE_LIQUID_SCULPTURE, // Temporary first ambient audition.
+        CONCEPT_SCENE_SPRING_SCULPTURE, // Temporary first ambient audition.
         // Retained disabled audition.
         CONCEPT_SCENE_FRACTAL_SCULPTURE,
     };
@@ -320,6 +326,8 @@ namespace {
         /* XOR */ { true, 1 }, /* Voronoi */ { true, 1 }, /* Kaleidoscope */ { true, 1 },
         /* Floating Rings */ { true, 1 },
         /* Shape Morph */ { true, 1 },
+        /* Liquid Sculpture */ { true, 1 },
+        /* Spring Sculpture */ { true, 1 },
     };
 
     static const char* sceneNames[] = {
@@ -344,7 +352,7 @@ namespace {
         "Eye of Sauron", "Black Hole", "PS Galaxy", "Bouncing Ball",
         "Plasma Arms", "Aurora", "Palette Audition", "Fractal Cavern", "Fractal Sculpture",
         "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
-        "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph"
+        "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Liquid Sculpture", "Spring Sculpture"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -477,6 +485,10 @@ namespace {
                 displayShader=TextureStudies::name(TextureStudies::Brush(concept-CONCEPT_SCENE_BRUSH_XOR));break;
             case CONCEPT_SCENE_KALEIDOSCOPE:
                 displayShader="Expanding nested contours";displayColor="Rainbow / filled intersections";break;
+            case CONCEPT_SCENE_SPRING_SCULPTURE:
+                displayShader="Damped mass / spring physics";displayColor="Rainbow fixed along coil";break;
+            case CONCEPT_SCENE_LIQUID_SCULPTURE:
+                displayShader="Stirred continuous solid";displayColor="Rainbow / carried with material";break;
             case CONCEPT_SCENE_SHAPE_MORPH:
                 displayShader="Continuous geometric morph";displayColor="Per-form static gradient or solid (choices follow)";break;
             case CONCEPT_SCENE_FLOATING_RINGS:
@@ -727,6 +739,8 @@ namespace {
                 case CONCEPT_SCENE_CYCLONE:        Swirls::animateCyclone(durationMs, random8(2, 3), 0.04f, pal, sModeTracker, SPEED_SCENE_CYCLONE); break;
                 case CONCEPT_SCENE_VERT_STREAMER:  Streamers::animateVerticalStreamer(durationMs, SPEED_SCENE_VERT_STREAMER, 0.1875f, pal, sModeTracker); break;
                 case CONCEPT_SCENE_TORNADO:        Swirls::animateTornado(durationMs, 25, pal, SPEED_SCENE_TORNADO); break;
+                case CONCEPT_SCENE_SPRING_SCULPTURE: SpringSculpture::animate(durationMs);break;
+                case CONCEPT_SCENE_LIQUID_SCULPTURE: LiquidSculpture::animate(durationMs);break;
                 case CONCEPT_SCENE_SHAPE_MORPH: ShapeMorph::animate(durationMs);break;
                 case CONCEPT_SCENE_FLOATING_RINGS: Streamers::animateFloatingRings(durationMs);break;
                 case CONCEPT_SCENE_HULA:           Streamers::animateHula(durationMs, 20, pal, SPEED_SCENE_HULA); break;
@@ -1074,11 +1088,11 @@ namespace TestDemo {
                     strcpy(PaletteUtils::getPaletteNameBuffer(), "Hiphotic Native");
                 }
                 else if (sModeTracker == MODE_DISTORTION_WAVES) {
-                    pal = PaletteUtils::getRandomOrganicPalette(rMode != RENDER_WIREFRAME);
+                    pal = PaletteUtils::getRandomOrganicPalette(rMode != RENDER_WIREFRAME, sModeTracker);
                 }
                 else if (sModeTracker != MODE_SOAP && sModeTracker != MODE_WAVING_CELL) {
 #if INCLUDE_WLED_PALETTES
-                    pal = PaletteUtils::getRandomPalette(rMode != RENDER_WIREFRAME);
+                    pal = PaletteUtils::getRandomPalette(rMode != RENDER_WIREFRAME, sModeTracker);
 #else
                     // The four original box brushes use the shuffled palettes.
                     const int palIndex = boxStep >= 1 && boxStep <= 4 ? boxStep - 1 : random8(5);
@@ -1129,7 +1143,7 @@ namespace TestDemo {
                 
                 if (concept == CONCEPT_SCENE_HULA || concept == CONCEPT_SCENE_CHUNCHUN_SERP ||
                     concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS) {
-                    pal = PaletteUtils::getRandomPalette();
+                    pal = PaletteUtils::getRandomPalette(false, sModeTracker);
                 }
                 else if (concept == CONCEPT_SCENE_VERT_STREAMER || concept == CONCEPT_SCENE_SADDLE ||
                          concept == CONCEPT_SCENE_SINE_WAVE) {
@@ -1140,7 +1154,7 @@ namespace TestDemo {
                 }
                 else if (concept == CONCEPT_SCENE_TORNADO || concept == CONCEPT_SCENE_LAVA_LAMP ||
                          concept == CONCEPT_SCENE_BPM_CHECKERBOARD || concept == CONCEPT_SCENE_BOUNCING_BALLS) {
-                    pal = PaletteUtils::getRandomOrganicPalette(); // Satisfies "random palette no solids" requirement
+                    pal = PaletteUtils::getRandomOrganicPalette(false, sModeTracker); // Satisfies "random palette no solids" requirement
                 }
                 else {
                     pal = PaletteUtils::getSmartPalette(sModeTracker);

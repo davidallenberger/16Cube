@@ -637,9 +637,8 @@ void Audio::tetraDivision() {
 //   Tartan, Tartan Cycle and Hiphotic were removed 2026-12-03 (owner:
 //   simplify; focus on palettes that work). In git.
 //   Palettes: Linear Flow reads well with any palette and keeps the full
-//   random pick; Distance Field draws from musicBoxPalette(), the legible
-//   subset (owner, 2026-12-03: some WLED palettes are illegible or ugly
-//   on it).
+//   random pick; Distance Field uses its shader's block list
+//   (PaletteUtils::paletteBlockedFor, owner review 2026-12-03).
 namespace {
     // Box Music's 24-beat cycle (owner, 2026-12-03; was 16, earlier 4 + 4):
     // beats 0-7 rock, 8-15 travel, 16-23 freeze (the picture holds still
@@ -697,30 +696,6 @@ namespace {
 }
 
 // Spotlight cards removed (owner, 2026-12-02: they did not work).
-namespace {
-    // Music Box palettes (owner, 2026-12-03): the WLED set made some cards
-    // illegible or ugly. Each palette was scored offline (OKLab color
-    // distance between points 1/8 of the palette apart; share of the
-    // palette darker than 64; mean value); kept are the ones with no dark
-    // flag, at most ~10% dark, contrast >= 0.17 and mean value >= 150,
-    // minus Lava (a black stretch: no contrast in 10% of it) and Orangery
-    // (one narrow orange range). Edit by eye: the debug line names the pick.
-    CRGBPalette16 musicBoxPalette() {
-#if INCLUDE_WLED_PALETTES
-        static const uint8_t legible[] = {6, 9, 11, 30, 34, 43, 54, 55, 59, 61, 69};
-        const uint8_t id = legible[random8(sizeof(legible))];
-        for (const auto &entry : WledPalettes::entries) {
-            if (entry.id != id) continue;
-            PaletteUtils::describePalette(entry.name, entry.id);
-            if (entry.id >= 12) snprintf(PaletteUtils::getPaletteNameBuffer(), 64, "WLED %02u %s", unsigned(entry.id), entry.name);
-            return WledPalettes::load(entry);
-        }
-#endif
-        PaletteUtils::describePalette("Rainbow", 11);
-        return RainbowColors_p;
-    }
-}
-
 // `look` 0 Linear Flow, 1 Distance Field. The fluid versions (MusicClock)
 // and Box Music Fluid (a domain-warped noise field) were removed 2026-12-03
 // (owner: Soap works better; in git).
@@ -728,7 +703,10 @@ void Audio::boxMusic(uint8_t look) {
     look = look % 2;
     static const char *const names[] = {"flow", "distance"};
     const char *const name = names[look];
-    const CRGBPalette16 palette = look == 1 ? musicBoxPalette() : PaletteUtils::getRandomPalette(false);
+    // Distance Field draws from its shader's palette pool (dark and
+    // Distance Field block lists, owner review 2026-12-03); it replaced the
+    // 11-palette list scored the same day. Linear Flow blocks nothing.
+    const CRGBPalette16 palette = look == 1 ? PaletteUtils::getSmartPalette(MODE_DISTANCE_FIELD) : PaletteUtils::getRandomPalette(false);
     char logName[48];
     snprintf(logName, sizeof(logName), "Box Music %s", name);
     PaletteUtils::logPalette(logName);
@@ -876,6 +854,9 @@ void Audio::boxSoap() {
         showCube();
     }
 }
+
+// 8d. Palette Audition (2026-12-03), a review card, removed the same day
+// once the owner finished (docs/PALETTE_REVIEW.md). Never committed.
 
 // 8c. Shader comparison cards (Soap, Distortion Waves, Box Music Fluid's
 // field; Rainbow, no audio) removed 2026-12-03 (owner: they view alike;

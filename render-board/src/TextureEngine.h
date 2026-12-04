@@ -185,15 +185,57 @@ public:
 #endif
     }
 
+    // Per-shader palette block lists (owner review, 2026-12-03; marks in
+    // docs/PALETTE_REVIEW.md), in addition to the dark list. The busier the
+    // shader, the more palettes lose legibility, so each list contains the
+    // one before it: Distance Field = Noise Field, then Distortion Waves,
+    // then Soap. Linear Flow and the other shaders block nothing. A blocked
+    // palette is never picked at random for that shader, dark permission or
+    // not; code that loads a palette directly is not affected.
+    static bool paletteBlockedFor(ShaderMode shader, int16_t id) {
+        static const uint8_t distanceOrNoise[] = {10, 12, 38, 45, 46, 47, 49, 50, 59, 66, 67};
+        static const uint8_t distortion[] = {9, 10, 12, 17, 38, 39, 45, 46, 47, 48, 49, 50, 59, 66, 67};
+        static const uint8_t soap[] = {9, 10, 12, 17, 28, 29, 32, 38, 39, 40, 42, 44, 45, 46, 47, 48, 49,
+                                       50, 51, 52, 55, 59, 61, 66, 67, 69};
+        const uint8_t *list = nullptr;
+        size_t count = 0;
+        switch (shader) {
+            case MODE_DISTANCE_FIELD:
+            case MODE_NOISE_FIELD: list = distanceOrNoise; count = sizeof(distanceOrNoise); break;
+            case MODE_DISTORTION_WAVES: list = distortion; count = sizeof(distortion); break;
+            case MODE_SOAP: list = soap; count = sizeof(soap); break;
+            default: return false;
+        }
+        for (size_t i = 0; i < count; ++i)
+            if (list[i] == id) return true;
+        return false;
+    }
+
 #if INCLUDE_WLED_PALETTES
-    static CRGBPalette16 selectWledPalette(bool allowDark) {
-        const WledPalettes::Entry *entry = nullptr;
-        CRGBPalette16 palette = WledPalettes::selectRandom(getPaletteNameBuffer(), 64, allowDark, &entry);
+    // Equal chances across the eligible catalog entries: not dark (unless
+    // allowed) and not blocked for `shader` (MODE_LINEAR_FLOW blocks none).
+    static CRGBPalette16 selectWledPalette(bool allowDark, ShaderMode shader = MODE_LINEAR_FLOW) {
+        const auto eligible = [&](const WledPalettes::Entry &entry) {
+            return (allowDark || !entry.isDarkPalette) && !paletteBlockedFor(shader, entry.id);
+        };
+        size_t pool = 0;
+        for (const auto &entry : WledPalettes::entries) pool += eligible(entry) ? 1 : 0;
+        size_t choice = random8(uint8_t(pool));
+        const WledPalettes::Entry *picked = &WledPalettes::entries[0];
+        for (const auto &entry : WledPalettes::entries) {
+            if (!eligible(entry)) continue;
+            if (choice-- == 0) {
+                picked = &entry;
+                break;
+            }
+        }
+        if (picked->id < 12) snprintf(getPaletteNameBuffer(), 64, "%s", picked->name);
+        else snprintf(getPaletteNameBuffer(), 64, "WLED %02u %s", unsigned(picked->id), picked->name);
         auto &description = lastPaletteDescription();
-        description.name = entry->name;
-        description.id = entry->id;
+        description.name = picked->name;
+        description.id = picked->id;
         description.isSolid = false;
-        return palette;
+        return WledPalettes::load(*picked);
     }
 #endif
 
@@ -227,9 +269,10 @@ public:
         return "Red";
     }
 
-    static CRGBPalette16 getRandomOrganicPalette(bool allowDark = false) {
+    // `shader`: the shader that will draw the palette, for its block list.
+    static CRGBPalette16 getRandomOrganicPalette(bool allowDark = false, ShaderMode shader = MODE_LINEAR_FLOW) {
 #if INCLUDE_WLED_PALETTES
-        return selectWledPalette(allowDark);
+        return selectWledPalette(allowDark, shader);
 #else
         return getRandomClassicOrganicPalette();
 #endif
@@ -243,9 +286,9 @@ public:
         else             { describePalette("Party (Neon Mix)", 6); return PartyColors_p; }
     }
 
-    static CRGBPalette16 getRandomPalette(bool allowDark = false) {
+    static CRGBPalette16 getRandomPalette(bool allowDark = false, ShaderMode shader = MODE_LINEAR_FLOW) {
 #if INCLUDE_WLED_PALETTES
-        return selectWledPalette(allowDark);
+        return selectWledPalette(allowDark, shader);
 #else
         if (random8(5) == 0) {
             describePalette("Rainbow", 11);
@@ -265,7 +308,7 @@ public:
 
     static CRGBPalette16 getSmartPalette(ShaderMode sMode, bool useFullPool = false, bool allowDark = false) {
         if (sMode == MODE_SOAP) {
-            return getRandomPalette(allowDark);
+            return getRandomPalette(allowDark, sMode);
         }
         if (sMode == MODE_WAVING_CELL) {
             if (random8(2)) {
@@ -279,14 +322,14 @@ public:
             return CRGBPalette16(getRandomVibrantColor());
         }
         if (useFullPool && sMode != MODE_HIPHOTIC) {
-            return getRandomPalette(allowDark);
+            return getRandomPalette(allowDark, sMode);
         }
         if (useFullPool) {
             describePalette("Hiphotic Native", -1);
             return PartyColors_p;
         }
         if (sMode == MODE_NOISE_FIELD || sMode == MODE_LINEAR_FLOW || sMode == MODE_DISTANCE_FIELD || sMode == MODE_DISTORTION_WAVES) {
-            return getRandomOrganicPalette(allowDark);
+            return getRandomOrganicPalette(allowDark, sMode);
         }
         describePalette("Party (Neon Mix)", 6);
         return PartyColors_p; 
@@ -316,7 +359,7 @@ public:
             case MODE_NOISE_FIELD:
             case MODE_SCATTER:
             case MODE_DISTORTION_WAVES:
-                plan.palette = PaletteUtils::getRandomOrganicPalette(allowDark);
+                plan.palette = PaletteUtils::getRandomOrganicPalette(allowDark, plan.sMode);
                 break;
             case MODE_HIPHOTIC:
                 describePalette("Hiphotic Native", -1);
@@ -340,7 +383,7 @@ public:
         TexturePlan plan;
         plan.sMode = modes[random8(sizeof(modes) / sizeof(modes[0]))];
         plan.palette = plan.sMode == MODE_SOAP || plan.sMode == MODE_WAVING_CELL
-            ? getSmartPalette(plan.sMode) : getRandomPalette();
+            ? getSmartPalette(plan.sMode) : getRandomPalette(false, plan.sMode);
         if (plan.sMode == MODE_HIPHOTIC) {
             describePalette("Hiphotic Native", -1);
         }
@@ -380,12 +423,42 @@ public:
         return getDynamicContrastPalette(fourColorSymmetry ? CRGB::White : CRGB::Gray);
     }
 
+    // Shape color pairs (Gray sentinel): c1 and c2, the two components of
+    // Merkaba, Cylinder, Hourglass (cone), Hemispheres and Octahedron. The
+    // owner's five hand-made splits plus Yellow / Fuchsia, the one generated
+    // candidate kept from the Shape Color Audition (owner, 2026-12-03; the
+    // rejected candidates are listed in docs/SHAPE_COLOR_REVIEW.md). Sorted
+    // by c1's hue.
+    struct ShapeColorPair { const char *name; CRGB c1, c2; };
+    static const ShapeColorPair *shapeColorPairs(uint8_t &count) {
+        static const ShapeColorPair pairs[] = {
+            {"Fire & Ice Split", CRGB::Red, CRGB::Green},
+            {"Toxic Split", CRGB::Red, CRGB::Blue},
+            {"Pharaoh Split", CRGB::Gold, CRGB::Blue},
+            {"Yellow / Fuchsia", CRGB(255, 255, 0), CRGB(255, 0, 191)},
+            {"Villain Split", CRGB::Green, CRGB::Purple},
+            {"Cyberpunk Split", CRGB::Cyan, CRGB::DeepPink},
+        };
+        count = uint8_t(sizeof(pairs) / sizeof(pairs[0]));
+        return pairs;
+    }
+
+    // Symmetric ends (owner, 2026-12-03): Hemispheres color their two caps
+    // from pal[1] and pal[2]; both caps take c1 and the body takes c2
+    // (Cylinder's split). The Hourglass keeps the pair: top c1, bottom c2.
+    static CRGBPalette16 mirrorShapeEnds(CRGBPalette16 pal) {
+        pal[3] = pal[2];
+        pal[2] = pal[1];
+        return pal;
+    }
+
     static CRGBPalette16 getDynamicContrastPalette(CRGB sentinel) {
-        CRGBPalette16 pal;
+        CRGBPalette16 pal(CRGB(CRGB::Black));
         pal[0] = sentinel; // Keep the sentinel at Index 0 so GeometryEngine knows it's a hack
 
         if (sentinel == CRGB(CRGB::White)) {
-            // The Merkaba 4-Color Symmetry
+            // The Merkaba 4-Color Symmetry (the audition's four-color
+            // candidates were all rejected, owner 2026-12-03).
             pal[1] = CRGB::Red;
             pal[2] = CRGB::Green;
             pal[3] = CRGB::Blue;
@@ -393,31 +466,22 @@ public:
             strcpy(getPaletteNameBuffer(), "Merkaba Red / Green / Blue / Dark Violet");
             logColor("Merkaba", "Red / Green / Blue / Dark Violet");
             return pal;
-        } 
-        
+        }
+
         if (sentinel == CRGB(CRGB::Gray)) {
-            // The Dynamic 2-Color (or 3-Color) Contrast Engine
-            uint8_t r = random8(5);
-            CRGB c1, c2, c3;
-            
-            switch(r) {
-                case 0: c1 = CRGB::Cyan; c2 = CRGB::DeepPink; c3 = CRGB::Purple; strcpy(getPaletteNameBuffer(), "Cyberpunk Split"); break;
-                case 1: c1 = CRGB::Gold; c2 = CRGB::Blue; c3 = CRGB::DarkRed; strcpy(getPaletteNameBuffer(), "Pharaoh Split"); break;
-                case 2: c1 = CRGB::Red; c2 = CRGB::Blue; c3 = CRGB::Orange; strcpy(getPaletteNameBuffer(), "Toxic Split"); break;
-                case 3: c1 = CRGB::Red; c2 = CRGB::Green; c3 = CRGB::Gold; strcpy(getPaletteNameBuffer(), "Fire & Ice Split"); break;
-                case 4: c1 = CRGB::Green; c2 = CRGB::Purple; c3 = CRGB::OrangeRed; strcpy(getPaletteNameBuffer(), "Villain Split"); break;
-            }
-            
-            pal[1] = c1; // Primary Component
-            pal[2] = c2; // Secondary Component
-            pal[3] = c3; // Accent Component (for Hemispheres)
+            uint8_t count;
+            const ShapeColorPair &pair = shapeColorPairs(count)[random8(count)];
+            pal[1] = pair.c1; // Primary component
+            pal[2] = pair.c2; // Secondary component
+            pal[3] = pair.c2; // Hemispheres' body (mirrorShapeEnds sets the same)
+            strcpy(getPaletteNameBuffer(), pair.name);
 #if CUBINA_LOG_ANIMATION_COLORS
-            Serial.printf("Colors | Shape components | %s | #%02X%02X%02X / #%02X%02X%02X / #%02X%02X%02X\n",
-                          getPaletteNameBuffer(), c1.r, c1.g, c1.b, c2.r, c2.g, c2.b, c3.r, c3.g, c3.b);
+            Serial.printf("Colors | Shape components | %s | #%02X%02X%02X / #%02X%02X%02X\n",
+                          pair.name, pair.c1.r, pair.c1.g, pair.c1.b, pair.c2.r, pair.c2.g, pair.c2.b);
 #endif
             return pal;
         }
-        
+
         return CRGBPalette16(sentinel);
     }
 };
@@ -583,8 +647,17 @@ struct TextureState {
         if (mode == MODE_LINEAR_FLOW) return getFlowColor(uint8_t(x * 11 + y * 7 + z * 13));
         
         if (mode == MODE_NOISE_FIELD) {
-            uint8_t rawNoise = inoise8(x * scale >> 2, y * scale >> 2, (z * scale >> 2) + phase);
-            uint8_t colorIndex = (rawNoise * 2) - phase; 
+            // 16-bit noise on fractional time (owner, 2026-12-03: Noise Field
+            // looked jerky). inoise8 moves in steps of 2 and sometimes steps
+            // back, and the x2 below made each light stall about half the
+            // frames, then jump 4 palette steps. Same field and scale; the
+            // values are stretched about 1.17x around the middle to match
+            // inoise8's spread (sd 33.6 vs 28.6).
+            const uint32_t time = uint32_t(internalPhase * 256.0f);
+            const int noise = int(inoise16(uint32_t(x * scale >> 2) << 8, uint32_t(y * scale >> 2) << 8,
+                                           (uint32_t(z * scale >> 2) << 8) + time) >> 8);
+            const int rawNoise = 128 + (noise - 128) * 47 / 40;
+            uint8_t colorIndex = uint8_t(rawNoise * 2 - int(phase));
             return ColorFromPalette(palette, colorIndex, 255, LINEARBLEND);
         }
         if (mode == MODE_SCATTER) return ColorFromPalette(palette, (x * 71 + y * 31 + z * 113 + phase), 255, LINEARBLEND);

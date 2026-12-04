@@ -144,6 +144,10 @@ namespace {
     // cubes from the center outward or from the 8 corners inward.
     void drawFrequencyCubes() { Audio::frequencyCubes(random(2) != 0); }
 
+    // The Palette and Shape Color Auditions (2026-12-03) were review cards,
+    // removed the same day once the owner finished (docs/PALETTE_REVIEW.md,
+    // docs/SHAPE_COLOR_REVIEW.md). Never committed.
+
     void drawBoxFlow() { Audio::boxMusic(0); }
     void drawBoxDistance() { Audio::boxMusic(1); }
     // Fluid versions (owner, 2026-12-02): MusicClock instead of rock-and-step.
@@ -176,7 +180,7 @@ namespace {
         {true, "Music Box: Linear Flow", &drawBoxFlow},
         // Complete (owner, 2026-12-03): Music Box: Distance Field (balls rock 8,
         // travel 8, freeze 8 with 1/8 color steps; legible palettes only, see
-        // musicBoxPalette), plays just before Linear Flow.
+        // PaletteUtils::paletteBlockedFor), plays just before Linear Flow.
         {true, "Music Box: Distance Field", &drawBoxDistance},
 
         {false, "Puddles", &Audio::animatePuddles}, // Off 2026-11-28: timer-driven, not tied to the music.

@@ -85,6 +85,23 @@ This list records visual curation, not an automatic test for any zero RGB
 entry. A palette not on it can still look dim in a particular scene. Add new
 members deliberately after auditioning and keep the catalog flag authoritative.
 
+## Per-shader block lists
+
+Owner review, 2026-12-03 ([PALETTE_REVIEW.md](../PALETTE_REVIEW.md)): as a
+shader gets busier, more palettes lose legibility. `PaletteUtils::paletteBlockedFor`
+holds one block list per shader, ordered by perceived busyness, each list
+containing the one before. Every random pick that knows its shader
+(`getSmartPalette`, the texture-plan factories, the animation deck's Box
+enforcer and scene picks) skips blocked palettes, with or without dark
+permission. Direct palette loads (the former Palette Audition card) are not filtered.
+
+| Shader | Blocked IDs | Non-dark pool |
+| --- | --- | --- |
+| Distance Field, Noise Field | 10, 12, 38, 45, 46, 47, 49, 50, 59, 66, 67 | 35 of 40 |
+| Distortion Waves | the above plus 9, 17, 39, 48 | 32 |
+| Soap | the above plus 28, 29, 32, 40, 42, 44, 51, 52, 55, 61, 69 | 22 |
+| Linear Flow and the rest | none | 40 |
+
 ## Per-effect policies and diagnostics
 
 Not every effect uses the general catalog. Fixed Rainbow/ROYGBIV, fire heat,
@@ -113,7 +130,7 @@ scenes report fixed schemes or several later per-object selections. Log when
 choosing a material, not per voxel/frame. The shared palette-name buffer still
 supports legacy initial headers; it alone cannot describe multiple objects.
 
-The disabled Palette Audition card iterates all 49 entries in catalog order
+The Palette Audition review card (2026-12-03, removed the same day, never committed) iterated all 49 entries in catalog order
 as a full Box with Linear Flow, holds until Next, and prints position/ID/name.
 Re-enable its rule in TestDemo for another curation session. The ordinary Box
 rotation has nine brush slots, including Soap and Waving Cell, distributed

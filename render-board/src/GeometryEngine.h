@@ -216,6 +216,76 @@ namespace GeometryEngine {
         float orbitTrap; // Material contour: closest orbit radius or recursive scale.
     };
 
+    // One solid paint-like body. Invertible twists stir its material regions;
+    // strong shears pull/fold its silhouette. Smooth coordinate compression
+    // keeps extrusions near the cube faces rather than shrinking the whole body.
+    struct LiquidSculptureField {
+        static constexpr float Radius=.95f,Compact=1.65f;
+        float a,b,c,d,pa,pb,pc,pd,twistA,twistB,phaseA,phaseB,extent;
+        Point3 u,v,w;
+        struct Material {Point3 point,dx,dy,dz;};
+        static Point3 add(Point3 a,Point3 b,float t=1){return {a.x+t*b.x,a.y+t*b.y,a.z+t*b.z};}
+        static Point3 mul(Point3 p,float t){return {p.x*t,p.y*t,p.z*t};}
+        LiquidSculptureField(float seconds,float halfExtent) {
+            const float t=seconds*2.7f;
+            const float ramp=constrain(seconds/1.6f,0.f,1.f),power=ramp*ramp*(3-2*ramp);
+            a=power*(.75f+.32f*sinf(t*.83f));b=power*.50f*cosf(t*.71f);
+            c=power*(.67f+.28f*sinf(t*.67f+1));d=power*.64f*cosf(t*.79f);
+            pa=t*1.13f;pb=-t*.97f;pc=t*.89f;pd=-t*1.07f;
+            twistA=power*(2.8f+1.1f*sinf(t*.41f));twistB=power*(2.5f+.9f*cosf(t*.37f));
+            phaseA=t*.61f;phaseB=-t*.53f;
+            const float bound=Radius+fabsf(a)+fabsf(b)+fabsf(c)+fabsf(d);
+            const float reach=Compact*bound;
+            extent=(halfExtent-.35f)*sqrtf(1+reach*reach)/reach;
+            const TumbleRotation rotation({25+seconds*9,15+seconds*13,seconds*7});
+            u=rotation.apply({1,0,0});v=rotation.apply({0,1,0});w=rotation.apply({0,0,1});
+        }
+        Material transport(Point3 p) const {
+            // Invert the bounded coordinate compression and carry its Jacobian.
+            const float px=constrain(p.x/extent,-.99999f,.99999f),py=constrain(p.y/extent,-.99999f,.99999f),pz=constrain(p.z/extent,-.99999f,.99999f);
+            const float ix=1/sqrtf(1-px*px),iy=1/sqrtf(1-py*py),iz=1/sqrtf(1-pz*pz);
+            const Point3 s{px*ix/Compact,py*iy/Compact,pz*iz/Compact};
+            float x=s.x*u.x+s.y*u.y+s.z*u.z,y=s.x*v.x+s.y*v.y+s.z*v.z,z=s.x*w.x+s.y*w.y+s.z*w.z;
+            const Point3 stretch{ix*ix*ix/(extent*Compact),iy*iy*iy/(extent*Compact),iz*iz*iz/(extent*Compact)};
+            Point3 jx{u.x*stretch.x,u.y*stretch.y,u.z*stretch.z},jy{v.x*stretch.x,v.y*stretch.y,v.z*stretch.z},jz{w.x*stretch.x,w.y*stretch.y,w.z*stretch.z};
+            jy=add(jy,jx,-2.5f*d*cosf(2.5f*x+pd));y-=d*sinf(2.5f*x+pd);
+            jx=add(jx,jz,-2.5f*c*cosf(2.5f*z+pc));x-=c*sinf(2.5f*z+pc);
+            jz=add(add(jz,jx,-2*a*cosf(2*x+pa)),jy,-2*b*cosf(2*y+pb));z-=a*sinf(2*x+pa)+b*sinf(2*y+pb);
+            const float angleB=twistB*sinf(1.8f*x+phaseB),cb=cosf(angleB),sb=sinf(angleB),db=1.8f*twistB*cosf(1.8f*x+phaseB);
+            const float yy=cb*y+sb*z,zz=-sb*y+cb*z;
+            const Point3 jyy=add(add(mul(jy,cb),jz,sb),jx,zz*db),jzz=add(add(mul(jy,-sb),jz,cb),jx,-yy*db);
+            const float angleA=twistA*sinf(1.8f*zz+phaseA),ca=cosf(angleA),sa=sinf(angleA),da=1.8f*twistA*cosf(1.8f*zz+phaseA);
+            const float qx=ca*x+sa*yy,qy=-sa*x+ca*yy;
+            return {{qx,qy,zz},add(add(mul(jx,ca),jyy,sa),jzz,qy*da),add(add(mul(jx,-sa),jyy,ca),jzz,-qx*da),jzz};
+        }
+        Point3 materialPoint(Point3 p) const {return transport(p).point;}
+        Point3 worldPoint(Point3 q) const {
+            const float aa=twistA*sinf(1.8f*q.z+phaseA),ca=cosf(aa),sa=sinf(aa);
+            const float xx=ca*q.x-sa*q.y,yy=sa*q.x+ca*q.y;
+            const float bb=twistB*sinf(1.8f*xx+phaseB),cb=cosf(bb),sb=sinf(bb);
+            const float y0=cb*yy-sb*q.z,z0=sb*yy+cb*q.z;
+            const float z=z0+a*sinf(2*xx+pa)+b*sinf(2*y0+pb),x=xx+c*sinf(2.5f*z+pc),y=y0+d*sinf(2.5f*x+pd);
+            Point3 s{Compact*(x*u.x+y*v.x+z*w.x),Compact*(x*u.y+y*v.y+z*w.y),Compact*(x*u.z+y*v.z+z*w.z)};
+            return {extent*s.x/sqrtf(1+s.x*s.x),extent*s.y/sqrtf(1+s.y*s.y),extent*s.z/sqrtf(1+s.z*s.z)};
+        }
+        static float materialHue(Point3 q) {
+            // Eight equal original octants; narrow smooth joins are carried
+            // with the material too. No hue scrolling or world-space recolor.
+            const auto side=[](float v){float t=constrain(.5f+v/.10f,0.f,1.f);return t*t*(3-2*t);};
+            return 32*(side(q.x)+2*side(q.y)+4*side(q.z));
+        }
+        FractalSample operator()(Point3 p) const {
+            if(max(fabsf(p.x),max(fabsf(p.y),fabsf(p.z)))>=extent)return {2,0};
+            const Material m=transport(p);const Point3 q=m.point;
+            const float radius=sqrtf(q.x*q.x+q.y*q.y+q.z*q.z);
+            if(radius>Radius+.35f)return {2,materialHue(q)};
+            const float inv=1/max(.00001f,radius);
+            const Point3 gradient=mul(add(add(mul(m.dx,q.x),m.dy,q.y),m.dz,q.z),inv);
+            const float norm=max(.0001f,sqrtf(gradient.x*gradient.x+gradient.y*gradient.y+gradient.z*gradient.z));
+            return {(radius-Radius)/norm,materialHue(q)};
+        }
+    };
+
     // Large, fixed-axis solids for the Shape Morph audition. The hourglass
     // taper and opposed hemisphere orientation follow the existing primitives.
     struct ShapeMorphField {
@@ -478,6 +548,58 @@ namespace GeometryEngine {
         return lit;
     }
 
+    // Opt-in cleanup for a single continuous object sampled on a coarse grid.
+    // Four caller-owned bit masks, no heap/stack frame or full-color copy; retains the largest
+    // face-connected component and removes detached raster/AA specks.
+    inline unsigned keepLargestVoxelComponent(uint8_t* scratch,uint8_t minimumCoreBrightness=1) {
+        constexpr unsigned Count=RNDR_X*RNDR_Y*RNDR_Z,Bytes=(Count+7)/8;
+        if(!scratch)return 0;
+        uint8_t* remaining=scratch;uint8_t* component=scratch+Bytes;
+        uint8_t* largest=scratch+2*Bytes;uint8_t* all=scratch+3*Bytes;
+        for(unsigned i=0;i<4*Bytes;++i)scratch[i]=0;
+        const auto has=[](const uint8_t* bits,unsigned i){return (bits[i>>3]>>(i&7))&1;};
+        const auto mark=[](uint8_t* bits,unsigned i){bits[i>>3]|=uint8_t(1u<<(i&7));};
+        const auto remove=[](uint8_t* bits,unsigned i){bits[i>>3]&=uint8_t(~(1u<<(i&7)));};
+        for(unsigned i=0;i<Count;++i){const CRGB c=getVoxel(i%RNDR_X,(i/RNDR_X)%RNDR_Y,i/(RNDR_X*RNDR_Y));
+            if(c.r||c.g||c.b)mark(all,i);
+            if(max(c.r,max(c.g,c.b))>=minimumCoreBrightness)mark(remaining,i);}
+        unsigned best=0;
+        for(unsigned seed=0;seed<Count;++seed){
+            if(!has(remaining,seed))continue;
+            for(unsigned j=0;j<Bytes;++j)component[j]=0;
+            mark(component,seed);remove(remaining,seed);unsigned size=1;bool changed=true;
+            while(changed){changed=false;
+                for(unsigned sweep=0;sweep<2;++sweep)for(unsigned n=0;n<Count;++n){
+                    const unsigned i=sweep?Count-1-n:n;if(!has(remaining,i))continue;
+                    const unsigned x=i%RNDR_X,y=(i/RNDR_X)%RNDR_Y,z=i/(RNDR_X*RNDR_Y);
+                    const bool adjacent=(x&&has(component,i-1))||(x+1<RNDR_X&&has(component,i+1))||
+                        (y&&has(component,i-RNDR_X))||(y+1<RNDR_Y&&has(component,i+RNDR_X))||
+                        (z&&has(component,i-RNDR_X*RNDR_Y))||(z+1<RNDR_Z&&has(component,i+RNDR_X*RNDR_Y));
+                    if(adjacent){mark(component,i);remove(remaining,i);++size;changed=true;}
+                }
+            }
+            if(size>best){best=size;for(unsigned j=0;j<Bytes;++j)largest[j]=component[j];}
+        }
+        // Keep AA around the chosen core, but do not reattach another bright
+        // island via a barely visible one-voxel bridge.
+        for(unsigned i=0;i<Count;++i){const CRGB color=getVoxel(i%RNDR_X,(i/RNDR_X)%RNDR_Y,i/(RNDR_X*RNDR_Y));
+            if(max(color.r,max(color.g,color.b))>=minimumCoreBrightness&&!has(largest,i))remove(all,i);}
+        bool changed=true;
+        while(changed){changed=false;
+            for(unsigned sweep=0;sweep<2;++sweep)for(unsigned n=0;n<Count;++n){
+                const unsigned i=sweep?Count-1-n:n;if(!has(all,i)||has(largest,i))continue;
+                const unsigned x=i%RNDR_X,y=(i/RNDR_X)%RNDR_Y,z=i/(RNDR_X*RNDR_Y);
+                if((x&&has(largest,i-1))||(x+1<RNDR_X&&has(largest,i+1))||
+                   (y&&has(largest,i-RNDR_X))||(y+1<RNDR_Y&&has(largest,i+RNDR_X))||
+                   (z&&has(largest,i-RNDR_X*RNDR_Y))||(z+1<RNDR_Z&&has(largest,i+RNDR_X*RNDR_Y))){
+                    mark(largest,i);++best;changed=true;
+                }
+            }
+        }
+        for(unsigned i=0;i<Count;++i)if(!has(largest,i))setVoxel(i%RNDR_X,(i/RNDR_X)%RNDR_Y,i/(RNDR_X*RNDR_Y),CRGB(0,0,0));
+        return best;
+    }
+
     // Draw an ellipse centered at center. Orthogonal semi-axis vectors set
     // its radii and plane. The reveal fraction advances in parameter angle.
     inline void drawEllipse3D(Point3 center, Point3 u, Point3 v, float reveal,
@@ -626,6 +748,29 @@ namespace GeometryEngine {
                 }
             }
         }
+    }
+
+    // A broad coil following a bent upright centerline. Progress is material
+    // position along the wire, so its colors remain attached under compression.
+    inline Point3 coiledSpringPoint(Point3 base,Point3 top,float radius,float turns,float progress) {
+        const float u=constrain(progress,0.f,1.f),bend=u*u;
+        const float angle=2*PI*turns*u;
+        return {base.x+(top.x-base.x)*bend+radius*cosf(angle),
+                base.y+(top.y-base.y)*bend+radius*sinf(angle),
+                base.z+(top.z-base.z)*u};
+    }
+    template<class Material>
+    inline void drawCoiledSpring(Point3 base,Point3 top,float radius,float turns,float wireRadius,Material material) {
+        if(radius<=0||turns<=0||top.z<=base.z)return;
+        const unsigned segments=max(24u,unsigned(ceilf(turns*32)));
+        Point3 previous=coiledSpringPoint(base,top,radius,turns,0);
+        drawSdfLine3D(base.x,base.y,base.z,previous.x,previous.y,previous.z,wireRadius,material(0),false,true);
+        for(unsigned i=1;i<=segments;++i){const float u=float(i)/segments;
+            const Point3 point=coiledSpringPoint(base,top,radius,turns,u);
+            drawSdfLine3D(previous.x,previous.y,previous.z,point.x,point.y,point.z,wireRadius,material(u),false,true);
+            previous=point;
+        }
+        drawSdfLine3D(previous.x,previous.y,previous.z,top.x,top.y,top.z,wireRadius,material(1),false,true);
     }
 
     // Orthonormal plane frame shared by the two Fibonacci path renderers.

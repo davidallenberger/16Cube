@@ -120,7 +120,10 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
             if (isGray) {
                 if (shape == SHAPE_MERKABA) return PaletteUtils::getMerkabaPalette(false);
                 // The universal dynamic contrast hook
-                if (shape == SHAPE_OCTAHEDRON || shape == SHAPE_MERKABA || shape == SHAPE_CYLINDER || shape == SHAPE_HEMISPHERES || shape == SHAPE_HOURGLASS) {
+                if (shape == SHAPE_HEMISPHERES) {
+                    return PaletteUtils::mirrorShapeEnds(PaletteUtils::getDynamicContrastPalette(CRGB::Gray));
+                }
+                if (shape == SHAPE_OCTAHEDRON || shape == SHAPE_MERKABA || shape == SHAPE_CYLINDER || shape == SHAPE_HOURGLASS) {
                     return PaletteUtils::getDynamicContrastPalette(CRGB::Gray);
                 }
                 return CRGBPalette16(PaletteUtils::getRandomVibrantColor());
