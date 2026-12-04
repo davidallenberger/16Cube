@@ -43,7 +43,7 @@
 // (C.R.E.A.M. +81, Superstition +18, Veridis Quo +10), worst song -1; at
 // 6 dB louder or quieter it still beats the old rules by 5-12 points (held
 // out about 20). Beats unchanged.
-// Flags in tools/audio_replay; serial "bar old|new" on the command board.
+// Flags in tools/audio_replay (pickup 0 and cue off give the rules before).
 //
 // About 1 KB: allocate once on the heap on the command board.
 class PhraseTracker {

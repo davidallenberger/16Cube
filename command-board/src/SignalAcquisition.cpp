@@ -429,8 +429,7 @@ processing ("ab old") and TempoTracker's beat clock ("beat old") were removed
 to cut the work per hop. Serial switches: "pair old|new" the
 strong/weak cues (bass and midrange only, or with the treble backbeat cues,
 the default since 2026-12-04), "phrase on|off" whether the beat's place
-in an 8-beat phrase is sent (on since 2026-12-04), and "bar new|old" the
-drop pickup rule and bar cue for beat 1 (new, 2026-12-04) or neither. Try set (2026-12-04,
+in an 8-beat phrase is sent (on since 2026-12-04). Try set (2026-12-04,
 protocol v8): "voice on|off" sends the voice level and syllables
 (VoiceTracker) or zero, "drops on|off" the section-change count (off: it
 stays 0, so cards never restart on a drop). Temporary: in an audio mode the Game button steps back one
@@ -1589,19 +1588,6 @@ namespace {
             // 8-beat cycles from an arbitrary beat, as before 2026-12-04).
             uiPhrase = is(argument, "on");
             reply("OK phrase", argument);
-        } else if (is(command, "bar") && (is(argument, "new") || is(argument, "old"))) {
-            // Beat 1 of the bar (2026-12-04): drop pickups and the spectral-change
-            // bar cue (new) or neither (old, as before). The cue keeps gathering
-            // evidence either way, so switching back acts at once.
-            const PhraseTracker::Settings defaults;
-            const bool on = is(argument, "new");
-            uiPhraseSettings.pickupDb = on ? defaults.pickupDb : 0.0f;
-            uiPhraseSettings.barCue = on;
-            if (phraseTracker) {
-                phraseTracker->settings.pickupDb = uiPhraseSettings.pickupDb;
-                phraseTracker->settings.barCue = on;
-            }
-            reply("OK bar", argument);
         } else if (is(command, "voice") && (is(argument, "on") || is(argument, "off"))) {
             // v8 try set: voice level and syllables sent (on) or zero (off).
             uiVoice = is(argument, "on");

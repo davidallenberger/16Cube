@@ -63,7 +63,7 @@ checkpoint notes up to this date are in the
   pickup on beat 4 now sets beat 1 on the louder beat after it, and a bar
   cue (spectral change per beat slot over about 32 bars) picks beat 1 over
   beat 3. Bar right on the 15 songs judged: +9 points tuning, +16 held
-  out, worst -1. Serial `bar old` returns to the previous rules.
+  out, worst -1. Owner's look on the cube (Lay Low) passed 2026-12-04.
 - Try set (2026-12-04, protocol v8; examine guide
   [TRY_SET_2026-12-04.md](TRY_SET_2026-12-04.md)): voice level and syllables
   from `VoiceTracker.h` (AUC 0.82 against Demucs vocal stems; Fire's old cue
@@ -98,7 +98,6 @@ checkpoint notes up to this date are in the
 | PS GEQ, PS Attractor | Further visual tuning (flicker, spew, overlapping colors). |
 | Calibration drift | Rerun `calibrate.py` after moving the rig, flexing wires and changing power; recalibrate when the new ADC board arrives. |
 | Live-pass fixes (2026-12-04 evening) | Checked live 2026-12-04 (5 songs, card change every 15 s): no tempo dip at 44 of 45 mid-song card changes (the one dip was the command board briefly unsettled in Superstition, not the card change); Still D.R.E. bar right 2% -> 90% after silence; Superstition starts on the wrong bar and corrects itself by 90 s. Work improved only on fast songs: median 6.2 ms, but 8.5 ms on Still D.R.E. (over budget on 66% of lines, no samples lost). |
-| Bar start round 2 (command) | Flash the COMMAND board. Ear check against serial `bar old`: Don't You Worry Child (beat 1 on the full drop, not the pickup before it), Lay Low (beat 1, not 3, once the cue has 16 bars), and Strobe (its reference bars are unreliable; the cue moved its beat 1 by two beats, -49 by that reference). The cue acts about 30 s after the count starts. |
 | BeatTracker predict speed-up | Flash the COMMAND board. The once-a-beat forecast was the slow-song cost; restructured, bit-identical, 2-3x faster on the Mac. Check `Work=` on Still D.R.E. (was 8.5 ms median). |
 | Retired originals and elastic cards (render) | Flash the RENDER board. Crystal and Cube Division Beat are elastic and Fire Audio uses the voice model, under their old names; Tetra Division Beat, Cymatics and both Music Box cards (Linear Flow, Distance Field) are elastic too (Music Box: only the rock stretches). Voice Fountain, the Audio Data Monitor and Syllable Sparks are off, so descending play starts at Audio Shapes. Linear Flow's freeze flips on its first beat (it used to flip from the second). Look for: each card starting at its first stage, stage changes on beat 1, no skipped stages after a drop or a bar correction. |
 | Beat after silence | Live songs start after silence; replay then loses beat F on Lay Low (0.88 -> 0.63: the intro locks at 163 BPM) and In My Place (0.98 -> 0.86). Investigate. |

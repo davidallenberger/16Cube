@@ -353,8 +353,9 @@ reference's place in the bar, in 4-beat bars; chance is 25%.
   whose strong/weak beats are swapped (Children, Don't You Worry Child
   before its drops) and Night/In My Place (doubtful references). Flags:
   `--phrase-pickup DB` (0 off), `--phrase-cue on|off`, `--phrase-cue-bars`,
-  `--phrase-cue-margin`, `--phrase-cue-min`, `--phrase-cue-lead`; serial
-  `bar old|new`.
+  `--phrase-cue-margin`, `--phrase-cue-min`, `--phrase-cue-lead` (`--phrase-pickup 0
+  --phrase-cue off` gives the rules before). The owner's look on the cube
+  passed (Lay Low); the serial switch for comparing was removed after it.
 - Flags: `--phrase on|off` (off: unknown, the cube counts as before),
   `--phrase-events on|off` (strong beats only), `--phrase-db`,
   `--phrase-after`, `--phrase-before`, `--phrase-refractory`,
