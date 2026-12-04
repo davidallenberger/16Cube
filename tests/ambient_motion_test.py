@@ -195,11 +195,12 @@ def main():
     demo=(SRC/'TestDemo.cpp').read_text();order=demo.split('constexpr ConceptType orderedConcepts[] = {')[1].split('};')[0]
     code=code.replace('__CLASSIFICATION__',function(demo,'enum ConceptType')+';\nconstexpr int TOTAL_CONCEPTS=CONCEPT_COUNT;\n'+function(demo,'bool isSelfManagedScene('))
     ids=re.findall(r'CONCEPT_(?:SHAPE|SCENE)_[A-Z_]+',order)
-    assert len(ids)==len(set(ids))==87
+    assert len(ids)==len(set(ids))==88
     boxes=ids.index('CONCEPT_SCENE_MOVING_BOXES')
     assert ids[boxes+1:boxes+4]==['CONCEPT_SCENE_BRUSH_XOR','CONCEPT_SCENE_KALEIDOSCOPE','CONCEPT_SCENE_BRUSH_VORONOI']
     assert ids[ids.index('CONCEPT_SCENE_SPLAT')+1]=='CONCEPT_SCENE_HINGE_DANCE'
-    assert ids[-3:]==['CONCEPT_SCENE_LIQUID_SCULPTURE','CONCEPT_SCENE_SPRING_SCULPTURE','CONCEPT_SCENE_FRACTAL_SCULPTURE']
+    assert ids[-4:]==['CONCEPT_SCENE_LIQUID_SCULPTURE','CONCEPT_SCENE_SPRING_SCULPTURE','CONCEPT_SCENE_FRACTAL_SCULPTURE','CONCEPT_SCENE_PALETTE_REVIEW']
+    assert '/* Current Automated Palette Review */ { false, 1 }' in demo # Off; plays first when enabled.
     assert ids[ids.index('CONCEPT_SHAPE_HOURGLASS')-1]=='CONCEPT_SCENE_SHAPE_MORPH'
     assert ids[ids.index('CONCEPT_SCENE_HULA')-1]=='CONCEPT_SCENE_FLOATING_RINGS'
     assert 'Kaleidoscope::animate(durationMs,random8(2)==0?' in demo

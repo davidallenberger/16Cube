@@ -21,6 +21,7 @@
 #include "ShapeMorph.h"
 #include "LiquidSculpture.h"
 #include "SpringSculpture.h"
+#include "PaletteReview.h"
 #include "Streamers.h"
 
 // =========================================================================================
@@ -136,6 +137,7 @@ namespace {
         CONCEPT_SCENE_PLASMA_ARMS,
         CONCEPT_SCENE_AURORA,
         CONCEPT_SCENE_PALETTE_AUDITION,
+        CONCEPT_SCENE_PALETTE_REVIEW,
         CONCEPT_SCENE_FRACTAL_CAVERN, CONCEPT_SCENE_FRACTAL_SCULPTURE,
         CONCEPT_SCENE_RECURSIVE_CUBE,
         CONCEPT_SCENE_FIBONACCI,
@@ -256,6 +258,10 @@ namespace {
         CONCEPT_SCENE_SPRING_SCULPTURE, // Temporary first ambient audition.
         // Retained disabled audition.
         CONCEPT_SCENE_FRACTAL_SCULPTURE,
+        // Head of the deck (owner, 2026-12-03): when enabled, the Current
+        // Automated Palette Review must play first. Keep it last here, since
+        // descending play starts from the end.
+        CONCEPT_SCENE_PALETTE_REVIEW,
     };
     static_assert(sizeof(orderedConcepts) / sizeof(orderedConcepts[0]) == TOTAL_CONCEPTS,
                   "Ordered deck must contain every concept");
@@ -317,6 +323,7 @@ namespace {
         /* Plasma Arms */ { true, 1 },
         /* Aurora */ { true, 1 },
         /* Palette Audition */ { false, 0 }, // Enable for a palette review.
+        /* Current Automated Palette Review */ { false, 1 }, // Watch only: every allowed palette x shader, 3 s each.
         /* Fractal Cavern */ { true, 1 },
         /* Fractal Sculpture */ { false, 1 }, // Rejected bulb; preserve for comparison only.
         /* Recursive Cube */ { true, 1 },
@@ -350,7 +357,7 @@ namespace {
         "PS Attractor", "PS Waterfall",
         "PS Volcano", "PS Fire", "Pinwheel Arms",
         "Eye of Sauron", "Black Hole", "PS Galaxy", "Bouncing Ball",
-        "Plasma Arms", "Aurora", "Palette Audition", "Fractal Cavern", "Fractal Sculpture",
+        "Plasma Arms", "Aurora", "Palette Audition", "Current Automated Palette Review", "Fractal Cavern", "Fractal Sculpture",
         "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
         "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Liquid Sculpture", "Spring Sculpture"
     };
@@ -686,6 +693,7 @@ namespace {
                 case CONCEPT_SCENE_FIBONACCI: Surfaces::animateFibonacci(durationMs); break;
                 case CONCEPT_SCENE_COPRIME_WEAVE: Surfaces::animateCoprimeWeave(durationMs); break;
                 case CONCEPT_SCENE_PRIME_SYMMETRY: Surfaces::animatePrimeSymmetry(durationMs); break;
+                case CONCEPT_SCENE_PALETTE_REVIEW: PaletteReview::animate(); break;
 #if INCLUDE_WLED_PALETTES
                 case CONCEPT_SCENE_PALETTE_AUDITION:
                     Shapes::animateStatic(SHAPE_BOX, durationMs, RENDER_SOLID,
@@ -1162,7 +1170,8 @@ namespace TestDemo {
             }        
         }
 
-        Detail::animationDurationHeld() = animationHoldUntilNext() || concept == CONCEPT_SCENE_PALETTE_AUDITION;
+        Detail::animationDurationHeld() = animationHoldUntilNext() || concept == CONCEPT_SCENE_PALETTE_AUDITION ||
+                                          concept == CONCEPT_SCENE_PALETTE_REVIEW; // Watch cards: until Next.
         animationSceneActive = true;
         animationSceneOrdered = isTestMode;
         // Finite shows (for example Rubiks) may return without a duration
