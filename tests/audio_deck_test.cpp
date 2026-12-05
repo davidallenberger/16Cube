@@ -127,6 +127,7 @@ void Audio::staticCartoons() { draw(34); }
 void Audio::audioRain() { draw(35); }
 void Audio::wavyBase() { draw(29); }
 void Audio::musicSheetLurchSmoothCalm() { draw(79); }
+void Audio::lattice() { draw(81); }
 // Try set (2026-12-04): voice cards.
 void Audio::syllableSparks() { draw(73); }
 void Audio::voiceFountain() { draw(74); }
@@ -176,7 +177,7 @@ int main() {
            std::strcmp(frequencyLook, "Frequency Discs") == 0);
     reset(PlaybackOrder::Descending);
     play(29);
-    assert(launches == std::vector<unsigned>({16, 15, 12, 11, 14, 51, 65, 36, 9, 79, 10, 57, 33, 41, 34, 35, 22, 42, 46, 45, 13, 6, 4, 52, 18, 18, 63, 8, 7}));
+    assert(launches == std::vector<unsigned>({16, 15, 12, 11, 14, 51, 65, 36, 9, 79, 10, 81, 57, 33, 41, 34, 35, 22, 42, 46, 45, 13, 6, 4, 52, 18, 18, 63, 8}));
     bool seenShapes[2] = {};
     for (unsigned trial = 0; trial < 32; ++trial) {
         reset(PlaybackOrder::Descending);
@@ -254,7 +255,7 @@ int main() {
     const unsigned count = enabled.size();
     play(count + 2);
     // Draw ID per table entry (a trial card would reuse its base routine's).
-    const unsigned drawIds[] = {0, 1, 7, 8, 63, 18, 18, 2, 3, 52, 4, 5, 6, 13, 45, 46, 42, 22, 35, 34, 41, 33, 57, 53, 10, 79, 9, 36, 65, 51, 14, 11, 12, 15, 16, 73, 74, 17};
+    const unsigned drawIds[] = {0, 1, 7, 8, 63, 18, 18, 2, 3, 52, 4, 5, 6, 13, 45, 46, 42, 22, 35, 34, 41, 33, 57, 81, 53, 10, 79, 9, 36, 65, 51, 14, 11, 12, 15, 16, 73, 74, 17};
     static_assert(sizeof(drawIds) / sizeof(drawIds[0]) == AUDIO_ROUTINE_COUNT, "draw ID per card");
     const auto drawIdFor = [&](unsigned index) { return drawIds[index]; };
     for (unsigned i = 0; i < launches.size(); ++i) {

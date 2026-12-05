@@ -224,6 +224,11 @@ namespace {
         // Audition (owner, 2026-12-03): Cube Division's pulse on the
         // tetrahedron gap-fill idea, wireframe and static gradient.
         {true, "Tetra Division Beat", &Audio::tetraDivision},
+        // Trial (owner, 2026-12-04/05, after the Apotheneum video): Lattice,
+        // a calm moving rod lattice below ~100 BPM; above, 4 beats of lattice
+        // flips and 4 of a guest card each phrase; plays just before Tetra
+        // Division Beat.
+        {true, "Lattice", &Audio::lattice},
         // Off (owner, 2026-12-02): judge full-value colors on the full-size cube first.
         {false, "Cube Division Beat Full Value", &drawCubeDivisionFullValue}, // Alternate (2026-12-02).
         {true, "Funky Plank", &Audio::animateFunkyPlank},

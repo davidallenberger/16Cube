@@ -126,6 +126,9 @@ class Audio {
     // Trial (2026-12-04): Music Sheet with a beat lurch, anti-aliased as
     // Rocking Sine Wave, at Music Sheet's own loudness and colors.
     static void musicSheetLurchSmoothCalm();
+    // Trial (2026-12-04/05): calm lattice below ~100 BPM; above, 4 beats of lattice flips, then
+    // 4 of a guest card (Cube Division, Tetra Division or Rotating Planes) each phrase.
+    static void lattice();
     // Shared audio state for the audio deck (AudioTrials.cpp); called every
     // frame from TestDemo::audioRoutineRunning.
     static void keepAudioState();

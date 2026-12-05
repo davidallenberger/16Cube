@@ -543,6 +543,48 @@ namespace {
             plot(x, y, z, scaled(texture.getColor(uint8_t(x), uint8_t(y), uint8_t(z)), light));
         }
     }
+
+    // One Tetra Division stage at `size` (0..1) and `light`: 0 the center
+    // tetrahedron, 1 its 4 empty corner pyramids, 2 all 8 corner pyramids.
+    // `flip` -1 uses the other corner set. Shared by Tetra Division Beat and
+    // the Lattice Mix guest.
+    void drawTetraStage(int stage, int flip, float size, float light, const TextureState &texture) {
+        // Corner signs: set A is the tetrahedron's corners, set B the others.
+        static constexpr int8_t setA[4][3] = {{-1, -1, -1}, {-1, 1, 1}, {1, -1, 1}, {1, 1, -1}};
+        const float half[3] = {(RNDR_X - 1) * 0.5f, (RNDR_Y - 1) * 0.5f, (RNDR_Z - 1) * 0.5f};
+        const auto corner = [&](int sx, int sy, int sz, float scale) {
+            return GeometryEngine::Point3{RNDR_CX + sx * half[0] * scale, RNDR_CY + sy * half[1] * scale,
+                                          RNDR_CZ + sz * half[2] * scale};
+        };
+        if (stage == 0) {
+            // The tetrahedron, scaled about the center.
+            GeometryEngine::Point3 v[4];
+            for (int i = 0; i < 4; ++i) v[i] = corner(flip * setA[i][0], setA[i][1], setA[i][2], size);
+            for (int i = 0; i < 4; ++i)
+                for (int j = i + 1; j < 4; ++j) crispLine(v[i], v[j], texture, light);
+            return;
+        }
+        // Corner pyramids: from cube corner K, its three edges run toward its
+        // neighbors (flip one sign each), reaching `size` of the way; the
+        // triangle across their ends is the base.
+        for (int sx = -1; sx <= 1; sx += 2)
+            for (int sy = -1; sy <= 1; sy += 2)
+                for (int sz = -1; sz <= 1; sz += 2) {
+                    // 4 corners: the corners not in this cycle's tetrahedron.
+                    const bool inTetrahedron = flip * sx * sy * sz == -1;
+                    if (stage == 1 && inTetrahedron) continue;
+                    const GeometryEngine::Point3 k = corner(sx, sy, sz, 1.0f);
+                    const GeometryEngine::Point3 n[3] = {corner(-sx, sy, sz, 1.0f), corner(sx, -sy, sz, 1.0f),
+                                                         corner(sx, sy, -sz, 1.0f)};
+                    GeometryEngine::Point3 b[3];
+                    for (int i = 0; i < 3; ++i)
+                        b[i] = {k.x + (n[i].x - k.x) * size, k.y + (n[i].y - k.y) * size, k.z + (n[i].z - k.z) * size};
+                    for (int i = 0; i < 3; ++i) {
+                        crispLine(k, b[i], texture, light);
+                        crispLine(b[i], b[(i + 1) % 3], texture, light);
+                    }
+                }
+    }
 }
 
 void Audio::tetraDivision() {
@@ -557,13 +599,6 @@ void Audio::tetraDivision() {
     PhraseSteps steps;
     bool stepsStarted = false;
     const PhraseSteps::Limits limits; // 8 nominal, 4-12.
-    // Corner signs: set A is the tetrahedron's corners, set B the others.
-    static constexpr int8_t setA[4][3] = {{-1, -1, -1}, {-1, 1, 1}, {1, -1, 1}, {1, 1, -1}};
-    const float half[3] = {(RNDR_X - 1) * 0.5f, (RNDR_Y - 1) * 0.5f, (RNDR_Z - 1) * 0.5f};
-    const auto corner = [&](int sx, int sy, int sz, float scale) {
-        return GeometryEngine::Point3{RNDR_CX + sx * half[0] * scale, RNDR_CY + sy * half[1] * scale,
-                                      RNDR_CZ + sz * half[2] * scale};
-    };
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
         clock.update(audio);
@@ -581,36 +616,7 @@ void Audio::tetraDivision() {
         const float size = pulse.size, light = pulse.light;
         const int flip = (steps.cycleStep() / 3) % 2 ? -1 : 1; // Every other cycle uses the other corner set.
         clearAll();
-        if (light > 0.0f) {
-            if (stage == 0) {
-                // The tetrahedron, scaled about the center.
-                GeometryEngine::Point3 v[4];
-                for (int i = 0; i < 4; ++i) v[i] = corner(flip * setA[i][0], setA[i][1], setA[i][2], size);
-                for (int i = 0; i < 4; ++i)
-                    for (int j = i + 1; j < 4; ++j) crispLine(v[i], v[j], texture, light);
-            } else {
-                // Corner pyramids: from cube corner K, its three edges run
-                // toward its neighbors (flip one sign each), reaching `size`
-                // of the way; the triangle across their ends is the base.
-                for (int sx = -1; sx <= 1; sx += 2)
-                    for (int sy = -1; sy <= 1; sy += 2)
-                        for (int sz = -1; sz <= 1; sz += 2) {
-                            // 4 corners: the corners not in this cycle's tetrahedron.
-                            const bool inTetrahedron = flip * sx * sy * sz == -1;
-                            if (stage == 1 && inTetrahedron) continue;
-                            const GeometryEngine::Point3 k = corner(sx, sy, sz, 1.0f);
-                            const GeometryEngine::Point3 n[3] = {corner(-sx, sy, sz, 1.0f), corner(sx, -sy, sz, 1.0f),
-                                                                 corner(sx, sy, -sz, 1.0f)};
-                            GeometryEngine::Point3 b[3];
-                            for (int i = 0; i < 3; ++i)
-                                b[i] = {k.x + (n[i].x - k.x) * size, k.y + (n[i].y - k.y) * size, k.z + (n[i].z - k.z) * size};
-                            for (int i = 0; i < 3; ++i) {
-                                crispLine(k, b[i], texture, light);
-                                crispLine(b[i], b[(i + 1) % 3], texture, light);
-                            }
-                        }
-            }
-        }
+        if (light > 0.0f) drawTetraStage(stage, flip, size, light, texture);
         // Center seed only while nothing is lit (owner, 2026-12-03): it just
         // shows the cube isn't dead; always on, it read as a stray core.
         if (light <= 0.0f) drawCenterSeed(texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ)));
@@ -1758,44 +1764,61 @@ void Audio::tilePlanet() {
 // 10^3 (x1.6). Where planes cross, the brighter color wins. The planes fade
 // across their thickness, as in Cube Light: a good reason for the soft edge,
 // since a moving plane with a hard edge would pop lights on and off.
+namespace {
+    // Rotating Planes' look, stepped once a frame: shared by the card and
+    // the Lattice Mix guest (which keeps one, so its planes carry on).
+    struct RotatingPlanesLook {
+        static constexpr int planes = 4;
+        static constexpr float speed = 0.05f, sweepSpeed = 0.12f, baseThickness = 0.4f, audioGain = 1.5f;
+        static constexpr float levelSpeedGain = 2.4f, beatSpeedGain = 5.9f, levelSweepGain = 2.5f, beatSweepGain = 6.0f;
+        CRGB colors[planes];
+        float rotPhase = 0.0f, sweepPhase = 0.0f;
+        float thickness = 0.0f, rotRate = 0.0f, sweepRate = 0.0f, beat = 0.0f;
+        RotatingPlanesLook() {
+            for (int i = 0; i < planes; ++i)
+                colors[i] = ColorFromPalette(RainbowColors_p, uint8_t(255.0f * (i + 0.5f) / planes), 255, LINEARBLEND);
+        }
+        void step(const RemoteInputs::AudioFrame &audio, float dt) {
+            const float level = pulseLevel(audio);
+            beat = sharedCubeLight.beat;
+            thickness = fmaxf(0.1f, baseThickness) * clScale * (1.0f + level * audioGain);
+            rotRate = speed * (1.0f + level * levelSpeedGain) + speed * beat * beatSpeedGain; // Rev/s.
+            sweepRate = sweepSpeed * (1.0f + level * levelSweepGain) + sweepSpeed * beat * beatSweepGain;
+            rotPhase += rotRate * TwoPi * dt;
+            sweepPhase += sweepRate * 3.14159265f * 0.7f * dt;
+        }
+        void draw() const {
+            for (int pi = 0; pi < planes; ++pi) {
+                const float phase = rotPhase + pi * 3.14159265f / planes;
+                const float nx = cosf(phase), ny = sinf(phase), nz = sinf(phase * 0.6f + pi * 0.3f);
+                const float length = sqrtf(nx * nx + ny * ny + nz * nz);
+                const float ux = nx / length, uy = ny / length, uz = nz / length;
+                const float offset = sinf(sweepPhase + pi * 3.14159265f / planes) * 3.5f * clScale;
+                for (int z = 0; z < RNDR_Z; ++z)
+                    for (int y = 0; y < RNDR_Y; ++y)
+                        for (int x = 0; x < RNDR_X; ++x) {
+                            const float d = fabsf(ux * (x - RNDR_CX) + uy * (y - RNDR_CY) + uz * (z - RNDR_CZ) - offset);
+                            if (d > thickness) continue;
+                            maxVoxel(x, y, z, scaled(colors[pi], 1.0f - d / thickness));
+                        }
+            }
+        }
+    };
+}
+
 void Audio::rotatingPlanes() {
-    constexpr int planes = 4;
-    constexpr float speed = 0.05f, sweepSpeed = 0.12f, baseThickness = 0.4f, audioGain = 1.5f;
-    constexpr float levelSpeedGain = 2.4f, beatSpeedGain = 5.9f, levelSweepGain = 2.5f, beatSweepGain = 6.0f;
     PaletteUtils::logColor("Rotating Planes", "Rainbow, one hue per plane");
-    CRGB colors[planes];
-    for (int i = 0; i < planes; ++i)
-        colors[i] = ColorFromPalette(RainbowColors_p, uint8_t(255.0f * (i + 0.5f) / planes), 255, LINEARBLEND);
+    RotatingPlanesLook look;
     uint32_t lastMs = millis();
-    float rotPhase = 0.0f, sweepPhase = 0.0f;
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
         const float dt = elapsedSeconds(lastMs);
-        const float level = pulseLevel(audio);
-        const float beat = sharedCubeLight.beat;
-        const float thickness = fmaxf(0.1f, baseThickness) * clScale * (1.0f + level * audioGain);
-        const float rotRate = speed * (1.0f + level * levelSpeedGain) + speed * beat * beatSpeedGain; // Rev/s.
-        const float sweepRate = sweepSpeed * (1.0f + level * levelSweepGain) + sweepSpeed * beat * beatSweepGain;
-        rotPhase += rotRate * TwoPi * dt;
-        sweepPhase += sweepRate * 3.14159265f * 0.7f * dt;
+        look.step(audio, dt);
         clearAll();
-        for (int pi = 0; pi < planes; ++pi) {
-            const float phase = rotPhase + pi * 3.14159265f / planes;
-            const float nx = cosf(phase), ny = sinf(phase), nz = sinf(phase * 0.6f + pi * 0.3f);
-            const float length = sqrtf(nx * nx + ny * ny + nz * nz);
-            const float ux = nx / length, uy = ny / length, uz = nz / length;
-            const float offset = sinf(sweepPhase + pi * 3.14159265f / planes) * 3.5f * clScale;
-            for (int z = 0; z < RNDR_Z; ++z)
-                for (int y = 0; y < RNDR_Y; ++y)
-                    for (int x = 0; x < RNDR_X; ++x) {
-                        const float d = fabsf(ux * (x - RNDR_CX) + uy * (y - RNDR_CY) + uz * (z - RNDR_CZ) - offset);
-                        if (d > thickness) continue;
-                        maxVoxel(x, y, z, scaled(colors[pi], 1.0f - d / thickness));
-                    }
-        }
+        look.draw();
         char detail[112];
         snprintf(detail, sizeof(detail), "Rotating Planes palette=Rainbow thick=%.1f rot=%.2f sweep=%.2f beat=%.2f",
-                 double(thickness), double(rotRate), double(sweepRate), double(beat));
+                 double(look.thickness), double(look.rotRate), double(look.sweepRate), double(look.beat));
         debug(audio, detail);
         showCube();
     }
@@ -2279,6 +2302,331 @@ void Audio::syllableSparks() {
         snprintf(detail, sizeof(detail), "%s palette=%s mouth=%u sparks from %u by 9 voice=%.0f%% radius=%.1f syllables=%lu live=%d",
                  name, paletteName.text, unsigned(base), unsigned(uint8_t(base + 128)), double(voice * 100.0f),
                  double(radius), (unsigned long)syllables.total, live);
+        debug(audio, detail);
+        showCube();
+    }
+}
+
+// Lattice pictures (owner, 2026-12-04, after the Apotheneum video at
+// 1:10-1:20, where every hit cuts to a NEW picture: the cut is the beat).
+// Its cross hatch is lines on a surface; Tartan's crossing planes failed
+// here because a plane in a 16^3 volume is a wall (256 lights) that hides
+// everything behind it, lit 23-89% of the cube and drifting. So the cross
+// hatch here is made of rods, not planes: a sparse lattice of crisp
+// one-light rods along two of the three axes (three read as chaos, owner),
+// spacing 3-5, see-through from every side, each rod its own full-value
+// Rainbow hue. Used by the Lattice card below.
+//   Motions alternate (owner, 2026-12-04, after an 8-beat audition of each;
+//     Orbit, the lattice circling, was dropped): slide or scissor (a coin
+//     flip), then sway, then slide or scissor ... All on the beat clock:
+//       Slide: the whole lattice glides one spacing per 2 beats in a random
+//         direction: along one axis or a diagonal of two, either way, never
+//         along a rod set's own length (it would not move).
+//       Scissor: the two rod sets glide opposite ways, each across a random
+//         one of its cross axes, one spacing per 2 beats.
+//       Sway: each rod sways sideways in a sine (1.5 lights), neighbors out
+//         of phase, one swing per 2 beats.
+//     Rods always stay straight (a Snake motion that bent them was
+//     dropped): every motion moves a whole rod sideways. Positions round to
+//     whole lights (crisp) and wrap around the cube. The serial log names
+//     each picture's motion and direction.
+namespace {
+    // One lattice picture: new rods and a motion, drawn at `t` beats since
+    // it was rolled.
+    struct LatticePicture {
+        enum Motion { Slide, Scissor, Sway };
+        int spacing = 4, motion = Sway, off = 2, offset[3] = {0, 0, 0};
+        bool axisOn[3] = {true, true, false};
+        int8_t glideDir[3][3] = {}; // Per rod axis: world direction it glides (Slide, Scissor).
+        char directionText[32] = "";
+        uint8_t hueStart = 0, hueStep = 32;
+        static char axisName(int a) { return a == 0 ? 'x' : (a == 1 ? 'y' : 'z'); }
+        static const char *motionName(int m) {
+            static const char *const names[] = {"slide", "scissor", "sway"};
+            return names[m];
+        }
+        void roll(int nextMotion) {
+            // New rods: a new spacing (never the same twice running).
+            const int oldSpacing = spacing;
+            do spacing = 3 + int(random(3));
+            while (spacing == oldSpacing);
+            off = int(random(3)); // The axis with no rods.
+            for (int a = 0; a < 3; ++a) {
+                axisOn[a] = a != off;
+                offset[a] = int(random(spacing));
+            }
+            hueStart = uint8_t(random(256));
+            hueStep = uint8_t(24 + random(40));
+            motion = nextMotion;
+            memset(glideDir, 0, sizeof(glideDir));
+            directionText[0] = 0;
+            if (motion == Slide) {
+                // One world direction for the whole lattice: an axis or a
+                // diagonal of two, never along a rod set's own length.
+                int8_t d[3];
+                for (;;) {
+                    for (int k = 0; k < 3; ++k) d[k] = int8_t(int(random(3)) - 1);
+                    if (d[0] == 0 && d[1] == 0 && d[2] == 0) continue;
+                    if (d[0] && d[1] && d[2]) continue; // Axis or two-axis diagonal only.
+                    bool movesAll = true;
+                    for (int a = 0; a < 3; ++a) {
+                        if (!axisOn[a]) continue;
+                        const int b = (a + 1) % 3, c = (a + 2) % 3;
+                        if (!d[b] && !d[c]) movesAll = false;
+                    }
+                    if (movesAll) break;
+                }
+                for (int a = 0; a < 3; ++a)
+                    for (int k = 0; k < 3; ++k) glideDir[a][k] = d[k];
+                int n = 0;
+                for (int k = 0; k < 3; ++k)
+                    if (d[k]) n += snprintf(directionText + n, sizeof(directionText) - n, "%c%c", d[k] > 0 ? '+' : '-', axisName(k));
+            } else if (motion == Scissor) {
+                // Each rod set across a random one of its cross axes; the
+                // second set the opposite way.
+                const int8_t sense = random(2) ? 1 : -1;
+                int n = 0, set = 0;
+                for (int a = 0; a < 3; ++a) {
+                    if (!axisOn[a]) continue;
+                    const int across = (a + 1 + int(random(2))) % 3;
+                    const int8_t sign = set == 0 ? sense : int8_t(-sense);
+                    glideDir[a][across] = sign;
+                    n += snprintf(directionText + n, sizeof(directionText) - n, "%s%c-rods %c%c", set ? " " : "",
+                                  axisName(a), sign > 0 ? '+' : '-', axisName(across));
+                    ++set;
+                }
+            }
+        }
+        void log(const char *name, unsigned long picture) const {
+            Serial.printf("%s | picture %lu | motion %s %s | spacing %d | rods %c %c | hue %u+%u\n", name, picture,
+                          motionName(motion), directionText, spacing, axisName(off == 0 ? 1 : 0), axisName(off == 2 ? 1 : 2),
+                          unsigned(hueStart), unsigned(hueStep));
+        }
+        // Draws at `t` beats since the roll; returns the lights drawn.
+        unsigned draw(float t) const {
+            const int size[3] = {RNDR_X, RNDR_Y, RNDR_Z};
+            const float phase = TwoPi * t / 2.0f; // One turn per 2 beats.
+            const float glide = float(spacing) * t / 2.0f;
+            unsigned count = 0;
+            for (int a = 0; a < 3; ++a) {
+                if (!axisOn[a]) continue;
+                const int b = (a + 1) % 3, c = (a + 2) % 3;
+                for (int u = offset[b], ui = 0; u < size[b]; u += spacing, ++ui)
+                    for (int v = offset[c], vi = 0; v < size[c]; v += spacing, ++vi) {
+                        const uint8_t hue = uint8_t(hueStart + hueStep * ui + (hueStep / 2) * vi + 85 * a);
+                        const CRGB color = liftToFullValue(ColorFromPalette(RainbowColors_p, hue, 255, LINEARBLEND));
+                        // Each motion moves the whole rod sideways: it stays straight.
+                        float du = 0.0f, dv = 0.0f;
+                        if (motion == Sway) du = 1.5f * sinf(phase + 1.3f * float(ui + vi));
+                        else {
+                            du = glide * float(glideDir[a][b]);
+                            dv = glide * float(glideDir[a][c]);
+                        }
+                        int p[3];
+                        p[b] = ((int(lroundf(float(u) + du)) % size[b]) + size[b]) % size[b];
+                        p[c] = ((int(lroundf(float(v) + dv)) % size[c]) + size[c]) % size[c];
+                        for (int w = 0; w < size[a]; ++w) {
+                            p[a] = w;
+                            plot(p[0], p[1], p[2], color);
+                            ++count;
+                        }
+                    }
+            }
+            return count;
+        }
+    };
+
+    // Beats since `fromBeat` on `clock` (its counter wraps at BeatCounter::wrap).
+    float beatsSince(const BeatCounter &clock, uint32_t fromBeat) {
+        return float((clock.beats + BeatCounter::wrap - fromBeat) % BeatCounter::wrap) + clock.fraction;
+    }
+}
+
+// Lattice (trial, owner 2026-12-04/05): Lattice Flip and Lattice Mix merged
+// into one card that follows the tempo (owner: the cuts are right above
+// ~100 BPM; below it they feel frenetic).
+//   Calm (the start, and below the tempo gate): one lattice moving
+//     continuously, no black, new rods every 8 beats (on the phrase's
+//     beat 1), the motion alternating slide or scissor, then sway.
+//   Frenetic: each 8 beats, 4 of lattice flips (pictures on beats 1 and 3:
+//     slide or scissor, then sway; each 1.75 beats on, then a quarter beat
+//     of black, a clean cut) and 4 of a guest card's look, from a shuffled
+//     bag (no repeat until each has played, never twice running). Guests
+//     show a moment, not their build-up (no lone center shape):
+//       Cube Division: 8 or 27 cells pulsing per beat (BeatPulse), crisp
+//         wireframe boxes on the static Spatial Gradient, a new palette each visit.
+//       Tetra Division: its 4 or 8 corner pyramids (either corner set),
+//         pulsing per beat the same way, a new palette each visit.
+//       Rotating Planes: the card's own look (RotatingPlanesLook), its
+//         planes carrying on from the last visit.
+//     The guests draw through the same code as their cards.
+//   Tempo gate, with hysteresis so a ~100 BPM song does not flip-flop:
+//     frenetic after the command board's BPM stays above 104 for 4 beats,
+//     calm after it stays below 96 for 8 beats. Either change waits for the
+//     next bar line (beat 1 or 5 of the phrase) and starts with a lattice.
+//     Tempo detection can read half or double time; the BPM is in the
+//     debug line and the serial log to spot such songs.
+// Phrase position from the command board when known, else the beat count.
+// Earlier the same days: Lattice Flip alone (a new lattice each weak beat,
+// 0.2 s then 1.75 beats on, random then alternating motions; Orbit and a
+// rod-bending Snake dropped) and Lattice Mix (frenetic mode only).
+namespace {
+    // Cube Division's look without its pickup: `cells` per side, each a
+    // crisp wireframe box at `size` (0..1) of its cell, `light` bright.
+    void drawDivisionCells(int cells, float size, float light, const TextureState &texture) {
+        const float dims[3] = {float(RNDR_X), float(RNDR_Y), float(RNDR_Z)};
+        for (int i = 0; i < cells; ++i)
+            for (int j = 0; j < cells; ++j)
+                for (int k = 0; k < cells; ++k) {
+                    const int index[3] = {i, j, k};
+                    int lo[3], hi[3];
+                    for (int a = 0; a < 3; ++a) {
+                        const float cell = dims[a] / cells;
+                        const float home = (index[a] + 0.5f) * cell - 0.5f;
+                        // A dark light between neighbors keeps the shapes separate.
+                        const float half = fmaxf(0.5f, (0.5f * cell - (cells > 1 ? 1.0f : 0.5f)) * size);
+                        lo[a] = int(lroundf(home - half)); // Crisp: edges on lights.
+                        hi[a] = max(lo[a] + 1, int(lroundf(home + half)));
+                    }
+                    shadedBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], RENDER_WIREFRAME, texture, light, false);
+                }
+    }
+}
+
+void Audio::lattice() {
+    const char *const name = "Lattice";
+    enum Guest { CubeGuest, TetraGuest, PlanesGuest, GuestCount };
+    static const char *const guestNames[GuestCount] = {"Cube Division", "Tetra Division", "Rotating Planes"};
+    constexpr float fastBpm = 104.0f, slowBpm = 96.0f;
+    constexpr uint32_t fastBeats = 4, slowBeats = 8;
+    PaletteUtils::describePalette("Rainbow full value", -1);
+    PaletteUtils::logPalette(name);
+    BeatCounter clock;
+    BeatPulse pulse;
+    constexpr float onBeats = 1.75f, startSize = 0.15f;
+    LatticePicture picture;
+    TextureState texture(MODE_SPATIAL_GRADIENT, RainbowColors_p); // Never advanced: static.
+    PaletteName paletteName;
+    RotatingPlanesLook planes;
+    uint32_t lastMs = millis(), pictures = 0, visits = 0, pictureBeat = 0, fastFor = 0, slowFor = 0;
+    bool started = false, frenetic = false, inGuest = false;
+    int offset = 0; // Phrase position where the current mode started (0 or 4).
+    int guest = PlanesGuest, cells = 2, tetraStage = 1, tetraFlip = 1;
+    int bag[GuestCount] = {0, 1, 2}, bagLeft = 0;
+    const auto nextMotion = [&]() {
+        return picture.motion == LatticePicture::Sway ? (random(2) ? LatticePicture::Slide : LatticePicture::Scissor)
+                                                      : LatticePicture::Sway;
+    };
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        const float dt = elapsedSeconds(lastMs);
+        clock.update(audio);
+        pulse.update(clock, 0.3f + 0.7f * pulseLevel(audio), startSize);
+        planes.step(audio, dt); // Kept running, so the planes carry on between visits.
+        const uint8_t inPhrase = audio.beatInPhrase();
+        const int position = inPhrase == 255 ? int(clock.beats % 8u) : int(inPhrase);
+        // Tempo gate: whole beats held above or below.
+        if (clock.tick) {
+            fastFor = audio.bpm > fastBpm ? fastFor + 1 : 0;
+            slowFor = audio.bpm < slowBpm ? slowFor + 1 : 0;
+        }
+        const bool wantFrenetic = frenetic ? slowFor < slowBeats : fastFor >= fastBeats;
+        const bool barLine = position == 0 || position == 4;
+        bool fresh = !started;
+        if (started && wantFrenetic != frenetic && clock.tick && barLine) {
+            frenetic = wantFrenetic;
+            Serial.printf("%s | mode %s | bpm %.1f\n", name, frenetic ? "frenetic" : "calm", double(audio.bpm));
+            fresh = true;
+        }
+        if (fresh) offset = barLine ? position : 0;
+        // Beat within the mode's own 8-beat cycle (0 = where it started).
+        const int cycle = (position + 8 - offset) % 8;
+        const bool guestHalf = frenetic && cycle >= 4;
+        if (fresh) inGuest = false;
+        if (!guestHalf) {
+            // Lattice: calm rolls on cycle beat 1 (8 beats a picture); frenetic
+            // on beats 1 and 3, slide or scissor first, then sway. Starting
+            // or coming back mid-way rolls at once.
+            const bool due = fresh || inGuest ||
+                             (clock.tick && (frenetic ? (cycle == 0 || cycle == 2) : cycle == 0));
+            if (due) {
+                const int motion = frenetic ? (cycle < 2 ? (random(2) ? LatticePicture::Slide : LatticePicture::Scissor)
+                                                         : LatticePicture::Sway)
+                                            : nextMotion();
+                picture.roll(motion);
+                const bool onTime = fresh || (frenetic ? (cycle == 0 || cycle == 2) : cycle == 0);
+                // Back mid-half: the picture is a beat old.
+                pictureBeat = onTime ? clock.beats : (clock.beats + BeatCounter::wrap - 1) % BeatCounter::wrap;
+                ++pictures;
+                picture.log(name, pictures);
+                inGuest = false;
+            }
+        } else if (!inGuest) {
+            // The next guest from the shuffled bag (never the same twice running).
+            if (bagLeft == 0) {
+                for (int i = GuestCount - 1; i > 0; --i) {
+                    const int j = int(random(i + 1));
+                    const int swap = bag[i];
+                    bag[i] = bag[j];
+                    bag[j] = swap;
+                }
+                if (bag[GuestCount - 1] == guest) {
+                    const int swap = bag[0];
+                    bag[0] = bag[GuestCount - 1];
+                    bag[GuestCount - 1] = swap;
+                }
+                bagLeft = GuestCount;
+            }
+            guest = bag[--bagLeft];
+            ++visits;
+            if (guest == CubeGuest || guest == TetraGuest) {
+                cells = 2 + int(random(2));
+                tetraStage = 1 + int(random(2));
+                tetraFlip = random(2) ? 1 : -1;
+                texture.palette = PaletteUtils::getSmartPalette(MODE_SPATIAL_GRADIENT, random(8) != 0);
+                paletteName.note();
+                PaletteUtils::logTexture(name, MODE_SPATIAL_GRADIENT, PaletteUtils::lastPaletteDescription(),
+                                         unsigned(guest == CubeGuest ? cells * cells * cells : tetraStage * 4));
+            } else {
+                PaletteUtils::logColor(name, "Rainbow, one hue per plane");
+                snprintf(paletteName.text, sizeof(paletteName.text), "Rainbow");
+            }
+            Serial.printf("%s | guest %lu | %s%s\n", name, (unsigned long)visits, guestNames[guest],
+                          guest == CubeGuest ? (cells == 2 ? " 8 cells" : " 27 cells")
+                                             : (guest == TetraGuest ? (tetraStage == 1 ? " 4 corners" : " 8 corners") : ""));
+            inGuest = true;
+        }
+        started = true;
+        clearAll();
+        unsigned count = 0;
+        float t = 0.0f;
+        if (!inGuest) {
+            t = beatsSince(clock, pictureBeat);
+            if (!frenetic || t < onBeats) count = picture.draw(t); // Calm: no black.
+        } else if (guest == PlanesGuest) {
+            planes.draw();
+        } else if (pulse.light > 0.0f) {
+            if (guest == CubeGuest) drawDivisionCells(cells, pulse.size, pulse.light, texture);
+            else drawTetraStage(tetraStage, tetraFlip, pulse.size, pulse.light, texture);
+        } else {
+            // As the Division cards: a center seed only while nothing is lit.
+            drawCenterSeed(texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ)));
+        }
+        char gate[48];
+        snprintf(gate, sizeof(gate), "bpm=%.0f %s=%lu", double(audio.bpm), frenetic ? "below96" : "above104",
+                 (unsigned long)(frenetic ? slowFor : fastFor));
+        char detail[240];
+        if (!inGuest)
+            snprintf(detail, sizeof(detail),
+                     "%s mode=%s %s beat %d/8 lattice motion=%s %s picture=%lu t=%.2f palette=Rainbow full value spacing=%d lights=%u",
+                     name, frenetic ? "frenetic" : "calm", gate, cycle + 1, LatticePicture::motionName(picture.motion),
+                     picture.directionText, (unsigned long)pictures, double(t), picture.spacing, count);
+        else
+            snprintf(detail, sizeof(detail), "%s mode=frenetic %s beat %d/8 guest=%s%s palette=%s size=%.2f light=%.2f visit=%lu",
+                     name, gate, cycle + 1, guestNames[guest],
+                     guest == CubeGuest ? (cells == 2 ? " 8 cells" : " 27 cells")
+                                        : (guest == TetraGuest ? (tetraStage == 1 ? " 4 corners" : " 8 corners") : ""),
+                     paletteName.text, double(pulse.size), double(pulse.light), (unsigned long)visits);
         debug(audio, detail);
         showCube();
     }
