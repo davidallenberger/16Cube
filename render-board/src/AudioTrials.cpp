@@ -884,6 +884,122 @@ void Audio::boxMusic(uint8_t look) {
     }
 }
 
+// 1c. Music Sheet Lurch Smooth Calm (trial, owner 2026-12-04: "Music Sheet was never quite the same as the browser
+// version"). Music Sheet's waves (Cube Light's Wavy base, same terms and
+// inputs; the original card is unchanged) redrawn with this deck's
+// lessons. The motion already matched the browser
+// (tools/cube_light_compare); what the browser adds is a camera orbit that
+// speeds up on each beat and a glow that hides a soft, thick sheet.
+//   Beat: the waves' clock idles at 0.4x and lurches on each beat (+3x on
+//     Cube Light's bass-onset envelope, gone in 0.25 s, as Vector Arms), so
+//     the sheet flows ~3 lights forward on a kick, then nearly pauses; the
+//     field also turns ~13 degrees per kick (the browser's orbit kick).
+//   Surface: anti-aliased as the Sine Wave is (Rocking Sine Wave splats
+//     each column's height through GeometryEngine::drawWuVoxel). The sheet
+//     is a height field, so each column's x and y are whole lights and
+//     Wu's split is only vertical: GeometryEngine::drawStrandVoxel shares
+//     one light between the two rows the surface falls between by its
+//     fraction (6.3 -> 70% row 6, 30% row 7). One light thick, crests move
+//     in fractions of a light; steep slopes closed below the blended light.
+//   Colors: Music Sheet's own varied choice (a random shader with a
+//     full-pool palette, solid 1 in 8, at 1x texture speed).
+//   Loudness and brightness: Music Sheet's own (volume 0-100 x 0.5, up to
+//     ~1.6x; colors exactly as Music Sheet shows them).
+// Kept over Music Sheet Lurch Smooth (owner, 2026-12-04), the jumpier
+// version (song-range loudness x 1.2, up to ~2.5x; colors lifted to full
+// value), removed the same day; `calm` below keeps its numbers. The crisp versions (Music Sheet Lurch and Lurch Calm, one whole light
+// per column) were auditioned and removed the same day: a crisp sine sheet
+// looked wrong next to our anti-aliasing (owner).
+void Audio::musicSheetLurchSmoothCalm() {
+    constexpr bool calm = true; // false: the removed Smooth's loudness and full value.
+    const char *const name = "Music Sheet Lurch Smooth Calm";
+    const TexturePlan plan = random(8) == 0
+        ? TexturePlan{MODE_SOLID, PaletteUtils::getSmartPalette(MODE_SOLID, true)}
+        : PaletteUtils::getRandomNonSolidTexturePlan(true);
+    PaletteUtils::logTexture(name, plan);
+    PaletteName paletteName;
+    paletteName.note();
+    TextureState texture(plan.sMode, plan.palette, 1.0f);
+    const float scale = float(RNDR_X) / 10.0f;
+    const float baseZ = 4.0f / 9.0f * float(RNDR_Z - 1);
+    const float amp = 0.7f * scale, speed = 0.6f, wavelength = 8.0f * scale;
+    const float loudGain = calm ? 0.5f : 1.2f, bassGain = 0.5f, midGain = 0.5f, trebleGain = 0.6f, beatGain = 1.5f;
+    constexpr float idleRate = 0.4f, beatKick = 3.0f;           // Waves' clock, as Vector Arms.
+    constexpr float turnIdle = 0.01f, turnKick = 0.3f;          // Revolutions a second.
+    const float k = TwoPi / wavelength;
+    uint32_t lastMs = millis();
+    float t = 0.0f, rotation = 0.0f;
+    float level = sharedSongRange.level(float(RemoteInputs::audio().volumeSm));
+    const CubeLightAudio &inputs = sharedCubeLight;
+    static_assert(RNDR_X <= 16 && RNDR_Y <= 16, "height map");
+    float heights[16][16];
+    while (TestDemo::audioRoutineRunning()) {
+        const auto audio = RemoteInputs::audio();
+        const uint32_t before = lastMs;
+        const float dt = elapsedSeconds(lastMs);
+        texture.advance(uint32_t(lastMs - before));
+        // Calm: Music Sheet's own loudness (volume 0-100, as it reads it).
+        if (calm) level = volumeLevel(audio);
+        else {
+            const float target = sharedSongRange.level(float(audio.volumeSm));
+            level += (target - level) * fminf(1.0f, dt * (target > level ? 6.0f : 2.0f));
+        }
+        const bool music = audio.volumeSm > 2;
+        const float beat = music ? inputs.beat : 0.0f;
+        const float rate = idleRate + beatKick * beat;
+        t += rate * dt;
+        rotation += (turnIdle + turnKick * beat) * TwoPi * dt;
+        const float bass = inputs.out[0], mid = inputs.out[1], treble = inputs.out[2];
+        const float wt = t * speed * TwoPi;
+        const float lever = fmaxf(0.0f, controls().musicSheetSensitivity);
+        const float audioAmp = amp * (1.0f + lever * (level * loudGain + beat * beatGain));
+        const float cr = cosf(rotation), sr = sinf(rotation);
+        for (int x = 0; x < RNDR_X; ++x)
+            for (int y = 0; y < RNDR_Y; ++y) {
+                const float a0 = x - (RNDR_X - 1) * 0.5f, b0 = y - (RNDR_Y - 1) * 0.5f;
+                const float da = a0 * cr - b0 * sr, db = a0 * sr + b0 * cr;
+                const float r = sqrtf(da * da + db * db);
+                const float surface = baseZ + audioAmp *
+                    (sinf(k * da + wt) * 0.55f +
+                     sinf(k * db - wt * 0.8f) * (0.55f + lever * midGain * mid) +
+                     lever * bass * bassGain * cosf(k * r * 0.7f - wt * 1.5f) +
+                     lever * beat * beatGain * (4.0f / 3.0f) * expf(-r * 0.3f / scale)) +
+                    0.7f * trebleGain * treble * sinf(k * 4.0f * (da + db) + wt * 5.0f);
+                heights[x][y] = surface;
+            }
+        clearAll();
+        {
+            for (int x = 0; x < RNDR_X; ++x)
+                for (int y = 0; y < RNDR_Y; ++y) {
+                    const float h = heights[x][y];
+                    const int lower = int(floorf(h));
+                    const CRGB raw =
+                        texture.getColor(uint8_t(x), uint8_t(y), uint8_t(constrain(int(lroundf(h)), 0, RNDR_Z - 1)));
+                    const CRGB color = calm ? raw : liftToFullValue(raw);
+                    // Close steep slopes: whole lights from just above the
+                    // lowest neighbor's blended pair up to this column's pair.
+                    int z0 = lower;
+                    if (x > 0) z0 = min(z0, int(floorf(heights[x - 1][y])) + 2);
+                    if (x < RNDR_X - 1) z0 = min(z0, int(floorf(heights[x + 1][y])) + 2);
+                    if (y > 0) z0 = min(z0, int(floorf(heights[x][y - 1])) + 2);
+                    if (y < RNDR_Y - 1) z0 = min(z0, int(floorf(heights[x][y + 1])) + 2);
+                    for (int z = max(0, z0); z < min(int(RNDR_Z), lower); ++z) plot(x, y, z, color);
+                    GeometryEngine::drawStrandVoxel(x, y, h, color);
+                }
+        }
+        char detail[224];
+        snprintf(detail, sizeof(detail), "%s shader=%s palette=%s%s amp=%.2f beat=%.2f rate=%.2fx level=%.2f bass=%.2f mid=%.2f treble=%.2f",
+                 name, PaletteUtils::shaderName(plan.sMode), paletteName.text, calm ? "" : " (full value)", double(audioAmp),
+                 double(beat), double(rate), double(level), double(bass), double(mid),
+                 double(treble));
+        debug(audio, detail);
+        showCube();
+    }
+}
+
+// Music Sheet Voice (trial, 2026-12-04: each sung syllable stepped the
+// palette) removed the same day (owner: too much going on to notice). In git.
+
 // 8b. Box Music Soap (audition, owner 2026-12-03): Soap's carried dye
 // (TextureEngine's SoapTextureState, unchanged) on a musical clock. Box
 // Music Fluid's noise re-forms in place ("boils") and is finer than 16
@@ -1515,28 +1631,40 @@ void Audio::crystal() {
 // spins steadily about an axis tilted 35 degrees from vertical, the axis
 // itself circling slowly, so every side passes every viewer and the turning
 // is plain to see: the surface moves about 4 lights a second when quiet, up
-// to about 8 when loud, and rising columns sweep sideways as they go out
-// (owner, 2026-12-02: the slow three-axis tumble read as no movement, so the
-// columns looked to shoot straight out). Its surface
-// is tiled 4x4 on each of the six cube-sphere faces in four colors from
-// Rainbow or Party (equal chance). On each beat one color group's tiles rise
-// outward as columns: up in the first 0.2 beat, back down by 0.8 beat, the
-// groups taking turns (4 beats a round). Song-range loudness sets how far
-// the columns reach (1 to 3.5 lights). Every 8 beats each group takes the
-// next group's color, fading across the first beat.
-// History (2026-12-01): began as a 3x3, radius-5 ball with a white flash on
-// the columns, then the wider Hexoplanet; at radius 6 the 3x3 tiles (about 4
-// lights, wider as they rise) flattened against the walls as comically big
-// slabs, so 4x4 tiles (about 3 lights) won over 3x3 and an inset variant.
+// to about 8 when loud, and rising columns sweep sideways as they go out.
+// It always tumbles, rising tiles included. Its surface is tiled 4x4 on
+// each of the six cube-sphere faces into four groups. On each beat one
+// group's tiles rise outward as columns: up in the first 0.2 beat, back
+// down by 0.8 beat, the groups taking turns (4 beats a round). Song-range
+// loudness sets how far the columns reach (1 to 3.5 lights).
+// Colors (owner, 2026-12-04: Tile Planet Palette Rainbow won and took the
+// name): a texture painted on the ball in the planet's own frame, so it
+// tumbles with it, each column carrying the color of the surface spot it
+// rises from. Shader, one of four at random (owner's list): Uniform Cycle
+// (one color shifting over time), Spatial Gradient (a frozen 3D map),
+// Linear Flow (moving waves of the palette) or Hiphotic (its own HSV math);
+// the palette from the full pool (Hiphotic: native HSV). A rising tile
+// turns one solid color, the hue of a rainbow that cycles all the time (a
+// turn in ~2.6 s), taken as it starts to rise and held until it lands. All
+// colors lifted to full value (rule 19); shader, palette and the lift
+// color are named in the debug line.
+// History: began (2026-12-01) as a 3x3, radius-5 ball with a white flash on
+// the columns, then the wider Hexoplanet; at radius 6 the 3x3 tiles
+// flattened against the walls as comically big slabs, so 4x4 tiles won.
+// The slow three-axis tumble read as no movement (2026-12-02), so it spins
+// about the tilted axis. Until 2026-12-04 the groups wore four Rainbow or
+// Party colors, handing off every 8 beats (in git); the same day's trials
+// Palette Raise (the texture itself rising) and the still-ball Flow and
+// Cycle were removed.
 void Audio::tilePlanet() {
-    constexpr const char *name = "Tile Planet";
-    const bool party = random(2) == 0;
-    const CRGBPalette16 palette = party ? CRGBPalette16(PartyColors_p) : CRGBPalette16(RainbowColors_p);
+    const char *const name = "Tile Planet";
+    static const ShaderMode shaders[] = {MODE_UNIFORM_CYCLE, MODE_SPATIAL_GRADIENT, MODE_LINEAR_FLOW, MODE_HIPHOTIC};
+    const ShaderMode shader = shaders[random(4)];
+    const CRGBPalette16 palette = PaletteUtils::getSmartPalette(shader, true);
+    PaletteUtils::logTexture(name, shader, PaletteUtils::lastPaletteDescription());
     PaletteName paletteName;
-    snprintf(paletteName.text, sizeof(paletteName.text), "%s", party ? "Party" : "Rainbow");
-    PaletteUtils::logColor(name, paletteName.text);
-    const CRGB groupColor[4] = {paletteColor(palette, 0), paletteColor(palette, 64), paletteColor(palette, 128),
-                                paletteColor(palette, 192)};
+    paletteName.note();
+    TextureState texture(shader, palette, 1.0f);
     BeatCounter clock;
     uint32_t lastMs = millis();
     constexpr int tiles = 4;            // Per cube-sphere face edge.
@@ -1544,19 +1672,24 @@ void Audio::tilePlanet() {
     constexpr float tilt = 35.0f * PI / 180.0f;
     constexpr float spinQuiet = 40.0f, spinLoud = 80.0f; // Degrees a second.
     constexpr float axisTurn = 8.0f;                     // Degrees a second.
-    float spin = 0.0f, axisAngle = 0.0f;                 // Degrees.
+    constexpr float rainbowTurn = 100.0f;                // Palette steps a second (~2.6 s a turn).
+    float spin = 0.0f, axisAngle = 0.0f, rainbow = 0.0f;
+    CRGB lifted = CRGB::White;                           // Rainbow: the rising tile's held color.
     float level = sharedSongRange.level(float(RemoteInputs::audio().volumeSm));
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
+        const uint32_t before = lastMs;
         const float seconds = elapsedSeconds(lastMs);
+        texture.advance(uint32_t(lastMs - before));
         clock.update(audio);
         const float target = sharedSongRange.level(float(audio.volumeSm));
         level += (target - level) * fminf(1.0f, seconds * (target > level ? 6.0f : 2.0f));
         const float spinRate = spinQuiet + (spinLoud - spinQuiet) * level;
         spin = fmodf(spin + spinRate * seconds, 360.0f);
         axisAngle = fmodf(axisAngle + axisTurn * seconds, 360.0f);
-        // Rotate each light into the planet's frame: about the tilted axis
-        // by -spin (Rodrigues' formula).
+        rainbow = fmodf(rainbow + rainbowTurn * seconds, 256.0f);
+        if (clock.tick || !clock.started)
+            lifted = liftToFullValue(ColorFromPalette(RainbowColors_p, uint8_t(rainbow), 255, LINEARBLEND));
         const float phi = axisAngle * (PI / 180.0f), theta = -spin * (PI / 180.0f);
         const float kx = sinf(tilt) * cosf(phi), ky = sinf(tilt) * sinf(phi), kz = cosf(tilt);
         const float ct = cosf(theta), st = sinf(theta);
@@ -1566,17 +1699,13 @@ void Audio::tilePlanet() {
                                           y * ct + (kz * x - kx * z) * st + ky * dot * (1.0f - ct),
                                           z * ct + (kx * y - ky * x) * st + kz * dot * (1.0f - ct)};
         };
+        const auto texel = [](float c, float center, int size) {
+            return uint8_t(constrain(int(lroundf(c + center)), 0, size - 1));
+        };
         const int active = int(clock.beats % 4);
         const float f = clock.fraction;
         const float rise = audio.volumeSm > 2 ? (f < 0.2f ? smoothStep(f / 0.2f) : 1.0f - smoothStep((f - 0.2f) / 0.6f)) : 0.0f;
         const float height = (1.0f + 2.5f * level) * rise;
-        // Colors: group g shows color (g + shift) % 4; on the first beat of
-        // each 8 it fades in from the previous shift's color.
-        const int shift = int(clock.beats / 8);
-        const float handoff = clock.beats % 8 == 0 ? smoothStep(f) : 1.0f;
-        CRGB shown[4];
-        for (int g = 0; g < 4; ++g)
-            shown[g] = crossfade(groupColor[(g + shift + 3) % 4], groupColor[(g + shift) % 4], handoff);
         clearAll();
         for (int z = 0; z < RNDR_Z; ++z)
             for (int y = 0; y < RNDR_Y; ++y)
@@ -1584,8 +1713,6 @@ void Audio::tilePlanet() {
                     const GeometryEngine::Point3 p = toPlanet(x - RNDR_CX, y - RNDR_CY, z - RNDR_CZ);
                     const float r = sqrtf(p.x * p.x + p.y * p.y + p.z * p.z);
                     if (r < surface - 1.0f || r > surface + 3.6f) continue;
-                    // Cube-sphere tile: the dominant axis picks the face, the
-                    // other two coordinates (projected) pick the tile.
                     const float ax = fabsf(p.x), ay = fabsf(p.y), az = fabsf(p.z);
                     float u, v;
                     int face;
@@ -1595,14 +1722,23 @@ void Audio::tilePlanet() {
                     const int iu = min(tiles - 1, int((u + 1.0f) * 0.5f * tiles));
                     const int iv = min(tiles - 1, int((v + 1.0f) * 0.5f * tiles));
                     const int group = ((iu + face) & 1) + 2 * ((iv + (face >> 1)) & 1);
-                    const float top = surface + (group == active ? height : 0.0f);
-                    if (r > top) continue;
-                    plot(x, y, z, shown[group]);
+                    const bool rising = group == active && height > 0.0f;
+                    if (r > surface + (rising ? height : 0.0f)) continue;
+                    if (rising) {
+                        plot(x, y, z, lifted);
+                        continue;
+                    }
+                    // The surface spot under this light, in the planet's frame.
+                    const float s = surface / fmaxf(r, 0.01f);
+                    const CRGB color = texture.getColor(texel(p.x * s, RNDR_CX, RNDR_X), texel(p.y * s, RNDR_CY, RNDR_Y),
+                                                        texel(p.z * s, RNDR_CZ, RNDR_Z));
+                    plot(x, y, z, liftToFullValue(color));
                 }
-        char detail[128];
-        snprintf(detail, sizeof(detail), "%s palette=%s tiles=%dx%d group=%d shift=%d height=%.1f spin=%.0f/s level=%.2f beats=%lu",
-                 name, paletteName.text, tiles, tiles, active, shift % 4, double(height), double(spinRate),
-                 double(level), (unsigned long)clock.beats);
+        char detail[200];
+        snprintf(detail, sizeof(detail), "%s shader=%s palette=%s (full value) lift=%s group=%d height=%.1f spin=%.0f/s level=%.2f beats=%lu",
+                 name, PaletteUtils::shaderName(shader), paletteName.text,
+                 "solid Rainbow cycle", active, double(height), double(spinRate), double(level),
+                 (unsigned long)clock.beats);
         debug(audio, detail);
         showCube();
     }

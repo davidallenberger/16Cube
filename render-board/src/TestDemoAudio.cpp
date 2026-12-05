@@ -198,7 +198,9 @@ namespace {
         // Complete (owner, 2026-12-02): Rotating Planes, among the other
         // beat-driven cards, right after Crystal.
         // Complete (owner, 2026-12-02): Tile Planet (the 4x4 Hexoplanet,
-        // renamed) plays right after Rotating Planes.
+        // renamed) plays right after Rotating Planes. Palette Rainbow won and
+        // took the name (owner, 2026-12-04): tumbling texture, rising tiles
+        // turn one held Rainbow color.
         {true, "Tile Planet", &Audio::tilePlanet},
         {true, "Rotating Planes", &Audio::rotatingPlanes},
         // Complete (owner, 2026-12-03): Vector Arms Audio, "as good as Vector
@@ -225,9 +227,13 @@ namespace {
         // Off (owner, 2026-12-02): judge full-value colors on the full-size cube first.
         {false, "Cube Division Beat Full Value", &drawCubeDivisionFullValue}, // Alternate (2026-12-02).
         {true, "Funky Plank", &Audio::animateFunkyPlank},
-        // Complete (owner, 2026-12-01): Music Sheet, a Cube Light "Wavy base"
-        // port (Audio::wavyBase), plays right after Bouncing Balls Audio.
-        {true, "Music Sheet", &Audio::wavyBase},
+        // Music Sheet (Audio::wavyBase, Cube Light "Wavy base" port) removed
+        // from the deck (owner, 2026-12-04); the code stays for
+        // tools/cube_light_compare.
+        // Trial (owner, 2026-12-04): Music Sheet with a beat lurch,
+        // anti-aliased as Rocking Sine Wave, at Music Sheet's own loudness
+        // and colors (kept over Smooth).
+        {true, "Music Sheet Lurch Smooth Calm", &Audio::musicSheetLurchSmoothCalm},
         {true, "Bouncing Balls Audio", &drawBouncingBalls},
         {true, "Bouncing Balls Wave", &Audio::bouncingWave}, // Complete (2026-12-01): plays just before Bouncing Balls Audio. Dim flash (2026-12-03).
         // Complete (owner, 2026-12-03): Air Dancer, tube men on physics after

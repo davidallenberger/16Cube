@@ -123,6 +123,9 @@ class Audio {
     static void boxMusic(uint8_t look);
     static void boxSoap(); // Audition (2026-12-03): Soap's carried dye on a musical clock.
     static void wavyBase();
+    // Trial (2026-12-04): Music Sheet with a beat lurch, anti-aliased as
+    // Rocking Sine Wave, at Music Sheet's own loudness and colors.
+    static void musicSheetLurchSmoothCalm();
     // Shared audio state for the audio deck (AudioTrials.cpp); called every
     // frame from TestDemo::audioRoutineRunning.
     static void keepAudioState();
@@ -143,9 +146,10 @@ class Audio {
     // to its next mode every 8 beats (2026-12-01; was "Singing Cube 2").
     static void cymatics();
     static void tetraDivision(); // Tetra Division Beat (audition 2026-12-03).
-    // Trial (2026-12-01): a tumbling ball tiled 4x4 per face whose color
-    // groups rise as columns in turn on the beat (after Synesthesia's
-    // HEXOplanet); colors hand off every 8 beats.
+    // Complete (2026-12-02; colors 2026-12-04): a tumbling ball tiled 4x4
+    // per face whose groups rise as columns in turn on the beat (after
+    // Synesthesia's HEXOplanet), under a tumbling texture; a rising tile
+    // turns one held Rainbow color.
     static void tilePlanet();
     // Rotating Planes' audio scheme (loudness speeds a musical clock, each
     // beat kicks it, loudness fattens the arms) on Vector Arms and Pinwheel
