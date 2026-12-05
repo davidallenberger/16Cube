@@ -148,6 +148,7 @@ namespace RemoteInputs {
                 frame.phraseConfidence = phraseConfidence;
                 frame.pairOffset = pairOffset;
                 frame.bpm = rate;
+                frame.tempoLocked = locked;
                 frame.wholeBeats = beats;
                 frame.beatFraction = fraction;
                 return frame;

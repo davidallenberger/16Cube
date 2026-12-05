@@ -92,10 +92,7 @@ namespace {
         CRGB color = ColorFromPalette(palette, index, 255, LINEARBLEND);
         const uint8_t peak = max(color.r, max(color.g, color.b));
         if (peak < 40) return CRGB(CHSV(index, 255, 255));
-        color.r = uint8_t(unsigned(color.r) * 255 / peak);
-        color.g = uint8_t(unsigned(color.g) * 255 / peak);
-        color.b = uint8_t(unsigned(color.b) * 255 / peak);
-        return color;
+        return PaletteUtils::fullValue(color);
     }
 
     constexpr unsigned Voxels = unsigned(RNDR_X) * RNDR_Y * RNDR_Z;
@@ -314,13 +311,7 @@ namespace {
     // light. `mode`: RENDER_WIREFRAME (edges) or RENDER_SOLID (filled).
     // `fullValue`: lift each palette color to full value (its brightest
     // channel at 255), as Static Cartoons once did (owner, 2026-12-02).
-    CRGB liftToFullValue(CRGB color) {
-        const uint8_t peak = max(color.r, max(color.g, color.b));
-        if (!peak) return color;
-        return CRGB(uint8_t(unsigned(color.r) * 255 / peak), uint8_t(unsigned(color.g) * 255 / peak),
-                    uint8_t(unsigned(color.b) * 255 / peak));
-    }
-
+    // Full value: PaletteUtils::fullValue (TextureEngine.h), the one copy.
     void shadedBox(int x0, int y0, int z0, int x1, int y1, int z1, RenderMode mode, const TextureState &texture,
                    float light, bool fullValue = false) {
         x0 = constrain(x0, 0, RNDR_X - 1); x1 = constrain(x1, 0, RNDR_X - 1);
@@ -329,7 +320,7 @@ namespace {
         GeometryEngine::rasterFastBox(uint8_t(x0), uint8_t(y0), uint8_t(z0), uint8_t(x1), uint8_t(y1), uint8_t(z1),
                                       mode, [&](uint8_t x, uint8_t y, uint8_t z) {
             const CRGB color = texture.getColor(x, y, z);
-            setVoxel(x, y, z, scaled(fullValue ? liftToFullValue(color) : color, light));
+            setVoxel(x, y, z, scaled(fullValue ? PaletteUtils::fullValue(color) : color, light));
         });
     }
 
@@ -493,7 +484,7 @@ void Audio::cubeDivision(bool fullValue) {
         // just shows the cube isn't dead between pulses or before a beat.
         if (light <= 0.0f) {
             const CRGB seed = texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ));
-            drawCenterSeed(fullValue ? liftToFullValue(seed) : seed);
+            drawCenterSeed(fullValue ? PaletteUtils::fullValue(seed) : seed);
         }
         char detail[200];
         snprintf(detail, sizeof(detail),
@@ -981,7 +972,7 @@ void Audio::musicSheetLurchSmoothCalm() {
                     const int lower = int(floorf(h));
                     const CRGB raw =
                         texture.getColor(uint8_t(x), uint8_t(y), uint8_t(constrain(int(lroundf(h)), 0, RNDR_Z - 1)));
-                    const CRGB color = calm ? raw : liftToFullValue(raw);
+                    const CRGB color = calm ? raw : PaletteUtils::fullValue(raw);
                     // Close steep slopes: whole lights from just above the
                     // lowest neighbor's blended pair up to this column's pair.
                     int z0 = lower;
@@ -1695,7 +1686,7 @@ void Audio::tilePlanet() {
         axisAngle = fmodf(axisAngle + axisTurn * seconds, 360.0f);
         rainbow = fmodf(rainbow + rainbowTurn * seconds, 256.0f);
         if (clock.tick || !clock.started)
-            lifted = liftToFullValue(ColorFromPalette(RainbowColors_p, uint8_t(rainbow), 255, LINEARBLEND));
+            lifted = PaletteUtils::fullValue(ColorFromPalette(RainbowColors_p, uint8_t(rainbow), 255, LINEARBLEND));
         const float phi = axisAngle * (PI / 180.0f), theta = -spin * (PI / 180.0f);
         const float kx = sinf(tilt) * cosf(phi), ky = sinf(tilt) * sinf(phi), kz = cosf(tilt);
         const float ct = cosf(theta), st = sinf(theta);
@@ -1738,7 +1729,7 @@ void Audio::tilePlanet() {
                     const float s = surface / fmaxf(r, 0.01f);
                     const CRGB color = texture.getColor(texel(p.x * s, RNDR_CX, RNDR_X), texel(p.y * s, RNDR_CY, RNDR_Y),
                                                         texel(p.z * s, RNDR_CZ, RNDR_Z));
-                    plot(x, y, z, liftToFullValue(color));
+                    plot(x, y, z, PaletteUtils::fullValue(color));
                 }
         char detail[200];
         snprintf(detail, sizeof(detail), "%s shader=%s palette=%s (full value) lift=%s group=%d height=%.1f spin=%.0f/s level=%.2f beats=%lu",
@@ -2414,7 +2405,7 @@ namespace {
                 for (int u = offset[b], ui = 0; u < size[b]; u += spacing, ++ui)
                     for (int v = offset[c], vi = 0; v < size[c]; v += spacing, ++vi) {
                         const uint8_t hue = uint8_t(hueStart + hueStep * ui + (hueStep / 2) * vi + 85 * a);
-                        const CRGB color = liftToFullValue(ColorFromPalette(RainbowColors_p, hue, 255, LINEARBLEND));
+                        const CRGB color = PaletteUtils::fullValue(ColorFromPalette(RainbowColors_p, hue, 255, LINEARBLEND));
                         // Each motion moves the whole rod sideways: it stays straight.
                         float du = 0.0f, dv = 0.0f;
                         if (motion == Sway) du = 1.5f * sinf(phase + 1.3f * float(ui + vi));
@@ -2461,8 +2452,10 @@ namespace {
 //         planes carrying on from the last visit.
 //     The guests draw through the same code as their cards.
 //   Tempo gate, with hysteresis so a ~100 BPM song does not flip-flop:
-//     frenetic after the command board's BPM stays above 104 for 4 beats,
-//     calm after it stays below 96 for 8 beats. Either change waits for the
+//     frenetic after the command board's tempo stays locked and above 104
+//     for 4 beats, calm after it stays below 96 or unlocked for 8 beats.
+//     Lock (owner, 2026-12-05): unlocked, the BPM is the tracker's guess;
+//     on Enya it was locked 1-6% of the time and read 133-166 for 66-85. Either change waits for the
 //     next bar line (beat 1 or 5 of the phrase) and starts with a lattice.
 //     Tempo detection can read half or double time; the BPM is in the
 //     debug line and the serial log to spot such songs.
@@ -2525,17 +2518,20 @@ void Audio::lattice() {
         planes.step(audio, dt); // Kept running, so the planes carry on between visits.
         const uint8_t inPhrase = audio.beatInPhrase();
         const int position = inPhrase == 255 ? int(clock.beats % 8u) : int(inPhrase);
-        // Tempo gate: whole beats held above or below.
+        // Tempo gate: whole beats held above or below. Only a locked tempo
+        // counts as fast (owner, 2026-12-05: unlocked, the BPM is a guess,
+        // often double on beatless music such as Enya).
         if (clock.tick) {
-            fastFor = audio.bpm > fastBpm ? fastFor + 1 : 0;
-            slowFor = audio.bpm < slowBpm ? slowFor + 1 : 0;
+            fastFor = audio.tempoLocked && audio.bpm > fastBpm ? fastFor + 1 : 0;
+            slowFor = !audio.tempoLocked || audio.bpm < slowBpm ? slowFor + 1 : 0;
         }
         const bool wantFrenetic = frenetic ? slowFor < slowBeats : fastFor >= fastBeats;
         const bool barLine = position == 0 || position == 4;
         bool fresh = !started;
         if (started && wantFrenetic != frenetic && clock.tick && barLine) {
             frenetic = wantFrenetic;
-            Serial.printf("%s | mode %s | bpm %.1f\n", name, frenetic ? "frenetic" : "calm", double(audio.bpm));
+            Serial.printf("%s | mode %s | bpm %.1f %s\n", name, frenetic ? "frenetic" : "calm", double(audio.bpm),
+                          audio.tempoLocked ? "locked" : "unlocked");
             fresh = true;
         }
         if (fresh) offset = barLine ? position : 0;
@@ -2613,7 +2609,8 @@ void Audio::lattice() {
             drawCenterSeed(texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ)));
         }
         char gate[48];
-        snprintf(gate, sizeof(gate), "bpm=%.0f %s=%lu", double(audio.bpm), frenetic ? "below96" : "above104",
+        snprintf(gate, sizeof(gate), "bpm=%.0f%s %s=%lu", double(audio.bpm), audio.tempoLocked ? " locked" : " unlocked",
+                 frenetic ? "slow" : "fast",
                  (unsigned long)(frenetic ? slowFor : fastFor));
         char detail[240];
         if (!inGuest)

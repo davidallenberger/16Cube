@@ -115,6 +115,18 @@ struct TexturePlan {
 
 class PaletteUtils {
 public:
+    // A color at full value: scaled so its brightest channel is 255, hue
+    // and saturation kept; black stays black. The one place for this
+    // (owner rule 19: new cards lift palette colors to peak 255). Used by
+    // the audio cards (AudioTrials.cpp); TextureStudies::BoxBrush keeps a
+    // copy so its study tests can compile that namespace alone.
+    static CRGB fullValue(CRGB color) {
+        const uint8_t peak = max(color.r, max(color.g, color.b));
+        if (!peak) return color;
+        return CRGB(uint8_t(unsigned(color.r) * 255 / peak), uint8_t(unsigned(color.g) * 255 / peak),
+                    uint8_t(unsigned(color.b) * 255 / peak));
+    }
+
     static PaletteDescription &lastPaletteDescription() {
         static PaletteDescription description;
         return description;
@@ -855,6 +867,8 @@ namespace TextureStudies {
             }
         }
         static float smooth(float a,float b,float v) {float t=constrain((v-a)/(b-a),0.0f,1.0f);return t*t*(3-2*t);}
+        // Same as PaletteUtils::fullValue, kept here on purpose: the ambient
+        // study tests compile the TextureStudies namespace on its own.
         static CRGB fullValue(CRGB color) {
             const uint8_t peak=max(color.r,max(color.g,color.b));
             if(peak){color.r=uint8_t(unsigned(color.r)*255/peak);color.g=uint8_t(unsigned(color.g)*255/peak);color.b=uint8_t(unsigned(color.b)*255/peak);}

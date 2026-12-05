@@ -24,6 +24,7 @@ struct SoapTextureState {
 
 struct TexturePlan { ShaderMode sMode; CRGBPalette16 palette; };
 struct PaletteUtils {
+ static CRGB fullValue(CRGB c){const uint8_t p=c.r>c.g?(c.r>c.b?c.r:c.b):(c.g>c.b?c.g:c.b);if(!p)return c;return CRGB(uint8_t(unsigned(c.r)*255/p),uint8_t(unsigned(c.g)*255/p),uint8_t(unsigned(c.b)*255/p));}
  static void logTexture(const char*,const TexturePlan&){}
  struct Description {};
  static Description lastPaletteDescription(){return {};}

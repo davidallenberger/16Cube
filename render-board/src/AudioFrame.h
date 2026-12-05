@@ -65,6 +65,11 @@ namespace RemoteInputs {
         // a slow 12 BPM; audible music without an estimate starts at 60 BPM.
         // This is not a promise that a provisional musical estimate is right.
         float bpm = 12.0f;
+        // True while the command board's beat tracker is locked (its
+        // confidence hysteresis). Unlocked, `bpm` is still its best guess:
+        // on music without a steady beat (Enya: locked 1-6% of the time)
+        // the guess is often double the felt tempo; EDM is locked 61-98%.
+        bool tempoLocked = false;
 
         // Notices of actual sound changes, NOT predicted tempo ticks. These
         // remain unchanged for the entire rendered frame; reading twice does

@@ -189,7 +189,7 @@ int main() {
             music.tempoPhase = uint16_t((time % 500) * 65536u / 500);
             music.beatInPair = uint8_t((beat + 1) % 2); // Odd beats are strong.
             const auto frame = bar.update(music, true, time, time);
-            assert(frame.intensity == 77 && frame.presence[1] == 140);
+            assert(frame.intensity == 77 && frame.presence[1] == 140 && frame.tempoLocked);
             const unsigned inBeat = time % 500;
             if (time >= 4000 && inBeat >= 100 && inBeat <= 400) { // After the rate settles.
                 assert(frame.beatInPair() == music.beatInPair && frame.pairConfidence == 200);
@@ -205,8 +205,10 @@ int main() {
         music.beatInPair = 1;
         music.pairConfidence = 200;
         music.tempoFlags = AUDIO_ACTIVE;
-        assert(bar.update(music, true, 8020, 8020).beatInPair() == 255);
-        assert(bar.update(music, false, 8030, 8030).intensity == 0);
+        const auto unlocked = bar.update(music, true, 8020, 8020);
+        assert(unlocked.beatInPair() == 255 && !unlocked.tempoLocked); // Unlocked: BPM is only a guess.
+        const auto stale = bar.update(music, false, 8030, 8030);
+        assert(stale.intensity == 0 && !stale.tempoLocked);
     }
     // v7 phrase: the render clock's whole beats follow the command board's
     // beat in phrase, so beatAngle(8) starts on beat 1; a re-alignment moves
