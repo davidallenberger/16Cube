@@ -19,7 +19,7 @@
 #include "Surfaces.h"
 #include "Kaleidoscope.h"
 #include "ShapeMorph.h"
-#include "LiquidSculpture.h"
+#include "SculptureBurst.h"
 #include "SpringSculpture.h"
 #include "PaletteReview.h"
 #include "Streamers.h"
@@ -145,8 +145,8 @@ namespace {
         CONCEPT_SCENE_BRUSH_XOR, CONCEPT_SCENE_BRUSH_VORONOI, CONCEPT_SCENE_KALEIDOSCOPE,
         CONCEPT_SCENE_FLOATING_RINGS,
         CONCEPT_SCENE_SHAPE_MORPH,
-        CONCEPT_SCENE_LIQUID_SCULPTURE,
         CONCEPT_SCENE_SPRING_SCULPTURE,
+        CONCEPT_SCENE_VAPOR_BURST,
         CONCEPT_COUNT
     };
 
@@ -198,6 +198,7 @@ namespace {
         CONCEPT_SCENE_BRUSH_VORONOI,
         CONCEPT_SCENE_FLYING_BOX,
         // Explosions
+        CONCEPT_SCENE_VAPOR_BURST, // Descending: after PS Impact.
         CONCEPT_SCENE_PS_IMPACT,
         CONCEPT_SCENE_FIREWORKS,
         CONCEPT_SCENE_ATOM_SMASHER,
@@ -254,8 +255,7 @@ namespace {
         CONCEPT_SHAPE_SPHERE,
         CONCEPT_SHAPE_BOX,
         CONCEPT_SCENE_PALETTE_AUDITION,
-        CONCEPT_SCENE_LIQUID_SCULPTURE, // Temporary first ambient audition.
-        CONCEPT_SCENE_SPRING_SCULPTURE, // Temporary first ambient audition.
+        CONCEPT_SCENE_SPRING_SCULPTURE, // Retained, disabled.
         // Retained disabled audition.
         CONCEPT_SCENE_FRACTAL_SCULPTURE,
         // Head of the deck (owner, 2026-12-03): when enabled, the Current
@@ -333,8 +333,8 @@ namespace {
         /* XOR */ { true, 1 }, /* Voronoi */ { true, 1 }, /* Kaleidoscope */ { true, 1 },
         /* Floating Rings */ { true, 1 },
         /* Shape Morph */ { true, 1 },
-        /* Liquid Sculpture */ { true, 1 },
-        /* Spring Sculpture */ { true, 1 },
+        /* Spring Sculpture */ { false, 1 }, // Retained; owner ended audition.
+        /* Vapor Burst / Reform */ { true, 1 },
     };
 
     static const char* sceneNames[] = {
@@ -359,7 +359,7 @@ namespace {
         "Eye of Sauron", "Black Hole", "PS Galaxy", "Bouncing Ball",
         "Plasma Arms", "Aurora", "Palette Audition", "Current Automated Palette Review", "Fractal Cavern", "Fractal Sculpture",
         "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
-        "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Liquid Sculpture", "Spring Sculpture"
+        "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -493,9 +493,9 @@ namespace {
             case CONCEPT_SCENE_KALEIDOSCOPE:
                 displayShader="Expanding nested contours";displayColor="Rainbow / filled intersections";break;
             case CONCEPT_SCENE_SPRING_SCULPTURE:
-                displayShader="Damped mass / spring physics";displayColor="Rainbow fixed along coil";break;
-            case CONCEPT_SCENE_LIQUID_SCULPTURE:
-                displayShader="Stirred continuous solid";displayColor="Rainbow / carried with material";break;
+                displayShader="Fast face-to-face spring";displayColor="Rainbow fixed along coil";break;
+            case CONCEPT_SCENE_VAPOR_BURST:
+                displayShader="Independent ballistic sparks";displayColor="Carried rainbow / burst and reform";break;
             case CONCEPT_SCENE_SHAPE_MORPH:
                 displayShader="Continuous geometric morph";displayColor="Per-form static gradient or solid (choices follow)";break;
             case CONCEPT_SCENE_FLOATING_RINGS:
@@ -748,7 +748,7 @@ namespace {
                 case CONCEPT_SCENE_VERT_STREAMER:  Streamers::animateVerticalStreamer(durationMs, SPEED_SCENE_VERT_STREAMER, 0.1875f, pal, sModeTracker); break;
                 case CONCEPT_SCENE_TORNADO:        Swirls::animateTornado(durationMs, 25, pal, SPEED_SCENE_TORNADO); break;
                 case CONCEPT_SCENE_SPRING_SCULPTURE: SpringSculpture::animate(durationMs);break;
-                case CONCEPT_SCENE_LIQUID_SCULPTURE: LiquidSculpture::animate(durationMs);break;
+                case CONCEPT_SCENE_VAPOR_BURST: SculptureBurst::animate(durationMs);break;
                 case CONCEPT_SCENE_SHAPE_MORPH: ShapeMorph::animate(durationMs);break;
                 case CONCEPT_SCENE_FLOATING_RINGS: Streamers::animateFloatingRings(durationMs);break;
                 case CONCEPT_SCENE_HULA:           Streamers::animateHula(durationMs, 20, pal, SPEED_SCENE_HULA); break;

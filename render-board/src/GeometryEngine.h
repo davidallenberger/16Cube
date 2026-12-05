@@ -99,7 +99,7 @@ namespace GeometryEngine {
     // ==========================================
     // 3D WU VOXEL (Sub-Voxel Anti-Aliasing)
     // ==========================================
-    inline void drawWuVoxel(int32_t x_fp, int32_t y_fp, int32_t z_fp, CRGB col) {
+    inline void drawWuVoxel(int32_t x_fp, int32_t y_fp, int32_t z_fp, CRGB col, bool preserveColor = false) {
         int ix = x_fp >> 8;
         int iy = y_fp >> 8;
         int iz = z_fp >> 8;
@@ -121,12 +121,14 @@ namespace GeometryEngine {
         uint8_t w011 = ((uint32_t)ifx * fy  * fz ) >> 16;
         uint8_t w111 = ((uint32_t)fx  * fy  * fz ) >> 16;
 
-        auto plot = [](int x, int y, int z, CRGB c, uint8_t w) {
+        auto plot = [preserveColor](int x, int y, int z, CRGB c, uint8_t w) {
             if (w > 0 && x >= 0 && x < RNDR_X && y >= 0 && y < RNDR_Y && z >= 0 && z < RNDR_Z) {
                 CRGB drawn = c;
                 drawn.nscale8(w);
                 CRGB existing = getVoxel(x, y, z);
-                setVoxel(x, y, z, existing + drawn);
+                if (!preserveColor) setVoxel(x, y, z, existing + drawn);
+                else if (max(drawn.r,max(drawn.g,drawn.b)) > max(existing.r,max(existing.g,existing.b)))
+                    setVoxel(x,y,z,drawn);
             }
         };
 
@@ -219,14 +221,14 @@ namespace GeometryEngine {
     // One solid paint-like body. Invertible twists stir its material regions;
     // strong shears pull/fold its silhouette. Smooth coordinate compression
     // keeps extrusions near the cube faces rather than shrinking the whole body.
-    struct LiquidSculptureField {
+    struct StirredMaterialField {
         static constexpr float Radius=.95f,Compact=1.65f;
         float a,b,c,d,pa,pb,pc,pd,twistA,twistB,phaseA,phaseB,extent;
         Point3 u,v,w;
         struct Material {Point3 point,dx,dy,dz;};
         static Point3 add(Point3 a,Point3 b,float t=1){return {a.x+t*b.x,a.y+t*b.y,a.z+t*b.z};}
         static Point3 mul(Point3 p,float t){return {p.x*t,p.y*t,p.z*t};}
-        LiquidSculptureField(float seconds,float halfExtent) {
+        StirredMaterialField(float seconds,float halfExtent) {
             const float t=seconds*2.7f;
             const float ramp=constrain(seconds/1.6f,0.f,1.f),power=ramp*ramp*(3-2*ramp);
             a=power*(.75f+.32f*sinf(t*.83f));b=power*.50f*cosf(t*.71f);
@@ -258,7 +260,15 @@ namespace GeometryEngine {
             const float qx=ca*x+sa*yy,qy=-sa*x+ca*yy;
             return {{qx,qy,zz},add(add(mul(jx,ca),jyy,sa),jzz,qy*da),add(add(mul(jx,-sa),jyy,ca),jzz,-qx*da),jzz};
         }
-        Point3 materialPoint(Point3 p) const {return transport(p).point;}
+        Point3 materialPoint(Point3 p) const {
+            const float px=constrain(p.x/extent,-.99999f,.99999f),py=constrain(p.y/extent,-.99999f,.99999f),pz=constrain(p.z/extent,-.99999f,.99999f);
+            const Point3 s{px/(sqrtf(1-px*px)*Compact),py/(sqrtf(1-py*py)*Compact),pz/(sqrtf(1-pz*pz)*Compact)};
+            float x=s.x*u.x+s.y*u.y+s.z*u.z,y=s.x*v.x+s.y*v.y+s.z*v.z,z=s.x*w.x+s.y*w.y+s.z*w.z;
+            y-=d*sinf(2.5f*x+pd);x-=c*sinf(2.5f*z+pc);z-=a*sinf(2*x+pa)+b*sinf(2*y+pb);
+            const float angleB=twistB*sinf(1.8f*x+phaseB),cb=cosf(angleB),sb=sinf(angleB),yy=cb*y+sb*z,zz=-sb*y+cb*z;
+            const float angleA=twistA*sinf(1.8f*zz+phaseA),ca=cosf(angleA),sa=sinf(angleA);
+            return {ca*x+sa*yy,-sa*x+ca*yy,zz};
+        }
         Point3 worldPoint(Point3 q) const {
             const float aa=twistA*sinf(1.8f*q.z+phaseA),ca=cosf(aa),sa=sinf(aa);
             const float xx=ca*q.x-sa*q.y,yy=sa*q.x+ca*q.y;
@@ -750,27 +760,42 @@ namespace GeometryEngine {
         }
     }
 
-    // A broad coil following a bent upright centerline. Progress is material
-    // position along the wire, so its colors remain attached under compression.
-    inline Point3 coiledSpringPoint(Point3 base,Point3 top,float radius,float turns,float progress) {
-        const float u=constrain(progress,0.f,1.f),bend=u*u;
-        const float angle=2*PI*turns*u;
-        return {base.x+(top.x-base.x)*bend+radius*cosf(angle),
-                base.y+(top.y-base.y)*bend+radius*sinf(angle),
-                base.z+(top.z-base.z)*u};
+    // Arbitrarily oriented spring with a curved centerline and fixed material
+    // parameter. Ends taper into contact hubs; near-face turns flatten inside
+    // the canvas rather than disappearing through its walls.
+    inline Point3 bentSpringPoint(Point3 a,Point3 b,Point3 radial,Point3 bow,float radius,float turns,float u,Point3 planeA=Point3(),Point3 planeB=Point3()) {
+        const Point3 delta{b.x-a.x,b.y-a.y,b.z-a.z};
+        const float length=max(.001f,sqrtf(delta.x*delta.x+delta.y*delta.y+delta.z*delta.z));
+        Point3 axis{delta.x/length,delta.y/length,delta.z/length};
+        const float wa=max(0.f,1-4*u),wb=max(0.f,4*u-3);
+        if(planeA.x*planeA.x+planeA.y*planeA.y+planeA.z*planeA.z>.1f)axis={axis.x+wa*wa*(planeA.x-axis.x),axis.y+wa*wa*(planeA.y-axis.y),axis.z+wa*wa*(planeA.z-axis.z)};
+        if(planeB.x*planeB.x+planeB.y*planeB.y+planeB.z*planeB.z>.1f)axis={axis.x+wb*wb*(planeB.x-axis.x),axis.y+wb*wb*(planeB.y-axis.y),axis.z+wb*wb*(planeB.z-axis.z)};
+        const float norm=1/sqrtf(max(.000001f,axis.x*axis.x+axis.y*axis.y+axis.z*axis.z));axis={axis.x*norm,axis.y*norm,axis.z*norm};
+        const float dot=radial.x*axis.x+radial.y*axis.y+radial.z*axis.z;
+        radial={radial.x-dot*axis.x,radial.y-dot*axis.y,radial.z-dot*axis.z};
+        float rn=sqrtf(radial.x*radial.x+radial.y*radial.y+radial.z*radial.z);
+        if(rn<.001f){radial=fabsf(axis.x)<.8f?Point3{0,axis.z,-axis.y}:Point3{-axis.z,0,axis.x};rn=sqrtf(radial.x*radial.x+radial.y*radial.y+radial.z*radial.z);}
+        radial={radial.x/rn,radial.y/rn,radial.z/rn};
+        const Point3 side{axis.y*radial.z-axis.z*radial.y,axis.z*radial.x-axis.x*radial.z,axis.x*radial.y-axis.y*radial.x};
+        const float angle=2*PI*turns*u,arch=sinf(PI*u),ca=cosf(angle),sa=sinf(angle);
+        const Point3 center{a.x+delta.x*u+bow.x*arch,a.y+delta.y*u+bow.y*arch,a.z+delta.z*u+bow.z*arch};
+        const Point3 direction{radial.x*ca+side.x*sa,radial.y*ca+side.y*sa,radial.z*ca+side.z*sa};
+        float available=radius; // Full end turns; no pointed contact hubs.
+        const float centers[3]={center.x,center.y,center.z},vectors[3]={direction.x,direction.y,direction.z};
+        const float limits[3]={RNDR_X-1.f,RNDR_Y-1.f,RNDR_Z-1.f};
+        for(unsigned k=0;k<3;++k)if(fabsf(vectors[k])>.0001f){const float room=vectors[k]>0?limits[k]-.25f-centers[k]:centers[k]-.25f;available=min(available,max(0.f,room/fabsf(vectors[k])));}
+        return {center.x+available*direction.x,center.y+available*direction.y,center.z+available*direction.z};
     }
     template<class Material>
-    inline void drawCoiledSpring(Point3 base,Point3 top,float radius,float turns,float wireRadius,Material material) {
-        if(radius<=0||turns<=0||top.z<=base.z)return;
-        const unsigned segments=max(24u,unsigned(ceilf(turns*32)));
-        Point3 previous=coiledSpringPoint(base,top,radius,turns,0);
-        drawSdfLine3D(base.x,base.y,base.z,previous.x,previous.y,previous.z,wireRadius,material(0),false,true);
-        for(unsigned i=1;i<=segments;++i){const float u=float(i)/segments;
-            const Point3 point=coiledSpringPoint(base,top,radius,turns,u);
-            drawSdfLine3D(previous.x,previous.y,previous.z,point.x,point.y,point.z,wireRadius,material(u),false,true);
-            previous=point;
-        }
-        drawSdfLine3D(previous.x,previous.y,previous.z,top.x,top.y,top.z,wireRadius,material(1),false,true);
+    inline void drawBentCoiledSpring(Point3 a,Point3 b,Point3 radial,Point3 bow,float radius,float turns,float wire,Material material,Point3 planeA=Point3(),Point3 planeB=Point3()) {
+        const unsigned count=max(32u,unsigned(ceilf(turns*40)));float total=0;
+        Point3 previous=bentSpringPoint(a,b,radial,bow,radius,turns,0,planeA,planeB);
+        // Two passes measure real wire length, without a vertex buffer. Color
+        // regions therefore retain equal length even when turns flatten/bend.
+        for(unsigned i=1;i<=count;++i){const Point3 p=bentSpringPoint(a,b,radial,bow,radius,turns,float(i)/count,planeA,planeB);const float x=p.x-previous.x,y=p.y-previous.y,z=p.z-previous.z;total+=sqrtf(x*x+y*y+z*z);previous=p;}
+        previous=bentSpringPoint(a,b,radial,bow,radius,turns,0,planeA,planeB);float length=0;
+        for(unsigned i=1;i<=count;++i){const Point3 p=bentSpringPoint(a,b,radial,bow,radius,turns,float(i)/count,planeA,planeB);const float x=p.x-previous.x,y=p.y-previous.y,z=p.z-previous.z,segment=sqrtf(x*x+y*y+z*z);
+            drawSdfLine3D(previous.x,previous.y,previous.z,p.x,p.y,p.z,wire,material((length+.5f*segment)/max(.001f,total)),false,true);length+=segment;previous=p;}
     }
 
     // Orthonormal plane frame shared by the two Fibonacci path renderers.

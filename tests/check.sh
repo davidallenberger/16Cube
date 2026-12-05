@@ -221,8 +221,8 @@ python3 tests/floating_rings_test.py
 # Full-size geometric shape morphing and shared core rasterization.
 python3 tests/shape_morph_test.py
 
-# Single connected fluid surface with material-attached color.
-python3 tests/liquid_sculpture_test.py
+# Coordinated particle reformation with material-attached color.
+python3 tests/particle_reform_test.py
 
 # Damped spring mass and shared anti-aliased coil geometry.
 python3 tests/spring_sculpture_test.py

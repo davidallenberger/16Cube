@@ -19,93 +19,92 @@ audition has its own per-palette Next stepping.
 | --- | --- | --- | --- |
 | Disabled | Fractal Sculpture | Surfaces.h / GeometryEngine.h | Disabled after rough-sphere feedback; retained callable for comparison. |
 | Disabled | Palette Audition | TestDemo.cpp / Shapes.h | 49 Linear Flow full-box samples when enabled. |
-| 1 | Spring Sculpture | SpringSculpture.h / GeometryEngine.h | Audition: one large three-turn spring with weighted top, gravity, damping, rebound, sideways bending and occasional kicks; fixed rainbow along wire. |
-| 2 | Liquid Sculpture | LiquidSculpture.h / GeometryEngine.h | Audition: large, fast stirred solid with eight material-attached rainbow regions and deep folds. |
-| 3 | Box | Shapes.h | Nine-brush full-volume texture rotation. |
-| 4 | Sphere | Shapes.h | Static or expanding sphere with textured coverage. |
-| 5 | Tetrahedron | Shapes.h / GeometryEngine.h | Expansion rolls equally: classic, merkaba-like companions, or alternating four/eight corner fill. Normal solid/wireframe choice; tumbling unchanged. |
-| 6 | Octahedron | Shapes.h | Spinning solid; two contrasting halves are available through shape color hooks. |
-| 7 | Merkaba | Shapes.h | Tumbling interlocking tetrahedra; component contrast schemes. |
-| 8 | Cylinder | Shapes.h | Tumbling body and end caps. |
-| 9 | Hemispheres | Shapes.h | Opposed hemispheres; expansion or tumble. |
-| 10 | Hourglass | Shapes.h | Tumbling pinched waist profile. |
-| 11 | Shape Morph | ShapeMorph.h / GeometryEngine.h | Complete: five full-size solids, random next shape without immediate repeats; static gradients/solids crossfade during morphs; grows from nothing; 0.5s holds. |
-| 12 | Hinge Dance | Planes.h | 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
-| 13 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. |
-| 14 | Bounce | Planes.h | Axis-oriented planes bounce through the volume. |
-| 15 | Smashing Planes | Planes.h | Single-voxel-thick sheets travel, split into counter-moving planes, then destroy into particles; no adjacent-layer interpolation. |
-| 16 | Plane Trails | Planes.h | Sparse matrix of heads/trails moving along a randomly selected dimension. |
-| 17 | Tartan / Passing Planes | Patterns.h / Planes.h | 50/50 on entry; Tartan is in Patterns.h, Passing Planes in Planes.h. |
-| 18 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface with axis selection. |
-| 19 | Sine Wave | Surfaces.h | One-third rocking variant; otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
-| 20 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. |
-| 21 | Fractal Cavern | Surfaces.h / GeometryEngine.h | Moving Mandelbox window; 3× motion/color speed after first audition. |
-| 22 | Wobbling Dish | Surfaces.h | Rotating/wobbling curved dish with selected material. |
-| 23 | Aurora | Surfaces.h | Two wispy curtains; validate on large cube. |
-| 24 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
-| 25 | What The Helix | Streamers.h | Helical streamer paths with non-solid material. |
-| 26 | DNA Spiral | Streamers.h | Two intertwined strands with fixed rainbow treatment. |
-| 27 | Fibonacci Scaffold | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
-| 28 | Chunchun (Liss) | Streamers.h | Flock points following the Lissajous-style path. |
-| 29 | Chunchun (Serp) | Streamers.h | Original serpentine volumetric flock path. |
-| 30 | PS Ghost Rider | Streamers.h | Travelling head with emitted spiral/diverging particle tail. |
-| 31 | Hula | Streamers.h | Rotating swept hoop/streamer presentation; non-solid palette treatment. |
-| 32 | Floating Rings | Streamers.h / GeometryEngine.h | Finished: three equal near-full-size toruses continuously rotate and wander with gentle rainbow color evolution; no audio. |
-| 33 | Pipes | Streamers.h | Independent vertical pipe motion with its own coloring. |
-| 34 | Recursive Cube | Surfaces.h / GeometryEngine.h | Eight synchronized crisp rainbow mice; immediate start and deeper recursive rectangles. |
-| 35 | Wild Mouse | Streamers.h | Wandering heads with solid or independently selected palette materials. |
-| 36 | PS Spray | Streamers.h | Position and aim randomized on entry. |
-| 37 | Comets | Streamers.h | Volume-scaled 3D heads with fading rainbow trails. |
-| 38 | Drift Rose 3D | Streamers.h | Non-audio shared irregular petal/rose geometry. |
-| 39 | Vector Arms | Streamers.h | Vector-driven arms with its preserved color treatment. |
-| 40 | Plasma Arms | Streamers.h | Rainbow plasma-field arm presentation. |
-| 41 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; rocking full disc. |
-| 42 | Black Hole | Swirls.h | Orbital stars/rings around the center; distinct from PS Galaxy. |
-| 43 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
-| 44 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |
-| 45 | Tornado | Swirls.h | Spinning funnel/helix geometry with selected palette. |
-| 46 | Atomic Orbits | Swirls.h | Four rainbow-traced orbits, central cycling sphere, shared tumble/ellipse renderer. |
-| 47 | Coprime Weave | Surfaces.h / GeometryEngine.h | Three broad ribbons with 2.5/3.5/5.5-second periods and shared tumble. |
-| 48 | Prime Symmetry | Surfaces.h / GeometryEngine.h | Interacting 3/5/7-arm figures in orthogonal planes. |
-| 49 | Pinwheel Arms | Swirls.h | Progressive 4 → 6 → 8 → 10 arms with transitions. |
-| 50 | Atom Smasher | Explosions.h | Incoming particles meet and launch a destruction burst. |
-| 51 | Fireworks | Explosions.h | Random selection across the implemented burst families. |
-| 52 | PS Impact | Explosions.h | Falling colored meteor, kinetic tail, and floor splash. |
-| 53 | Flying Box | Boxes.h | Moving box with newly selected materials during its lifecycle. |
-| 54 | Voronoi | Shapes.h / TextureEngine.h | Original fractured crystal treatment at 1×; fixed full-value Rainbow colors. |
-| 55 | Kaleidoscope | Kaleidoscope.h / GeometryEngine.h | 50/50 hexagon/star or hexagon/diamond on entry; six interleaved outward-expanding contours, 1.25-voxel boundary blend. |
-| 56 | Box: XOR Lattice | Shapes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. |
-| 57 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes. |
-| 58 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. |
-| 59 | Bouncing Balls | Balls.h | Separate older strand-oriented bouncing scene; not the same as Bouncing Ball. |
-| 60 | PS Box | Balls.h | 200 reference balls; 250 ms displayed-color transition. |
-| 61 | Bouncing Ball | Balls.h | Multiple material-bearing bodies; gravity, contacts, bounded energy reinjection. |
-| 62 | Lava Lamp | Balls.h | Palette-colored evolving volumetric blobs/metaballs. |
-| 63 | Color Twinkles | Patterns.h | Independent colored sparkle/twinkle population. |
-| 64 | Rain | Patterns.h | Falling textured/colored rain presentation. |
-| 65 | Random Fall | Patterns.h | Falling points with a faster return journey. |
-| 66 | BPM Volumetric | Patterns.h | Ambient musical-rate mathematical pulse pattern; not live audio input. |
-| 67 | The Matrix | Patterns.h | Original narrow green rain trails with pale tips. |
-| 68 | PS Fire | Flows.h | Compact hot embers, floor-area emitters, shared wind and local turbulence. |
-| 69 | PS Waterfall | Flows.h | Existing approved particle Waterfall; procedural trial removed. |
-| 70 | PS Volcano | Flows.h | Deck sets plumeWidthScale=1.5; single wider jet. |
-| 71 | Eye of Sauron | EyeOfSauron.h | Radial fire with black through-volume pupil. |
-| 72 | Tetris | Games/ | Autonomous Tetris animation; distinct from interactive registry app. |
-| 73 | Rubiks Cube | Games/ | Autonomous scramble-and-solve show. |
-| 74 | Text: F Yeah | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 75 | Text: Just Yes | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 76 | Text: Cubina | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 77 | Text: Pizza | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 78 | Icons: CW | Letters.cpp / Icons.cpp | Clockwise wrapped icon sequence. |
-| 79 | Text: FYB | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| Disabled | Spring Sculpture | SpringSculpture.h / GeometryEngine.h | Original single spring retained; audition ended by owner. Other spring cards removed. |
+| 1 | Box | Shapes.h | Nine-brush full-volume texture rotation. |
+| 2 | Sphere | Shapes.h | Static or expanding sphere with textured coverage. |
+| 3 | Tetrahedron | Shapes.h / GeometryEngine.h | Expansion rolls equally: classic, merkaba-like companions, or alternating four/eight corner fill. Normal solid/wireframe choice; tumbling unchanged. |
+| 4 | Octahedron | Shapes.h | Spinning solid; two contrasting halves are available through shape color hooks. |
+| 5 | Merkaba | Shapes.h | Tumbling interlocking tetrahedra; component contrast schemes. |
+| 6 | Cylinder | Shapes.h | Tumbling body and end caps. |
+| 7 | Hemispheres | Shapes.h | Opposed hemispheres; expansion or tumble. |
+| 8 | Hourglass | Shapes.h | Tumbling pinched waist profile. |
+| 9 | Shape Morph | ShapeMorph.h / GeometryEngine.h | Complete: five full-size solids, random next shape without immediate repeats; static gradients/solids crossfade during morphs; grows from nothing; 0.5s holds. |
+| 10 | Hinge Dance | Planes.h | 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
+| 11 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. |
+| 12 | Bounce | Planes.h | Axis-oriented planes bounce through the volume. |
+| 13 | Smashing Planes | Planes.h | Single-voxel-thick sheets travel, split into counter-moving planes, then destroy into particles; no adjacent-layer interpolation. |
+| 14 | Plane Trails | Planes.h | Sparse matrix of heads/trails moving along a randomly selected dimension. |
+| 15 | Tartan / Passing Planes | Patterns.h / Planes.h | 50/50 on entry; Tartan is in Patterns.h, Passing Planes in Planes.h. |
+| 16 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface with axis selection. |
+| 17 | Sine Wave | Surfaces.h | One-third rocking variant; otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
+| 18 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. |
+| 19 | Fractal Cavern | Surfaces.h / GeometryEngine.h | Moving Mandelbox window; 3× motion/color speed after first audition. |
+| 20 | Wobbling Dish | Surfaces.h | Rotating/wobbling curved dish with selected material. |
+| 21 | Aurora | Surfaces.h | Two wispy curtains; validate on large cube. |
+| 22 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
+| 23 | What The Helix | Streamers.h | Helical streamer paths with non-solid material. |
+| 24 | DNA Spiral | Streamers.h | Two intertwined strands with fixed rainbow treatment. |
+| 25 | Fibonacci Scaffold | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
+| 26 | Chunchun (Liss) | Streamers.h | Flock points following the Lissajous-style path. |
+| 27 | Chunchun (Serp) | Streamers.h | Original serpentine volumetric flock path. |
+| 28 | PS Ghost Rider | Streamers.h | Travelling head with emitted spiral/diverging particle tail. |
+| 29 | Hula | Streamers.h | Rotating swept hoop/streamer presentation; non-solid palette treatment. |
+| 30 | Floating Rings | Streamers.h / GeometryEngine.h | Finished: three equal near-full-size toruses continuously rotate and wander with gentle rainbow color evolution; no audio. |
+| 31 | Pipes | Streamers.h | Independent vertical pipe motion with its own coloring. |
+| 32 | Recursive Cube | Surfaces.h / GeometryEngine.h | Eight synchronized crisp rainbow mice; immediate start and deeper recursive rectangles. |
+| 33 | Wild Mouse | Streamers.h | Wandering heads with solid or independently selected palette materials. |
+| 34 | PS Spray | Streamers.h | Position and aim randomized on entry. |
+| 35 | Comets | Streamers.h | Volume-scaled 3D heads with fading rainbow trails. |
+| 36 | Drift Rose 3D | Streamers.h | Non-audio shared irregular petal/rose geometry. |
+| 37 | Vector Arms | Streamers.h | Vector-driven arms with its preserved color treatment. |
+| 38 | Plasma Arms | Streamers.h | Rainbow plasma-field arm presentation. |
+| 39 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; rocking full disc. |
+| 40 | Black Hole | Swirls.h | Orbital stars/rings around the center; distinct from PS Galaxy. |
+| 41 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
+| 42 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |
+| 43 | Tornado | Swirls.h | Spinning funnel/helix geometry with selected palette. |
+| 44 | Atomic Orbits | Swirls.h | Four rainbow-traced orbits, central cycling sphere, shared tumble/ellipse renderer. |
+| 45 | Coprime Weave | Surfaces.h / GeometryEngine.h | Three broad ribbons with 2.5/3.5/5.5-second periods and shared tumble. |
+| 46 | Prime Symmetry | Surfaces.h / GeometryEngine.h | Interacting 3/5/7-arm figures in orthogonal planes. |
+| 47 | Pinwheel Arms | Swirls.h | Progressive 4 → 6 → 8 → 10 arms with transitions. |
+| 48 | Atom Smasher | Explosions.h | Incoming particles meet and launch a destruction burst. |
+| 49 | Fireworks | Explosions.h | Random selection across the implemented burst families. |
+| 50 | PS Impact | Explosions.h | Falling colored meteor, kinetic tail, and floor splash. |
+| 51 | Vapor Burst / Reform | SculptureBurst.h / ParticleEngine.h / GeometryEngine.h | Complete: 170 independent ballistic sparks explode and reform; full-value rainbow, 2.4s motion / 0.6s hold. |
+| 52 | Flying Box | Boxes.h | Moving box with newly selected materials during its lifecycle. |
+| 53 | Voronoi | Shapes.h / TextureEngine.h | Original fractured crystal treatment at 1×; fixed full-value Rainbow colors. |
+| 54 | Kaleidoscope | Kaleidoscope.h / GeometryEngine.h | 50/50 hexagon/star or hexagon/diamond on entry; six interleaved outward-expanding contours, 1.25-voxel boundary blend. |
+| 55 | Box: XOR Lattice | Shapes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. |
+| 56 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes. |
+| 57 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. |
+| 58 | Bouncing Balls | Balls.h | Separate older strand-oriented bouncing scene; not the same as Bouncing Ball. |
+| 59 | PS Box | Balls.h | 200 reference balls; 250 ms displayed-color transition. |
+| 60 | Bouncing Ball | Balls.h | Multiple material-bearing bodies; gravity, contacts, bounded energy reinjection. |
+| 61 | Lava Lamp | Balls.h | Palette-colored evolving volumetric blobs/metaballs. |
+| 62 | Color Twinkles | Patterns.h | Independent colored sparkle/twinkle population. |
+| 63 | Rain | Patterns.h | Falling textured/colored rain presentation. |
+| 64 | Random Fall | Patterns.h | Falling points with a faster return journey. |
+| 65 | BPM Volumetric | Patterns.h | Ambient musical-rate mathematical pulse pattern; not live audio input. |
+| 66 | The Matrix | Patterns.h | Original narrow green rain trails with pale tips. |
+| 67 | PS Fire | Flows.h | Compact hot embers, floor-area emitters, shared wind and local turbulence. |
+| 68 | PS Waterfall | Flows.h | Existing approved particle Waterfall; procedural trial removed. |
+| 69 | PS Volcano | Flows.h | Deck sets plumeWidthScale=1.5; single wider jet. |
+| 70 | Eye of Sauron | EyeOfSauron.h | Radial fire with black through-volume pupil. |
+| 71 | Tetris | Games/ | Autonomous Tetris animation; distinct from interactive registry app. |
+| 72 | Rubiks Cube | Games/ | Autonomous scramble-and-solve show. |
+| 73 | Text: F Yeah | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 74 | Text: Just Yes | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 75 | Text: Cubina | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 76 | Text: Pizza | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 77 | Icons: CW | Letters.cpp / Icons.cpp | Clockwise wrapped icon sequence. |
+| 78 | Text: FYB | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
 | Disabled | Ovoid | Shapes.h (disabled) |  |
 | Disabled | Torus | Shapes.h (disabled) |  |
 | Disabled | Icons: CCW | TestDemo.cpp / retained experiment |  |
 | Disabled | Text: Israel | TestDemo.cpp / retained experiment |  |
 | Disabled | Noise Clouds | TestDemo.cpp / retained experiment |  |
 | Disabled | Meteor 3D | TestDemo.cpp / retained experiment |  |
-
-There are 79 enabled ambient concepts out of 87. Shuffled playback uses
+There are 78 enabled ambient concepts out of 88. Shuffled playback uses
 weighted art and billboard bags rather than this order. `demoBoost` controls
 bag multiplicity, and the Box brush rotation creates a slot for each of nine
 materials. Enabled rules, permitted shape motions/renders, and dispatch remain
@@ -535,7 +534,7 @@ Global brightness and other plane effects remain unchanged.
 
 ### Placement, removals and verification
 
-There are 87 ambient concepts, 79 enabled. Descending playback temporarily starts with Spring Sculpture, Liquid Sculpture, then Box and the normal Shapes group, followed by Shape Morph. In the Boxes group the order is
+There are 88 ambient concepts, 78 enabled. Descending playback starts with Box and the normal Shapes group, followed by Shape Morph. Vapor Burst / Reform is complete and plays after PS Impact in the Explosions group (Atom Smasher → Fireworks → PS Impact → Vapor Burst / Reform). In the Boxes group the order is
 **Flying Box → Voronoi → Kaleidoscope → XOR Lattice → Moving Boxes → Rolling Ball**. Hinge Dance is in its normal Planes
 position. Fibonacci Scaffold's residual trail is now eight planes, matching
 Spiral; both keep the existing motion and timing.
@@ -646,57 +645,44 @@ cube from zero scale using its initial material, before the first hold. Palette/
 coverage and the global output limit scale brightness. No audio, allocations or framebuffers. Accepted complete; plays immediately after the Shapes group. Tests check landmark geometry, exact holds,
 all 20 directed transitions, uniform no-repeat selection, stable cyan and bounded rendering on both canvases.
 
-### Liquid Sculpture audition (2026-12-03)
+### Vapor Burst / Reform — complete (2026-12-05)
 
-Inspired by the central fluid-looking object around 37–47 seconds in Voxelite at
-Burning Man 2025 (https://www.youtube.com/watch?v=IuIXr7IRTq0). Separate from the
-completed Shape Morph. The first restrained torus was too small and did not
-interleave its colors. The current version starts as one broad solid with eight
-equal rainbow octants. Over 1.6 seconds it ramps into strong pulls, folds and
-two-axis torsional stirring. Material regions stretch around each other; no new
-paint is injected and there is no world-space hue scrolling or RGB accumulation.
-Time for deformation runs 2.7x the initial trial, with much larger extrusions.
+Promoted into the Explosions group, immediately after PS Impact in descending
+playback, near Fireworks and Atom Smasher. Vapor Flow and the original Scatter /
+Reform were removed from the deck and implementation. The rejected continuous
+gas, grouped-root and flow-field trials are not retained as active alternatives.
 
-GeometryEngine owns the positive/invertible twists and shears, their inverse
-material mapping and analytic Jacobian for edge AA. A smooth bounded coordinate
-map pushes excursions near the faces rather than scaling the entire object
-down inside an enclosing sphere. The underlying mathematical solid remains
-connected. Fine folded geometry can rasterize into detached specks at 16³:
-the opt-in core keepLargestVoxelComponent retains one face-connected bright
-core and its attached antialiased fringe. This uses four bit masks in the shared
-8,192-byte arena (2,048 bytes on 16³, 800 on the desktop), not the loop stack,
-a heap allocation or a full-color framebuffer. Other effects do not opt in.
-The routine keeps source palette brightness; the core threshold only selects
-connectivity and does not dim the retained body.
+The sculpture breaks into 170 independent fireworks-style spherical launches.
+Each spark gets its own direction and speed (1.1–2 shortest-canvas spans/s), with
+an outward bias from its initial position. Shared ParticleEngine integration,
+drag, gravity and boundary resolution govern travel. Gravity is 0.7 shortest
+spans/s²; velocity retention is 75% per second. Gathering into the next shape
+starts after 42% of the 2.4-second transition, with exact smooth settling after
+72%, then a 0.6-second stationary hold. Each spark keeps its material rainbow
+color. PaletteUtils::fullValue normalizes source colors to peak RGB 255; there
+is no density dimming. Fractional Wu coverage remains.
 
-Liquid Sculpture remains first in ambient playback. Standard entry color logging
-only. Both-canvas regression checks verify 80 seconds of connected bright-core
-and lit voxels, forward/inverse transport, palette identity, bounds and changing
-frames. The full-size test lights 521–3,504 voxels across the audition, versus
-249–495 for the first loop. Appearance still needs physical audition.
+Targets and material coordinates use GeometryEngine::StirredMaterialField,
+with no private voxel renderer. GeometryEngine::drawWuVoxel has an optional
+brightest-color overlap policy for these sparks; its additive default remains
+unchanged for existing callers. Coverage is distributed among neighboring LEDs,
+avoiding the earlier eight-neighbor full-brightness particle cores.
 
-### Spring Sculpture audition (2026-12-03)
+The final particle layout removes unused fade and root state: 170 sparks plus
+target positions occupy 6,800 of the existing 8,192 scratch bytes, checked at
+compile time, without heap allocation or a full image cache. Particle count,
+motion, timing and brightness remain as auditioned. Unused flow/cached-density
+trial code was removed. Both-canvas host tests cover minute-long burst cycles,
+independent velocities, stable full-value colors, bounds, exact holds, smooth
+reassembly, actual Wu drawing and arena guard bytes. They also verify fractional
+coverage and the unchanged additive default.
 
-First ambient card, directly before Liquid Sculpture. One large three-turn coil
-is supported at the floor center; its weighted top falls, compresses, rebounds
-and bends sideways. Hooke force follows the endpoint separation, with gravity,
-velocity damping and lateral bending stiffness. Integration uses fixed 1/240s
-substeps, independent of rendering. A compression stop represents stacked coils;
-ceiling/side contacts rebound with restitution 0.55. Randomized impulses after
-4–7 seconds (or a short wait for residual motion) restart the system. With those
-impulses disabled, the mass settles at the spring/gravity equilibrium.
+### Spring Sculpture retained, disabled (2026-12-05)
 
-Rest height is 69% of cube height; coil radius is 23% of the shortest span.
-Coil spacing follows endpoint height; radius changes slightly to preserve the
-approximate wire length under compression. The weighted top and spoke join the
-coil visibly. Rainbow colors remain fixed along material progress through its
-three turns; compression does not scroll colors or add overlapping RGB to white.
-GeometryEngine owns the bent helix path and samples 32 segments per turn through
-its existing antialiased capsule primitive. No private voxel renderer, heap or
-framebuffer. This is a damped endpoint spring model, not a full wire/contact
-simulation of a freely tumbling Slinky. The base stays supported on the floor.
-
-Tests integrate 60 seconds on both canvases, verify bounds, changing core
-rendering, compression/rebound, kicks and contact, settling without injected
-energy, and similar dynamics at different frame rates. The top travels roughly
-5–14 voxels high in the fixture. Physical audition pending.
+The owner ended the spring audition. Only the original single-spring code and
+its disabled deck card remain. Independent two-/three-spring cards and the
+synchronized pair, including its route-specific implementation, were removed.
+The retained spring uses distant random wall destinations alternating with
+floor/ceiling, one compression per landing, equal wire-length rainbow regions
+and GeometryEngine coil rendering. Existing single-spring regression coverage
+is retained so the disabled card can be revisited safely.

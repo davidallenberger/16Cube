@@ -11,7 +11,7 @@ checkpoint notes up to this date are in the
 - Desktop 16³, brightness 32, UART receiver on, expanded palettes on.
 - Protocol v6 between the boards: flash both together.
 - Sine Wave, Rocking Sine Wave and Split Sine Wave color clocks now run at the normal 1x (owner, 2026-11-30; the old 4x was judged wrong).
-- Ambient: 87 concepts, 79 enabled, descending, temporarily starting with Spring Sculpture, Liquid Sculpture, then Box and the normal Shapes group, immediately followed by Shape Morph. Kaleidoscope plays between Voronoi and XOR Lattice, choosing hexagon/star or hexagon/diamond 50/50 at entry.
+- Ambient: 88 concepts, 78 enabled, descending, starting with Box and the normal Shapes group, immediately followed by Shape Morph. Vapor Burst / Reform is complete, after PS Impact in the Explosions group. Kaleidoscope plays between Voronoi and XOR Lattice, choosing hexagon/star or hexagon/diamond 50/50 at entry.
 - Shared audio state (2026-11-30): beat-driven trial cards read the command
   board's running beat clock (8-beat cycles carry across card switches), and
   one Cube Light helper (Music Sheet) is kept warm for the whole
@@ -268,3 +268,90 @@ One floor-supported three-turn spring with a weighted top, gravity, damping,
 compression/contact rebound, lateral movement and occasional randomized kicks.
 Core helix/capsule rendering, fixed material rainbow, fixed-step integration;
 no changes to existing routines. Physical audition pending.
+
+2026-12-03: replaced fixed-base Spring Sculpture with continuous adjacent-face
+walking. Starts on a vertical wall, first lands on floor center, then chooses
+among the four neighboring face centers. Support ends alternate, each landing
+compresses/rebounds with renewed energy; material rainbow and coil frame persist.
+120-second route/render checks reach all six faces on both canvases.
+
+2026-12-04: Spring Sculpture now drops from ceiling to floor first, then travels
+between adjacent face centers. BOTH ends release during 0.65s flights; one
+compression/rebound immediately launches the next leg (0.16–0.55s landing
+phase). Stiffness 144, damping 10. Tests explicitly reject departure-face pinning.
+
+2026-12-04: replaced rejected Liquid Sculpture with Vapor Sculpture on the same
+card, behind Spring Sculpture. Hollow rolling membrane, broad openings and
+faint/thin edges around a connected bright core. Rainbow stays material-attached;
+actual density brightness and hollow-interior tests added. Shape Morph unchanged.
+
+2026-12-04: Spring Sculpture now uses a random starting wall point and distant
+random targets, alternating walls with floor/ceiling. Full end turns replace
+pointed hubs; seven color regions use equal measured wire lengths. Delayed
+trailing motion exposes much greater extension (1.6–10.8 voxels on 16³).
+Vapor Sculpture now uses 450ms eased pose blends and frozen 200ms holds. Cached
+overlapping poses remove live component-selection jumps; two compact poses fit
+the existing 8KB arena, with geometry preparation confined to holds.
+
+2026-12-05: added smaller two-/three-spring cards immediately after the original
+(72% / 58% size), with independent seeds and phases using shared physics/rendering.
+Replaced gas still-pose dissolves with live intermediate deformations over 450ms,
+then exact 200ms holds. A coarse sampled field reduces expensive work; removed
+repeat/fallback preparation that could freeze progress. Cleanup yields during
+long work and follows the prior occupancy mask. One RGB565 hold cache reuses
+the 8KB arena; no new heap allocation.
+
+
+2026-12-05: tripled all gas holds to 600ms. Auditions now compare the existing
+450ms live gas morph, a 900ms live morph, and a 900ms coordinated particle
+scatter/reform card. The last uses 128 material-colored particles / eight roots
+and 7,936 of 8,192 shared scratch bytes; no extra image cache or heap allocation.
+Added Synchronized Slinky ahead of the independent one/two/three spring cards:
+two matching coils share a clock, visit high wall -> floor -> opposite wall ->
+ceiling, then smoothly turn the route 90 degrees clockwise during departure
+from the ceiling. The prior independent spring cards remain available.
+
+
+2026-12-05: owner ended spring exploration: retained the original single spring,
+disabled its card, deleted the independent two/three and synchronized pair cards
+and pair-specific code. Removed the two continuous-gas auditions. Particle-based
+Vapor Scatter / Reform is now the base (unchanged 0.9s transition / 0.6s hold).
+New head card Vapor Scatter Wild extends the transition to 2.4s with changing
+root directions, stronger curl, individual particle variation and later gathering;
+its 0.6s hold and 7,936-byte arena usage match the base. Both preserve material
+colors and share the existing particle/geometry engines. Physical audition pending.
+
+
+2026-12-05: replaced Vapor Scatter Wild after owner feedback that its colored
+chunks reveal the eight-driver grouping. New head card Vapor Flow samples one
+continuous spatial curl field per particle (two wave scales), adds brief outward
+expansion, then gradually gathers into the next form. Groups/colors have no role
+in its trajectory. Original Scatter / Reform remains unchanged beside it.
+Flow duration 2.4s, hold 0.6s, 128 particles, 7,936 shared scratch bytes, no heap.
+Field implementation belongs to ParticleEngine; target geometry/material mapping
+remain in GeometryEngine. Physical audition pending.
+
+
+2026-12-05: retired the original Scatter / Reform card, retaining Vapor Flow as
+comparison. New ambient head Vapor Burst / Reform breaks the sculpture into
+independent spherical fireworks-style launches, then gravity/drag and gradual
+gathering reform the next shape. Compact storage fits 170 sparks and targets
+in 8,160 shared bytes. Uses fractional Wu points (brightest-color overlaps) instead
+of expanded bright sphere cores, addressing visible 2x2x2 blocks. Existing Wu
+callers retain additive behavior. Carried rainbow, 2.4s action / 0.6s holds.
+
+
+2026-12-05: Vapor Flow and Vapor Burst / Reform now normalize their source colors
+through the existing PaletteUtils::fullValue helper (peak channel 255) and remove
+density dimming. Coverage antialiasing remains. Particle counts, motion and
+scratch allocations are unchanged. Targeted both-canvas checks cover full-value
+source colors, density-independent drawing and preserved fractional Wu coverage.
+
+
+2026-12-05: promoted Vapor Burst / Reform to complete, immediately after PS
+Impact (near Fireworks and Atom Smasher), restoring the Shapes opening. Deleted
+Vapor Flow and the retired scatter/flow trial implementation. Burst remains
+170 particles, full-value material rainbow, antialiased points, 2.4s motion and
+0.6s hold. Removing obsolete fade/root/cache state reduces its scratch use to
+6,800 bytes with identical motion/rendering. The original single spring remains
+disabled; rejected liquid sculpture and other spring/gas auditions are removed.
