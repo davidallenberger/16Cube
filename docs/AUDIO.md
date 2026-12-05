@@ -42,7 +42,7 @@ catalog stay authoritative for controls. The full audition journals are in
 Lessons that apply to every new routine: see
 [Design principles](#design-principles-2026-12-02) below.
 
-## Design principles (2026-12-02)
+## Design principles (2026-12-02, updated 2026-12-05)
 
 Consolidated from the owner's judgments on the cube. They replace the
 earlier one-line lessons; "brighter = louder" is withdrawn (loudness as
@@ -51,7 +51,8 @@ brightness did not read on the cube).
 **What actually wins (owner's grades, 2026-12-02)** — these come first:
 - A. Music as energy in a physical system: the beat injects energy
   (launch, kick, spray, burst) and gravity, damping or decay take it away.
-  Bouncing Balls Wave and Audio, PS GEQ, Music Sheet, Static Cartoons.
+  Bouncing Balls Wave and Audio, PS GEQ, Music Sheet (replaced in the deck
+  2026-12-04 by Music Sheet Lurch Smooth Calm), Static Cartoons.
   Candidate: Fire, with volume as flame energy.
 - B. Volume sizes an organic form: Plasmoid, Drift Rose, Waverly.
 - C. The beat brings fresh structure that evolves in 8-beat steps:
@@ -79,8 +80,12 @@ brightness did not read on the cube).
    with natural steps (colors, counts, positions, new content) follow the beat.
 5. Together: the beat says when, volume says how much.
 6. A beat step still eases: surge and settle, or a ~0.1-beat crossfade.
-   Never a hard flip.
+   Never a hard flip, with one exception: when the cut IS the event (see 7).
 7. The beat never changes the whole cube at once: part of it, or softly.
+   Exception (owner, 2026-12-04, after an Apotheneum video): a hard cut to
+   a whole new picture, with a moment of black between, reads as the beat
+   itself (Lattice). It suits fast music only: below ~100 BPM it felt
+   frenetic, so gate it on a locked tempo (rule 20).
 8. Detected hits alone look random when some are missed. Use the
    predicted beat or volume as the base; hits are accents.
    But don't stack hits on top of beats for the same element: in dance
@@ -118,6 +123,10 @@ brightness did not read on the cube).
 13. Leave empty space so you can see into the cube; clear shapes beat dense fills.
 14. Never look dead: keep a dim sign of life in silence.
 15. Lines crisp at full brightness; restraint about extra simultaneous motion.
+    Surfaces are different: a crisp height-field sheet "looks dumb" next to
+    our anti-aliasing (owner, 2026-12-04). Anti-alias surfaces by reusing
+    Sine Wave's technique (GeometryEngine::drawWuVoxel, or drawStrandVoxel
+    for a height field), as Music Sheet Lurch Smooth Calm does.
     Particles are exempt: a soft, attractive spew is fine (PS GEQ, owner A).
     Fun and beauty count on their own: a card can earn an A with no obvious
     audio tie (Rotating Planes, Freqwave's B).
@@ -140,11 +149,41 @@ brightness did not read on the cube).
     kicks added no more than the original, so it stays ambient only;
     Cymatics plus Pop's bass ring (Cymatics Ripple) was "too much" (owner,
     2026-12-03). Put a new idea on a new card, not on a winner.
+    A new card is no escape from crowding: Music Sheet Voice put syllables
+    on the one free channel (color) of a busy sheet and it was "too much
+    going on to notice" (owner, 2026-12-04, removed). A new input needs a
+    card with room for it.
+18b. Rods stay straight: moving a whole rod sideways (slide, scissor,
+    sway) reads well; bending it (a Snake motion) did not (owner, 2026-12-04).
+
+**Space in a volume**
+13b. A plane in a 16^3 cube is a wall: 256 lights that hide everything
+    behind it. Crossing planes (Tartan, lit 23-89%) became solid mush. A
+    pattern made of lines on a surface (an LED wall's cross hatch) becomes
+    rods in a volume: a sparse lattice of one-light rods, see-through from
+    every side (Lattice, 2026-12-04).
+
+**Tempo**
+20. The BPM is trustworthy only while the beat tracker is locked
+    (`AudioFrame::tempoLocked`, 2026-12-05). Unlocked it is a guess, often
+    double the felt tempo on beatless music: the four Enya tracks were
+    locked 1-6% of the time and read 133-166 BPM for 66-85. The rhythm
+    suite's EDM is locked 61-98%. Anything that changes character with
+    tempo checks the lock first. Lock does not catch a firm octave error
+    (Lose Yourself and Get Ur Freak On lock at double tempo).
+
+**Auditioning**
+21. Change one thing at a time. Lattice's first version rolled spacing,
+    axes and motion on every picture, every second, and the owner could not
+    tell which motion failed. An audition holds everything but one variable
+    for 8 beats, steps it in a fixed order, and logs each step on serial
+    (owner, 2026-12-04).
 
 **Color**
 19. New cards (audio and ambient) use full-value colors: lift each palette
-    color so its brightest channel is 255 (`paletteColor` in
-    AudioTrials.cpp). FastLED's Rainbow palette deliberately dims orange,
+    color so its brightest channel is 255 (`PaletteUtils::fullValue` in
+    TextureEngine.h, the one shared helper since 2026-12-05; `paletteColor`
+    in AudioTrials.cpp adds a rainbow fallback for near-black entries). FastLED's Rainbow palette deliberately dims orange,
     yellow, teal and purple to about 67% so a scrolling strip looks even;
     on the cube that is just lost brightness. Full value was "very obvious"
     on Air Dancer and subtle but kept on Pinwheel Arms and Prime Symmetry
