@@ -2,714 +2,793 @@
 
 [Documentation index](README.md) · [Animation catalog](ANIMATIONS.md) · [Audio data contract](architecture/DATA_AND_AUDIO.md)
 
-One section per audio routine, in descending deck order: what it is for, how
-it got here, where it landed, and a dated **Now** line with its current state.
-The intentions are the creator's, in the first person, paraphrased from the
-design conversations and cube feedback (not verbatim). Source and the
-catalog stay authoritative for controls. The full audition journals are in
+Three parts: **inputs** (what a routine can read), **design principles**
+(what the owner's judgments on the cube taught us), and **routines** (one
+entry per audio routine in descending deck order: intent, what was tried
+and removed, what succeeded). Intentions are the creator's, paraphrased
+from design conversations and cube feedback. Source and the catalog stay
+authoritative for controls; full audition journals are in
 [history](history/README.md).
 
-## What routines can use (2026-11-29)
+## Inputs: what routines can use
 
-1. **Volume and spectrum** (`volumeSm`, `fftResult`, ...), already scaled by
-   the **section scale**: unchanged in drops, down to 0.45 in the quietest
-   sections, so breakdowns look smaller than drops. `unscaled()` gives the
-   values as sent (used by Corner Burst, Puddle Peak and Funky Plank, which
-   failed the no-harm check).
-2. **Beat clock**: `beatAngle(N)`, `beatPulse(N)` and `bpm`. New beat clock
-   2026-12-03: right on the beat about 80% of the time on 16 songs. From
-   2026-12-04 (protocol v7) the count is aligned to the 8-beat phrase
-   (`beatInPhrase()`), so cycles of 4, 8, 16 ... beats start on beat 1 of a
-   bar about 82% of the time in replay; re-aligning moves the count forward
-   only. Live-pass corrections, 2026-12-04 evening: a card change no longer
-   resets the cube's beat clock (it used to dip to 12 BPM for about 1.5 s);
-   strong/weak beats now correct a drop's wrong beat 1 after 16 beats; the
-   replay suite starts each song after 8 s of silence, as live (bar right on
-   the 11 reliable songs 64%, beat F 0.77). Beat 1 vs beat 3 is still set
-   only by drops.
-3. **Hits**: bass, mid and treble attacks from one shared detector
-   (adaptive cutoff, no pause). Catches about two thirds of strong onsets.
-4. **Shelved but sent** (protocol v6): `intensity` itself, `presence[3]`
-   (sustained pitched sound per range) and `beatInPair()` (strong vs weak
-   beat; treble backbeat cues added 2026-12-04, right on 83% of beats in
-   replay). Available, used by no routine.
-5. **Try set, 2026-12-04 (protocol v8)**: `voiceLevel()` (someone singing,
-   0..1; AUC 0.82 against vocal stems), `syllableCount` and `sectionCount`
-   (wrapping counters: compare with the last value seen), and `PhraseSteps.h`
-   (elastic steps that lock a card's own 8-beat cycle to the phrase). Used by
-   the try-set cards; see [TRY_SET_2026-12-04.md](TRY_SET_2026-12-04.md).
+- **Volume and spectrum** (`volumeSm`, `fftResult`, ...), already scaled by
+  the **section scale**: unchanged in drops, down to 0.45 in the quietest
+  sections, so breakdowns look smaller than drops. `unscaled()` gives the
+  values as sent (Corner Burst, Puddle Peak and Funky Plank use it; they
+  failed the no-harm check).
+- **Beat clock**: `beatAngle(N)`, `beatPulse(N)`, `bpm`.
+  - New clock 2026-12-03: on the beat about 80% of the time on 16 songs.
+  - Protocol v7 (2026-12-04): the count is aligned to the 8-beat phrase
+    (`beatInPhrase()`), so 4/8/16-beat cycles start on beat 1 of a bar
+    about 82% of the time in replay. Re-aligning only moves forward.
+  - Live-pass fixes 2026-12-04: a card change no longer resets the clock
+    (it used to dip to 12 BPM for ~1.5 s); strong/weak beats correct a
+    drop's wrong beat 1 after 16 beats; the replay suite starts each song
+    after 8 s of silence, as live (bar right 64% on the 11 reliable songs,
+    beat F 0.77). Beat 1 vs beat 3 is still set only by drops.
+- **Tempo lock** (`tempoLocked`, 2026-12-05): true while the beat tracker
+  is locked. Only then is `bpm` trustworthy (rule 20).
+- **Hits**: bass, mid and treble attacks from one shared detector
+  (adaptive cutoff, no pause). Catches about two thirds of strong onsets.
+- **Shelved but sent** (protocol v6), used by no routine: `intensity`,
+  `presence[3]` (sustained pitched sound per range), `beatInPair()` (strong
+  vs weak beat; treble backbeat cues added 2026-12-04, right on 83% of
+  beats in replay).
+- **Try set** (protocol v8, 2026-12-04): `voiceLevel()` (someone singing,
+  0..1; AUC 0.82 against vocal stems), `syllableCount` and `sectionCount`
+  (wrapping counters: compare with the last value seen), and
+  `PhraseSteps.h` (elastic steps that lock a card's own 8-beat cycle to
+  the phrase). See [TRY_SET_2026-12-04.md](TRY_SET_2026-12-04.md).
 
-Lessons that apply to every new routine: see
-[Design principles](#design-principles-2026-12-02) below.
+<a id="design-principles-2026-12-02"></a>
 
-## Design principles (2026-12-02, updated 2026-12-05)
+## Design principles
 
-Consolidated from the owner's judgments on the cube. They replace the
-earlier one-line lessons; "brighter = louder" is withdrawn (loudness as
-brightness did not read on the cube).
+From the owner's judgments on the cube (2026-12-02, updated 2026-12-05).
+Rule numbers are kept stable because code and docs cite them.
+"Brighter = louder" is withdrawn.
 
-**What actually wins (owner's grades, 2026-12-02)** — these come first:
-- A. Music as energy in a physical system: the beat injects energy
-  (launch, kick, spray, burst) and gravity, damping or decay take it away.
-  Bouncing Balls Wave and Audio, PS GEQ, Music Sheet (replaced in the deck
-  2026-12-04 by Music Sheet Lurch Smooth Calm), Static Cartoons.
-  Candidate: Fire, with volume as flame energy.
-- B. Volume sizes an organic form: Plasmoid, Drift Rose, Waverly.
-- C. The beat brings fresh structure that evolves in 8-beat steps:
+### What wins (owner's grades, 2026-12-02)
+
+- **A. Music as energy in a physical system.** The beat injects energy
+  (launch, kick, spray, burst); gravity, damping or decay take it away.
+  Bouncing Balls Wave and Audio, PS GEQ, Music Sheet Lurch Smooth Calm,
+  Static Cartoons. Candidate: Fire, with volume as flame energy.
+- **B. Volume sizes an organic form.** Plasmoid, Drift Rose, Waverly.
+- **C. The beat brings fresh structure that evolves in 8-beat steps.**
   Cymatics, Cube Division Beat, Tile Planet.
-- D. Beauty first. Audio amplifies an already attractive motion and cannot
-  rescue a dull one (Rotating Planes: an A with or without audio; Funky
-  Plank: a C for being banal).
-- Retrofitting ambient animations with mechanical beat steps (one Rubik's
-  move or Tetris row per beat, cells recoloring) did not appeal. Prefer
-  audio-native designs; give a retrofit A's physics (a kick that springs
-  back) rather than a mechanical step.
-- Smooth motion on the beat clock alone is fragile: it exposes every BPM
-  error (Breathe, C).
-
-**Cause and effect**
-1. A sound you hear makes a change you recognize without decoding it.
-2. Loudness drives geometry (size, reach, swing, speed, count), never brightness.
-3. Size uses the song's own range (its recent quiet-to-loud span), so quiet
-   passages are small and loud ones big at any overall level. A size or
-   fill element sits at its maximum under ~10% of the time (full-volume
-   textures excepted).
-
-**Choosing the driver**
-4. Smooth things (fields, lit share, wave height) follow volume. Things
-   with natural steps (colors, counts, positions, new content) follow the beat.
-5. Together: the beat says when, volume says how much.
-6. A beat step still eases: surge and settle, or a ~0.1-beat crossfade.
-   Never a hard flip, with one exception: when the cut IS the event (see 7).
-7. The beat never changes the whole cube at once: part of it, or softly.
-   Exception (owner, 2026-12-04, after an Apotheneum video): a hard cut to
-   a whole new picture, with a moment of black between, reads as the beat
-   itself (Lattice). It suits fast music only: below ~100 BPM it felt
-   frenetic, so gate it on a locked tempo (rule 20).
-8. Detected hits alone look random when some are missed. Use the
-   predicted beat or volume as the base; hits are accents.
-   But don't stack hits on top of beats for the same element: in dance
-   music the hits *are* mostly the kick. Puddle Beat + Peak (removed
-   2026-12-03) added peak bursts between beats; replay on five songs found
-   87% of them landed 100-125 ms after the beat burst (the same kick drawn
-   twice), only ~0.1 per beat were true off-beat accents, and a peak
-   arriving just before the clock took 20-30% of beats, shrinking those
-   kicks. Beat alone already captured it. Hits earn their place only on a
-   different element or sound (e.g. treble sparkle), not as extra kicks.
-   For singing, use the command board's voice level and syllables
-   (`VoiceTracker`), not the mid bands' swing: against Demucs vocal stems
-   the mid-band cue was chance (AUC 0.52; Fire's tint 18% with or without
-   singing), the voice level 0.82 (25% vs 9%). Fire Audio switched
-   2026-12-04.
-
-**Beat cards**
-9. The recipe: sharp onset, short life (well under a beat), dark around it,
-   spread through the whole volume, new content each time.
-10. No dead beats: every beat shows something, rests included.
-11. Multi-step cycles total a multiple of 8 beats, changing on 8-beat lines,
-    and run on elastic steps (`PhraseSteps.h`; owner, 2026-12-04): the card
-    starts its first stage at once, never skips, and reaches the phrase
-    line by making one step a little longer or shorter. Stretch where it
-    does not show (rests, the rock, repeat pulses); keep counted steps
-    exact (growth layers, a freeze's 8 color steps). A drop restarts the
-    cycle. Reading stages off the shared beat count instead makes them
-    jump ahead whenever the phrase moves.
-12. Let the picture evolve: step the mode, count or colors every 8-16 beats.
-    A new stage shows itself on its first beat: Linear Flow's freeze only
-    stopped moving on its first beat and flipped from the second, which
-    read as a skipped flip (owner, 2026-12-04).
-
-**Space and look**
-13. Leave empty space so you can see into the cube; clear shapes beat dense fills.
-14. Never look dead: keep a dim sign of life in silence.
-15. Lines crisp at full brightness; restraint about extra simultaneous motion.
-    Surfaces are different: a crisp height-field sheet "looks dumb" next to
-    our anti-aliasing (owner, 2026-12-04). Anti-alias surfaces by reusing
-    Sine Wave's technique (GeometryEngine::drawWuVoxel, or drawStrandVoxel
-    for a height field), as Music Sheet Lurch Smooth Calm does.
-    Particles are exempt: a soft, attractive spew is fine (PS GEQ, owner A).
-    Fun and beauty count on their own: a card can earn an A with no obvious
-    audio tie (Rotating Planes, Freqwave's B).
-
-**Motion (to pursue)**
-16. Beat motion should be visibly discrete: a small move on the beat with
-    near-stillness between (Rotating Planes' kick, Tile Planet's columns).
-    Very slow tempo-driven movement reads better than continuous drift.
-    Candidates: tumbling, sine waves and the arms (Vector, Plasma, Prime,
-    Pinwheel, Caprice, Coprime Weave).
-17. Crisp lines: audio changes speed *along* the path, never position *off*
-    it, and thickness changes slowly or not at all. A surge along an existing
-    path reads as music (Rotating Planes); jiggling a straight line or
-    popping its crisp edges reads as "spazzy" (owner, 2026-12-03, on Vector
-    Arms Audio's tip loops). Flowing forms (fire, fluids) absorb jitter;
-    straight lines show every light of it.
-18. Don't overwork a finished piece (the owner's mother, a fine artist,
-    called it "overworking" a painting). Adding to something already
-    outstanding makes it worse, not richer: Pinwheel Arms with speed and
-    kicks added no more than the original, so it stays ambient only;
-    Cymatics plus Pop's bass ring (Cymatics Ripple) was "too much" (owner,
-    2026-12-03). Put a new idea on a new card, not on a winner.
-    A new card is no escape from crowding: Music Sheet Voice put syllables
-    on the one free channel (color) of a busy sheet and it was "too much
-    going on to notice" (owner, 2026-12-04, removed). A new input needs a
-    card with room for it.
-18b. Rods stay straight: moving a whole rod sideways (slide, scissor,
-    sway) reads well; bending it (a Snake motion) did not (owner, 2026-12-04).
-
-**Space in a volume**
-13b. A plane in a 16^3 cube is a wall: 256 lights that hide everything
-    behind it. Crossing planes (Tartan, lit 23-89%) became solid mush. A
-    pattern made of lines on a surface (an LED wall's cross hatch) becomes
-    rods in a volume: a sparse lattice of one-light rods, see-through from
-    every side (Lattice, 2026-12-04).
-
-**Tempo**
-20. The BPM is trustworthy only while the beat tracker is locked
-    (`AudioFrame::tempoLocked`, 2026-12-05). Unlocked it is a guess, often
-    double the felt tempo on beatless music: the four Enya tracks were
-    locked 1-6% of the time and read 133-166 BPM for 66-85. The rhythm
-    suite's EDM is locked 61-98%. Anything that changes character with
-    tempo checks the lock first. Lock does not catch a firm octave error
-    (Lose Yourself and Get Ur Freak On lock at double tempo).
-
-**Auditioning**
-21. Change one thing at a time. Lattice's first version rolled spacing,
-    axes and motion on every picture, every second, and the owner could not
-    tell which motion failed. An audition holds everything but one variable
-    for 8 beats, steps it in a fixed order, and logs each step on serial
-    (owner, 2026-12-04).
-
-**Color**
-19. New cards (audio and ambient) use full-value colors: lift each palette
-    color so its brightest channel is 255 (`PaletteUtils::fullValue` in
-    TextureEngine.h, the one shared helper since 2026-12-05; `paletteColor`
-    in AudioTrials.cpp adds a rainbow fallback for near-black entries). FastLED's Rainbow palette deliberately dims orange,
-    yellow, teal and purple to about 67% so a scrolling strip looks even;
-    on the cube that is just lost brightness. Full value was "very obvious"
-    on Air Dancer and subtle but kept on Pinwheel Arms and Prime Symmetry
-    (owner, 2026-12-03). Fades, AA edges and dim-for-life lights still scale
-    from the full-value color.
-
-## The creator's aim
-
-Across these experiments, I wanted a visible cause and effect: something I
-could hear should produce a change I could recognize without decoding the
-animation. A cube adds depth, but it also makes the interior hard to see,
-lets unrelated activity overlap, and exposes large jumps at only sixteen
-voxels per axis. Organization, readable color, useful activity near the faces,
-and restraint about extra motion repeatedly mattered more than theoretical
-complexity. Volume, a real attack, and a predicted beat serve different artistic
-purposes; they should not be substituted just because all can make light move.
-
-## Audio Shapes
-
-I wanted familiar tumbling objects to retain their appeal while music changed
-something obvious about them. The first cylinder experiment separated the body
-and end caps, with bass and midrange activity potentially choosing their colors
-and BPM controlling a comfortable range of tumble speed. We then explored the
-shared Puddle Peak idea of an interesting event. Too many changes were tiring,
-but arbitrary cooldowns or every-fourth-event rules also made the visual stop
-looking connected to what I heard. I supplied counted passages to improve the
-detector itself; delaying its output was not what I meant. We paused that first
-attempt and later returned with the simpler rule that a dedicated bass kick
-changes the visible component colors together. The cylinder uses different
-ROYGBIV body/cap colors; the spinning octahedron uses contrasting halves. They
-now share one card, chosen equally. Mirrored cone and hemisphere auditions were
-tried and removed from the audio deck.
-
-I also wanted the movement itself to distinguish quiet music from energetic
-music, so the shared speed range grew from a narrow modulation to very slow
-idle movement and up to three times the base rate. Eight corner cubes add a
-separate, legible volume response, growing outward from their inner corners;
-the cylinder uses smaller cubes than the octahedron. Those cubes soften size
-changes and change their shared ROYGBIV color on a slow timer with a fade.
-The added color-change throttle was removed from kick-driven body changes.
-**Where we landed:** this is a retained, more focused version of a difficult
-idea, rather than a declared detector victory. The distinction between hearing
-an event and merely changing colors on schedule is still central to evaluating
-it; the slow corner-color cycle is decoration, while the kick response carries
-the musical event.
-
-**Now (2026-11-29):** The bar-color trial (one change per four beats on the beat clock) was dropped: the beat clock lands on the beat only about half the time. The body still changes color on a kick, at most once per four beats. Section scale: corner cubes slightly smaller in quiet sections (0.88-0.95 of before).
-
-## Frequency Cubes 8 Bands Corner
-
-I wanted an equalizer made of objects whose sizes I could read, with frequency
-anchored to a stable location and recognizable color. We started by considering
-eight large shapes or a larger arrangement representing sixteen bands, and
-tried spheres as well as cubes. Low bands belonged lower in the cube and higher
-bands above, in an understandable clockwise arrangement. Brightness was to
-stay strong while size did the explaining. I dropped the sphere versions and
-then the sixteen-band and ordinary centered-growth cube versions. The most
-promising version grew each of eight cubes from the corner nearest the center
-of its allotted region outward toward the external faces. That uses the
-available space while keeping the small shape and its growth direction clear.
-Sixteen input bins are merged into eight band responses for this card.
-
-The problem became how much size changes in a very small number of voxel steps.
-Some cubes looked pegged, others jittered, and nearly full shapes could appear
-rounder or more flickery than the intended cubes. We distinguished smoothing
-the size response from blurring the geometry, kept a minimum one-point presence
-per band, and added controlled release smoothing while retaining a responsive
-rise. I also raised the broader issue that every effect should not need painful
-retuning for a different source; better diagnostic logs and source calibration
-are part of making this family sustainable. **Where we landed:** one retained
-corner-growth card with smoothing, still subject to judgment on jitter and
-saturation. I did not declare the latest tuning a finished success; its value
-is the clearer spatial reading of the bands, not simply having another GEQ.
-
-**Now (2026-11-29):** Section scale has its strongest effect here: in the quietest sections the cubes are 0.32-0.48 of their former size; drops unchanged.
-
-## PS GEQ
-
-I wanted the behavior I saw in WLED's particle equalizer: colored streams that
-could stay restrained, then spew sideways, launch high, fall under gravity, and
-look almost liquid. The early cube versions looked like weak conventional
-bars, with dim particles and too little height. That was not the adaptation I
-had asked for. We investigated source levels and frequency compensation, then
-spent substantial time arranging the nozzles so the whole floor participated
-and bass/mids were not confined to the outside. Brightness, sideways spread,
-gravity, overlapping colors turning white, lifetime, and launch timing all
-needed separate attention. I wanted to preserve the satisfying fountain motion
-while giving each frequency enough space to be seen. The comparison to WLED
-also exposed a real viewing difference: my sparse, ten-inch, sixteen-high cube
-viewed nearby makes motion steps much more conspicuous than a small 25×25 GIF.
-
-The surviving card randomly chooses three layouts equally. **PS GEQ 4** repeats
-2×2 same-band clusters across four larger floor blocks, each containing all
-sixteen bands. **PS GEQ 16** groups each of sixteen bands into its own 4×4 tile.
-**PS GEQ 32** merges adjacent bins into eight bands and gives each a 4×8 patch.
-We dropped the older comparison cards, kept simultaneous launch batches with
-variation in speed and lifetime, settled on speed 165, retained a full-brightness
-floor point/row, and tried a brief afterimage to reduce harsh on/off changes.
-Experiments with preventing a new particle from overwriting an existing color
-addressed one source of visual instability, but did not explain all the flicker.
-**Where we landed:** this is the clearest unfinished family in the audio deck.
-There are enjoyable particle behaviors, especially once spread and gravity
-became visible, but I explicitly kept it as an experiment rather than claiming
-we had matched the flowing WLED appearance.
-
-**Now (2026-11-29):** Section scale: quiet sections 0.46-0.63 of before. Its height grows with the square of the level (launch speed follows the level), so it exaggerates more than GEQ; idea: launch speed from the square root of the level (one trial card).
-
-## Freqwave
-
-I wanted frequency-colored shapes to emerge from the center and expand through
-the cube, giving sound a journey instead of making it only a standing bar.
-We auditioned wireframe boxes and sphere shells, plus a more see-through sphere
-suggestion made of intersecting circles. The circle version did not earn its
-place and was deleted. I wanted the rate of new emissions connected to BPM,
-but each shell already in flight should continue independently and smoothly.
-We also had to make the sphere's maximum radius sensible for a cube: an
-oversized sphere can leave a confusing pattern of intersections with the faces.
-Brightness that varied with frequency strength was less useful for these sparse
-fronts than it was for a densely filled effect such as Plasmoid.
-
-We compared coarse two-voxel expansion with smooth movement and compared
-variable light with a maximum-brightness version. The eventual choice was one
-card, equally likely to produce a wireframe box or sphere shell, with smooth
-travel and maximum brightness before spatial blending. On 16³ the sphere
-fades away around radius eight. An outer wireframe drawing problem prompted a
-broader audit: these shapes had to be drawn through the shared GeometryEngine,
-not by effect-local voxel-box code or duplicated outlines. **Where we landed:**
-the sparse-shell concept survived and the unnecessary auditions were removed.
-There was agreement on its motion, brightness, and shared geometry, but less
-explicit final praise than for Drift Rose or Waverly; it remains worth judging
-as a simple, legible traveling response rather than a complicated frequency map.
-
-**Now (2026-11-29):** Plays next to Corner Burst. A dim minimal shape stays lit at the center in the last wave's color, so it never looks dead. Not volume-sized, so the section scale barely changes it.
-
-## Frequency Planes and Discs
-
-I wanted to recover an earlier, understandable equalizer: horizontal planes
-mirrored around the middle, with eight bands in rainbow order and the area of
-each plane reflecting the strength of its frequency. The purpose was to make
-frequency visible as occupied space. We added filled discs as another way to
-show the same information, without asking the viewer to interpret unrelated
-motion. This is the tower-of-horizontal-surfaces idea, where a particular
-altitude and color consistently stand for a particular band and the mirrored
-presentation gives it presence through the cube.
-
-An early smoothing pass made the new frequency routines appear almost frozen,
-so I challenged whether the fade was preserving actual response. During a wider
-audio-mode hang investigation, we temporarily reduced the active work and
-restored these routines separately. When planes and discs were working again,
-I said they looked fine and asked to merge them into a coin-flip card. We kept
-full-color geometry with softened size changes, rather than relying on reduced
-brightness to convey a weaker band. **Where we landed:** accepted as a useful,
-readable pair of variations. The explicit request to combine them after the
-restoration is stronger evidence of acceptance than mere continued deck
-membership, even though this did not receive the exuberant feedback of some
-of the volume-driven routines.
-
-**Now (2026-11-29):** Section scale: quiet sections 0.59-0.70 of before; drops unchanged.
-
-## GEQ
-
-I wanted a dependable, spatially organized frequency reference: visible bars
-around the cube's faces, stable low-to-high placement, and a center sphere for
-bass. That provides an obvious baseline against which more elaborate particle
-versions can be judged. Silence should still leave something alive, so we kept
-a full-brightness minimum row and a small center sphere rather than repeatedly
-changing the command-board noise gate. I later asked that the sphere use a
-static rainbow spread; a moving texture added motion without making the bass
-information clearer. The surround presentation also makes practical use of the
-faces, where the LEDs are easier to see than dense activity buried inside.
-
-The other retained layout arranges conventional bars inward across the floor,
-using the organization explored in the PS GEQ work. When its heights did not
-look comparable to Surround GEQ, we investigated the lowest bands dominating
-or pegging the arrangement instead of assuming the visual difference was just
-artistic. I eventually asked for a single non-particle card with a two-thirds
-chance of **Surround GEQ** and a one-third chance of **Inward GEQ**. The extra
-bar-like PS audition was redundant and was removed separately. **Where we
-landed:** a retained, useful reference family with the surround version
-preferred. Its virtue is that I can locate the sound response; the inward look
-adds variety, but is still recognizably an equalizer and needs sensible gain
-and bass handling to avoid looking permanently full.
-
-**Now (2026-11-29):** Owner: only okay. Section scale: quiet sections 0.43-0.59 of before; bars linear in level.
-
-## Funky Plank
-
-I wanted something more distinct than another smoothly moving, spectrum-colored
-surface. Looking closely at WLED's example, I was drawn to columns containing
-discrete stretches of color moving through history. Our first version was
-almost invisible because of thresholding, and the visible colors were mostly
-red, orange, yellow, and a little green. I asked what actually defined the
-columns and their colors before deciding on the treatment. The goal became
-eight merged frequency bands, each two columns wide across sixteen reference
-columns and wrapped around the side faces, with a stable organization I could
-follow as the display scrolled.
-
-The crucial color decision was to use ranges that select one canonical ROYGBIV
-color, with a hard transition between buckets. I explicitly did not want a
-continuous sequence of shades within those ranges. That makes the retained
-history look like blocks of information and gives this effect an identity
-separate from smooth GEQs or moving-palette art. We added debugging to make
-threshold behavior visible, made the response usable, and kept the wrapped
-presentation. **Where we landed:** I explicitly called Funky Plank good and
-asked to place it behind the GEQ routines. This is an accepted result whose
-success depends on preserving its discrete buckets and readable history;
-smoothing it into a conventional flowing gradient would undermine the point.
-
-**Now (2026-11-29):** Left out of the section scale (its level buckets went dark in quiet sections). Dark rows keep a dim rim outline (top and bottom rings, corner columns).
-
-## Bouncing Balls Audio
-
-I wanted the balls' motion to make a musical event obvious despite the chaos
-of independently bouncing objects. My first framing was eight floor sections,
-visited clockwise, where a group receives a volume-scaled upward hit and a
-brief visual emphasis. The balls should keep the richness of the existing
-animation rather than become a handful of isolated equalizer markers. The
-initial result tracked the beat very well: I observed roughly one section
-activating per beat. What was missing was residual energy after a hit and some
-variation within the energized group, so the whole patch would not rise and
-fall in perfect lockstep. We retained more bounce energy, eventually trying
-65%, and introduced controlled variation in the response.
-
-We also auditioned a traveling wave through the active group and random
-palettes/moving textures, but I preferred the rainbow treatment and removed
-those additions. The next idea used a sixteen-square checkerboard with paired
-activations: recognizable order plus a little surprise. Several patterns were
-exposed as separate cards, the weaker ones were deleted, and the two survivors
-were combined equally: **Clockwise** and **OrbitInward**, the latter pairing
-opposed locations and moving inward. **Where we landed:** one of the stronger
-successes. I explicitly described the beat tracking as very good and wanted
-to enrich the pattern rather than rescue the audio connection. Preserve the
-jump mechanism, retained energy, stable rainbow organization, and the two
-curated patterns; decorative complexity had already proved less helpful.
-
-**2026-11-29 update:** the owner removed the single-set Clockwise selection.
-The live card now always runs paired OrbitInward; the jump mechanism, retained
-energy and rainbow treatment are preserved.
-
-**Now (2026-11-29):** Plays next to GEQ and PS GEQ. Not volume-sized; unchanged by the section scale.
-
-## Plasmoid Depth Mirror
-
-I wanted the interesting regularity of WLED Plasmoid on a matrix: oscillating
-waves and a filled display that still shows a broad, pleasing spectrum. An
-early idea about a regular 3D lattice did not give me what I liked in the
-reference. I then proposed treating the cube as a strip, or two mirrored strips
-along depth or width, to recover the original effect's organization. The
-resulting waves could look like diagonal planes moving through the cube, and
-I was comfortable with that. The main concern became color: it looked like an
-odd narrow palette rather than the full spectrum I saw on the reference
-matrix, especially when volume caused most of the display to be filled.
-
-The top hat sitting above my desktop cube made the discrepancy unmistakable:
-it continued to show many colors while the cube could become overwhelmingly
-red or otherwise lose the spectrum. I wanted the adaptation's palette indexing
-and wave mapping fixed, not another explanation that the hardware was different.
-After the correction I said we had done well enough to check it in. I later
-deleted the single-strip variation and kept **Depth Mirror** as the surviving
-card. **Where we landed:** an accepted volume/fill effect with useful internal
-organization. Its success is the combination of coherent wave motion, density
-that follows volume, and broad color across a filled region; it should not
-collapse into a single hue just because the music becomes loud.
-
-**Now (2026-11-29):** Owner: among the best (bigger and fuller = louder). Section scale: quiet sections 0.48-0.73 of before.
-
-## Drift Rose Volume
-
-I liked the irregular petal eruptions in my ambient Drift Rose and wanted the
-music to influence that motion without erasing its character. I was skeptical
-that assigning frequencies to many small spokes would be readable: the eye
-would struggle to locate a frequency response inside so much independent
-movement. The first audio attempt was too noisy to judge. We clarified that
-louder should mean more visible activity and reach, and quieter should pull
-the rose inward, while its characteristic motion continued. I also pushed on
-response time: if a complete eruption/contraction takes too long, it cannot
-make the changes I hear within a beat or a fraction of a second convincing.
-
-We reduced the initial density to establish the connection, then auditioned
-24, 40, 60, and finally 80 spokes. More spokes were about coverage and visual
-richness, not inherently greater travel. Midrange augmentation mattered because
-a quiet rose near the center was physically hard to see, especially when
-interesting instruments were present without a strong bass/volume response.
-The accepted version retained the shared ambient rose geometry and added audio
-control rather than becoming an unrelated renderer. **Where we landed:** a
-clear success. I said the 40-spoke and earlier iterations worked, called the
-routine very cool, and increased the population to test how much richness it
-could support. The surviving 80-spoke card is a strong example of audio changing
-one understandable spatial property of an already compelling animation.
-
-**Now (2026-11-29):** Owner: among the best. Plays before Waverly. Section scale: quiet sections 0.74-0.84 of before.
-
-## Corner Burst
-
-I wanted a wavefront to grow from a corner with continuous fill behind it,
-then detach around the end of a volume crest and keep traveling as the sound
-receded. The release point was the essential part: an instantaneous small drop
-would be noisy, while a meaningful sustained drop could feel like the sound
-had let go of the wave. We tried three distance constructions, **Plane**,
-**Sphere**, and **Box**. I also discovered that the chosen corner mattered
-physically; a mathematically valid origin could be poorly visible from my
-usual viewing side. We moved it to the corner that fit the desktop orientation,
-increased the distinction between front and fill, and set the fill to 15%.
-
-I wanted all three shapes to share the same maximum attached reach, even though
-their released fronts could continue through and out of the cube. We tried an
-attached cap of eleven and adjusted the volume mapping from the earlier
-50-level target to 75 so the plane was less likely to sit pegged at its maximum.
-We consolidated the shapes into an equal random-choice card, abandoned the
-idea that a dominant-frequency color would convey something intuitive, and
-kept a rainbow-cycling origin pixel alive during silence. **Where we landed:**
-convincing enough to keep and check in, with a distinct identity from an attack
-burst. The post-crest detector is a useful candidate for later extraction, but
-it should preserve sustained-drop confirmation and rearming rather than being
-replaced by Puddle Peak's beginning-of-hit detector. A textured centered-box
-variant remained an idea, not an accepted fourth look inside this card.
-
-**Now (2026-11-29):** The original was kept; the peak-sized trial was dropped (2026-11-28). Left out of the section scale: its fronts launch above a level, so scaled quiet sections went dark.
-
-## Breathe
-
-The apparent purpose of this family is a more regular, organized audio response:
-let the music's estimated tempo give a large structure a recognizable breathing
-cycle, with level contributing its visual force. The single card chooses among
-**Sphere**, **Checkerboard**, **Diagonal**, and **Helix**. These are different
-spatial organizations of the same timing idea, not separate attack detectors.
-This suits the part of the design language where I want a coherent whole-cube
-motion rather than a burst of independent particles. It also reflects an
-important distinction we made elsewhere: predicted rhythm can make smooth
-motion, while an actual attack should mark an actual heard event.
-
-The four patterns are retained together with equal selection. Their shared
-clock avoids each effect inventing a separate BPM interpretation, and the
-card changes the arrangement without needing four permanent deck entries.
-**Where we landed:** retained, but the recorded discussion contains much less
-specific first-hand aesthetic evaluation of Breathe than of Waverly, Drift
-Rose, or Bouncing Balls. Its intention here is partly reconstructed from the
-family's behavior and the broader discussion; there is not enough explicit
-feedback to call all four looks equally successful. It should be judged on
-whether the breathing feels connected and comfortable, with an understandable
-spatial pattern, rather than on the mere existence of a tempo-driven pulse.
-
-**Now (2026-11-29):** The three-band sound-color trial was dropped (unattractive colors). Not volume-sized; unchanged by the section scale.
-
-## Puddle Peak
-
-I wanted interesting audible events to create visible bursts, with the size
-or extent of a burst reflecting the music's strength. This became the reference
-for what we meant by an interesting-event response: a genuine rise in activity
-should make something happen, not just let a periodically scheduled animation
-continue. The puddle renderer has horizontal, vertical, and cube shape
-variations, with one chosen randomly on each visit to the single card.
-Puddle Peak uses qualifying attacks to start its bursts,
-while smoothed volume influences the size. That separation mattered when we
-considered whether it needed more gain or midrange correction: admitting a
-weaker event and enlarging a burst that already fired are different changes.
-
-I asked to increase both sensitivity and size by 25% during the auditions and
-later wanted more gain again. The bigger unresolved question came during the
-cylinder work, when I supplied logs and counted roughly thirty to thirty-four
-interesting events in a passage. I wanted the common detector adjusted toward
-what I heard, not an artificial delay added so its event count looked closer.
-**Where we landed:** Puddle Peak remains a useful and important retained effect,
-and its detector is a reference for other event-driven ideas, but those requests
-were not a declaration that detection was solved. Its success depends on firing
-on musically meaningful rises with enough visible footprint; further detector
-work should improve that correspondence rather than merely rationing how often
-an animation is allowed to change.
-
-**Now (2026-11-29):** Hit cutoff now adaptive (2026-11-28) and no refractory pause (2026-11-29). Still misses a fair bit on the cube; adjourned 2026-11-29 with no further tuning. Left out of the section scale.
-
-## Puddles
-
-The basic idea is to make volume tangible through small transient shapes:
-stronger sound gives a larger visible footprint, while changing positions and
-orientations keep the display lively. The shared renderer supports horizontal
-lines, vertical lines, and cubes, with one chosen randomly on each visit to
-the single card. Ordinary Puddles continuously generates its
-shapes; Puddle Peak restricts their appearance to detected events. From the
-perspective of the later discussions, ordinary Puddles supplies a useful
-contrast: I can see level translated into space without requiring every
-individual appearance to stand for a special onset or a bass kick.
-
-This routine stayed in the deck while the event-driven sibling received more
-attention. We worked on the common distinctions among source gain, effect
-sensitivity, shape size, density, and attack admission, so those controls could
-be tuned deliberately. **Where we landed:** retained as a straightforward
-volume-driven option, with no explicit final victory statement or prolonged
-rejection in the available discussion. Its intended role is clear, but the
-record gives less basis for a detailed personal rating than it does for the
-routines we repeatedly auditioned. A future comparison should ask whether its
-changes are readable as changing volume and whether its footprint is large
-enough to see, rather than assume that random placement itself adds musical
-meaning.
-
-**Now (2026-11-29):** Disabled 2026-11-28: it spawns on a timer, not on the music.
-
-## Waverly
-
-I wanted a volume-driven surface response with strong, immediate geometry:
-quieter music leaves an opening and louder music visibly closes or fills it.
-The shape should already be attractive through its moving color, and the audio
-should control a clear spatial change. We worked on recession and fading to
-make the boundary less abrupt. Later I noticed an instrumental passage that
-was interesting to hear but barely moved the visual before the main bass
-arrived. Comparing that with a passage where volume already did the work led
-to the either-or midrange augmentation: lift the response when non-bass content
-is active and volume/bass is insufficient, rather than pile on extra force
-when the existing drive is strong. I liked the boost enough to request a little
-more and to have the implementation shared with other effects.
-
-The one card contains **Gradient Cycle, Linear Flow, Noise Field, Distance
-Field, and Distortion Waves**, each in Rainbow or Party, plus **Hiphotic** with
-its native colors. Those are six equally selected mechanisms, with a palette
-choice inside the five palette-driven ones. Lava, Ocean, and Forest were
-removed from this routine's look pool as too dull. Silence keeps the outer top
-and bottom planes visible, avoiding line-noise flicker without making the cube
-look dead. **Where we landed:** one of the explicit successes. I said Waverly
-had worked out well and distinguished it from Julia, which still needed tuning.
-The remaining broad midrange/source-calibration work does not erase that
-acceptance; it should preserve the quick, readable opening/closing response
-and the curated looks that made it successful.
-
-**Now (2026-11-29):** Owner: among the best. Section scale: quiet sections 0.64-0.75 of before.
-
-## Julia Volume
-
-I wanted the fractal cavern we had already refined as an ambient animation to
-respond to music through its opening and closure. Volume should move along a
-useful, bounded parameter path: quieter sound exposes the cavern and louder
-sound closes it, while color changes remain independently attractive. I did
-not want a new private Julia implementation or arbitrary scaling that happened
-to fill more LEDs. The existing shared renderer, tested opening, and reserved
-dark space were important ingredients. Like Waverly, Julia also needed help
-when interesting midrange activity produced too little apparent motion, so
-it received the shared fallback treatment rather than relying solely on bass.
-
-The hard part was the boundary. A small change in a fractal parameter can
-change many voxels abruptly, making the response look jittery even when the
-input change is reasonable. We tried smoothing the closure coordinate,
-auditioned a stronger setting, and returned to the more responsive 100 ms
-attack / 220 ms release choice. More smoothing was not automatically better;
-it could hide the music without fixing the binary boundary. The audio card
-keeps the same evolving-color/fractal language as the ambient renderer, with
-volume directing the geometric closure. **Where we landed:** workable and kept,
-but explicitly a candidate for more tuning. My later assessment was that
-Waverly was doing well and Julia might benefit from additional work. It should
-be evaluated for a perceptible, timely cavern response rather than treated as
-finished simply because the shared geometry is correct.
-
-**Now (2026-11-29):** Owner: works, less obvious than Plasmoid, Drift Rose and Waverly. Section scale: quiet sections 0.88-0.94 of before.
-
-## Diagnostic card
-
-### Attack Monitor
-
-This is the disabled inspection card for the underlying audio-event machinery,
-not another intended piece of finished art. Its value is making bass, mid,
-and high attacks observable so I can compare detection with what I hear and
-with the behavior of Puddle Peak or Audio Shapes. It should support tuning
-without adding yet another interpretation of an interesting event. There is
-no recorded aesthetic acceptance to assign; its success criterion is whether
-it makes detector behavior easier to understand and diagnose.
-
-**Now (2026-11-29):** Attack Monitor and the Audio Data Monitor (v6 data: beat, strong/weak beat, intensity, presence) are both disabled.
-
-## Audio ideas we stopped pursuing
+- **D. Beauty first.** Audio amplifies an attractive motion; it cannot
+  rescue a dull one. Rotating Planes is an A with or without audio; Funky
+  Plank a C for being banal.
+- **Audio-native beats retrofit.** One Rubik's move or Tetris row per beat
+  did not appeal. If you retrofit, use A's physics (a kick that springs
+  back), not a mechanical step.
+- **Smooth motion on the beat clock alone is fragile.** It exposes every
+  BPM error (Breathe, C).
+
+### Cause and effect
+
+- **1. Recognizable without decoding.** A sound you hear makes a change
+  you recognize at once.
+- **2. Loudness drives geometry, never brightness.** Size, reach, swing,
+  speed, count.
+- **3. Size uses the song's own range.** Map from its recent quiet-to-loud
+  span, so quiet passages are small and loud ones big at any overall
+  level. A size or fill element is pegged at maximum under ~10% of the
+  time (full-volume textures excepted).
+
+### Choosing the driver
+
+- **4. Smooth things follow volume; stepped things follow the beat.**
+  Fields, lit share and wave height are smooth; colors, counts, positions
+  and new content step.
+- **5. Together: the beat says when, volume says how much.**
+- **6. A beat step still eases.** Surge and settle, or a ~0.1-beat
+  crossfade. Never a hard flip, unless the cut is the event (rule 7).
+- **7. The beat never changes the whole cube at once.** Change part of it,
+  or softly.
+  - Exception (owner, 2026-12-04, from an Apotheneum video): a hard cut to
+    a whole new picture with a moment of black between reads as the beat
+    itself (Lattice). Fast music only: below ~100 BPM it felt frenetic, so
+    gate it on a locked tempo (rule 20).
+- **8. Hits are accents, not the base.** Detected hits alone look random
+  when some are missed; build on the predicted beat or volume.
+  - Don't stack hits on beats for the same element: in dance music the
+    hits *are* mostly the kick. Puddle Beat + Peak (removed 2026-12-03):
+    87% of its peak bursts landed 100-125 ms after the beat burst (the
+    same kick twice), only ~0.1 per beat were true off-beat accents.
+  - Hits earn a place on a different element or sound (treble sparkle).
+  - For singing use `VoiceTracker` (voice level, syllables), not mid-band
+    swing: against Demucs vocal stems the mid-band cue was chance (AUC
+    0.52), the voice level 0.82. Fire Audio switched 2026-12-04.
+
+### Beat cards
+
+- **9. The recipe:** sharp onset, short life (well under a beat), dark
+  around it, spread through the whole volume, new content each time.
+- **10. No dead beats.** Every beat shows something, rests included.
+- **11. Cycles total a multiple of 8 beats and run on elastic steps**
+  (`PhraseSteps.h`, owner 2026-12-04).
+  - Start the first stage at once, never skip, reach the phrase line by
+    making one step slightly longer or shorter.
+  - Stretch where it doesn't show (rests, the rock, repeat pulses); keep
+    counted steps exact (growth layers, a freeze's 8 color steps).
+  - A drop restarts the cycle. Reading stages off the shared beat count
+    makes them jump ahead whenever the phrase moves.
+- **12. Let the picture evolve.** Step the mode, count or colors every
+  8-16 beats. A new stage shows itself on its first beat (Linear Flow's
+  freeze that only stopped moving on beat 1 read as a skipped flip).
+
+### Space and look
+
+- **13. Leave empty space.** Clear shapes in a see-through cube beat dense
+  fills.
+- **13b. A plane in a 16³ cube is a wall.** 256 lights hide everything
+  behind them; crossing planes (Tartan, lit 23-89%) became mush. Lines on
+  a surface (an LED wall's cross hatch) become rods in a volume: a sparse
+  lattice of one-light rods, see-through from every side (Lattice).
+- **14. Never look dead.** Keep a dim sign of life in silence.
+- **15. Crisp lines, soft surfaces.** Lines crisp at full brightness, with
+  restraint about extra simultaneous motion. A crisp height-field sheet
+  "looks dumb" (owner, 2026-12-04): anti-alias surfaces with Sine Wave's
+  technique (`drawWuVoxel`, or `drawStrandVoxel` for a height field).
+  Particles may be soft (PS GEQ, an A).
+- **Fun and beauty count on their own.** A card can earn an A with no
+  obvious audio tie (Rotating Planes; Freqwave a B).
+- **19. Full-value colors.** New cards lift each palette color so its
+  brightest channel is 255 (`PaletteUtils::fullValue` in TextureEngine.h;
+  `paletteColor` in AudioTrials.cpp adds a rainbow fallback for
+  near-black entries). FastLED's Rainbow dims orange, yellow, teal and
+  purple to ~67%; on the cube that is lost brightness. "Very obvious" on
+  Air Dancer, subtle but kept on Pinwheel Arms and Prime Symmetry. Fades,
+  AA edges and dim-for-life lights still scale from the full-value color.
+
+### Motion
+
+- **16. Beat motion is visibly discrete.** A small move on the beat with
+  near-stillness between (Rotating Planes' kick, Tile Planet's columns).
+  Very slow tempo-driven movement reads better than continuous drift.
+  Candidates: tumbling, sine waves, the arms (Vector, Plasma, Prime,
+  Pinwheel, Caprice, Coprime Weave).
+- **17. Audio moves things along their path, never off it.** Thickness
+  changes slowly or not at all. A surge along a path reads as music
+  (Rotating Planes); jiggling a straight line reads "spazzy" (Vector Arms
+  Audio's tip loops). Flowing forms absorb jitter; straight lines show it.
+- **18. Don't overwork a finished piece.** Adding to something outstanding
+  makes it worse (Pinwheel Arms with kicks; Cymatics Ripple "too much").
+  Put a new idea on a new card, and give that card room: Music Sheet
+  Voice put syllables on the busy sheet's only free channel and it was
+  "too much going on to notice".
+- **18b. Rods stay straight.** Moving a whole rod sideways (slide,
+  scissor, sway) reads well; bending it did not.
+
+### Tempo
+
+- **20. Trust the BPM only while locked** (`AudioFrame::tempoLocked`).
+  Unlocked it is a guess, often double the felt tempo on beatless music:
+  four Enya tracks were locked 1-6% of the time and read 133-166 BPM for
+  66-85. Rhythm-suite EDM is locked 61-98%. Anything that changes
+  character with tempo checks the lock first. Lock does not catch a firm
+  octave error (Lose Yourself, Get Ur Freak On lock at double tempo).
+
+### Auditioning
+
+- **21. Change one thing at a time.** Hold everything but one variable for
+  8 beats, step it in a fixed order, log each step on serial. Lattice's
+  first version rolled spacing, axes and motion every second and the owner
+  could not tell which motion failed.
+
+### The creator's aim
+
+I want a visible cause and effect: something I hear should produce a change
+I recognize without decoding the animation. A cube adds depth but hides
+its interior, lets unrelated activity overlap, and exposes big jumps at
+sixteen voxels per axis. Organization, readable color, activity near the
+faces and restraint about extra motion matter more than theoretical
+complexity. Volume, a real attack and a predicted beat serve different
+purposes; don't swap one for another just because all can make light move.
+
+## Routines
+
+In descending play order (the order the deck plays them). Grades are the
+owner's (2026-12-02 unless dated). Off cards are listed where they sit.
+
+### Audio Shapes
+
+**Intent.** Familiar tumbling objects keep their appeal while the music
+changes something obvious about them: the colors change on the music, and
+movement separates quiet music from energetic music.
+
+**Tried and removed**
+- Body and cap colors chosen by bass and midrange activity.
+- Cooldowns and every-fourth-event rules on kicks: the change stopped
+  looking connected to what I heard. Delaying the detector's output to
+  match my counted events was not what I meant.
+- Kick-driven color changes (the first bass kick after 4 beats), replaced
+  2026-12-01.
+- A beat-stepped tumble card (2026-12-01): I dislike beat-to-spin.
+- Mirrored cone and hemisphere auditions.
+
+**Success**
+- Cylinder (different ROYGBIV body and cap colors) or octahedron
+  (contrasting halves), 50/50; the body changes color every 8 beats on the
+  beat clock.
+- Speed from very slow idle up to three times the base rate, by BPM.
+- Eight corner cubes give a separate volume response, growing from their
+  inner corners (smaller on the cylinder), with softened size and a slow
+  faded color cycle. Section scale: 0.88-0.95 in quiet sections.
+- Grade B.
+
+### Frequency Cubes 8 Bands Corner
+
+**Intent.** An equalizer of objects whose size I can read, each band
+anchored to a stable place and color: low bands low, high bands above,
+clockwise. Brightness stays strong and size does the explaining.
+
+**Tried and removed**
+- Sphere versions.
+- Sixteen-band and ordinary centered-growth cube versions.
+
+**Success**
+- Eight cubes (sixteen bins merged into eight bands); a coin flip per
+  visit grows them from the center outward or from the 8 corners inward.
+- Smoothed size response (not blurred geometry), a minimum one-point
+  presence per band, controlled release with a responsive rise.
+- Grade C (GEQ issues: jitter, saturation). Section scale strongest here:
+  0.32-0.48 in the quietest sections.
+
+### Frequency Planes / Discs
+
+**Intent.** Frequency as occupied space: horizontal planes mirrored about
+the middle, eight bands in rainbow order, each plane's area the strength
+of its band, so an altitude and color always mean one band.
+
+**Tried and removed**
+- An early smoothing pass that made the routines look almost frozen.
+
+**Success**
+- Planes and filled discs merged into one coin-flip card at my request.
+- Full-color geometry with softened size changes, not dimming.
+- Grade B. Section scale: 0.59-0.70 in quiet sections.
+
+### GEQ
+
+**Intent.** A dependable frequency reference: bars around the faces in a
+stable low-to-high order and a center sphere for bass, the baseline for
+judging fancier versions. Silence still leaves something alive.
+
+**Tried and removed**
+- A moving texture on the bass sphere (motion without clearer bass).
+- Repeatedly changing the command board's noise gate for silence.
+- A redundant bar-like PS audition.
+
+**Success**
+- **Surround GEQ** two thirds of the time (uses the faces, where LEDs are
+  easiest to see), **Inward GEQ** one third.
+- Full-brightness minimum row and a small static-rainbow center sphere.
+- Grade B ("only okay"). Section scale: 0.43-0.59 in quiet sections.
+
+### PS GEQ
+
+**Intent.** WLED's particle equalizer on the cube: colored streams that
+stay restrained, then spew sideways, launch high, fall under gravity and
+look almost liquid, with every frequency given room to be seen.
+
+**Tried and removed**
+- Early versions that looked like weak conventional bars.
+- Older comparison cards.
+
+**Success**
+- Three equally chosen layouts: **PS GEQ 4** (2×2 same-band clusters in
+  four floor blocks), **PS GEQ 16** (each band a 4×4 tile), **PS GEQ 32**
+  (eight bands, each a 4×8 patch).
+- Launch batches varied in speed and lifetime, speed 165, a
+  full-brightness floor row, a brief afterimage; new particles don't
+  overwrite existing colors.
+- Grade A: fun counts, and particles needn't be crisp. Some flicker is
+  unexplained. Section scale: 0.46-0.63 in quiet sections.
+
+### Fire Audio
+
+**Intent.** Music as fuel: volume sets the flame's size and height, each
+beat flares it, singing warms it, and silence lets it die out.
+
+**Tried and removed**
+- The plain and Strong-only versions (the Voice version won and took the
+  name, 2026-12-03).
+- The mid-band voice cue (chance against vocal stems), replaced by the
+  command board's voice level and syllables (2026-12-04).
+- Presence as a voice cue: it measures steady sound, not syllables.
+- PS Fire in the audio deck (stays ambient).
+
+**Success**
+- Swings from the song's recent level (~12 s memory) at 1.25x, so drops
+  shrink the flame and builds grow it; each beat flares it and puffs
+  sparks that settle in ~0.4 s; fuel up to 1.25.
+- Voice warms the colors toward yellow at unchanged brightness (≤60%
+  blend) and lifts the flame up to +0.15 fuel.
+- Complete (2026-12-03); the physical-energy family (grade A pattern).
+
+### Air Dancer
+
+**Intent.** Car-lot tube men, after Bouncing Balls Wave's appeal: puffs of
+air on the music throw them up and they fold back down.
+
+**Tried and removed**
+- Air Dancer No Audio (constant blower, gusty wind): "the chaos isn't
+  entertaining without the music".
+- The non-full-value colors (the Bright audition won and took the name).
+
+**Success**
+- 6 tubes in a floor ring on Verlet physics: pressure straightens a tube,
+  a sharp fold chokes the air above, gravity tuned to the tempo.
+- Every 2 beats a puff of 1 + 2 × loudness² throws them up (loud ones to
+  the top row); silence leaves them flopped.
+- Full-value Pinwheel Arms colors were "very obvious". Complete
+  (2026-12-03).
+
+### Bouncing Balls Wave
+
+**Intent.** One ball per floor column, kicked by crossing waves every 2
+beats, then only gravity: the airborne balls draw the wave as it rises,
+peaks and falls apart.
+
+**Tried and removed**
+- A full-brightness launch flash (dimmed to white 64 of 255, 2026-12-03).
+- Balls changing color in flight.
+
+**Success**
+- Gravity follows the tempo so an average ball lands on the next kick;
+  loudness sets the height; kick height ×1.5 (the tallest may leave the
+  top and fall back).
+- A random palette laid on the floor by the static Spatial Gradient; each
+  ball keeps its floor spot's color; resting balls dim.
+- Grade A.
+
+### Bouncing Balls Audio
+
+**Intent.** The balls' motion makes the musical event obvious despite
+the chaos: a floor section gets a volume-scaled upward kick on the beat,
+with leftover energy and variety so the group doesn't move in lockstep.
+
+**Tried and removed**
+- A traveling wave through the active group.
+- Random palettes and moving textures.
+- Weaker checkerboard patterns, then the single-set **Clockwise** pattern
+  (2026-11-29).
+
+**Success**
+- Beat tracking was very good from the start (one section per beat).
+- 65% retained bounce energy and controlled variation within a group.
+- Always paired **OrbitInward** (opposed locations moving inward) in
+  rainbow colors; nothing launches in silence.
+- Grade A.
+
+### Music Sheet Lurch Smooth Calm
+
+**Intent.** Cube Light's "Wavy base" sheet, which never looked quite like
+the browser, made musical in our own way: the waves lurch on each beat.
+
+**Tried and removed**
+- The original Music Sheet port (left the deck 2026-12-04; code kept for
+  `tools/cube_light_compare`).
+- Crisp versions (Lurch, Lurch Calm): a crisp sine sheet looks wrong next
+  to our anti-aliasing.
+- Lurch Smooth (song-range loudness ×1.2, full value).
+- Music Sheet Voice (syllables stepping the palette): "too much going on
+  to notice".
+
+**Success**
+- The waves' clock idles at 0.4x and lurches +3x on each beat (gone in
+  0.25 s, ~3 lights of flow per kick); the field turns ~13° per kick.
+- Anti-aliased as Sine Wave's rocking version (`drawStrandVoxel`), at
+  Music Sheet's own loudness and colors.
+- Music Sheet was a grade A; this replaced it.
+
+### Funky Plank
+
+**Intent.** Something unlike a smooth spectrum surface: columns of
+discrete color blocks moving through history, eight bands each two
+columns wide, wrapped around the side faces.
+
+**Tried and removed**
+- The first, nearly invisible version (thresholding; mostly red to yellow).
+- Continuous shades within a range.
+
+**Success**
+- Each level range picks one canonical ROYGBIV color with hard edges.
+- Out of the section scale (its buckets went dark); dark rows keep a dim
+  rim outline.
+- First called good, then grade C: banal, I can't tell anything from it.
+
+### Lattice
+
+**Intent.** The Apotheneum video's cross hatch, where each hit cuts to a
+new picture, made to work in a volume: rods instead of planes, calm on
+slow music and cutting on fast music.
+
+**Tried and removed**
+- Tartan's crossing planes (walls that hide the cube).
+- Three rod axes (chaos); rolling spacing, axes and motion every picture
+  (couldn't judge which motion failed).
+- Orbit and Snake (bent rods) motions.
+- Lattice Flip alone (0.2 s on, then black: too much black) and Lattice
+  Mix (frenetic only), merged into this card 2026-12-05.
+- Blending Lattice into Cube Division's progression.
+
+**Success**
+- Crisp one-light rods along 2 axes, spacing 3-5, each its own full-value
+  Rainbow hue, moving straight: slide, scissor or sway.
+- Calm: one lattice moving continuously, new rods every 8 beats, slide or
+  scissor alternating with sway.
+- Frenetic (locked tempo > 104 BPM for 4 beats): each phrase, 4 beats of
+  lattice flips then 4 of a guest (Cube Division 8/27, Tetra Division
+  4/8 pyramids, Rotating Planes). Back to calm after 8 beats < 96 BPM or
+  unlocked; switches land on a bar line.
+- Trial. Owner: "this is fun".
+
+### Tetra Division Beat
+
+**Intent.** Cube Division's per-beat pulse on the tetrahedron gap-fill
+idea, where the corner shapes are the interest.
+
+**Tried and removed**
+- Equal stage lengths (the center got a third of the time instead).
+
+**Success**
+- Crisp one-light wireframes on a static gradient; stages center
+  tetrahedron, 4 corner pyramids, 8 corner pyramids, flipping every
+  24-beat cycle; elastic stages (4-12 beats).
+- Loudness sets each pulse's reach, so only loud beats close the gap.
+- Audition (2026-12-03).
+
+### Cube Division Beat
+
+**Intent.** After Apotheneum's 1 → 9 → many circles: the cube divides
+into cells, each pulsing a shape per beat, the count evolving.
+
+**Tried and removed**
+- 2×2×4 "16" and 4×4×4 "64" counts.
+- The single-color card with a white flash; filled-box, sphere and Beat
+  Builder versions.
+- The shared-beat-count stages (elastic since 2026-12-04).
+- Cube Division Beat Full Value (off until judged on the BurnCube).
+
+**Success**
+- Crisp wireframe boxes: 1 → 8 → 27 cells, 8 beats each; each pulse grows
+  in 0.2 beat to a loudness-set size and is gone by 0.75 beat; in beat 8
+  the shapes split (or gather) so the new count lands on beat 1.
+- Static Spatial Gradient colors (1 in 8 a single vibrant color), chosen
+  again only when the count changes.
+- Grade A.
+
+### Cymatics
+
+**Intent.** Standing-wave pools that swap color on the beat and keep
+evolving, sized by loudness. Grew out of Singing Cube.
+
+**Tried and removed**
+- Singing Cube and the other Checker cards.
+- Cymatics Ripple (Pop's bass ring added): "too much" (rule 18).
+
+**Success**
+- Two alternating colors swap on the beat with a quick crossfade; every
+  8 beats (elastic) the wave steps mode (1×1×1, 2×2×1, 2×2×2, 3×3×2).
+- Size follows song-range loudness (~5% to ~60% of the cube).
+- Grade A, a big winner.
+
+### Static Cartoons
+
+**Intent.** Cube Light's tv-static "static cartoons": on a black cube,
+each beat flashes a burst of glitches with stretching RGB arms.
+
+**Tried and removed**
+- Cube Light's dim colors (now full value).
+
+**Success**
+- A burst per beat, count by volume; the beat stretches the arms, the
+  stretch sweeping 0 → 4 → 0 over 8 s; arms crisp at full brightness.
+- Every 16 beats a new choice among our palettes or the classic white/RGB
+  look, logged by name.
+- Grade A.
+
+### Audio Rain
+
+**Intent.** My Rain look driven by Cube Light's rain ("Space elevator"
+settings): a burst of drops on every beat, speed from the tempo.
+
+**Tried and removed**
+- Rain Sheet (the ambient Rain on the same triggers).
+- Cube Light's palettes.
+
+**Success**
+- 1 drop/s plus 20 on each beat, sped up by tempo; a new random palette
+  every 16 beats.
+- Grade B ("only okay").
+
+### Crystal
+
+**Intent.** A crystal made and unmade over a mirrored 32-beat cycle, one
+layer per beat, with a white pulse on every beat (idea from hex-wall's
+snowflake).
+
+**Tried and removed**
+- The original volume-sized Crystal.
+- Crystal Gap.
+- The shared-beat-count phases (elastic since 2026-12-04).
+
+**Success**
+- Crystal grows to the faces, the 8 corner tetrahedra grow in to it, rest,
+  melt back, and the crystal is unmade. Each layer keeps its color.
+- The every-beat white pulse on the tetrahedra's inner surface makes the
+  crystal pulse deep inside the cube: loved, keep it.
+- Grade B. Complete, no further work planned.
+
+### Vector Arms Audio
+
+**Intent.** Vector Arms' wandering rays, moved by the music without
+losing their crisp lines.
+
+**Tried and removed**
+- Sped-up whole wander (swept too far).
+- Tip loops and loudness-driven thickness (jittered: "spazzy").
+- A gentle 1-1.6x clock (lost the beat).
+- Loudness thickening the rays.
+
+**Success**
+- The wander idles at 0.4x and lurches on each beat (+3x, gone in
+  0.25 s), stepping a couple of lights along its path, then nearly pauses.
+- Anti-aliased rays at a fixed 0.2-light core.
+- Grade B-: "as good as Vector Arms gets".
+
+### Rotating Planes
+
+**Intent.** Cube Light's rotating planes with my settings: beautiful on
+its own, with the beat surging the motion along its path.
+
+**Tried and removed**
+- None recorded.
+
+**Success**
+- 4 rainbow planes; loudness speeds the turn and slide and fattens the
+  planes; each beat kicks the turn (×5.9) and slide (×6).
+- Grade A, pretty with or without audio. Its look is a Lattice guest.
+
+### Tile Planet
+
+**Intent.** After Synesthesia's HEXOplanet: a tumbling planet whose tiles
+rise as columns on the beat.
+
+**Tried and removed**
+- 3×3 versions (thrown tiles flattened into slabs) and the inset variant.
+- Four Rainbow or Party group colors handing off every 8 beats (until
+  2026-12-04).
+- Palette Raise and the still-ball Flow and Cycle trials.
+
+**Success**
+- A radius-6 ball always tumbling about a tilted axis; 4×4 tiles per face
+  in four groups taking turns, one per beat; loudness sets reach
+  (1-3.5 lights).
+- A texture (Uniform Cycle, Spatial Gradient, Linear Flow or Hiphotic)
+  tumbles with the ball; a rising tile turns one held Rainbow color.
+- Grade A, a clear winner.
+
+### Freqwave
+
+**Intent.** Frequency-colored shapes emerge from the center and travel
+through the cube, giving sound a journey rather than a standing bar.
+
+**Tried and removed**
+- A see-through sphere of intersecting circles.
+- Coarse two-voxel expansion; brightness by band strength.
+- Effect-local box code (moved to GeometryEngine).
+- Cube Light's audio ripple (2026-12-01).
+
+**Success**
+- A wireframe box or sphere shell, equally likely, emitted on the beat
+  clock, traveling smoothly at full brightness; spheres fade toward the
+  corners. A dim center shape stays lit in silence.
+- Grade B: pretty, tie-in not obvious.
+
+### Corner Burst
+
+**Intent.** A wavefront grows from a corner with fill behind it, then
+detaches at the end of a volume crest and keeps traveling as the sound
+recedes. The release (a sustained drop, not a blip) is the point.
+
+**Tried and removed**
+- A dominant-frequency color (not intuitive).
+- A 50-level volume target (the plane sat pegged).
+- A peak-sized trial (2026-11-28); the section scale (went dark).
+
+**Success**
+- **Plane**, **Sphere** and **Box** fronts, equally, attached reach
+  eleven, volume mapped to 75; corner faces the usual viewing side; 15%
+  fill; a rainbow origin pixel in silence.
+- Grade B: intuitive, not amazing.
+
+### Breathe
+
+**Intent.** The tempo gives a large structure a breathing cycle and level
+gives it force, in four spatial patterns on one shared clock.
+
+**Tried and removed**
+- A three-band sound-color trial (unattractive colors).
+
+**Success**
+- **Sphere**, **Checkerboard**, **Diagonal**, **Helix**, equally.
+- Grade C: smooth motion on the beat clock exposes every BPM error.
+
+### Puddle Beat (Puddle Peak, Puddles: off)
+
+**Intent.** Bursts of puddle shapes sized by the music's strength, so a
+musical event visibly makes something happen.
+
+**Tried and removed**
+- Puddles (off 2026-11-28): spawns on a timer, not on the music.
+- Puddle Peak (off 2026-12-02, grade C): bursts on detected attacks still
+  missed a fair bit, even with an adaptive cutoff and no refractory pause.
+- Puddle Beat + Peak (2026-12-03): the peaks were the same kick twice
+  (rule 8).
+
+**Success**
+- Puddle Beat: Puddle Peak's burst on every beat, size from volume;
+  horizontal, vertical or cube shapes. "What Puddle Peak was trying to
+  capture".
+
+### Music Box: Distance Field
+
+**Intent.** Three metaballs that rock, travel and freeze through a
+24-beat cycle, loudness making them bigger until they merge.
+
+**Tried and removed**
+- The Fluid version and the Spotlight and Grab variants.
+- Palettes too busy for the shader (blocked list).
+
+**Success**
+- Rock 8 (elastic), travel 8, freeze 8 with 1/8 color steps per beat back
+  to the original. Complete (2026-12-03).
+
+### Music Box: Linear Flow
+
+**Intent.** Linear-flow slabs on the same 24-beat cycle, legible with
+nearly any palette.
+
+**Tried and removed**
+- A 1/8 color shift in the freeze (looked like another travel step).
+- A freeze cut into 8 flat bands.
+- The Fluid version and Flow Grab's white flash.
+
+**Success**
+- Rock 8 (elastic), lurching travel 8, freeze 8 flipping to the opposite
+  colors each beat, starting on its first beat. Complete (2026-12-03).
+
+### Music Box: Soap
+
+**Intent.** Soap's carried dye on a musical clock: "a good balance of
+capturing the beat and volume to move a pattern".
+
+**Tried and removed**
+- Soap Extreme (0.15-1.2x exponential, +8x shove).
+- The Fluid looks (Soap works better), Tartan, Tartan Cycle, Hiphotic.
+
+**Success**
+- Clock 0.5-1x by loudness plus a 3x shove on the beat, full-value
+  Rainbow. Complete (2026-12-03).
+
+### Plasmoid Depth Mirror
+
+**Intent.** WLED Plasmoid's oscillating waves on a filled display that
+still shows a broad spectrum, with density following volume.
+
+**Tried and removed**
+- A regular 3D lattice; the single-strip variation.
+- A narrow, red-heavy palette mapping (fixed, not explained away).
+- Plasmoid Beat and Beat Share: the volume response already follows the
+  beat and is less jerky.
+
+**Success**
+- The cube as two strips mirrored along depth; waves read as diagonal
+  planes.
+- Grade A: bigger and fuller = louder. Section scale: 0.48-0.73.
+
+### Drift Rose Volume
+
+**Intent.** The ambient Drift Rose's petal eruptions, with louder music
+giving more reach and quieter pulling the rose in, within a beat.
+
+**Tried and removed**
+- Frequencies assigned to spokes (unreadable).
+- The first, too-noisy attempt; 24, 40 and 60 spokes.
+
+**Success**
+- 80 spokes on the shared rose geometry; midrange augmentation keeps
+  quiet-but-busy passages visible.
+- Grade A ("very cool"). Section scale: 0.74-0.84.
+
+### Waverly
+
+**Intent.** Strong, immediate volume geometry on an already attractive
+moving color: quiet leaves an opening, loud closes it.
+
+**Tried and removed**
+- Abrupt boundaries (eased with recession and fading).
+- Lava, Ocean and Forest looks (too dull).
+
+**Success**
+- Either-or midrange augmentation, shared with other effects.
+- **Gradient Cycle, Linear Flow, Noise Field, Distance Field, Distortion
+  Waves** (Rainbow or Party) and **Hiphotic**, chosen equally.
+- Outer top and bottom planes stay lit in silence.
+- Grade A. Section scale: 0.64-0.75.
+
+### Julia Volume (off)
+
+**Intent.** The ambient fractal cavern opens and closes with volume on
+the shared renderer.
+
+**Tried and removed**
+- Heavier smoothing (hid the music without fixing the binary boundary).
+- The card itself, off 2026-12-03: not enough going on.
+
+**Success**
+- 100 ms attack / 220 ms release; shared midrange fallback. Grade B.
+
+### Try set and diagnostics (off)
+
+**Intent.** Voice cards to try the v8 voice data, and monitors that make
+the detectors visible.
+
+**Tried and removed**
+- Syllable Sparks and Voice Fountain (off after the try set, 2026-12-04).
+
+**Success**
+- Attack Monitor (attacks) and Audio Data Monitor (beat, phrase,
+  intensity, presence, voice), kept off for diagnosis.
+
+## Ideas we stopped pursuing
 
 ### PS GEQ Nova
 
-I questioned whether random particles emitted from a center could communicate
-frequency meaningfully at all. We already had much more organized rotating
-and winding visuals, especially Cyclone, where I could follow structure and
-understand the motion. A busy central spray needed a compelling additional
-idea to justify itself. **Outcome:** deleted. The failure was not that colorful
-particles could never look attractive; the frequency-to-visible-change link
-was too difficult to locate, and it did not establish a useful role beside
-what the cube already did well.
+**Intent.** Particles sprayed from the center to show frequency.
+
+**Tried and removed**
+- Deleted: the frequency-to-change link was impossible to locate, and it
+  had no role beside Cyclone's readable structure.
 
 ### Rocktaves
 
-I wanted to understand whether WLED's frequency-dependent movement and colors
-could become something worthwhile in 3D. We considered a more spatial approach
-and my larger 2×2-block arrangement, then even auditioned a faithful flat 2D
-version to establish what the reference actually offered. Technical failures
-where the display showed nothing required investigation, but once the concept
-was visible I still found it unconvincing. **Outcome:** all Rocktaves versions
-were removed. A moving point or sweep whose color and speed follow frequency
-was too difficult to connect to the music; stable locations and distinct
-colors had proved much more intuitive. I did not want us inventing an elaborate
-melody follower to rescue an idea I did not find compelling.
+**Intent.** WLED's frequency-driven movement and color in 3D.
+
+**Tried and removed**
+- Spatial, 2×2-block and faithful flat 2D versions, all removed: a moving
+  point whose color and speed follow frequency did not connect to the
+  music. Stable places and distinct colors work better; not worth a melody
+  follower to rescue.
 
 ### Audio Sine Wave
 
-I proposed using an already complex 3D sine-wave surface as the organized motion,
-assigning its points to frequency lanes and letting each bin control the
-brightness of its assigned points, with silence fully dark. A moving texture
-would keep the familiar material richness while the wave's motion continued.
-The aim was to let an attractive, regular surface carry frequency variation
-without reducing it to static bars. **Outcome:** the result did not read as I
-had imagined and was deleted. That decision concerns the audio brightness-mask
-experiment; it does not reject the retained ambient Sine Wave and its rocking
-variation. Attractive motion alone did not make scattered frequency-controlled
-visibility musically readable.
+**Intent.** The 3D sine surface as organized motion, its points in
+frequency lanes whose brightness follows each bin, dark in silence.
+
+**Tried and removed**
+- Deleted: scattered frequency-controlled visibility didn't read. The
+  ambient Sine Wave and its rocking variation stay.
 
 ### Audio Merkaba
 
-I hoped the Merkaba's identifiable pyramid sections would provide better
-frequency localization than an unstructured cloud. We removed tumbling,
-collapsed sixteen bins into eight, and tried band brightness first. I could
-make the association, but brighter pyramids were not exciting enough, so we
-added each section's expansion/contraction, progressively widening the range
-from roughly 70–100% to 50–100% and then 25–100%. **Outcome:** deleted. Even a
-recognizable, stationary geometric subdivision did not automatically create
-an interesting musical response. The normal Merkaba remains valuable; this
-particular frequency treatment did not add enough.
+**Intent.** The Merkaba's distinct pyramids as frequency locations.
+
+**Tried and removed**
+- No tumble, eight bands, band brightness, then expansion widened from
+  70-100% to 25-100%. Deleted: recognizable geometry did not make an
+  interesting response. The normal Merkaba stays.
 
 ### Audio PS Attractor and PS Spray
 
-These were plausible ways to give existing particle effects musical force,
-but I became concerned that their continuous chaos obscured the result of any
-particular sound. I asked whether there was a serious reason to pursue them
-when other routines offered more obvious connections. Attractor's swirling
-cloud and Spray's gravity-affected emission were already interesting ambient
-behaviors; a small music-driven change could be mathematically present and
-still be impossible to perceive. **Outcome:** both audio adaptations were
-removed. Their ambient versions remain, and this was a judgment about the
-readability and tuning cost of their audio mappings rather than a rejection
-of their underlying particle behavior.
+**Intent.** Musical force for existing particle effects.
+
+**Tried and removed**
+- Both audio versions removed: their continuous chaos hid any one sound.
+  The ambient versions stay.
