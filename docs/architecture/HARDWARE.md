@@ -11,28 +11,26 @@ hand-edited:
 | Env | Defines | Upload target |
 | --- | --- | --- |
 | `esp32dev`, `wiring`, `nouart` | `HARDWARE_DESKTOP` (default) | CP2102 `10C4:EA60` in hub socket `0-1.3` |
-| `burncube` | `HARDWARE_BURNCUBE` + `TARGET_2026_CUBOID`, UART receiver off | CH340 `1A86:7523` on any USB port |
+| `burncube` | `HARDWARE_BURNCUBE` (16×16×16), UART receiver off | CH340 `1A86:7523` on any USB port |
 
-`HARDWARE_BURNCUBE` without `TARGET_2026_CUBOID` is a compile error. Flash
+`HARDWARE_BURNCUBE` with `TARGET_2026_CUBOID` is a compile error. Flash
 with `pio run -e burncube -t upload` from `render-board/`;
 `-t check_upload_port` prints the resolved command without flashing. The
 port resolver requires exactly one matching device and never guesses.
 
-| Choice | Desktop/current | Burning Man installation path |
+| Choice | Desktop | Burning Man (`burncube`) |
 | --- | --- | --- |
-| Wiring | Eight-output desktop serpentine with unused spacer pixels | Four-output Dig-Octa mapping with safety outputs |
-| Logical canvas | 16×16×16 = 4,096 voxels | `TARGET_2026_CUBOID`: 10×10×16 = 1,600 voxels |
-| Render centers | 7.5, 7.5, 7.5 | 4.5, 4.5, 7.5 |
-| Perimeter positions | 60 | 36 |
+| Wiring | Eight-output desktop serpentine with unused spacer pixels | Eight Dig-Octa lines, 512 LEDs each (`kBurnLines`) |
+| Logical canvas | 16×16×16 = 4,096 voxels | Same 16×16×16 |
+| Render centers | 7.5, 7.5, 7.5 | Same |
+| Perimeter positions | 60 | Same |
 | LED color order | GRB | RGB |
 | FastLED brightness | 32/255, approximately 12.5% | 64/255, approximately 25% |
 | Typical ambient speed scaling | Base rates | Many deck intervals doubled / rates halved |
 
-Select exactly one wiring topology. Enabling the BurnCube topology does not
-automatically enable the cuboid canvas. The BurnCube mapping explicitly handles
-X=0…9 and 16-high strands, so it must be paired with the matching canvas.
-The code contains wider historical comments mentioning 8×8×16; the actual
-`TARGET_2026_CUBOID` constants currently specify **10×10×16**.
+`TARGET_2026_CUBOID` (10×10×16, centers 4.5/4.5/7.5, perimeter 36) is the
+earlier BurnCube canvas. Host tests still run it with the desktop wiring;
+the BurnCube line table refuses it.
 
 Animation code uses `RNDR_X/Y/Z`, `RNDR_CX/CY/CZ`, and `RNDR_PERIMETER`.
 `CUBE_SIZE` stays 16 and is also relevant to legacy/protocol assumptions. The
@@ -80,21 +78,25 @@ with stubs, including exactly these 265 positions.
 
 The mapping is a table in `CubeCore.cpp` (`kBurnLines`): each Brainboard
 output ("line") drives a run of whole poles, center first, snaking outward.
-Poles are numbered 1–16 left to right; code X 0–9 is poles 4–13. Every
-strand is packed toward the operative side and fed from the top, so growing
-a pole only adds strands at the far end. Stage B (2026-12-12, four Diff-Adv
-boxes, 1–4 left to right):
+Poles are numbered 1–16 left to right and are code X 0–15. Every strand is
+packed toward the operative side (y = 15) and fed from the top. Since
+2026-12-12 the BurnCube is 16×16×16, the desktop canvas: four Diff-Adv boxes
+(1–4 left to right), two lines each, 512 LEDs per line. Strands not hung yet
+stay dark.
 
 | Output | GPIO | Box, line | Poles | LEDs |
 | --- | --- | --- | --- | --- |
-| LED1 | 0 | 2, 1 | 8 → 7 | 320 |
-| LED2 | 1 | 2, 2 | 6 → 5 | 320 |
-| LED3 | 2 | 1, 1 | 4 | 160 |
-| LED4 | 3 | 1, 2 | unused (one red pixel) | 1 |
-| LED5 | 4 | 3, 1 | 9 → 10 | 320 |
-| LED6 | 5 | 3, 2 | 11 → 12 | 320 |
-| LED7 | 12 | 4, 1 | 13 | 160 |
-| LED8 | 13 | 4, 2 | unused (one red pixel) | 1 |
+| LED4 | 3 | 1, 2 | 2 → 1 | 512 |
+| LED3 | 2 | 1, 1 | 4 → 3 | 512 |
+| LED2 | 1 | 2, 2 | 6 → 5 | 512 |
+| LED1 | 0 | 2, 1 | 8 → 7 | 512 |
+| LED5 | 4 | 3, 1 | 9 → 10 | 512 |
+| LED6 | 5 | 3, 2 | 11 → 12 | 512 |
+| LED7 | 12 | 4, 1 | 13 → 14 | 512 |
+| LED8 | 13 | 4, 2 | 15 → 16 | 512 |
+
+Earlier stages (10×10×16 on poles 4–13) are in git history (`db5c838`,
+`b1fb465`).
 
 Strand order flips on every other pole of a run; index 0 of each strand is
 Z = 15. Read the table comments in `CubeCore.cpp` before rewiring. GPIO 1
@@ -103,7 +105,7 @@ LEDs on that run.
 
 The BurnCube controller is a QuinLED Dig-Octa Brainboard32-8L v2 (ESP32,
 16 MB flash, CH340 USB). `tests/burncube_mapping_test.cpp` (run by
-`tests/check.sh`) checks the 10×10×16 mapping against installed poles 4–13.
+`tests/check.sh`) checks the 16×16×16 line table against poles 1–16.
 
 With the UART receiver enabled, BurnCube compilation deliberately requires explicit `UART_RX_PIN` and
 `UART_TX_PIN` definitions in `CubeCore.h` or build flags; desktop defaults
@@ -159,3 +161,19 @@ automatic power-budget calculation is established by these constants. The
 firmware settings are not a certification of connector, wiring, or supply
 capacity. Change brightness with the physical installation in mind and record
 it as a hardware configuration change.
+
+### BurnCube electrical protection (2026-12-12)
+
+`BRIGHTNESS` and `POWER_CAP_AMPS` sit together at the top of the BurnCube
+block in `CubeCore.cpp`, with the arithmetic in the comments. Both exist to
+protect the supplies and the circuit.
+
+| Limit | Value | Basis |
+| --- | --- | --- |
+| Brightness | 64/255 | Full white = 4,096 × 60 mA × 64/255 = 61.7 A DC |
+| Power cap (FastLED limiter) | 46 A lit LEDs (+ ~4 A dark chips ≈ 50 A) | 15 A circuit × 80% = 12 A AC → ~53.6 A DC at 94% efficiency, PF 0.95; margin |
+
+The cap dims a frame only when it would exceed the limit. A replay of both
+decks at 16³ (`tools/render_replay/ambient_power`, `render_replay`,
+`power.py`) found the worst frame at 44.8 A lit (Box card); full white is
+dimmed to brightness 46. `tests/burncube_mapping_test.cpp` checks both values.

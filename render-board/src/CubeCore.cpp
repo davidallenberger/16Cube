@@ -9,28 +9,62 @@
 
 #ifdef HARDWARE_BURNCUBE
     // --- BURN CUBE (QuinLED Dig-Octa Brainboard32-8L v2) ---
+    // ===== ELECTRICAL PROTECTION: brightness ceiling + power cap =====
+    // Both exist to protect the supplies and the AC circuit, not for looks.
+    //
+    // Installation (2026-12-12): 4096 bulbs, 24 V, 1.44 W = 60 mA each at
+    // full white; four Mean Well HLG-480H-24 (20 A each), all on one 15 A /
+    // 120 V circuit.
+    //
+    // BRIGHTNESS 64 of 255: full white = 4096 x 60 mA x 64/255 = 61.7 A DC.
     #define BRIGHTNESS 64
+    //
+    // POWER CAP: FastLED dims any frame that would draw more than this, for
+    // that frame only. Measured content stays at or under it (2026-12-12
+    // replay of both decks, ~1.4M frames: worst lit-LED frame 44.8 A, the Box
+    // card, trimmed under 1% at most); it guards against full-white frames,
+    // bugs and a raised BRIGHTNESS.
+    //   15 A circuit x 80% continuous      = 12 A AC
+    //   120 V x 12 A x 0.95 power factor   = 1368 W AC
+    //   x 0.94 supply efficiency           = 1286 W DC = 53.6 A at 24 V
+    //   margin for line sag / estimates    -> 50 A DC total
+    //   minus dark chips (~1 mA x 4096, which FastLED barely counts)
+    //                                      -> 46 A for lit LEDs
+    #define POWER_CAP_AMPS 46
+    // FastLED's limiter models 5 V WS2812 pixels: full white = 16+11+15 mA x
+    // 5 V = 210 mW. Our bulb is 1440 mW at full white, 6.86x that, so the cap
+    // is expressed in FastLED's units:
+    //   46 A x 24 V = 1,104,000 mW real  x 210/1440  = 161,000 mW (FastLED)
+    // Full white is then dimmed from brightness 64 to 46: 44.3 A lit
+    // + ~4.1 A dark = ~48.4 A total.
+    #define POWER_CAP_FASTLED_MW (uint32_t(POWER_CAP_AMPS) * 24u * 1000u * 210u / 1440u)
+    static_assert(POWER_CAP_FASTLED_MW == 161000u, "power cap arithmetic");
+    // ================================================================
     #define COLOR_ORDER   RGB
 
     // A "line" is one Brainboard LED output (LED1..LED8 = GPIO 0,1,2,3,4,5,12,
     // 13), carried by a Diff-Adv box to a run of whole poles. A run starts at
     // the pole nearest the center and works outward, snaking pole to pole.
-    // Poles are numbered 1-16 left to right; code X 0..9 is poles 4..13.
-    // Each pole: RNDR_Y strands from the operative side, each RNDR_Z LEDs fed
-    // from the top. Growing a canvas only changes this table and RNDR_X/Y.
+    // Poles are numbered 1-16 left to right; code X 0..15 is poles 1..16.
+    // Each pole: RNDR_Y strands packed from the operative side (y = RNDR_Y-1
+    // is the operative end), each RNDR_Z LEDs fed from the top. Strands not
+    // hung yet simply stay dark; the data ends where the wiring does.
     struct BurnLine { uint8_t firstX; int8_t step; uint8_t poles; };
 
-    // Stage B (2026-12-12): four Diff-Adv boxes (1-4 left to right), 10x10x16.
+    // Full 16x16x16 (2026-12-12): four Diff-Adv boxes (1-4 left to right),
+    // two lines each, two poles per line = 512 LEDs per output.
     static constexpr BurnLine kBurnLines[8] = {
-        {4, -1, 2},  // LED1, box 2 line 1: poles 8,7
-        {2, -1, 2},  // LED2, box 2 line 2: poles 6,5
-        {0, -1, 1},  // LED3, box 1 line 1: pole 4
-        {0,  0, 0},  // LED4, box 1 line 2: unused
-        {5, +1, 2},  // LED5, box 3 line 1: poles 9,10
-        {7, +1, 2},  // LED6, box 3 line 2: poles 11,12
-        {9, +1, 1},  // LED7, box 4 line 1: pole 13
-        {0,  0, 0},  // LED8, box 4 line 2: unused
+        { 7, -1, 2},  // LED1, box 2 line 1: poles 8,7
+        { 5, -1, 2},  // LED2, box 2 line 2: poles 6,5
+        { 3, -1, 2},  // LED3, box 1 line 1: poles 4,3
+        { 1, -1, 2},  // LED4, box 1 line 2: poles 2,1
+        { 8, +1, 2},  // LED5, box 3 line 1: poles 9,10
+        {10, +1, 2},  // LED6, box 3 line 2: poles 11,12
+        {12, +1, 2},  // LED7, box 4 line 1: poles 13,14
+        {14, +1, 2},  // LED8, box 4 line 2: poles 15,16
     };
+    static_assert(RNDR_X == 16 && RNDR_Y == 16 && RNDR_Z == 16,
+                  "kBurnLines is the 16x16x16 layout");
     static constexpr uint16_t LEDS_PER_POLE = uint16_t(RNDR_Y) * RNDR_Z;
     // An unused line still gets one pixel (held red, as the old safety ports).
     static constexpr uint16_t lineLen(int n) {
@@ -199,6 +233,10 @@ void initCube() {
 #endif
 
   FastLED.setBrightness(BRIGHTNESS);
+#ifdef HARDWARE_BURNCUBE
+  // Electrical protection: see POWER_CAP_AMPS above.
+  FastLED.setMaxPowerInMilliWatts(POWER_CAP_FASTLED_MW);
+#endif
   clearAll();
   showCube();
   seedAllRng();

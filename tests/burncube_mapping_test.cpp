@@ -1,12 +1,12 @@
-// BurnCube 10x10x16 mapping check, run on the Mac before any flash.
+// BurnCube 16x16x16 mapping check, run on the Mac before any flash.
 // Compiles the REAL CubeCore.cpp with the burncube defines and checks every
-// voxel against an independent model of the installation. Stage B
-// (2026-12-12), four Diff-Adv boxes; strip n is Brainboard output LED(n+1):
-//   - poles 4..13 are code X 0..9; runs start at the center and go outward:
-//       LED1: poles 8,7   LED2: poles 6,5   LED3: pole 4    LED4: unused
-//       LED5: poles 9,10  LED6: poles 11,12 LED7: pole 13   LED8: unused
-//   - each pole holds 10 strands; the run snakes pole to pole, so the strand
-//     order flips on every other pole of a run (first pole: y 9 -> 0)
+// voxel against an independent model of the installation (2026-12-12): four
+// Diff-Adv boxes; strip n is Brainboard output LED(n+1):
+//   - poles 1..16 are code X 0..15; runs start at the center and go outward:
+//       LED4: poles 2,1   LED3: poles 4,3   LED2: poles 6,5   LED1: poles 8,7
+//       LED5: poles 9,10  LED6: poles 11,12 LED7: poles 13,14 LED8: poles 15,16
+//   - each pole holds 16 strands from the operative side; the run snakes pole
+//     to pole, so the strand order flips on its second pole (first: y 15 -> 0)
 //   - each strand is 16 LEDs fed from the top (index 0 = z 15)
 // Also: every index is unique, inside the array, and each run is lit
 // contiguously from index 0 (nothing lands past the run's real length).
@@ -36,8 +36,8 @@ void delayMicroseconds(unsigned us) { clockUs += us; }
 uint32_t esp_random() { return 1; }
 void CubeSystem::frameCheckpoint() {}
 
-#if !defined(HARDWARE_BURNCUBE) || !defined(TARGET_2026_CUBOID)
-#error "Build with -DHARDWARE_BURNCUBE -DTARGET_2026_CUBOID"
+#if !defined(HARDWARE_BURNCUBE) || defined(TARGET_2026_CUBOID)
+#error "Build with -DHARDWARE_BURNCUBE only (16x16x16)"
 #endif
 
 struct Run {
@@ -50,20 +50,21 @@ struct Run {
 static const Run kRuns[] = {
     {0, "LED1", {8, 7, 0}, 2},
     {1, "LED2", {6, 5, 0}, 2},
-    {2, "LED3", {4, 0, 0}, 1},
+    {2, "LED3", {4, 3, 0}, 2},
+    {3, "LED4", {2, 1, 0}, 2},
     {4, "LED5", {9, 10, 0}, 2},
     {5, "LED6", {11, 12, 0}, 2},
-    {6, "LED7", {13, 0, 0}, 1},
+    {6, "LED7", {13, 14, 0}, 2},
+    {7, "LED8", {15, 16, 0}, 2},
 };
-static const uint8_t kUnusedLines[] = {3, 7};  // LED4, LED8: one red pixel, as the old safety ports
 
-static const uint8_t kStrands = 10;   // per pole today
+static const uint8_t kStrands = 16;   // per pole
 static const uint8_t kLeds = 16;      // per strand
-static const uint8_t kFirstPole = 4;  // code X 0
+static const uint8_t kFirstPole = 1;  // code X 0
 
 int main() {
-    static_assert(RNDR_X == 10 && RNDR_Y == 10 && RNDR_Z == 16, "10x10x16 canvas");
-    static const uint16_t kMaxLine = 3 * 10 * 16;
+    static_assert(RNDR_X == 16 && RNDR_Y == 16 && RNDR_Z == 16, "16x16x16 canvas");
+    static const uint16_t kMaxLine = 2 * 16 * 16;
     static bool used[8][kMaxLine];
     std::memset(used, 0, sizeof(used));
     int checked = 0;
@@ -101,12 +102,13 @@ int main() {
     }
 
     assert(checked == RNDR_X * RNDR_Y * RNDR_Z);
-    for (uint8_t n : kUnusedLines) {
-        assert(lineLen(n) == 1 && kBurnLines[n].poles == 0);
-        for (uint16_t i = 0; i < kMaxLine; ++i) assert(!used[n][i]);
-    }
     // Out-of-range voxels must never map.
     assert(!mapXYZ(RNDR_X, 0, 0).ok && !mapXYZ(0, RNDR_Y, 0).ok && !mapXYZ(0, 0, RNDR_Z).ok);
-    std::printf("burncube_mapping_test: %d voxels OK\n", checked);
+    // Electrical protection is set at init: brightness 64 and the power cap
+    // (46 A of lit LEDs at 24 V, in FastLED's 5 V model units).
+    initCube();
+    assert(FastLED.brightness == 64);
+    assert(FastLED.maxPowerMilliWatts == 161000u);
+    std::printf("burncube_mapping_test: %d voxels OK; brightness 64, power cap 161000 FastLED mW (46 A)\n", checked);
     return 0;
 }

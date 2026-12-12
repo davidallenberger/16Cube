@@ -29,7 +29,9 @@ inline CRGB ColorFromPalette(const CRGBPalette16&,uint8_t,uint8_t value,int){ret
 struct WS2812B{};struct WS2812{};
 #define GRB 0
 #define RGB 1
-struct FastLEDStub{template<class T,int P,int O>void addLeds(CRGB*,int){} void clear(){}void show(){}void setBrightness(int){}};
+struct FastLEDStub{template<class T,int P,int O>void addLeds(CRGB*,int){} void clear(){}void show(){}void setBrightness(int b){brightness=b;}
+    // Recorded so host tests can check the BurnCube electrical limits.
+    int brightness=255; uint32_t maxPowerMilliWatts=0; void setMaxPowerInMilliWatts(uint32_t mw){maxPowerMilliWatts=mw;}};
 extern FastLEDStub FastLED;
 inline void fill_solid(CRGB* pixels,int count,CRGB color){for(int i=0;i<count;++i)pixels[i]=color;} inline void fadeToBlackBy(CRGB*,int,uint8_t){}
 inline void random16_set_seed(uint32_t){}inline void random16_add_entropy(uint32_t){}

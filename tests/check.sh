@@ -110,10 +110,10 @@ echo 'Host syntax checks passed (API stubs, not a firmware/toolchain build).'
     -o "$work/spacer_check_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/spacer_check_test"
 
-# BurnCube (burncube env): the real Dig-Octa mapping against the installed
-# poles 4-13, before anything is flashed to the Brainboard.
+# BurnCube (burncube env): the real Dig-Octa line table against poles 1-16,
+# before anything is flashed to the Brainboard.
 "$CXX" "${common[@]}" -UCUBINA_ENABLE_UART_RECEIVER -DCUBINA_ENABLE_UART_RECEIVER=0 \
-    -DHARDWARE_BURNCUBE -DTARGET_2026_CUBOID -DCUBINA_CHECK_SPACERS=0 \
+    -DHARDWARE_BURNCUBE -DCUBINA_CHECK_SPACERS=0 \
     -DFASTLED_ESP32_I2S_NUM_DMA_BUFFERS=2 -I "$work/render" \
     -fsanitize=address,undefined -g tests/burncube_mapping_test.cpp \
     -o "$work/burncube_mapping_test"

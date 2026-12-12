@@ -241,12 +241,14 @@ void showCube() {
     const unsigned count = RNDR_X * RNDR_Y * RNDR_Z;
     unsigned lit = 0;
     double light = 0, change = 0, zSum = 0, rSum = 0;
+    double redSum = 0, greenSum = 0, blueSum = 0;  // for power estimates
     for (unsigned z = 0; z < RNDR_Z; ++z)
         for (unsigned y = 0; y < RNDR_Y; ++y)
             for (unsigned x = 0; x < RNDR_X; ++x) {
                 const CRGB &c = canvas[replayIndex(x, y, z)];
                 const CRGB &p = previous[replayIndex(x, y, z)];
                 const int peak = std::max(c.r, std::max(c.g, c.b));
+                redSum += c.r; greenSum += c.g; blueSum += c.b;
                 if (peak > 8) ++lit;
                 light += peak;
                 change += std::abs(int(c.r) - p.r) + std::abs(int(c.g) - p.g) + std::abs(int(c.b) - p.b);
@@ -273,6 +275,11 @@ void showCube() {
     for (int b = 0; b < 4; ++b) low += audio.fftResult[b];
     for (int b = 4; b < 11; ++b) mid += audio.fftResult[b];
     for (int b = 11; b < 16; ++b) high += audio.fftResult[b];
+    // red/green/blue: mean channel value over the canvas, 0..1 (1 = every
+    // voxel fully on in that color). Power estimates multiply these by a
+    // per-color current model.
+    fprintf(out, "%.5f,%.5f,%.5f,", redSum / (255.0 * count), greenSum / (255.0 * count),
+            blueSum / (255.0 * count));
     fprintf(out, "%.4f,%.4f,%.2f,%.4f,%.3f,%.3f,%u,%u,%.1f,%.1f,%.1f,%d,%d,%d,%d,%.2f,%.3f,",
             clockUs / 1e6, double(lit) / count, light / (255.0 * count), change / (3 * 255.0 * count),
             light > 0 ? zSum / light / (RNDR_Z - 1) : 0.0, light > 0 ? rSum / light : 0.0,
@@ -345,7 +352,7 @@ int main(int argc, char **argv) {
     for (const auto &r : audioRoutines) if (std::string(r.name) == argv[2]) routine = &r;
     if (!routine) { fprintf(stderr, "unknown routine '%s' (try --list)\n", argv[2]); return 1; }
     out = fopen(argv[3], "w");
-    fprintf(out, "t,lit,light,change,height,radius,volumeSm,volumeRaw,low,mid,high,bassKick,kick,midAttack,"
+    fprintf(out, "red,green,blue,t,lit,light,change,height,radius,volumeSm,volumeRaw,low,mid,high,bassKick,kick,midAttack,"
                  "highAttack,bpm,beatPulse,detail\n");
     songEnd = hops.back().t;
     initAppMemory();  // The firmware allocates the shared 8 KB arena at boot.

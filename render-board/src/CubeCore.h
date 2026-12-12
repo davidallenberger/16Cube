@@ -15,7 +15,7 @@ constexpr uint8_t CUBE_MAX = CUBE_SIZE - 1;
 
 // Chosen by the PlatformIO env, not by editing this file:
 //   esp32dev / wiring / nouart -> HARDWARE_DESKTOP (default when nothing is set)
-//   burncube                   -> -DHARDWARE_BURNCUBE -DTARGET_2026_CUBOID
+//   burncube                   -> -DHARDWARE_BURNCUBE (16x16x16 since 2026-12-12)
 // 1. HARDWARE WIRING TOPOLOGY
 //    HARDWARE_BURNCUBE: QuinLED Dig-Octa Brainboard32-8L, 4 data outputs
 //    HARDWARE_DESKTOP:  the original 8-pin serpentine test layout
@@ -24,9 +24,10 @@ constexpr uint8_t CUBE_MAX = CUBE_SIZE - 1;
 #endif
 
 // 2. RENDER CANVAS
-//    TARGET_2026_CUBOID: 10x10x16 spatial rendering (BurnCube only)
-#if defined(HARDWARE_BURNCUBE) && !defined(TARGET_2026_CUBOID)
-#error "HARDWARE_BURNCUBE needs TARGET_2026_CUBOID (use the burncube env)"
+//    Default 16x16x16. TARGET_2026_CUBOID: the earlier 10x10x16 canvas (host
+//    tests still run it; the BurnCube line table in CubeCore.cpp is 16^3).
+#if defined(HARDWARE_BURNCUBE) && defined(TARGET_2026_CUBOID)
+#error "The BurnCube line table is 16x16x16; build burncube without TARGET_2026_CUBOID"
 #endif
 // (Host tests also run the 10x10x16 canvas alone, with the desktop wiring.)
 
