@@ -5,8 +5,18 @@
 ## Two independent choices
 
 [`CubeCore.h`](../../render-board/src/CubeCore.h) selects wiring topology and
-render canvas separately. At this checkpoint it defines `HARDWARE_DESKTOP`,
-leaves `HARDWARE_BURNCUBE` commented, and leaves `TARGET_2026_CUBOID` commented.
+render canvas separately. The PlatformIO env chooses them; nothing is
+hand-edited:
+
+| Env | Defines | Upload target |
+| --- | --- | --- |
+| `esp32dev`, `wiring`, `nouart` | `HARDWARE_DESKTOP` (default) | CP2102 `10C4:EA60` in hub socket `0-1.3` |
+| `burncube` | `HARDWARE_BURNCUBE` + `TARGET_2026_CUBOID`, UART receiver off | CH340 `1A86:7523` on any USB port |
+
+`HARDWARE_BURNCUBE` without `TARGET_2026_CUBOID` is a compile error. Flash
+with `pio run -e burncube -t upload` from `render-board/`;
+`-t check_upload_port` prints the resolved command without flashing. The
+port resolver requires exactly one matching device and never guesses.
 
 | Choice | Desktop/current | Burning Man installation path |
 | --- | --- | --- |
@@ -84,7 +94,11 @@ local plane parity. Safety outputs are GPIO 2, 3, 12, 13. Read the full wiring
 comments in `CubeCore.cpp` before commissioning. GPIO 1 is also the usual USB
 serial TX pin; the source explicitly records this conflict/alternative.
 
-BurnCube compilation deliberately requires explicit `UART_RX_PIN` and
+The BurnCube controller is a QuinLED Dig-Octa Brainboard32-8L v2 (ESP32,
+16 MB flash, CH340 USB). `tests/burncube_mapping_test.cpp` (run by
+`tests/check.sh`) checks the 10×10×16 mapping against installed poles 4–13.
+
+With the UART receiver enabled, BurnCube compilation deliberately requires explicit `UART_RX_PIN` and
 `UART_TX_PIN` definitions in `CubeCore.h` or build flags; desktop defaults
 must not silently collide with LED outputs. Confirm against the actual PCB.
 A transmit pin of −1 is allowed for receive-only render wiring.

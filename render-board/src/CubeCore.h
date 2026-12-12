@@ -13,12 +13,22 @@ constexpr uint8_t CUBE_MAX = CUBE_SIZE - 1;
 
 // ================== ENVIRONMENT SWITCHES ==================
 
-// 1. SELECT YOUR HARDWARE WIRING TOPOLOGY
-//#define HARDWARE_BURNCUBE      // The 4-pin Dig-Octa T-Connector layout
-#define HARDWARE_DESKTOP     // The original 8-pin serpentine test layout
+// Chosen by the PlatformIO env, not by editing this file:
+//   esp32dev / wiring / nouart -> HARDWARE_DESKTOP (default when nothing is set)
+//   burncube                   -> -DHARDWARE_BURNCUBE -DTARGET_2026_CUBOID
+// 1. HARDWARE WIRING TOPOLOGY
+//    HARDWARE_BURNCUBE: QuinLED Dig-Octa Brainboard32-8L, 4 data outputs
+//    HARDWARE_DESKTOP:  the original 8-pin serpentine test layout
+#if !defined(HARDWARE_BURNCUBE)
+#define HARDWARE_DESKTOP
+#endif
 
-// 2. SELECT YOUR RENDER CANVAS - For 8*8*16 (or 10*10*16) uncomment next two lines
-//#define TARGET_2026_CUBOID     // 10x10x16 spatial rendering
+// 2. RENDER CANVAS
+//    TARGET_2026_CUBOID: 10x10x16 spatial rendering (BurnCube only)
+#if defined(HARDWARE_BURNCUBE) && !defined(TARGET_2026_CUBOID)
+#error "HARDWARE_BURNCUBE needs TARGET_2026_CUBOID (use the burncube env)"
+#endif
+// (Host tests also run the 10x10x16 canvas alone, with the desktop wiring.)
 
 // The render board has NO Bluetooth radio/task. UARTReceiver owns Core 0;
 // animation and all FastLED calls stay on the Arduino Core 1 task.
@@ -45,14 +55,16 @@ constexpr uint8_t CUBE_MAX = CUBE_SIZE - 1;
 // Verify these two pins against the actual render PCB before flashing.
 // Desktop retains the supplied pin assignment; BurnCube must be assigned
 // explicitly rather than silently starting UART with LED output pins.
-#ifdef HARDWARE_BURNCUBE
+// UART is on hold for the BurnCube (2026-12-12): the burncube env builds with
+// CUBINA_ENABLE_UART_RECEIVER=0, and pins are required only once it is on.
+#if defined(HARDWARE_BURNCUBE) && CUBINA_ENABLE_UART_RECEIVER
 #ifndef UART_RX_PIN
 #error "Define UART_RX_PIN for the BurnCube UART input (check LED conflicts)"
 #endif
 #ifndef UART_TX_PIN
 #error "Define UART_TX_PIN for BurnCube, or -1 for receive-only"
 #endif
-#else
+#elif !defined(HARDWARE_BURNCUBE)
 #ifndef UART_RX_PIN
 #define UART_RX_PIN 27
 #endif

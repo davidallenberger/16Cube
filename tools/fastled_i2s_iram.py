@@ -108,6 +108,20 @@ def patch_fastled():
          "    static void fillBuffer() { i2sFillBuffer<RGB_ORDER>(); }\n"
          "    static void fillBufferOriginal() {\n        // -- Alternate between buffers"),
     ])
+    # BurnCube (2026-12-12) drives RGB order: declare that specialization too,
+    # so no build instantiates the flash-resident generic refill. Separate
+    # step so FastLED copies patched before this line exists also get it.
+    hdr = os.path.join(root, "clockless_i2s_esp32.h")
+    with open(hdr) as f:
+        h = f.read()
+    grb = "template <> void i2sFillBuffer<GRB>();\n"
+    rgb = "template <> void i2sFillBuffer<RGB>();\n"
+    if rgb not in h:
+        if h.count(grb) != 1:
+            _fail("GRB specialization line not found in " + hdr)
+        with open(hdr, "w") as f:
+            f.write(h.replace(grb, grb + rgb))
+        changed = True
     print("FastLED I2S IRAM patch: " + ("applied" if changed else "already in place"))
 
 
@@ -123,8 +137,12 @@ def check_iram(source, target, env):
         if len(parts) < 3:
             continue
         for key in need:
-            if key in parts[2] and need[key] is None:
-                need[key] = int(parts[0], 16)
+            if key in parts[2]:
+                addr = int(parts[0], 16)
+                # Keep any copy outside IRAM (e.g. a flash-resident generic
+                # refill for an undeclared color order) so it fails the check.
+                if need[key] is None or not (IRAM_LO <= addr < IRAM_HI):
+                    need[key] = addr
     bad = [k for k, a in need.items() if a is None or not (IRAM_LO <= a < IRAM_HI)]
     if bad:
         # Delete the ELF so a later run relinks and checks again instead of
