@@ -1,9 +1,10 @@
-// BurnCube 10x10x16 mapping check (2026-12-12), run on the Mac before any
-// flash. Compiles the REAL CubeCore.cpp with the burncube defines and checks
-// every voxel against an independent model of the installation:
+// BurnCube 10x10x16 mapping check, run on the Mac before any flash.
+// Compiles the REAL CubeCore.cpp with the burncube defines and checks every
+// voxel against an independent model of the installation. Stage B
+// (2026-12-12), four Diff-Adv boxes; strip n is Brainboard output LED(n+1):
 //   - poles 4..13 are code X 0..9; runs start at the center and go outward:
-//       Brainboard LED1 (strip2): poles 8,7      LED2 (strip3): poles 6,5,4
-//       Brainboard LED5 (strip0): poles 9,10     LED6 (strip1): poles 11,12,13
+//       LED1: poles 8,7   LED2: poles 6,5   LED3: pole 4    LED4: unused
+//       LED5: poles 9,10  LED6: poles 11,12 LED7: pole 13   LED8: unused
 //   - each pole holds 10 strands; the run snakes pole to pole, so the strand
 //     order flips on every other pole of a run (first pole: y 9 -> 0)
 //   - each strand is 16 LEDs fed from the top (index 0 = z 15)
@@ -47,11 +48,14 @@ struct Run {
 };
 
 static const Run kRuns[] = {
-    {2, "LED1", {8, 7, 0}, 2},
-    {3, "LED2", {6, 5, 4}, 3},
-    {0, "LED5", {9, 10, 0}, 2},
-    {1, "LED6", {11, 12, 13}, 3},
+    {0, "LED1", {8, 7, 0}, 2},
+    {1, "LED2", {6, 5, 0}, 2},
+    {2, "LED3", {4, 0, 0}, 1},
+    {4, "LED5", {9, 10, 0}, 2},
+    {5, "LED6", {11, 12, 0}, 2},
+    {6, "LED7", {13, 0, 0}, 1},
 };
+static const uint8_t kUnusedLines[] = {3, 7};  // LED4, LED8: one red pixel, as the old safety ports
 
 static const uint8_t kStrands = 10;   // per pole today
 static const uint8_t kLeds = 16;      // per strand
@@ -59,7 +63,8 @@ static const uint8_t kFirstPole = 4;  // code X 0
 
 int main() {
     static_assert(RNDR_X == 10 && RNDR_Y == 10 && RNDR_Z == 16, "10x10x16 canvas");
-    static bool used[4][STRIP_LEN];
+    static const uint16_t kMaxLine = 3 * 10 * 16;
+    static bool used[8][kMaxLine];
     std::memset(used, 0, sizeof(used));
     int checked = 0;
 
@@ -77,16 +82,17 @@ int main() {
                                     m.strip, m.index, m.ok, run.output, run.strip, expect);
                         return 1;
                     }
-                    assert(m.index < STRIP_LEN);
+                    assert(m.index < lineLen(m.strip) && m.index < kMaxLine);
                     assert(!used[m.strip][m.index]);
                     used[m.strip][m.index] = true;
                     ++checked;
                 }
             }
         }
-        // Lit exactly 0 .. run length - 1; nothing beyond the real run.
+        // Lit exactly 0 .. run length - 1, and the array is exactly that long.
         uint16_t length = run.count * kStrands * kLeds;
-        for (uint16_t i = 0; i < STRIP_LEN; ++i) {
+        assert(lineLen(run.strip) == length);
+        for (uint16_t i = 0; i < kMaxLine; ++i) {
             assert(used[run.strip][i] == (i < length));
         }
         std::printf("%s (strip %u): poles", run.output, run.strip);
@@ -95,6 +101,10 @@ int main() {
     }
 
     assert(checked == RNDR_X * RNDR_Y * RNDR_Z);
+    for (uint8_t n : kUnusedLines) {
+        assert(lineLen(n) == 1 && kBurnLines[n].poles == 0);
+        for (uint16_t i = 0; i < kMaxLine; ++i) assert(!used[n][i]);
+    }
     // Out-of-range voxels must never map.
     assert(!mapXYZ(RNDR_X, 0, 0).ok && !mapXYZ(0, RNDR_Y, 0).ok && !mapXYZ(0, 0, RNDR_Z).ok);
     std::printf("burncube_mapping_test: %d voxels OK\n", checked);

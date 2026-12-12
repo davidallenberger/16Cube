@@ -8,32 +8,56 @@
 #define LED_TYPE      WS2812
 
 #ifdef HARDWARE_BURNCUBE
-    // --- BURN CUBE 2026 (Dig-Octa Brainboard) ---
-    #define BRIGHTNESS 64  
+    // --- BURN CUBE (QuinLED Dig-Octa Brainboard32-8L v2) ---
+    #define BRIGHTNESS 64
     #define COLOR_ORDER   RGB
 
-    // Dig-Octa Left-to-Right Output Pins
-    #define PIN_0 4  // Brainboard LED 5 -> Right Sender Pair 1 (Ops 9, 10 / X=5, 6)
-    #define PIN_1 5  // Brainboard LED 6 -> Right Sender Pair 2 (Ops 11, 12, 13 / X=7, 8, 9)
-    #define PIN_2 0  // Brainboard LED 1 -> Left Sender Pair 1 (Ops 7, 8 / X=3, 4)
-    //Comment this out so can see serial monitor and switch PIN_3 to 14....
-    #define PIN_3 1  // Brainboard LED 2 -> Left Sender Pair 2 (Ops 4, 5, 6 / X=0, 1, 2)
-    //#define PIN_3 14   // Brainboard LED 2 -> Left Sender Pair 2 (Ops 4, 5, 6 / X=0, 1, 2)
+    // A "line" is one Brainboard LED output (LED1..LED8 = GPIO 0,1,2,3,4,5,12,
+    // 13), carried by a Diff-Adv box to a run of whole poles. A run starts at
+    // the pole nearest the center and works outward, snaking pole to pole.
+    // Poles are numbered 1-16 left to right; code X 0..9 is poles 4..13.
+    // Each pole: RNDR_Y strands from the operative side, each RNDR_Z LEDs fed
+    // from the top. Growing a canvas only changes this table and RNDR_X/Y.
+    struct BurnLine { uint8_t firstX; int8_t step; uint8_t poles; };
 
-    // --- THE SAFETY PORTS (Unused LEDs) ---
-    #define PIN_SAFE_1 2   // Brainboard LED 3
-    #define PIN_SAFE_2 3   // Brainboard LED 4
-    #define PIN_SAFE_3 12  // Brainboard LED 7
-    #define PIN_SAFE_4 13  // Brainboard LED 8
+    // Stage B (2026-12-12): four Diff-Adv boxes (1-4 left to right), 10x10x16.
+    static constexpr BurnLine kBurnLines[8] = {
+        {4, -1, 2},  // LED1, box 2 line 1: poles 8,7
+        {2, -1, 2},  // LED2, box 2 line 2: poles 6,5
+        {0, -1, 1},  // LED3, box 1 line 1: pole 4
+        {0,  0, 0},  // LED4, box 1 line 2: unused
+        {5, +1, 2},  // LED5, box 3 line 1: poles 9,10
+        {7, +1, 2},  // LED6, box 3 line 2: poles 11,12
+        {9, +1, 1},  // LED7, box 4 line 1: pole 13
+        {0,  0, 0},  // LED8, box 4 line 2: unused
+    };
+    static constexpr uint16_t LEDS_PER_POLE = uint16_t(RNDR_Y) * RNDR_Z;
+    // An unused line still gets one pixel (held red, as the old safety ports).
+    static constexpr uint16_t lineLen(int n) {
+        return kBurnLines[n].poles ? uint16_t(kBurnLines[n].poles * LEDS_PER_POLE) : 1;
+    }
 
-    
-    #define STRIP_LEN 480  // Max length: 3 planes * 10 strands * 16 LEDs = 480
-    CRGB strip0[STRIP_LEN];
-    CRGB strip1[STRIP_LEN];
-    CRGB strip2[STRIP_LEN];
-    CRGB strip3[STRIP_LEN];
+    CRGB line0[lineLen(0)]; CRGB line1[lineLen(1)];
+    CRGB line2[lineLen(2)]; CRGB line3[lineLen(3)];
+    CRGB line4[lineLen(4)]; CRGB line5[lineLen(5)];
+    CRGB line6[lineLen(6)]; CRGB line7[lineLen(7)];
+    CRGB *const kLinePixels[8] = {line0, line1, line2, line3, line4, line5, line6, line7};
 
-    CRGB safetyPixel[1];
+    // X -> (line, pole position along the line), built once from the table.
+    struct BurnXMap {
+        uint8_t line[RNDR_X];
+        uint8_t pos[RNDR_X];
+        BurnXMap() {
+            for (uint8_t x = 0; x < RNDR_X; ++x) { line[x] = 0xFF; pos[x] = 0; }
+            for (uint8_t n = 0; n < 8; ++n) {
+                for (uint8_t k = 0; k < kBurnLines[n].poles; ++k) {
+                    int x = kBurnLines[n].firstX + kBurnLines[n].step * k;
+                    if (x >= 0 && x < RNDR_X) { line[x] = n; pos[x] = k; }
+                }
+            }
+        }
+    };
+    static const BurnXMap kBurnXMap;
 
 #else
     // --- DESKTOP PROTOTYPE (Sacrificial Pixels) ---
@@ -78,40 +102,20 @@ struct MappedPixel {
 };
 
 #ifdef HARDWARE_BURNCUBE
-// --- BURN CUBE MAPPING ---
+// --- BURN CUBE MAPPING (table above) ---
 static inline MappedPixel mapXYZ(uint8_t x, uint8_t y, uint8_t z) {
   MappedPixel m{0, 0, false};
   if (x >= RNDR_X || y >= RNDR_Y || z >= RNDR_Z) return m;
 
-  uint8_t y_inv = (RNDR_Y - 1) - y;
-  uint8_t x_local = 0;
+  const uint8_t line = kBurnXMap.line[x];
+  if (line == 0xFF) return m;               // pole not wired to any line
+  const uint8_t pos = kBurnXMap.pos[x];
 
-  switch(x) {
-      // Left Outer (Strip 3) - 3 planes
-      case 0: m.strip = 3; x_local = 2; break; // Op 4 
-      case 1: m.strip = 3; x_local = 1; break; // Op 5
-      case 2: m.strip = 3; x_local = 0; break; // Op 6
-      
-      // Left Inner (Strip 2) - 2 planes
-      case 3: m.strip = 2; x_local = 1; break; // Op 7
-      case 4: m.strip = 2; x_local = 0; break; // Op 8
-      
-      // Right Inner (Strip 0) - 2 planes
-      case 5: m.strip = 0; x_local = 0; break; // Op 9
-      case 6: m.strip = 0; x_local = 1; break; // Op 10
-      
-      // Right Outer (Strip 1) - 3 planes
-      case 7: m.strip = 1; x_local = 0; break; // Op 11
-      case 8: m.strip = 1; x_local = 1; break; // Op 12
-      case 9: m.strip = 1; x_local = 2; break; // Op 13
-  }
-
-  // Modulo 2 guarantees perfect Y-inversion for both 2-plane and 3-plane serpentines
-  uint8_t drop_index = ((x_local % 2) == 0) ? y_inv : y;
-  uint8_t pixel_index = 15 - z;
-  
-  uint16_t leds_per_plane = RNDR_Y * 16; 
-  m.index = (x_local * leds_per_plane) + (drop_index * 16) + pixel_index;
+  // The run snakes: even poles along the line walk strands from y = max
+  // down, odd poles walk back up. Each strand is fed from the top.
+  const uint8_t strand = (pos % 2 == 0) ? uint8_t(RNDR_Y - 1 - y) : y;
+  m.strip = line;
+  m.index = uint16_t(pos) * LEDS_PER_POLE + uint16_t(strand) * RNDR_Z + (RNDR_Z - 1 - z);
   m.ok = true;
   return m;
 }
@@ -172,16 +176,17 @@ static inline MappedPixel mapXYZ(uint8_t x, uint8_t y, uint8_t z) {
 // ========================================================
 void initCube() {
 #ifdef HARDWARE_BURNCUBE
-  FastLED.addLeds<LED_TYPE, PIN_0, COLOR_ORDER>(strip0, STRIP_LEN);
-  FastLED.addLeds<LED_TYPE, PIN_1, COLOR_ORDER>(strip1, STRIP_LEN);
-  FastLED.addLeds<LED_TYPE, PIN_2, COLOR_ORDER>(strip2, STRIP_LEN);
-  FastLED.addLeds<LED_TYPE, PIN_3, COLOR_ORDER>(strip3, STRIP_LEN);
-
-  FastLED.addLeds<LED_TYPE, PIN_SAFE_1, COLOR_ORDER>(safetyPixel, 1);
-  FastLED.addLeds<LED_TYPE, PIN_SAFE_2, COLOR_ORDER>(safetyPixel, 1);
-  FastLED.addLeds<LED_TYPE, PIN_SAFE_3, COLOR_ORDER>(safetyPixel, 1);
-  FastLED.addLeds<LED_TYPE, PIN_SAFE_4, COLOR_ORDER>(safetyPixel, 1);
-  safetyPixel[0] = CRGB::Red;
+  FastLED.addLeds<LED_TYPE, 0,  COLOR_ORDER>(line0, lineLen(0));  // LED1
+  FastLED.addLeds<LED_TYPE, 1,  COLOR_ORDER>(line1, lineLen(1));  // LED2
+  FastLED.addLeds<LED_TYPE, 2,  COLOR_ORDER>(line2, lineLen(2));  // LED3
+  FastLED.addLeds<LED_TYPE, 3,  COLOR_ORDER>(line3, lineLen(3));  // LED4
+  FastLED.addLeds<LED_TYPE, 4,  COLOR_ORDER>(line4, lineLen(4));  // LED5
+  FastLED.addLeds<LED_TYPE, 5,  COLOR_ORDER>(line5, lineLen(5));  // LED6
+  FastLED.addLeds<LED_TYPE, 12, COLOR_ORDER>(line6, lineLen(6));  // LED7
+  FastLED.addLeds<LED_TYPE, 13, COLOR_ORDER>(line7, lineLen(7));  // LED8
+  for (uint8_t n = 0; n < 8; ++n) {
+    if (!kBurnLines[n].poles) kLinePixels[n][0] = CRGB::Red;
+  }
 #else
   FastLED.addLeds<LED_TYPE, PIN_0, COLOR_ORDER>(strip0, STRIP0_LEN);
   FastLED.addLeds<LED_TYPE, PIN_1, COLOR_ORDER>(strip1, STRIP1_LEN);
@@ -350,10 +355,9 @@ void showCube () {
 
 void clearAll() {
 #ifdef HARDWARE_BURNCUBE
-  fill_solid(strip0, STRIP_LEN, CRGB::Black);
-  fill_solid(strip1, STRIP_LEN, CRGB::Black);
-  fill_solid(strip2, STRIP_LEN, CRGB::Black);
-  fill_solid(strip3, STRIP_LEN, CRGB::Black);
+  for (uint8_t n = 0; n < 8; ++n) {
+    if (kBurnLines[n].poles) fill_solid(kLinePixels[n], lineLen(n), CRGB::Black);
+  }
 #else
   fill_solid(strip0, STRIP0_LEN, CRGB::Black);
   fill_solid(strip1, STRIP1_LEN, CRGB::Black);
@@ -381,12 +385,7 @@ void setVoxel(uint8_t x, uint8_t y, uint8_t z, const CRGB& c) {
   if (!m.ok) return;
 
 #ifdef HARDWARE_BURNCUBE
-  switch (m.strip) {
-    case 0: strip0[m.index] = c; break; 
-    case 1: strip1[m.index] = c; break;
-    case 2: strip2[m.index] = c; break; 
-    case 3: strip3[m.index] = c; break;
-  }
+  kLinePixels[m.strip][m.index] = c;
 #else
   switch (m.strip) {
     case 0: strip0[m.index] = c; break; case 1: strip1[m.index] = c; break;
@@ -404,12 +403,7 @@ CRGB getVoxel(uint8_t x, uint8_t y, uint8_t z) {
   if (!m.ok) return CRGB::Black;
 
 #ifdef HARDWARE_BURNCUBE
-  switch (m.strip) {
-    case 0: return strip0[m.index]; 
-    case 1: return strip1[m.index];
-    case 2: return strip2[m.index]; 
-    case 3: return strip3[m.index];
-  }
+  return kLinePixels[m.strip][m.index];
 #else
   switch (m.strip) {
     case 0: return strip0[m.index]; case 1: return strip1[m.index];
@@ -452,10 +446,9 @@ void setVoxelByAxis(uint8_t u, uint8_t w, uint8_t h, uint8_t axis, CRGB color) {
 
 void fadeAll(uint8_t fadeAmt) {
 #ifdef HARDWARE_BURNCUBE
-  fadeToBlackBy(strip0, STRIP_LEN, fadeAmt);
-  fadeToBlackBy(strip1, STRIP_LEN, fadeAmt);
-  fadeToBlackBy(strip2, STRIP_LEN, fadeAmt);
-  fadeToBlackBy(strip3, STRIP_LEN, fadeAmt);
+  for (uint8_t n = 0; n < 8; ++n) {
+    if (kBurnLines[n].poles) fadeToBlackBy(kLinePixels[n], lineLen(n), fadeAmt);
+  }
 #else
   fadeToBlackBy(strip0, STRIP0_LEN, fadeAmt);
   fadeToBlackBy(strip1, STRIP1_LEN, fadeAmt);

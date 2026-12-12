@@ -78,21 +78,28 @@ with stubs, including exactly these 265 positions.
 
 ### BurnCube / Dig-Octa
 
-Each of four output arrays reserves 480 positions; the 10-wide canvas uses
-2/3/2/3-plane groups (1,600 visible LEDs, 1,920 reserved array positions).
-The X-to-output assignment is:
+The mapping is a table in `CubeCore.cpp` (`kBurnLines`): each Brainboard
+output ("line") drives a run of whole poles, center first, snaking outward.
+Poles are numbered 1–16 left to right; code X 0–9 is poles 4–13. Every
+strand is packed toward the operative side and fed from the top, so growing
+a pole only adds strands at the far end. Stage B (2026-12-12, four Diff-Adv
+boxes, 1–4 left to right):
 
-| X planes | Output | GPIO |
-| --- | --- | --- |
-| 0, 1, 2 | 3 | 1, with a commented alternative of 14 |
-| 3, 4 | 2 | 0 |
-| 5, 6 | 0 | 4 |
-| 7, 8, 9 | 1 | 5 |
+| Output | GPIO | Box, line | Poles | LEDs |
+| --- | --- | --- | --- | --- |
+| LED1 | 0 | 2, 1 | 8 → 7 | 320 |
+| LED2 | 1 | 2, 2 | 6 → 5 | 320 |
+| LED3 | 2 | 1, 1 | 4 | 160 |
+| LED4 | 3 | 1, 2 | unused (one red pixel) | 1 |
+| LED5 | 4 | 3, 1 | 9 → 10 | 320 |
+| LED6 | 5 | 3, 2 | 11 → 12 | 320 |
+| LED7 | 12 | 4, 1 | 13 | 160 |
+| LED8 | 13 | 4, 2 | unused (one red pixel) | 1 |
 
-The mapping reverses vertical strand order and alternates drop direction by
-local plane parity. Safety outputs are GPIO 2, 3, 12, 13. Read the full wiring
-comments in `CubeCore.cpp` before commissioning. GPIO 1 is also the usual USB
-serial TX pin; the source explicitly records this conflict/alternative.
+Strand order flips on every other pole of a run; index 0 of each strand is
+Z = 15. Read the table comments in `CubeCore.cpp` before rewiring. GPIO 1
+(LED2) is also the USB serial TX pin, so boot text briefly lights a few
+LEDs on that run.
 
 The BurnCube controller is a QuinLED Dig-Octa Brainboard32-8L v2 (ESP32,
 16 MB flash, CH340 USB). `tests/burncube_mapping_test.cpp` (run by
