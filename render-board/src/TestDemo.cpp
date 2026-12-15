@@ -80,8 +80,12 @@ namespace {
     const uint8_t SPEED_SCENE_CHUNCHUN         = (uint8_t)(128 * SCALE_RATE); 
     #ifndef HARDWARE_BURNCUBE
         const uint32_t SPEED_TEXT_ICONS         = (uint32_t)(95 * SCALE_MS);  
+        const uint16_t TEXT_CYCLES              = 2;
     #else
         const uint32_t SPEED_TEXT_ICONS         = (uint32_t)(150);  
+        // BurnCube (owner, 2026-12-14): one pass of each message, at the
+        // slower scroll the big cube needs (~16-25 s instead of 31-51 s).
+        const uint16_t TEXT_CYCLES              = 1;
     #endif
 
     enum MotionType { MOTION_STATIC=0, MOTION_EXPAND_COLLAPSE=1, MOTION_SPRING=2, MOTION_TUMBLING=3, MOTION_SPINNING=4 };
@@ -789,21 +793,21 @@ namespace {
 
                 // --- BILLBOARD DECK ---
                 case CONCEPT_SCENE_TEXT_FYB: 
-                    Letters::scrollTextCycles("Fuck Yer `C27` Burn", 2, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, true, 75); break;
+                    Letters::scrollTextCycles("Fuck Yer `C27` Burn", TEXT_CYCLES, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, true, 75); break;
                 case CONCEPT_SCENE_ICONS_CCW: 
                     Icons::scrollIcons("{(1.2.3),(4.5.6),(7.8.9.10),(11.12.13.14),(15.16.17.18),(19.20),21,22,23,24,25,26,27,28,30,31,32}", durationMs, SPEED_TEXT_ICONS, 120, false); break;
                 case CONCEPT_SCENE_ICONS_CW: 
                     Icons::scrollIcons("{(1.2.3),(4.5.6),(7.8.9.10),(11.12.13.14),(15.16.17.18),(19.20),21,22,23,24,25,26,27,28,30,31,32}", durationMs, SPEED_TEXT_ICONS, 120, true); break;
                 case CONCEPT_SCENE_TEXT_PIZZA: 
-                    Letters::scrollTextCycles("`R30` KINKY PIZZA `R30`", 2, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::Gold, OceanColors_p, MODE_NOISE_FIELD, false, 75); break;
+                    Letters::scrollTextCycles("`R30` KINKY PIZZA `R30`", TEXT_CYCLES, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::Gold, OceanColors_p, MODE_NOISE_FIELD, false, 75); break;
                 case CONCEPT_SCENE_TEXT_CUBINA: 
-                    Letters::scrollTextCycles("`(4.5.6)` CUBINA `C27`", 2, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::Gold, OceanColors_p, MODE_NOISE_FIELD, false, 75); break;
+                    Letters::scrollTextCycles("`(4.5.6)` CUBINA `C27`", TEXT_CYCLES, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::Gold, OceanColors_p, MODE_NOISE_FIELD, false, 75); break;
                 case CONCEPT_SCENE_TEXT_YES: 
-                    Letters::scrollTextCycles("`25` Just Say Yes `24`", 2, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::White, ForestColors_p, MODE_NOISE_FIELD, false, 85); break;
+                    Letters::scrollTextCycles("`25` Just Say Yes `24`", TEXT_CYCLES, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::White, ForestColors_p, MODE_NOISE_FIELD, false, 85); break;
                 case CONCEPT_SCENE_TEXT_YEAH: 
-                    Letters::scrollTextCycles("`C27` FUCK `23` YEAH! `28`", 2, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, false, 75); break;
+                    Letters::scrollTextCycles("`C27` FUCK `23` YEAH! `28`", TEXT_CYCLES, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, false, 75); break;
                 case CONCEPT_SCENE_TEXT_ISRAEL: 
-                    Letters::scrollTextCycles("`HeM` `HySral` `HHy` `29`", 2, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::White, OceanColors_p, MODE_LINEAR_FLOW, false, 75, true); 
+                    Letters::scrollTextCycles("`HeM` `HySral` `HHy` `29`", TEXT_CYCLES, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::White, OceanColors_p, MODE_LINEAR_FLOW, false, 75, true); 
                     break;
                             
                 // --- GAMES ---
@@ -830,6 +834,9 @@ namespace {
 namespace TestDemo {
 
     PlaybackOrder &animationOrder() {
+        // Descending = the viewing order: orderedConcepts is listed in
+        // reverse, so this starts with the Box textures, then the other
+        // shapes, then the scenes, text last (BurnCube too, owner 2026-12-14).
         static PlaybackOrder order = PlaybackOrder::Descending;
 #if CUBINA_CHECK_SPACERS
         // The requested baseline is the complete RANDOMIZED playlist.
@@ -940,7 +947,13 @@ namespace TestDemo {
                 seqIndex += direction;
             }
             concept = orderedConcepts[seqIndex];
+#ifdef HARDWARE_BURNCUBE
+            // BurnCube (owner, 2026-12-14): 15 s per card (each Box texture
+            // and each shape motion is its own 15 s step).
+            durationMs = 15000;
+#else
             durationMs = 10000;
+#endif
             // Serial positions describe playable cards, not disabled table slots.
             // Repeated textures/motions retain the same card number.
             for (int i = 0; i < TOTAL_CONCEPTS; ++i) {

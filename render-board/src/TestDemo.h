@@ -25,8 +25,14 @@ namespace TestDemo {
 
     // Development default: keep each selected animation running until Next.
     // Separate from the command-board Hold button and scoped to animation only.
+    // BurnCube (owner, 2026-12-14): no Next button there, so cards advance on
+    // their own.
     inline bool &animationHoldUntilNext() {
+#ifdef HARDWARE_BURNCUBE
+        static bool enabled = false;
+#else
         static bool enabled = true;
+#endif
         return enabled;
     }
 
