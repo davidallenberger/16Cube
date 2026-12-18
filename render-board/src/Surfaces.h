@@ -97,14 +97,16 @@ private:
 #endif
    
 
-  static void animateWobblingDishInternal(uint32_t durationMs, float rpm, bool intersectCenter) {
+  // smooth (Wobbling Dish Smooth, trial, owner 2026-12-18): the same two rings and
+  // motion with a soft edge, full color inside, as What The Helix.
+  static void animateWobblingDishInternal(uint32_t durationMs, float rpm, bool intersectCenter, bool smooth = false) {
     uint32_t startTime = millis(), lastFrame = millis();
 
     TexturePlan plan = PaletteUtils::getRandomTexturePlan(true);
 #if CUBINA_WEB_REMOTE
     TestDemo::remotePlan(plan);
 #endif
-    PaletteUtils::logTexture("Wobbling Dish", plan);
+    PaletteUtils::logTexture(smooth ? "Wobbling Dish Smooth" : "Wobbling Dish", plan);
     TextureState tex(plan.sMode, plan.palette, 1.5f);
 
     float wobbleSpeed = TWO_PI * (rpm / 60.0f); 
@@ -128,8 +130,11 @@ private:
     float zElevation = 1.0f - lowestTheoreticalZ; 
 
     // PRE-CALCULATED SQUARED BOUNDARIES
-    float innerBoundSq = (ringRadius - 1.5f) * (ringRadius - 1.5f);
-    float outerBoundSq = (ringRadius + 1.5f) * (ringRadius + 1.5f);
+    const float softEdge = 1.5f;                  // smooth: black this far from the ring's center line.
+    const float ringMargin = smooth ? 2.5f : 1.5f; // Wide enough that no soft edge is cut off.
+    const float zMargin = smooth ? 2.0f : 1.2f;
+    float innerBoundSq = (ringRadius - ringMargin) * (ringRadius - ringMargin);
+    float outerBoundSq = (ringRadius + ringMargin) * (ringRadius + ringMargin);
 
     // Master dial to reduce floor brightness (0-255). 
     // 255 = 100% of the original brightness. 127 = 50%, etc.
@@ -182,14 +187,14 @@ private:
                     if (r2 < innerBoundSq || r2 > outerBoundSq) continue;
 
                     float r_3d = sqrtf(r2);
-                    if (fabsf(r_3d - ringRadius) > 1.5f) continue;
+                    if (fabsf(r_3d - ringRadius) > ringMargin) continue;
 
                     float exact_z = RNDR_CZ + zElevation + off - vy1 * tanTilt;
 
                     
                     // 3. THE RING RAYCASTER
-                    int z_min = max(1, (int)floorf(exact_z - 1.2f)); 
-                    int z_max = min((int)RNDR_Z - 1, (int)ceilf(exact_z + 1.2f));
+                    int z_min = max(1, (int)floorf(exact_z - zMargin));
+                    int z_max = min((int)RNDR_Z - 1, (int)ceilf(exact_z + zMargin));
 
                     for (int z = z_min; z <= z_max; z++) {
                         float vz = (float)z - (RNDR_CZ + zElevation) - off;
@@ -201,8 +206,9 @@ private:
                         float dist_radial = fabsf(sqrtf(lx * lx + ly * ly) - ringRadius);
                         float dist_to_surface = sqrtf(lz * lz + dist_radial * dist_radial);
 
-                        if (dist_to_surface <= 0.8f) {
+                        if (dist_to_surface <= (smooth ? softEdge : 0.8f)) {
                             CRGB c = tex.getColor(x, y, z);
+                            if (smooth) c.nscale8(uint8_t(min(1.0f, softEdge - dist_to_surface) * 255.0f));
                             CRGB existing = getVoxel(x, y, z);
                             setVoxel(x, y, z, existing + c);
                         }
@@ -882,6 +888,6 @@ public:
 #endif
 
  // Callers for Wobbling Dish
-    static void animateWobblingDish(uint32_t durationMs, bool intersectCenter = false, float rpm = 45.0f) {  animateWobblingDishInternal(durationMs, rpm, intersectCenter);}
+    static void animateWobblingDish(uint32_t durationMs, bool intersectCenter = false, float rpm = 45.0f, bool smooth = false) {  animateWobblingDishInternal(durationMs, rpm, intersectCenter, smooth);}
     
 };

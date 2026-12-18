@@ -3,6 +3,7 @@
 #include "CubeCore.h"
 #include "GeometryEngine.h"
 #include "ParticleEffectSupport.h"
+#include "SoftPoint.h"
 #include "StreamerGeometry.h"
 #include "TestDemo.h"
 #include "TextureEngine.h"
@@ -267,7 +268,11 @@ public:
     // ==========================================
     // WHAT THE HELIX (Continuous Capsule Sweeping)
     // ==========================================
-    static void animateWhatTheHelix(uint32_t durationMs, uint32_t speedMs) {
+    // smooth (What The Helix Smooth, trial, owner 2026-12-18): same rope, motion and
+    // hold, drawn as the true curve and softened up and down too. The original
+    // softens only sideways and draws one straight piece per layer, so the fully
+    // wound hold (7 lights sideways per layer) shows stair steps.
+    static void animateWhatTheHelix(uint32_t durationMs, uint32_t speedMs, bool smooth = false) {
         uint32_t startTime = millis();
         uint32_t lastFrameTime = millis();
         
@@ -289,7 +294,7 @@ public:
 #if CUBINA_WEB_REMOTE
         TestDemo::remotePlan(plan);
 #endif
-        PaletteUtils::logTexture("What The Helix", plan);
+        PaletteUtils::logTexture(smooth ? "What The Helix Smooth" : "What The Helix", plan);
         TextureState tex(plan.sMode, plan.palette, 1.0f);
 
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
@@ -330,8 +335,27 @@ public:
             // Rotation Phase: 2.5 full rotations before reversing
             float rotPhase = 5.0f * PI * sin(masterPhase);
             
+            if (smooth) {
+                for (int x = 0; x < RNDR_X; x++) {
+                    for (int y = 0; y < RNDR_Y; y++) {
+                        const float dx = x - RNDR_CX, dy = y - RNDR_CY;
+                        const float r = sqrtf(dx * dx + dy * dy);
+                        if (fabsf(r - radius) >= thickness) continue;
+                        const float angle = atan2f(dy, dx) - rotPhase;
+                        for (int z = 0; z < RNDR_Z; z++) {
+                            const float miss = angle - (z - RNDR_Z / 2.0f) * twistPhase;
+                            const float intensity = min(1.0f, thickness - StreamerGeometry::helixDistance(r, radius, miss, twistPhase));
+                            if (intensity <= 0.0f) continue;
+                            CRGB color = tex.getColor(x, y, z);
+                            color.nscale8(uint8_t(intensity * 255.0f));
+                            setVoxel(x, y, z, color);
+                        }
+                    }
+                }
+            }
+
             // 3. FLAWLESS VOLUMETRIC RENDERING (Continuous Capsule Sweeping)
-            for (int z = 0; z < RNDR_Z; z++) {
+            for (int z = 0; z < RNDR_Z && !smooth; z++) {
                 
                 // Calculate exactly where the helix enters and exits this Z-layer
                 float normZ_top = (float)z - (RNDR_Z / 2.0f) - 0.5f;
@@ -881,6 +905,41 @@ public:
             delay(15); 
         }
     }
+
+    // Chunchun (Liss) Smooth and Thick (trials, owner 2026-12-18): the same
+    // flock, path and trails, anti-aliased. A bird moves about 1.5 lights per
+    // frame, so the path since the last frame is drawn too; the original skips
+    // those lights. thickness 0 = one light; otherwise a ball of that radius.
+    static void animateChunchunLissajousSmooth(uint32_t durationMs, const CRGBPalette16 &pal,
+                                               uint8_t effectSpeed, float thickness = 0.0f) {
+        const unsigned numBirds = RNDR_X > 8 ? 30 : 12;
+        const uint16_t span = (128u << 8) / numBirds;
+        const uint32_t rate = 6 + (effectSpeed >> 4);
+        const uint32_t startTime = millis();
+        uint32_t lastFrame = startTime;
+        while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
+            const uint32_t now = millis();
+            if (now == lastFrame) { yield(); continue; }
+            const uint32_t travel = min(uint32_t(now - lastFrame), uint32_t(100)) * rate;
+            lastFrame = now;
+            fadeAll(35);
+            // At most half a light between samples on the fastest stretch.
+            const unsigned samples = 1 + travel / 110;
+            for (unsigned i = 0; i < numBirds; ++i) {
+                const CRGB color = PaletteUtils::fullValue(ColorFromPalette(pal, uint8_t(i * 255 / numBirds), 255, LINEARBLEND));
+                for (unsigned s = 0; s < samples; ++s) {
+                    const uint32_t counter = now * rate - i * span - travel * s / samples;
+                    const float x = RNDR_CX * (1 + sin16(uint16_t(counter * 3)) / 32768.0f);
+                    const float y = RNDR_CY * (1 + sin16(uint16_t(counter * 4)) / 32768.0f);
+                    const float z = RNDR_CZ * (1 + sin16(uint16_t(counter * 5)) / 32768.0f);
+                    if (thickness > 0) SoftPoint::drawBall(x, y, z, thickness, color);
+                    else SoftPoint::draw(x, y, z, color);
+                }
+            }
+            showCube();
+            delay(15);
+        }
+    }
     // ==========================================
     // VECTOR ARMS (Auto-Scaling 3D Rays)
     // ==========================================
@@ -1031,7 +1090,14 @@ public:
 
     // VOLUMETRIC DNA SPIRAL (SDF Anti-Aliased & Optimized)
     // ==========================================
-    static void animateDNASpiral(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float speedMultiplier = 1.0f) {
+    // solidCore (DNA Spiral Brighter, trial, owner 2026-12-18): strands and rungs
+    // are full color inside and fade only at the rim, as What The Helix; the
+    // original fades from the center line, so its brightest light varies 58-99%.
+    static void animateDNASpiral(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float speedMultiplier = 1.0f,
+                                 bool solidCore = false) {
+        const auto level = [solidCore](float distance, float thickness, float core) {
+            return solidCore ? min(1.0f, core - distance) : 1.0f - distance / thickness;
+        };
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
         
@@ -1068,6 +1134,7 @@ public:
                 bool hasRung = (((z + (now / 200)) % 4) != 0);
                 uint8_t hue = (z * 255 / RNDR_Z) + (now / 20);
                 CRGB baseColor = ColorFromPalette(pal, hue, 255, LINEARBLEND);
+                if (solidCore) baseColor = PaletteUtils::fullValue(baseColor);
 
                 // Math optimization: Pre-calculate the segment length squared once per Z-layer
                 float l2 = (bx2 - bx1)*(bx2 - bx1) + (by2 - by1)*(by2 - by1);
@@ -1088,10 +1155,10 @@ public:
 
                         // ONLY run sqrtf if the pixel is physically inside the strand's glow radius
                         if (dist1Sq < aaPaddingSq) {
-                            intensity = max(intensity, 1.0f - (sqrtf(dist1Sq) / backboneThickness));
+                            intensity = max(intensity, level(sqrtf(dist1Sq), backboneThickness, backboneThickness));
                         }
                         if (dist2Sq < aaPaddingSq) {
-                            intensity = max(intensity, 1.0f - (sqrtf(dist2Sq) / backboneThickness));
+                            intensity = max(intensity, level(sqrtf(dist2Sq), backboneThickness, backboneThickness));
                         }
 
                         // Rung bounding box & calculation
@@ -1109,7 +1176,7 @@ public:
                                 float distRungSq = (fx - projX)*(fx - projX) + (fy - projY)*(fy - projY);
 
                                 if (distRungSq < rungPaddingSq) {
-                                    float rungIntensity = 1.0f - (sqrtf(distRungSq) / rungThickness);
+                                    float rungIntensity = level(sqrtf(distRungSq), rungThickness, rungThickness + 0.25f);
                                     if (rungIntensity > intensity) intensity = rungIntensity;
                                 }
                             }
@@ -1137,7 +1204,11 @@ public:
                                    uint8_t effectSpeed = 128,
                                    float (*readReach)() = nullptr,
                                    bool (*keepRunning)() = nullptr,
-                                   uint8_t requestedSpokes = 0) {
+                                   uint8_t requestedSpokes = 0,
+                                   bool brighter = false) {
+        // brighter (Drift Rose Brighter, trial, owner 2026-12-18): full-value
+        // colors and a 0.35 boost, added up like the original. Simulated: 1.75x
+        // the light. A full boost made 45 lights a frame jump (2 originally).
         uint32_t startTime = millis();
         uint32_t lastFrame = startTime;
 
@@ -1208,7 +1279,9 @@ public:
                 uint8_t colorIndex = i * (256 / spokeCount);
                 CRGB col = ColorFromPalette(pal, colorIndex, 255, LINEARBLEND);
                 
-                GeometryEngine::drawWuVoxel(px_fp, py_fp, pz_fp, col);
+                if (brighter) SoftPoint::draw(px_fp / 256.0f, py_fp / 256.0f, pz_fp / 256.0f,
+                                              PaletteUtils::fullValue(col), 0.35f, true);
+                else GeometryEngine::drawWuVoxel(px_fp, py_fp, pz_fp, col);
             }
             showCube();
             delay(15); // Explicit DMA frame limiter

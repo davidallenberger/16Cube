@@ -70,6 +70,7 @@ __CLASSIFICATION__
 int main(){
  assert(!isSelfManagedScene(CONCEPT_SCENE_BRUSH_XOR)&&!isSelfManagedScene(CONCEPT_SCENE_BRUSH_VORONOI));
  assert(!isSelfManagedScene(CONCEPT_SCENE_SINE_WAVE)&&!isSelfManagedScene(CONCEPT_SCENE_SINE_WAVE_SMOOTH));
+ assert(!isSelfManagedScene(CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH)&&!isSelfManagedScene(CONCEPT_SCENE_CHUNCHUN_LISS_THICK));
  assert(isSelfManagedScene(CONCEPT_SCENE_KALEIDOSCOPE));
  assert(isSelfManagedScene(CONCEPT_SCENE_HINGE_DANCE)&&isSelfManagedScene(CONCEPT_SCENE_PS_FIRE));
  CRGBPalette16 palette;
@@ -231,9 +232,13 @@ def main():
     legacy+='int8_t dir_f=f_pos==0?1:-1,dir_p=pin_pos==0?1:-1;float sin_a=sin(angle),cos_a=cos(angle);'+legacy_loop+'}};'
     code=code.replace('__CLASSIFICATION__',legacy+'\n__CLASSIFICATION__')
     demo=(SRC/'TestDemo.cpp').read_text();order=demo.split('constexpr ConceptType orderedConcepts[] = {')[1].split('};')[0]
-    code=code.replace('__CLASSIFICATION__',function(demo,'enum ConceptType')+';\nconstexpr int TOTAL_CONCEPTS=CONCEPT_COUNT;\n'+function(demo,'constexpr bool sineWaveCard(')+'\n'+function(demo,'bool isSelfManagedScene('))
+    code=code.replace('__CLASSIFICATION__',function(demo,'enum ConceptType')+';\nconstexpr int TOTAL_CONCEPTS=CONCEPT_COUNT;\n'+function(demo,'constexpr bool lissajousCard(')+'\n'+function(demo,'constexpr bool sineWaveCard(')+'\n'+function(demo,'bool isSelfManagedScene('))
     ids=re.findall(r'CONCEPT_(?:SHAPE|SCENE)_[A-Z_]+',order)
-    assert len(ids)==len(set(ids))==97
+    assert len(ids)==len(set(ids))==104
+    for pair in (['BLACKHOLE_SMOOTH','BLACKHOLE'],['DRIFT_ROSE_BRIGHTER','DRIFT_ROSE'],['DNA_SPIRAL_BRIGHTER','DNA_SPIRAL'],
+                 ['CHUNCHUN_LISS_THICK','CHUNCHUN_LISS_SMOOTH','CHUNCHUN_LISSAJOUS'],['WOBBLING_DISH_SMOOTH','WOBBLING_DISH'],['HELIX_SMOOTH','HELIX']): # Trials right after their originals.
+        cards=['CONCEPT_SCENE_'+name for name in pair];at=ids.index(cards[0])
+        assert ids[at:at+len(cards)]==cards
     boxes=ids.index('CONCEPT_SCENE_MOVING_BOXES')
     assert ids[boxes+1:boxes+4]==['CONCEPT_SCENE_BRUSH_XOR','CONCEPT_SCENE_KALEIDOSCOPE','CONCEPT_SCENE_BRUSH_VORONOI']
     assert ids[ids.index('CONCEPT_SCENE_SADDLE')-2:][:2]==['CONCEPT_SCENE_SINE_WAVE_SMOOTH','CONCEPT_SCENE_SINE_WAVE']

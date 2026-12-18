@@ -1,5 +1,6 @@
 #pragma once
 #include "ParticleEffectSupport.h"
+#include "SoftPoint.h"
 #include "StreamerGeometry.h"
 #include "TextureEngine.h"
 #include "PinwheelLayout.h"
@@ -153,7 +154,9 @@ public:
     // BLACK HOLE (Lissajous Orbits)
     // ==========================================
     // Master Director
-    static void animateBlackHole(uint32_t durationMs, uint32_t speedMs, CRGBPalette16 pal, ShaderMode sMode, BlackHoleOrbit orbitStyle = ORBIT_SYNC) {
+    // smooth (Black Hole Smooth, trial, owner 2026-12-18): the stars glide between
+    // lights at full color instead of hopping; the center stays one crisp light.
+    static void animateBlackHole(uint32_t durationMs, uint32_t speedMs, CRGBPalette16 pal, ShaderMode sMode, BlackHoleOrbit orbitStyle = ORBIT_SYNC, bool smooth = false) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
 
@@ -220,6 +223,10 @@ public:
                     int pz = constrain((int)roundf(zPos), 0, RNDR_Z - 1);
 
                     CRGB starColor = tex.getColor(px, py, pz);
+                    if (smooth) {
+                        SoftPoint::draw(xPos, yPos, zPos, PaletteUtils::fullValue(starColor));
+                        continue;
+                    }
                     CRGB existing = getVoxel(px, py, pz);
                     setVoxel(px, py, pz, existing + starColor);
                 }

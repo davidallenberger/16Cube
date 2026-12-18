@@ -259,7 +259,6 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div class="sub" id="step"></div>
 <div class="look"><button id="s0">◀</button><span id="shader"></span><button id="s1">▶</button></div>
 <div class="look"><button id="c0">◀</button><span id="color"></span><button id="c1">▶</button></div>
-<div class="row" id="rate"><button class="small" id="block">Save look: block</button></div>
 <div class="sub" id="detail"></div>
 <div id="vars"></div>
 <div class="big" id="left">—</div>
@@ -272,7 +271,6 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div class="sub" id="brin"></div>
 <div class="row"><button class="small" id="b50">50%</button><button class="small" id="b100">100%</button></div>
 <div class="sub" id="amps"></div>
-<div class="row"><button class="small" id="saveBri">Save brightness for this card</button></div>
 </div>
 <div class="card">
 <label><span>Speed</span><span id="spdv"></span></label>
@@ -280,8 +278,8 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div class="row"><button class="small" id="s100">100%</button></div>
 <div class="sub" id="native"></div>
 <div class="mono" id="tune"></div>
-<div class="row"><button class="small" id="save">Save speed for this card</button></div>
 </div>
+<div class="row"><button id="save">Save brightness + speed</button></div>
 <div class="card">
 <label><span>Saved card settings</span><span></span></label>
 <textarea id="saved" readonly></textarea>
@@ -312,7 +310,6 @@ function show(){
  $('step').textContent=st.ambient?('Step '+st.step+' / '+st.total):'Not on the ambient deck';
  look('s','shader','Shader: '+st.shader,st.sp,st.sn);
  look('c','color','Color: '+st.color,st.cp,st.cn);
- $('rate').style.display=st.sn>1||st.cn>1?'':'none';
  $('detail').textContent=st.detail;
  const key=JSON.stringify([st.serial,st.variants]);
  if(key!=varKey){varKey=key;showVariants()}
@@ -370,14 +367,9 @@ function cardLabel(){
  return st.name+(picks.length?' ['+picks.join(', ')+']':'');
 }
 function addSaved(line){localStorage.setItem('cubinaSpeeds',(localStorage.getItem('cubinaSpeeds')||'')+line+'\n');loadSaved()}
-$('block').onclick=()=>addSaved(cardLabel()+' | look | '+st.shader+' + '+st.color+' | block');
-$('saveBri').onclick=()=>{
- const p=+$('bri').value,n=Math.round(p*st.ceil/100);
- addSaved(cardLabel()+' | brightness | '+p+'% of ceiling = '+n+'/'+st.ceil);
-};
 $('save').onclick=()=>{
- const p=+$('spd').value,sc=scaled(st.speed||'',p);
- addSaved(cardLabel()+' | speed '+p+'% | '+(st.speedConst||'no constant')+' | '+(sc?sc.now+' -> '+sc.at:(st.speed||'N/A')));
+ const b=+$('bri').value,n=Math.round(b*st.ceil/100),p=+$('spd').value,sc=scaled(st.speed||'',p);
+ addSaved(cardLabel()+' | brightness '+b+'% = '+n+'/'+st.ceil+' | speed '+p+'% | '+(st.speedConst||'no constant')+' | '+(sc?sc.now+' -> '+sc.at:(st.speed||'N/A')));
 };
 $('copy').onclick=()=>{const t=$('saved');t.removeAttribute('readonly');t.select();document.execCommand('copy');t.setAttribute('readonly','')};
 $('clear').onclick=()=>{if(confirm('Clear saved card settings?')){localStorage.removeItem('cubinaSpeeds');loadSaved()}};

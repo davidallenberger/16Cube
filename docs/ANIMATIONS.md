@@ -49,12 +49,17 @@ audition has its own per-palette Next stepping.
 | 18 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. |
 | 19 | Fractal Cavern | Surfaces.h / GeometryEngine.h | Moving Mandelbox window; 3× motion/color speed after first audition. |
 | 20 | Wobbling Dish | Surfaces.h | Rotating/wobbling curved dish with selected material. |
+| Trial | Wobbling Dish Smooth | Surfaces.h | Right after Wobbling Dish (owner 2026-12-18): the same two rings and 45 RPM, anti-aliased with a full-color center, so the rings look a little thicker. |
 | 21 | Aurora | Surfaces.h | Two wispy curtains; validate on large cube. |
 | 22 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
 | 23 | What The Helix | Streamers.h | Helical streamer paths with non-solid material. |
+| Trial | What The Helix Smooth | Streamers.h | Right after What The Helix (owner 2026-12-18): same rope, motion and hold, drawn as the true curve and anti-aliased between layers too. The original softens only sideways, so the wound hold shows stair steps. |
 | 24 | DNA Spiral | Streamers.h | Two intertwined strands with fixed rainbow treatment. |
 | 25 | Fibonacci Scaffold | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
+| Trial | DNA Spiral Brighter | Streamers.h | Right after DNA Spiral (owner 2026-12-18): strands and rungs full color inside, fading only at the rim; full-value Rainbow. Same size and motion. Simulated: about 2x the light. |
 | 26 | Chunchun (Liss) | Streamers.h | Flock points following the Lissajous-style path. |
+| Trial | Chunchun (Liss) Smooth | Streamers.h | Right after Chunchun (Liss) (owner 2026-12-18): same flock, path and trails, anti-aliased at full brightness; also draws the lights a bird skips between frames. |
+| Trial | Chunchun (Liss) Thick | Streamers.h | Right after Smooth: the same, as balls of radius 1.2 (about 22% lit, against 4% for the original and 12% for Smooth). |
 | 27 | Chunchun (Serp) | Streamers.h | Original serpentine volumetric flock path. |
 | 28 | PS Ghost Rider | Streamers.h | Travelling head with emitted spiral/diverging particle tail. |
 | 29 | Hula | Streamers.h | Rotating swept hoop/streamer presentation; non-solid palette treatment. |
@@ -65,10 +70,12 @@ audition has its own per-palette Next stepping.
 | 34 | PS Spray | Streamers.h | Disabled (owner 2026-12-17: a mess at both cube sizes). Position and aim randomized on entry. |
 | 35 | Comets | Streamers.h | Volume-scaled 3D heads with fading rainbow trails. |
 | 36 | Drift Rose 3D | Streamers.h | Non-audio shared irregular petal/rose geometry. |
+| Trial | Drift Rose Brighter | Streamers.h | Right after Drift Rose (owner 2026-12-18): full-value Rainbow and a partial (0.35) brightness boost for each anti-aliased point. Simulated: 1.75x the light. A full boost flickered. The audio Drift Rose Volume is unchanged. |
 | 37 | Vector Arms | Streamers.h | Vector-driven arms with its preserved color treatment. |
 | 38 | Plasma Arms | Streamers.h | Rainbow plasma-field arm presentation. |
 | 39 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; full disc tumbling slowly in 3D, sized each frame to fill the cube (owner 2026-12-17; was a +/-45 degree rock). |
 | 40 | Black Hole | Swirls.h | Orbital stars/rings around the center; distinct from PS Galaxy. |
+| Trial | Black Hole Smooth | Swirls.h | Right after Black Hole (owner 2026-12-18): stars glide between lights at full color (`SoftPoint.h`) instead of hopping; full-value Rainbow; the center stays one crisp light. |
 | 41 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
 | 42 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |
 | 43 | Tornado | Swirls.h | Spinning funnel/helix geometry with selected palette. |

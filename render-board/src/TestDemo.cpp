@@ -161,6 +161,9 @@ namespace {
         CONCEPT_SCENE_PASSING_PLANES_FADE,
         CONCEPT_SCENE_HINGE_DANCE_SMOOTH,
         CONCEPT_SCENE_SINE_WAVE_SMOOTH,
+        CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER, CONCEPT_SCENE_DNA_SPIRAL_BRIGHTER, CONCEPT_SCENE_BLACKHOLE_SMOOTH,
+        CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH, CONCEPT_SCENE_CHUNCHUN_LISS_THICK,
+        CONCEPT_SCENE_WOBBLING_DISH_SMOOTH, CONCEPT_SCENE_HELIX_SMOOTH,
         CONCEPT_COUNT
     };
 
@@ -224,11 +227,13 @@ namespace {
         CONCEPT_SCENE_TORNADO,
         CONCEPT_SCENE_CYCLONE,
         CONCEPT_SCENE_PS_ATTRACTOR,
+        CONCEPT_SCENE_BLACKHOLE_SMOOTH, // Descending: right after Black Hole (trial).
         CONCEPT_SCENE_BLACKHOLE,
         CONCEPT_SCENE_PS_GALAXY,
         // Streamers
         CONCEPT_SCENE_PLASMA_ARMS,
         CONCEPT_SCENE_VECTOR_ARMS,
+        CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER, // Descending: right after Drift Rose (trial).
         CONCEPT_SCENE_DRIFT_ROSE,
         CONCEPT_SCENE_COMETS,
         CONCEPT_SCENE_PS_SPRAY,
@@ -240,13 +245,18 @@ namespace {
         CONCEPT_SCENE_HULA,
         CONCEPT_SCENE_PS_GHOST_RIDER,
         CONCEPT_SCENE_CHUNCHUN_SERP,
+        CONCEPT_SCENE_CHUNCHUN_LISS_THICK, // Descending: Liss, then Smooth, then Thick (trials).
+        CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH,
         CONCEPT_SCENE_CHUNCHUN_LISSAJOUS,
         CONCEPT_SCENE_FIBONACCI, // After DNA Spiral in descending playback.
+        CONCEPT_SCENE_DNA_SPIRAL_BRIGHTER, // Descending: right after DNA Spiral (trial).
         CONCEPT_SCENE_DNA_SPIRAL,
+        CONCEPT_SCENE_HELIX_SMOOTH, // Descending: right after What The Helix (trial).
         CONCEPT_SCENE_HELIX,
         CONCEPT_SCENE_VERT_STREAMER,
         // Surfaces
         CONCEPT_SCENE_AURORA,
+        CONCEPT_SCENE_WOBBLING_DISH_SMOOTH, // Descending: right after Wobbling Dish (trial).
         CONCEPT_SCENE_WOBBLING_DISH,
         CONCEPT_SCENE_FRACTAL_CAVERN,
         CONCEPT_SCENE_JULIA,
@@ -291,6 +301,10 @@ namespace {
     static_assert(sizeof(orderedConcepts) / sizeof(orderedConcepts[0]) == TOTAL_CONCEPTS,
                   "Ordered deck must contain every concept");
 
+    constexpr bool lissajousCard(uint8_t concept) {
+        return concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS || concept == CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH ||
+               concept == CONCEPT_SCENE_CHUNCHUN_LISS_THICK;
+    }
     constexpr bool sineWaveCard(uint8_t concept) {
         return concept == CONCEPT_SCENE_SINE_WAVE || concept == CONCEPT_SCENE_SINE_WAVE_SMOOTH;
     }
@@ -404,6 +418,9 @@ namespace {
         /* Passing Planes Fade */ { true, 1 }, // Trial (owner, 2026-12-18).
         /* Hinge Dance Smooth */ { true, 1 }, // Anti-aliased twin of Hinge Dance Crisp (owner, 2026-12-18).
         /* Sine Wave Smooth */ { true, 1 }, // Anti-aliased twin of Sine Wave Crisp (owner, 2026-12-18).
+        /* Drift Rose Brighter */ { true, 1 }, /* DNA Spiral Brighter */ { true, 1 }, // Trials (owner, 2026-12-18).
+        /* Black Hole Smooth */ { true, 1 }, /* Chunchun L Smooth */ { true, 1 }, /* Chunchun L Thick */ { true, 1 },
+        /* Wobbling Dish Smooth */ { true, 1 }, /* What The Helix Smooth */ { true, 1 }, // Trials (owner, 2026-12-18).
     };
 
     static const char* sceneNames[] = {
@@ -431,7 +448,10 @@ namespace {
         "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform",
         "Julia Shell", "Splat Quick", "Floating Rings 0.8",
         "Tartan Hollow", "Tartan Fade", "Tartan", "Passing Planes Fade",
-        "Hinge Dance Smooth", "Sine Wave Smooth"
+        "Hinge Dance Smooth", "Sine Wave Smooth",
+        "Drift Rose Brighter", "DNA Spiral Brighter", "Black Hole Smooth",
+        "Chunchun (Liss) Smooth", "Chunchun (Liss) Thick", "Wobbling Dish Smooth",
+        "What The Helix Smooth"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -536,13 +556,19 @@ namespace {
             case CONCEPT_SCENE_SINE_WAVE_SMOOTH: REMOTE_SPEED(SINE_WAVE)
             REMOTE_SPEED(CYCLONE) REMOTE_SPEED(VERT_STREAMER) REMOTE_SPEED(TORNADO)
             REMOTE_SPEED(HULA) REMOTE_SPEED(RANDOM_FALL) REMOTE_SPEED(PIPES)
-            REMOTE_SPEED(WILD_MOUSE) REMOTE_SPEED(WOBBLING_DISH) REMOTE_SPEED(HELIX)
+            REMOTE_SPEED(WILD_MOUSE)
+            case CONCEPT_SCENE_WOBBLING_DISH_SMOOTH: REMOTE_SPEED(WOBBLING_DISH)
+            case CONCEPT_SCENE_HELIX_SMOOTH: REMOTE_SPEED(HELIX)
             REMOTE_SPEED(FLYING_BOX) REMOTE_SPEED(MOVING_BOXES) REMOTE_SPEED(ROLLING_BALL)
-            REMOTE_SPEED(BOUNCING_BALL) REMOTE_SPEED(LAVA_LAMP) REMOTE_SPEED(DNA_SPIRAL)
-            REMOTE_SPEED(DRIFT_ROSE) REMOTE_SPEED(COLOR_TWINKLES) REMOTE_SPEED(VECTOR_ARMS)
+            REMOTE_SPEED(BOUNCING_BALL) REMOTE_SPEED(LAVA_LAMP)
+            case CONCEPT_SCENE_DNA_SPIRAL_BRIGHTER: REMOTE_SPEED(DNA_SPIRAL)
+            case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER: REMOTE_SPEED(DRIFT_ROSE)
+            REMOTE_SPEED(COLOR_TWINKLES) REMOTE_SPEED(VECTOR_ARMS)
             REMOTE_SPEED(BPM_CHECKERBOARD) REMOTE_SPEED(PINWHEEL_ARMS)
 #undef REMOTE_SPEED
             case CONCEPT_SCENE_CHUNCHUN_SERP:
+            case CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH:
+            case CONCEPT_SCENE_CHUNCHUN_LISS_THICK:
             case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: return "SPEED_SCENE_CHUNCHUN";
             case CONCEPT_SCENE_JULIA: return "Julia call: 40 * SCALE_MS";
             default:
@@ -578,6 +604,8 @@ namespace {
             case CONCEPT_SCENE_VERT_STREAMER: name = "Vertical Streamer"; break;
             case CONCEPT_SCENE_CHUNCHUN_SERP: name = "Chunchun · Serpentine"; break;
             case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: name = "Chunchun · Lissajous"; break;
+            case CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH: name = "Chunchun · Lissajous Smooth"; break;
+            case CONCEPT_SCENE_CHUNCHUN_LISS_THICK: name = "Chunchun · Lissajous Thick"; break;
             case CONCEPT_SCENE_BPM_CHECKERBOARD: name = "BPM Volumetric · Checkerboard"; break;
             case CONCEPT_SCENE_ICONS_CW: name = "Icons · Clockwise"; break;
             case CONCEPT_SCENE_ICONS_CCW: name = "Icons · Counterclockwise"; break;
@@ -667,14 +695,15 @@ namespace {
 
     bool remotePaletteOnlyCard(uint8_t concept) {
         return concept == CONCEPT_SCENE_TORNADO || concept == CONCEPT_SCENE_HULA ||
-               concept == CONCEPT_SCENE_CHUNCHUN_SERP || concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS ||
+               concept == CONCEPT_SCENE_CHUNCHUN_SERP || lissajousCard(concept) ||
                concept == CONCEPT_SCENE_BPM_CHECKERBOARD || concept == CONCEPT_SCENE_BOUNCING_BALLS ||
                concept == CONCEPT_SCENE_LAVA_LAMP;
     }
 
     // Effects that roll one shader and palette themselves (remotePlan).
     bool remoteOwnPlanCard(uint8_t concept) {
-        return concept == CONCEPT_SCENE_WOBBLING_DISH || concept == CONCEPT_SCENE_HELIX;
+        return concept == CONCEPT_SCENE_WOBBLING_DISH || concept == CONCEPT_SCENE_WOBBLING_DISH_SMOOTH ||
+               concept == CONCEPT_SCENE_HELIX || concept == CONCEPT_SCENE_HELIX_SMOOTH;
     }
 
     // Cards that give each object its own look, listed on the page.
@@ -756,7 +785,8 @@ namespace {
             return count;
         } else if (concept != CONCEPT_SCENE_SADDLE && !sineWaveCard(concept) &&
                    concept != CONCEPT_SCENE_ROLLING_BALL && !remoteOwnPlanCard(concept)) return 0;
-        for (uint8_t mode = rMode == RENDER_WIREFRAME || concept == CONCEPT_SCENE_HELIX ? MODE_UNIFORM_CYCLE : MODE_SOLID;
+        for (uint8_t mode = rMode == RENDER_WIREFRAME || concept == CONCEPT_SCENE_HELIX ||
+                            concept == CONCEPT_SCENE_HELIX_SMOOTH ? MODE_UNIFORM_CYCLE : MODE_SOLID;
              mode < SHADER_MODE_COUNT; ++mode) out[count++] = ShaderMode(mode);
         return count;
     }
@@ -955,7 +985,7 @@ namespace {
         // These scenes receive materials from the deck. Do not let the broad
         // legacy "IDs after text" rule bypass their centralized palette routing.
         if (concept == CONCEPT_SCENE_BRUSH_XOR ||
-            concept == CONCEPT_SCENE_BRUSH_VORONOI || sineWaveCard(concept)) return false;
+            concept == CONCEPT_SCENE_BRUSH_VORONOI || sineWaveCard(concept) || lissajousCard(concept)) return false;
         // Lava Lamp uses the deck's palette selection.
         if (concept == CONCEPT_SCENE_LAVA_LAMP) return false;
         return (concept >= CONCEPT_SCENE_HINGE_DANCE && concept <= CONCEPT_SCENE_BOUNCE) ||
@@ -1057,6 +1087,9 @@ namespace {
             case CONCEPT_SCENE_AURORA: displayColor = "Green / Pink / Teal / Violet by altitude"; break;
             case CONCEPT_SCENE_COMETS: displayColor = "Rainbow (ID 11) / fading trails"; break;
             case CONCEPT_SCENE_PLANE_TRAILS: displayColor = "Rainbow (ID 11) / fading lanes"; break;
+            case CONCEPT_SCENE_DNA_SPIRAL_BRIGHTER:
+            case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER: displayColor = "Rainbow (ID 11) / full value"; break;
+            case CONCEPT_SCENE_BLACKHOLE_SMOOTH: displayColor = "Rainbow Linear Flow, full value / white center"; break;
             case CONCEPT_SCENE_DNA_SPIRAL: displayColor = "Rainbow (ID 11)"; break;
             case CONCEPT_SCENE_DRIFT_ROSE: displayColor = "Rainbow (ID 11)"; break;
             case CONCEPT_SCENE_VECTOR_ARMS: displayColor = "Rainbow (ID 11)"; break;
@@ -1074,6 +1107,8 @@ namespace {
             case CONCEPT_SCENE_TORNADO:
             case CONCEPT_SCENE_CHUNCHUN_SERP:
             case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS:
+            case CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH:
+            case CONCEPT_SCENE_CHUNCHUN_LISS_THICK:
             case CONCEPT_SCENE_LAVA_LAMP:
             case CONCEPT_SCENE_BPM_CHECKERBOARD:
                 displayShader = "Internal palette animation";
@@ -1133,23 +1168,23 @@ namespace {
             else if (concept == CONCEPT_SCENE_ATOM_SMASHER) sprintf(speedBuf, "Self-Timed");
             // This speed is stored as an integer. printf's %f requires a
             // double argument; supplying the integer was undefined behavior.
-            else if (concept == CONCEPT_SCENE_WOBBLING_DISH) snprintf(speedBuf, sizeof(speedBuf), "%.2f RPM", static_cast<double>(SPEED_SCENE_WOBBLING_DISH));
-            else if (concept == CONCEPT_SCENE_HELIX) sprintf(speedBuf, "%u ms", SPEED_SCENE_HELIX);
+            else if (concept == CONCEPT_SCENE_WOBBLING_DISH || concept == CONCEPT_SCENE_WOBBLING_DISH_SMOOTH) snprintf(speedBuf, sizeof(speedBuf), "%.2f RPM", static_cast<double>(SPEED_SCENE_WOBBLING_DISH));
+            else if (concept == CONCEPT_SCENE_HELIX || concept == CONCEPT_SCENE_HELIX_SMOOTH) sprintf(speedBuf, "%u ms", SPEED_SCENE_HELIX);
             else if (concept == CONCEPT_SCENE_FLYING_BOX) sprintf(speedBuf, "%u ms", SPEED_SCENE_FLYING_BOX);
             else if (concept == CONCEPT_SCENE_MOVING_BOXES) sprintf(speedBuf, "%u ms", SPEED_SCENE_MOVING_BOXES);
             else if (concept == CONCEPT_SCENE_ROLLING_BALL) sprintf(speedBuf, "%u ms", SPEED_SCENE_ROLLING_BALL);
             else if (concept == CONCEPT_SCENE_BOUNCING_BALL) sprintf(speedBuf, "%u ms", SPEED_SCENE_BOUNCING_BALL);
             else if (concept == CONCEPT_SCENE_LAVA_LAMP) sprintf(speedBuf, "%.2fx", SPEED_SCENE_LAVA_LAMP);
-            else if (concept == CONCEPT_SCENE_DNA_SPIRAL) sprintf(speedBuf, "%.2fx", SPEED_SCENE_DNA_SPIRAL);
-            else if (concept == CONCEPT_SCENE_DRIFT_ROSE) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_DRIFT_ROSE);
+            else if (concept == CONCEPT_SCENE_DNA_SPIRAL || concept == CONCEPT_SCENE_DNA_SPIRAL_BRIGHTER) sprintf(speedBuf, "%.2fx", SPEED_SCENE_DNA_SPIRAL);
+            else if (concept == CONCEPT_SCENE_DRIFT_ROSE || concept == CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_DRIFT_ROSE);
             else if (concept == CONCEPT_SCENE_COLOR_TWINKLES) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_COLOR_TWINKLES);
             else if (concept == CONCEPT_SCENE_VECTOR_ARMS) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_VECTOR_ARMS);
             else if (concept == CONCEPT_SCENE_CHUNCHUN_SERP) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_CHUNCHUN);
-            else if (concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_CHUNCHUN);
+            else if (lissajousCard(concept)) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_CHUNCHUN);
             else if (concept == CONCEPT_SCENE_BPM_CHECKERBOARD) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_BPM_CHECKERBOARD);
             else if (concept == CONCEPT_SCENE_BOUNCING_BALLS) sprintf(speedBuf, "Self-Timed");
             else if (concept == CONCEPT_SCENE_PINWHEEL_ARMS) sprintf(speedBuf, "Spd: %u",SPEED_SCENE_PINWHEEL_ARMS);
-            else if (concept == CONCEPT_SCENE_BLACKHOLE) sprintf(speedBuf, "Self-Timed");
+            else if (concept == CONCEPT_SCENE_BLACKHOLE || concept == CONCEPT_SCENE_BLACKHOLE_SMOOTH) sprintf(speedBuf, "Self-Timed");
             else if (concept >= CONCEPT_SCENE_TEXT_FYB && concept <= CONCEPT_SCENE_TEXT_ISRAEL) sprintf(speedBuf, "%u ms", SPEED_TEXT_ICONS);
             else if (concept == CONCEPT_SCENE_RUBIKS) sprintf(speedBuf, "Self-Timed");
             else if (concept == CONCEPT_SCENE_TETRIS) snprintf(speedBuf, sizeof(speedBuf), "%lu sec", static_cast<unsigned long>(max((uint32_t)30, durationMs / 1000)));
@@ -1374,7 +1409,9 @@ namespace {
                     break;
                 case CONCEPT_SCENE_ATOM_SMASHER:   Explosions::animateAtomSmasher(durationMs); break;
                 case CONCEPT_SCENE_WOBBLING_DISH:  Surfaces::animateWobblingDish(durationMs, false, SPEED_SCENE_WOBBLING_DISH); break;
+                case CONCEPT_SCENE_WOBBLING_DISH_SMOOTH: Surfaces::animateWobblingDish(durationMs, false, SPEED_SCENE_WOBBLING_DISH, true); break;
                 case CONCEPT_SCENE_HELIX:          Streamers::animateWhatTheHelix(durationMs, SPEED_SCENE_HELIX); break;
+                case CONCEPT_SCENE_HELIX_SMOOTH:   Streamers::animateWhatTheHelix(durationMs, SPEED_SCENE_HELIX, true); break;
                 case CONCEPT_SCENE_FLYING_BOX:     Boxes::animateFlyingBox(durationMs, SPEED_SCENE_FLYING_BOX); break;
                 case CONCEPT_SCENE_MOVING_BOXES:   Boxes::animateMovingBoxes(durationMs, SPEED_SCENE_MOVING_BOXES); break;
                 case CONCEPT_SCENE_ROLLING_BALL: {
@@ -1388,17 +1425,24 @@ namespace {
                 case CONCEPT_SCENE_BOUNCING_BALL:  Balls::animateBouncingBall(durationMs, SPEED_SCENE_BOUNCING_BALL); break;
                 
                 case CONCEPT_SCENE_DNA_SPIRAL:     Streamers::animateDNASpiral(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL); break;
+                case CONCEPT_SCENE_DNA_SPIRAL_BRIGHTER: Streamers::animateDNASpiral(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL, true); break;
                 case CONCEPT_SCENE_DRIFT_ROSE:     Streamers::animateDriftRose3D(durationMs, RainbowColors_p, SPEED_SCENE_DRIFT_ROSE); break;
+                case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER:
+                    Streamers::animateDriftRose3D(durationMs, RainbowColors_p, SPEED_SCENE_DRIFT_ROSE, nullptr, nullptr, 0, true); break;
                 case CONCEPT_SCENE_COLOR_TWINKLES: Patterns::animateColorTwinkles(durationMs, SPEED_SCENE_COLOR_TWINKLES, 128); break;
                 case CONCEPT_SCENE_VECTOR_ARMS: Streamers::animateVectorArms(durationMs, SPEED_SCENE_VECTOR_ARMS); break;
                 case CONCEPT_SCENE_CHUNCHUN_SERP:  Streamers::animateChunchunVolumetric(durationMs, pal, SPEED_SCENE_CHUNCHUN, 32, CHUNCHUN_SERPENTINE); break;
                 case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: Streamers::animateChunchunVolumetric(durationMs, pal, SPEED_SCENE_CHUNCHUN, 128, CHUNCHUN_LISSAJOUS); break;
+                case CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH: Streamers::animateChunchunLissajousSmooth(durationMs, pal, SPEED_SCENE_CHUNCHUN); break;
+                case CONCEPT_SCENE_CHUNCHUN_LISS_THICK:  Streamers::animateChunchunLissajousSmooth(durationMs, pal, SPEED_SCENE_CHUNCHUN, 1.2f); break;
                 case CONCEPT_SCENE_BPM_CHECKERBOARD:   Patterns::animateBpmVolumetric(durationMs, pal, SPEED_SCENE_BPM_CHECKERBOARD, BPM_CHECKERBOARD); break;
                 case CONCEPT_SCENE_BOUNCING_BALLS:    Balls::animateBouncingBalls(durationMs, pal); break;
                 case CONCEPT_SCENE_PINWHEEL_ARMS:
                     Swirls::animatePinwheelArms(max(durationMs, Swirls::pinwheelArmsCycleMs), SPEED_SCENE_PINWHEEL_ARMS, true);
                     break;
                 case CONCEPT_SCENE_BLACKHOLE:      Swirls::animateBlackHole(durationMs); break;
+                case CONCEPT_SCENE_BLACKHOLE_SMOOTH:
+                    Swirls::animateBlackHole(durationMs, 15, RainbowColors_p, MODE_LINEAR_FLOW, ORBIT_SYNC, true); break;
 
                 case CONCEPT_SCENE_LAVA_LAMP: {
                     // Owner, 2026-12-17: the 2.5x speed was too fast for a lava lamp; removed.
@@ -1922,7 +1966,7 @@ namespace TestDemo {
             }
             else {
                 // Ensure the required "No Solids" scenes are fully protected from random solid rolls
-                bool allowSolid = (concept != CONCEPT_SCENE_HULA && concept != CONCEPT_SCENE_VERT_STREAMER && concept != CONCEPT_SCENE_TORNADO && concept != CONCEPT_SCENE_CHUNCHUN_SERP && concept != CONCEPT_SCENE_CHUNCHUN_LISSAJOUS && concept != CONCEPT_SCENE_BPM_CHECKERBOARD) && (random8(100) < 25);
+                bool allowSolid = (concept != CONCEPT_SCENE_HULA && concept != CONCEPT_SCENE_VERT_STREAMER && concept != CONCEPT_SCENE_TORNADO && concept != CONCEPT_SCENE_CHUNCHUN_SERP && !lissajousCard(concept) && concept != CONCEPT_SCENE_BPM_CHECKERBOARD) && (random8(100) < 25);
                 
                 if (concept == CONCEPT_SCENE_SADDLE || sineWaveCard(concept) || concept == CONCEPT_SCENE_ROLLING_BALL) {
                     if (allowSolid && random8(2) == 0) sModeTracker = MODE_SOLID;
@@ -1938,7 +1982,7 @@ namespace TestDemo {
                 }
                 
                 if (concept == CONCEPT_SCENE_HULA || concept == CONCEPT_SCENE_CHUNCHUN_SERP ||
-                    concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS) {
+                    lissajousCard(concept)) {
                     pal = PaletteUtils::getRandomPalette(false, sModeTracker);
                 }
                 else if (sineWaveCard(concept) && sModeTracker == MODE_UNIFORM_CYCLE) {

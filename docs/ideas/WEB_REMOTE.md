@@ -38,8 +38,8 @@ Back to normal at any time:
 `~/.platformio/penv/bin/pio run -d render-board -e burncube -t upload`
 
 **Tuning speeds and brightness.** For a card that looks better faster,
-slower or dimmer, set the slider, then tap **Save speed for this card** or
-**Save brightness for this card**. Per-card brightness is not in the
+slower or dimmer, set the sliders, then tap **Save brightness + speed**
+(one button for both since 2026-12-18). Per-card brightness is not in the
 firmware yet; the saved lines say what to add (dim only, never above the
 ceiling). The list (kept on the phone)
 records the card, its constant in TestDemo.cpp, today's value and the value
@@ -76,8 +76,8 @@ the same seed, so only the look changes. Two-color shapes step through the
 named pairs. Wobbling Dish and What The Helix roll one look inside the effect;
 `remotePlan` reports it and gives them arrows too. No arrows where objects pick
 their own colors, or where the color is the design; Vertical Streamer lists its
-four streams' looks. "Save look: block" adds the shader and color to the saved
-list. Remix goes back to rolls. Plane Trails, Saddle and the radial Sine Wave
+four streams' looks. The "Save look: block" button was removed
+2026-12-18 (owner: a distraction for now). Remix goes back to rolls. Plane Trails, Saddle and the radial Sine Wave
 let you pick the axis; the rocking one, X or Y.
 
 The page never says "Internal" (that stays in the serial log): a card shows its
