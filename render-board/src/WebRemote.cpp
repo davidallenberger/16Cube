@@ -270,6 +270,7 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <label><span>Brightness</span><span id="briv"></span></label>
 <input type="range" id="bri" min="0" max="100" value="100">
 <div class="sub" id="brin"></div>
+<div class="row"><button class="small" id="b50">50%</button><button class="small" id="b100">100%</button></div>
 <div class="sub" id="amps"></div>
 <div class="row"><button class="small" id="saveBri">Save brightness for this card</button></div>
 </div>
@@ -311,7 +312,7 @@ function show(){
  $('step').textContent=st.ambient?('Step '+st.step+' / '+st.total):'Not on the ambient deck';
  look('s','shader','Shader: '+st.shader,st.sp,st.sn);
  look('c','color','Color: '+st.color,st.cp,st.cn);
- $('rate').style.display=st.sn>1||st.cn>1||/Scatter Review/.test(st.name)?'':'none';
+ $('rate').style.display=st.sn>1||st.cn>1?'':'none';
  $('detail').textContent=st.detail;
  const key=JSON.stringify([st.serial,st.variants]);
  if(key!=varKey){varKey=key;showVariants()}
@@ -361,6 +362,7 @@ $('next').onclick=()=>send('next');$('prev').onclick=()=>send('prev');
 $('remix').onclick=()=>send('remix');
 ['s','c'].forEach((k,c)=>[0,1].forEach(on=>{$(k+on).onclick=()=>send('look:'+c+':'+on+':'+st.step)}));
 $('hold').onclick=()=>send('hold:'+(st.holdReq?0:1));
+[50,100].forEach(p=>{$('b'+p).onclick=()=>{$('bri').value=p;$('briv').textContent=p+'%';send('bri:'+p)}});
 $('s100').onclick=()=>{$('spd').value=100;send('spd:100')};
 function loadSaved(){$('saved').value=localStorage.getItem('cubinaSpeeds')||''}
 function cardLabel(){

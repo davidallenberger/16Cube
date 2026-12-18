@@ -2,6 +2,7 @@
 #include "AppMemory.h"
 #include "TestDemo.h"
 #include "CubeCore.h"
+#include "ShellFade.h"
 #include "GeometryEngine.h"
 #include "Explosions.h"
 #include "TextureEngine.h"
@@ -226,7 +227,9 @@ public:
         }
     }
 
-    static void animatePassingPlanes(uint32_t durationMs, uint32_t stepMs = 24) {
+    // fade = Passing Planes Fade (trial, owner 2026-12-18): the sheets are
+    // brightest at the faces and die out toward the middle (ShellFade.h).
+    static void animatePassingPlanes(uint32_t durationMs, uint32_t stepMs = 24, bool fade = false) {
         // The overlap uses a prescribed mixed hue. Additive LED blending
         // alone cannot produce paint-like results such as yellow + blue = green.
         // Match the boot test colors for purple, green, orange and pink.
@@ -272,24 +275,38 @@ public:
 
             // Both sheets contribute light at the crossing. Taper the boost
             // as the brighter sheet approaches full output.
+            const auto crossing = [&recipe](uint8_t sheetX, uint8_t sheetZ) {
+                const uint8_t overlap = min(sheetX, sheetZ);
+                const uint8_t stronger = max(sheetX, sheetZ);
+                // Close the remaining brightness gap faster on faint overlaps.
+                constexpr uint32_t peakCubed = uint32_t(sheetPeak) * sheetPeak * sheetPeak;
+                const uint32_t remaining = sheetPeak - overlap;
+                const uint32_t boost = peakCubed - remaining * remaining * remaining;
+                const uint8_t brightness =
+                    stronger + (255u - stronger) * boost / peakCubed;
+                // Give the mixed hue more weight on the shoulders while
+                // preserving a smooth transition from either sheet.
+                const unsigned ratio = stronger ? 255u * overlap / stronger : 0u;
+                const uint8_t mix = ratio * (510u - ratio) / 255u;
+                CRGB color = blend(sheetX >= sheetZ ? recipe[0] : recipe[1],
+                                   recipe[2], mix);
+                color.nscale8(brightness);
+                return color;
+            };
             for (int z = 0; z < RNDR_Z; ++z) {
                 for (int x = 0; x < RNDR_X; ++x) {
-                    const uint8_t overlap = min(across[x], rising[z]);
-                    const uint8_t stronger = max(across[x], rising[z]);
-                    // Close the remaining brightness gap faster on faint overlaps.
-                    constexpr uint32_t peakCubed = uint32_t(sheetPeak) * sheetPeak * sheetPeak;
-                    const uint32_t remaining = sheetPeak - overlap;
-                    const uint32_t boost = peakCubed - remaining * remaining * remaining;
-                    const uint8_t brightness =
-                        stronger + (255u - stronger) * boost / peakCubed;
-                    // Give the mixed hue more weight on the shoulders while
-                    // preserving a smooth transition from either sheet.
-                    const unsigned ratio = stronger ? 255u * overlap / stronger : 0u;
-                    const uint8_t mix = ratio * (510u - ratio) / 255u;
-                    CRGB color = blend(across[x] >= rising[z] ? recipe[0] : recipe[1],
-                                       recipe[2], mix);
-                    color.nscale8(brightness);
-                    for (int y = 0; y < RNDR_Y; ++y) setVoxel(x, y, z, color);
+                    const CRGB color = crossing(across[x], rising[z]);
+                    for (int y = 0; y < RNDR_Y; ++y) {
+                        if (!fade) {
+                            setVoxel(x, y, z, color);
+                            continue;
+                        }
+                        const ShellFade shell(x, y, z);
+                        CRGB faded = shell.alongX == 255 && shell.alongZ == 255 ? color :
+                            crossing(scale8(across[x], shell.alongX), scale8(rising[z], shell.alongZ));
+                        faded.nscale8(shell.light);
+                        setVoxel(x, y, z, faded);
+                    }
                 }
             }
             showCube();

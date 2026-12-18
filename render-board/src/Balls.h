@@ -118,33 +118,20 @@ public:
         // The input knob still selects between one ball and the safe maximum.
         unsigned numBalls = (numBallsParam * (MAX_BALLS_PER_COL - 1)) / 255 + 1;
 
-        // Pick each ball's color ONCE, before drawing any frames. On a 16^3
-        // cube the default density selects one ball per column, so every
-        // column uses ball ID zero. Lava's palette entry zero is black;
-        // previously that made the entire scene invisible for that palette.
-        //
-        // Preserve the normal ID-to-color mapping when its color is visible.
-        // If it is black, search the remaining palette entries for a visible
-        // color. An intentionally all-black palette remains all black.
-        // This small local array uses 6 bytes on 16^3; the shared arena,
-        // physics, number of balls, and frame timing do not change.
-        CRGB ballColors[BALLS_PER_COL_CAPACITY];
-
-        for (unsigned i = 0; i < numBalls; ++i) {
-            const uint8_t colorIndex = i * (256 / max((int)numBalls, 8));
-            CRGB color = ColorFromPalette(pal, colorIndex, 255, LINEARBLEND);
-
-            for (uint8_t entry = 0; entry < 16; ++entry) {
-                if (color.r != 0 || color.g != 0 || color.b != 0) {
-                    break;
-                }
-
-                const uint8_t fallbackIndex = entry * 16;
-                color = ColorFromPalette(pal, fallbackIndex, 255, LINEARBLEND);
+        // Each ball takes its color from a still Spatial Gradient across the
+        // floor and keeps it as it bounces (owner, 2026-12-18). Color used to
+        // follow the ball's number in its column, and 16^3 has one ball per
+        // column, so the whole set was one color.
+        const TextureState texture(MODE_SPATIAL_GRADIENT, pal); // Never advanced: static.
+        const auto ballColor = [&](int x, int y, int ball) {
+            // Full value (rule 19). A black palette entry would hide its
+            // ball: take the next visible entry.
+            CRGB color = texture.getColor(uint8_t(x), uint8_t(y), uint8_t(ball));
+            for (int entry = 0; entry < 16 && !(color.r || color.g || color.b); ++entry) {
+                color = ColorFromPalette(pal, uint8_t((x + y + entry) * 16), 255, LINEARBLEND);
             }
-
-            ballColors[i] = color;
-        }
+            return PaletteUtils::fullValue(color);
+        };
 
         // 2. WLED PHYSICS TRANSLATION
         // WLED alters gravity by dividing the time delta. 128 = half speed.
@@ -205,9 +192,7 @@ public:
                         // 3. PHYSICAL Z-MAPPING
                         int z = constrain((int)roundf(balls[idx].height * (RNDR_Z - 1)), 0, RNDR_Z - 1);
 
-                        // Each ball keeps the visible palette color chosen
-                        // for its ID when this invocation started.
-                        const CRGB color = ballColors[i];
+                        const CRGB color = ballColor(x, y, i);
 
                         // Additive blending allows colors to mix beautifully when passing through each other
                         CRGB existing = getVoxel(x, y, z);

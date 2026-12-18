@@ -76,6 +76,20 @@ CRGB ColorFromPalette(const CRGBPalette16 &pal, uint8_t index, int, int) {
                 (first.g * (16 - fraction) + second.g * fraction) / 16,
                 (first.b * (16 - fraction) + second.b * fraction) / 16);
 }
+constexpr int MODE_SPATIAL_GRADIENT = 2;
+struct TextureState { // Same gradient as TextureEngine.h.
+    const CRGBPalette16 &palette;
+    TextureState(int, const CRGBPalette16 &pal): palette(pal) {}
+    CRGB getColor(uint8_t x, uint8_t y, uint8_t z) const {
+        return ColorFromPalette(palette, uint8_t(x * 11 + y * 7 + z * 13), 255, LINEARBLEND);
+    }
+};
+struct PaletteUtils {
+    static CRGB fullValue(CRGB c) {
+        const int peak = max(c.r, max(c.g, c.b));
+        return peak ? CRGB(c.r * 255 / peak, c.g * 255 / peak, c.b * 255 / peak) : c;
+    }
+};
 uint32_t nowMs = 0;
 unsigned frames = 0;
 unsigned lit = 0;

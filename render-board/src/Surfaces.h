@@ -732,7 +732,7 @@ public:
 
     // --- Sine Waves ---
     static void animateRockingSineWave(uint32_t durationMs, float waveSpeed, const CRGBPalette16 &palette,
-                                       ShaderMode shader) {
+                                       ShaderMode shader, bool aroundY = false) {
         constexpr float rockPeriodMs = 8000.0f;
         constexpr float maxTilt = 25.0f * PI / 180.0f;
         const float extent = min(RNDR_X, RNDR_Y);
@@ -757,11 +757,16 @@ public:
                     const float v = y - RNDR_CY;
                     const float distance = sqrtf(u * u + v * v);
                     const float height = GeometryEngine::sineWaveHeight(distance, angleScale, phase, amplitude);
-                    const float wy = RNDR_CY + v * cosine - height * sine;
-                    const float wz = RNDR_CZ + v * sine + height * cosine;
-                    const CRGB color = tex.getColor(x, constrain(int(lroundf(wy)), 0, RNDR_Y - 1),
+                    // The sheet tips around X (its Y edges rise and fall) or around Y.
+                    const float along = aroundY ? u : v;
+                    const float tipped = along * cosine - height * sine;
+                    const float wx = aroundY ? RNDR_CX + tipped : x;
+                    const float wy = aroundY ? y : RNDR_CY + tipped;
+                    const float wz = RNDR_CZ + along * sine + height * cosine;
+                    const CRGB color = tex.getColor(constrain(int(lroundf(wx)), 0, RNDR_X - 1),
+                                                    constrain(int(lroundf(wy)), 0, RNDR_Y - 1),
                                                     constrain(int(lroundf(wz)), 0, RNDR_Z - 1));
-                    GeometryEngine::drawWuVoxel(x * 256, lroundf(wy * 256), lroundf(wz * 256), color);
+                    GeometryEngine::drawWuVoxel(lroundf(wx * 256), lroundf(wy * 256), lroundf(wz * 256), color);
                 }
             }
             showCube();

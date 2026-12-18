@@ -28,11 +28,13 @@ audition has its own per-palette Next stepping.
 | 6 | Cylinder | Shapes.h | Tumbling body and end caps. |
 | 7 | Hemispheres | Shapes.h | Opposed hemispheres; expansion or tumble. |
 | 8 | Opposing Cones | Shapes.h | Tumbling pinched waist profile (renamed from Hourglass, owner 2026-12-17; code keeps SHAPE_HOURGLASS). |
-| Trial | Tartan Crisp | Patterns.h | Next to Tartan (owner 2026-12-17): Tartan with crisp full-value stripes, about 18% of layers per axis, about 45% of the cube lit (Tartan about 77%). |
+| Trial | Passing Planes Fade | Planes.h | Right after Tartan / Passing Planes (2026-12-18): Passing Planes with the same fade toward the middle as Tartan Fade (ShellFade.h). |
+| Trial | Tartan | Patterns.h | After Passing Planes Fade (2026-12-18): the unchanged Tartan on its own card, to compare with the trials; the shared Tartan / Passing Planes card stays. |
+| Trial | Tartan Fade | Patterns.h | After Tartan (2026-12-18): Tartan Hollow, but the planes run inward at half the light per layer (100, 50, 25, 12, 6 %, then black). |
+| Trial | Tartan Hollow | Patterns.h | After Tartan Fade (2026-12-18). Tartan's soft stripes at full value on the six faces only, black inside. Each face shows the two stripe sets that cross it. |
 | Trial | Julia Shell | JuliaRenderer.h | Next to Julia (owner 2026-12-17): only escape counts 6-8, the skin hugging the black set (about 14% lit on average, 9-26%, vs 55%); colors start at red; shape changes at half speed. Disable both if it still reads as a mess. |
 | Trial | Splat Quick | Planes.h | Right after Splat (owner 2026-12-17): same travel, holds of 8 frames after the splat and after the collapse instead of 15 (about 0.45 s instead of 0.83 s on the BurnCube). |
 | Trial | Floating Rings 0.8 | Streamers.h | Right after Floating Rings (owner 2026-12-17): tube radius 0.8 bulb instead of 0.525, anti-aliasing kept. Modelled on 16^3: about 273 lit bulbs per ring instead of 189, average lit level 61% instead of 53%, total light 1.7x. Hoop radius 6.55 instead of 6.83. |
-| Review | Box Scatter Review | ScatterReview.h | After Box (owner 2026-12-17): all 49 Scatter palettes, brightest first, 4 s each; see [SCATTER_REVIEW.md](SCATTER_REVIEW.md). |
 | 9 | Shape Morph | ShapeMorph.h / GeometryEngine.h | Complete: five full-size solids, random next shape without immediate repeats; static gradients/solids crossfade during morphs; grows from nothing; 0.5s holds. |
 | 10 | Hinge Dance | Planes.h | 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
 | 11 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. |
@@ -41,7 +43,7 @@ audition has its own per-palette Next stepping.
 | 14 | Plane Trails | Planes.h | Sparse matrix of heads/trails moving along a randomly selected dimension. |
 | 15 | Tartan / Passing Planes | Patterns.h / Planes.h | 50/50 on entry; Tartan is in Patterns.h, Passing Planes in Planes.h. |
 | 16 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface with axis selection. |
-| 17 | Sine Wave | Surfaces.h | One-third rocking variant; otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
+| 17 | Sine Wave | Surfaces.h | One-third rocking variant (around X or Y, a coin toss since 2026-12-18); otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
 | 18 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. |
 | 19 | Fractal Cavern | Surfaces.h / GeometryEngine.h | Moving Mandelbox window; 3× motion/color speed after first audition. |
 | 20 | Wobbling Dish | Surfaces.h | Rotating/wobbling curved dish with selected material. |
@@ -82,7 +84,7 @@ audition has its own per-palette Next stepping.
 | 55 | Box: XOR Lattice | Shapes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. |
 | 56 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes. |
 | 57 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. |
-| 58 | Bouncing Balls | Balls.h | Separate older strand-oriented bouncing scene; not the same as Bouncing Ball. |
+| 58 | Bouncing Balls | Balls.h | Strand-oriented bouncing scene, one ball per floor column; not the same as Bouncing Ball. Each ball is colored by a still Spatial Gradient of the palette at full value (owner, 2026-12-18; before, all balls shared one palette color). |
 | 59 | PS Box | Balls.h | 200 reference balls; 250 ms displayed-color transition. |
 | 60 | Bouncing Ball | Balls.h | Multiple material-bearing bodies; gravity, contacts, bounded energy reinjection. |
 | 61 | Lava Lamp | Balls.h | Palette-colored evolving volumetric blobs/metaballs; speed 1.0x or 0.3x (the 2.5x choice was removed, owner 2026-12-17). |

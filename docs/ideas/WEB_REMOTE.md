@@ -72,7 +72,7 @@ named pairs. Wobbling Dish and What The Helix roll one look inside the effect;
 their own colors, or where the color is the design; Vertical Streamer lists its
 four streams' looks. "Save look: block" adds the shader and color to the saved
 list. Remix goes back to rolls. Plane Trails, Saddle and the radial Sine Wave
-let you pick the axis.
+let you pick the axis; the rocking one, X or Y.
 
 The page never says "Internal" (that stays in the serial log): a card shows its
 live look, lists each object's look, or says "Fixed design" where the color is
@@ -101,7 +101,7 @@ live over a WebSocket and has these controls:
 | **Next** / **Previous** | Jump one card step in the deck's visiting order. Each Box texture and each shape motion counts as its own step, as today. |
 | **Remix** | Replay the current card step with new random choices (palette, shader, render, stretch, arms and so on). The card itself, its Box texture and its shape motion stay the same. |
 | **Hold** | Same latch as the command board's Hold: the card keeps running and does not auto-advance. Next, Previous and Remix still work. |
-| **Brightness** 0–100 % | 0 to `BRIGHTNESS` (64/255 on the BurnCube, 32 on the desktop). It can never go higher. |
+| **Brightness** 0–100 % | 0 to `BRIGHTNESS` (64/255 on the BurnCube, 32 on the desktop). It can never go higher. Buttons jump to 50 % and 100 %. |
 | **Speed** 25–400 % | One runtime factor on motion. 100 % is today's tuned speed, including the BurnCube's `SCALE_MS`/`SCALE_RATE` slow-down. |
 
 The page shows, updated four times a second:

@@ -22,7 +22,6 @@
 #include "SculptureBurst.h"
 #include "SpringSculpture.h"
 #include "PaletteReview.h"
-#include "ScatterReview.h"
 #include "Streamers.h"
 #if CUBINA_WEB_REMOTE
 #include "WebRemote.h"
@@ -156,8 +155,10 @@ namespace {
         CONCEPT_SCENE_SPRING_SCULPTURE,
         CONCEPT_SCENE_VAPOR_BURST,
         // Trials and review (owner, 2026-12-17).
-        CONCEPT_SCENE_TARTAN_CRISP, CONCEPT_SCENE_JULIA_SHELL, CONCEPT_SCENE_SCATTER_REVIEW,
+        CONCEPT_SCENE_JULIA_SHELL,
         CONCEPT_SCENE_SPLAT_QUICK, CONCEPT_SCENE_FLOATING_RINGS_08,
+        CONCEPT_SCENE_TARTAN_HOLLOW, CONCEPT_SCENE_TARTAN_FADE, CONCEPT_SCENE_TARTAN,
+        CONCEPT_SCENE_PASSING_PLANES_FADE,
         CONCEPT_COUNT
     };
 
@@ -251,7 +252,12 @@ namespace {
         CONCEPT_SCENE_SINE_WAVE,
         CONCEPT_SCENE_SADDLE,
         // Planes
-        CONCEPT_SCENE_TARTAN_CRISP, // Descending: right after Tartan (trial).
+        // Descending: Tartan / Passing Planes, then the trials: Passing Planes
+        // Fade, Tartan, Tartan Fade, Tartan Hollow.
+        CONCEPT_SCENE_TARTAN_HOLLOW,
+        CONCEPT_SCENE_TARTAN_FADE,
+        CONCEPT_SCENE_TARTAN,
+        CONCEPT_SCENE_PASSING_PLANES_FADE,
         CONCEPT_SCENE_TARTAN_OR_PASSING_PLANES,
         CONCEPT_SCENE_PLANE_TRAILS,
         CONCEPT_SCENE_SMASHING_PLANES,
@@ -268,7 +274,6 @@ namespace {
         CONCEPT_SHAPE_OCTAHEDRON,
         CONCEPT_SHAPE_TETRAHEDRON,
         CONCEPT_SHAPE_SPHERE,
-        CONCEPT_SCENE_SCATTER_REVIEW, // Descending: right after the Box textures.
         CONCEPT_SHAPE_BOX,
         CONCEPT_SCENE_PALETTE_AUDITION,
         CONCEPT_SCENE_SPRING_SCULPTURE, // Retained, disabled.
@@ -351,11 +356,13 @@ namespace {
         /* Shape Morph */ { true, 1 },
         /* Spring Sculpture */ { false, 1 }, // Retained; owner ended audition.
         /* Vapor Burst / Reform */ { true, 1 },
-        /* Tartan Crisp */ { true, 1 }, // Trial (owner, 2026-12-17).
         /* Julia Shell */ { true, 1 }, // Trial (owner, 2026-12-17).
-        /* Box Scatter Review */ { true, 0 }, // Watch only: ordered deck, never shuffled.
         /* Splat Quick */ { true, 1 }, // Trial (owner, 2026-12-17).
         /* Floating Rings 0.8 */ { true, 1 }, // Trial (owner, 2026-12-17).
+        /* Tartan Hollow */ { true, 1 }, // Trial (owner, 2026-12-18).
+        /* Tartan Fade */ { true, 1 }, // Trial (owner, 2026-12-18).
+        /* Tartan */ { true, 1 }, // Always Tartan, to compare with the trials (owner, 2026-12-18).
+        /* Passing Planes Fade */ { true, 1 }, // Trial (owner, 2026-12-18).
     };
 
     static const char* sceneNames[] = {
@@ -381,7 +388,8 @@ namespace {
         "Plasma Arms", "Aurora", "Palette Audition", "Current Automated Palette Review", "Fractal Cavern", "Fractal Sculpture",
         "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
         "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform",
-        "Tartan Crisp", "Julia Shell", "Box Scatter Review", "Splat Quick", "Floating Rings 0.8"
+        "Julia Shell", "Splat Quick", "Floating Rings 0.8",
+        "Tartan Hollow", "Tartan Fade", "Tartan", "Passing Planes Fade"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -984,8 +992,10 @@ namespace {
             case CONCEPT_SCENE_ATOMIC_ORBITS: displayColor = "Rainbow (ID 11) rings / cycling HSV nucleus"; break;
             case CONCEPT_SCENE_JULIA: displayColor = "Canonical ROYGBIV / 4s hold + 2s transition"; break;
             case CONCEPT_SCENE_JULIA_SHELL: displayColor = "Canonical ROYGBIV from red / shell bands 6-8"; break;
-            case CONCEPT_SCENE_TARTAN_CRISP: displayColor = "Rainbow / crisp full-value stripes"; break;
-            case CONCEPT_SCENE_SCATTER_REVIEW: displayColor = "Each palette printed, brightest first"; break;
+            case CONCEPT_SCENE_TARTAN_FADE: displayColor = "Rainbow / soft stripes fading toward the middle"; break;
+            case CONCEPT_SCENE_PASSING_PLANES_FADE: displayColor = "Curated mix recipe follows"; break;
+            case CONCEPT_SCENE_TARTAN: displayColor = "Rainbow (ID 11)"; break;
+            case CONCEPT_SCENE_TARTAN_HOLLOW: displayColor = "Rainbow / soft stripes on the faces, black inside"; break;
             case CONCEPT_SCENE_AURORA: displayColor = "Green / Pink / Teal / Violet by altitude"; break;
             case CONCEPT_SCENE_COMETS: displayColor = "Rainbow (ID 11) / fading trails"; break;
             case CONCEPT_SCENE_PLANE_TRAILS: displayColor = "Rainbow (ID 11) / fading lanes"; break;
@@ -1009,9 +1019,6 @@ namespace {
             case CONCEPT_SCENE_LAVA_LAMP:
             case CONCEPT_SCENE_BPM_CHECKERBOARD:
                 displayShader = "Internal palette animation";
-                break;
-            case CONCEPT_SCENE_BOUNCING_BALLS:
-                displayShader = "Stable color per ball ID";
                 break;
             default: break;
         }
@@ -1109,7 +1116,8 @@ namespace {
                 WebRemote::publishVariant(0, "Version", "Tartan 50%|Passing Planes 50%", useTartan ? 0 : 1);
             else if (concept == CONCEPT_SCENE_SINE_WAVE) {
                 WebRemote::publishVariant(0, "Version", "Radial wave 67%|Rocking wave 33%", rockingSineWave ? 1 : 0);
-                if (!rockingSineWave) WebRemote::publishVariant(1, "Waves rise along", axes, remoteEffectRoll(1, 3));
+                if (rockingSineWave) WebRemote::publishVariant(1, "Rocks around", "X 50%|Y 50%", remoteEffectRoll(1, 2));
+                else WebRemote::publishVariant(1, "Waves rise along", axes, remoteEffectRoll(1, 3));
             }
             else if (concept == CONCEPT_SCENE_FIREWORKS)
                 WebRemote::publishVariant(0, "Mixed together", "Classic 33%|Loose 33%|Layered 33%", -1, false);
@@ -1179,7 +1187,8 @@ namespace {
         else if (concept >= CONCEPT_SCENE_SADDLE && concept <= CONCEPT_SCENE_SINE_WAVE) { 
             if (concept == CONCEPT_SCENE_SADDLE) Surfaces::animateHyperbolicParaboloid(durationMs, SPEED_SCENE_SADDLE, (Orientation)random8(3), pal, sModeTracker, 15);
             else if (rockingSineWave) {
-                Surfaces::animateRockingSineWave(durationMs, SPEED_SCENE_SINE_WAVE, pal, sModeTracker);
+                // Around X or Y, a coin toss (owner, 2026-12-18; was always X).
+                Surfaces::animateRockingSineWave(durationMs, SPEED_SCENE_SINE_WAVE, pal, sModeTracker, random8(2) == 1);
             } else {
                 #ifndef TARGET_2026_CUBOID
                 Surfaces::animateSineWave(durationMs, (Orientation)random8(3), WAVE_RADIAL, 360, pal, sModeTracker, SPEED_SCENE_SINE_WAVE);
@@ -1275,8 +1284,10 @@ namespace {
                 case CONCEPT_SCENE_JULIA_SHELL:
                     JuliaRenderer::animateJulia(durationMs, 40 * SCALE_MS, true, true, nullptr, nullptr, 0, 0, 6, 0.5f);
                     break;
-                case CONCEPT_SCENE_TARTAN_CRISP:   Patterns::animateTartan(durationMs, 24, true); break;
-                case CONCEPT_SCENE_SCATTER_REVIEW: ScatterReview::animate(); break;
+                case CONCEPT_SCENE_TARTAN_FADE:    Patterns::animateTartan(durationMs, 24, Patterns::TARTAN_FADE); break;
+                case CONCEPT_SCENE_PASSING_PLANES_FADE: Planes::animatePassingPlanes(durationMs, 24, true); break;
+                case CONCEPT_SCENE_TARTAN:         Patterns::animateTartan(durationMs); break;
+                case CONCEPT_SCENE_TARTAN_HOLLOW:  Patterns::animateTartan(durationMs, 24, Patterns::TARTAN_HOLLOW); break;
                 case CONCEPT_SCENE_CYCLONE:        Swirls::animateCyclone(durationMs, random8(2, 3), 0.04f, pal, sModeTracker, SPEED_SCENE_CYCLONE); break;
                 case CONCEPT_SCENE_VERT_STREAMER:  Streamers::animateVerticalStreamer(durationMs, SPEED_SCENE_VERT_STREAMER, 0.1875f, pal, sModeTracker); break;
                 case CONCEPT_SCENE_TORNADO:        Swirls::animateTornado(durationMs, 25, pal, SPEED_SCENE_TORNADO); break;
@@ -1828,10 +1839,13 @@ namespace TestDemo {
                 // Stable, fully bright rainbow seed colors; only cells move.
                 pal=RainbowColors_p;PaletteUtils::describePalette("Rainbow / fixed seed colors",11);
                 sModeTracker=MODE_SPATIAL_GRADIENT;
+            } else if (concept == CONCEPT_SCENE_BOUNCING_BALLS) {
+                sModeTracker = MODE_SPATIAL_GRADIENT;
+                pal = PaletteUtils::getRandomPalette(false, sModeTracker);
             }
             else {
                 // Ensure the required "No Solids" scenes are fully protected from random solid rolls
-                bool allowSolid = (concept != CONCEPT_SCENE_HULA && concept != CONCEPT_SCENE_VERT_STREAMER && concept != CONCEPT_SCENE_TORNADO && concept != CONCEPT_SCENE_CHUNCHUN_SERP && concept != CONCEPT_SCENE_CHUNCHUN_LISSAJOUS && concept != CONCEPT_SCENE_BPM_CHECKERBOARD && concept != CONCEPT_SCENE_BOUNCING_BALLS) && (random8(100) < 25);
+                bool allowSolid = (concept != CONCEPT_SCENE_HULA && concept != CONCEPT_SCENE_VERT_STREAMER && concept != CONCEPT_SCENE_TORNADO && concept != CONCEPT_SCENE_CHUNCHUN_SERP && concept != CONCEPT_SCENE_CHUNCHUN_LISSAJOUS && concept != CONCEPT_SCENE_BPM_CHECKERBOARD) && (random8(100) < 25);
                 
                 if (concept == CONCEPT_SCENE_SADDLE || concept == CONCEPT_SCENE_SINE_WAVE || concept == CONCEPT_SCENE_ROLLING_BALL) {
                     if (allowSolid && random8(2) == 0) sModeTracker = MODE_SOLID;
@@ -1864,7 +1878,7 @@ namespace TestDemo {
                     pal = PaletteUtils::getSmartPalette(sModeTracker);
                 }
                 else if (concept == CONCEPT_SCENE_TORNADO || concept == CONCEPT_SCENE_LAVA_LAMP ||
-                         concept == CONCEPT_SCENE_BPM_CHECKERBOARD || concept == CONCEPT_SCENE_BOUNCING_BALLS) {
+                         concept == CONCEPT_SCENE_BPM_CHECKERBOARD) {
                     pal = PaletteUtils::getRandomOrganicPalette(false, sModeTracker); // Satisfies "random palette no solids" requirement
                 }
                 else {
