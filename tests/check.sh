@@ -234,7 +234,7 @@ python3 tests/julia_test.py
 # comparisons, duration control, and clock wrap on both supported canvases.
 python3 tests/fractal_test.py
 python3 tests/ambient_motion_test.py
-# BurnCube Waving Cell variants: hollow (outer layer only) and dark valleys.
+# Waving Cell variants, both cubes: hollow (outer layer only) and dark valleys.
 python3 tests/waving_cell_hollow_test.py
 python3 tests/waving_cell_valleys_test.py
 python3 tests/kaleidoscope_test.py

@@ -195,7 +195,7 @@ public:
         }
     }
 
-    // Box's Waving Cell with dark valleys (BurnCube, owner 2026-12-18): the
+    // Box's Waving Cell with dark valleys (owner, 2026-12-18): the
     // same pattern, color drift and clock as the full Box, but only the high
     // parts of its wave are lit, at full value; the rest is black. No
     // in-between bulbs.

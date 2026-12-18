@@ -295,16 +295,12 @@ namespace {
         MODE_NOISE_FIELD, MODE_SCATTER, MODE_DISTANCE_FIELD, MODE_HIPHOTIC,
         MODE_DISTORTION_WAVES, MODE_SOAP, MODE_WAVING_CELL};
     constexpr uint8_t boxShaderCount = sizeof(boxShaders) / sizeof(boxShaders[0]);
-    // BurnCube (owner, 2026-12-18): two more Box steps straight after the full
+    // Both cubes (owner, 2026-12-18): two more Box steps straight after the full
     // Waving Cell and in its palette, against glare and inner layers showing
     // through. Hollow: only the six faces, one bulb thick (1,352 of 4,096
     // bulbs). Dark Valleys: the full volume, its wave's low parts black
     // (Boxes::animateWavingCellValleys).
-#ifdef HARDWARE_BURNCUBE
     constexpr uint8_t boxStepCount = boxShaderCount + 2;
-#else
-    constexpr uint8_t boxStepCount = boxShaderCount;
-#endif
     constexpr bool boxStepHollow(uint8_t step) { return step == boxShaderCount; }
     constexpr bool boxStepValleys(uint8_t step) { return step == boxShaderCount + 1; }
     constexpr ShaderMode boxStepShader(uint8_t step) {
@@ -1939,7 +1935,7 @@ namespace TestDemo {
         if (isTestMode && shape == SHAPE_BOX && playingBoxStep >= boxShaderCount && remoteCount)
             remoteHistory[remoteCursor].look.color = remoteShown.color;
 #endif
-        if (concept == CONCEPT_SHAPE_BOX && boxStepCount > boxShaderCount && playingBoxStep == boxShaderCount - 1)
+        if (concept == CONCEPT_SHAPE_BOX && playingBoxStep == boxShaderCount - 1)
             wavingCellPalette = PaletteUtils::lastPaletteDescription().id;
         Detail::animationDurationHeld() = animationHoldUntilNext() || concept == CONCEPT_SCENE_PALETTE_AUDITION ||
                                           concept == CONCEPT_SCENE_PALETTE_REVIEW; // Watch cards: until Next.

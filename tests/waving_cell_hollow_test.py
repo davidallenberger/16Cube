@@ -55,14 +55,9 @@ int main(){
         animateStatic(SHAPE_BOX,200,mode,0,boxStepShader(step),50,true);
         assert(frames>2);
     }
-#ifdef HARDWARE_BURNCUBE
     assert(boxStepCount==11&&!boxStepHollow(8)&&boxStepHollow(9)&&boxStepValleys(10));
     assert(boxStepShader(8)==MODE_WAVING_CELL&&boxStepShader(9)==MODE_WAVING_CELL&&boxStepShader(10)==MODE_WAVING_CELL);
-    puts("BurnCube: hollow Waving Cell follows the full one; 1352 lit, outer layer only.");
-#else
-    assert(boxStepCount==9&&!boxStepHollow(8));
-    puts("Desktop: nine full Box textures, unchanged.");
-#endif
+    puts(CUBE ": hollow Waving Cell follows the full one; 1352 lit, outer layer only; nine full Box textures before it.");
 }
 '''
 
@@ -79,5 +74,5 @@ code = (HARNESS.replace('__RASTER__', function(geometry, 'inline void rasterFast
 assert 'if (boxStepHollow(boxStep)) rMode = RENDER_SHELL;' in demo
 assert 'if (playingBoxStep >= boxShaderCount && wavingCellPalette >= 0)' in demo
 with tempfile.TemporaryDirectory(prefix='cubina-hollow-box-') as temp:
-    compile_and_run(Path(temp), 'burncube', code, '-DHARDWARE_BURNCUBE')
-    compile_and_run(Path(temp), 'desktop', code)
+    compile_and_run(Path(temp), 'burncube', code, '-DHARDWARE_BURNCUBE', '-DCUBE="BurnCube"')
+    compile_and_run(Path(temp), 'desktop', code, '-DCUBE="Desktop"')

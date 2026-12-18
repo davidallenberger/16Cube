@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay Waving Cell Dark Valleys (BurnCube): lit share, widths, crisp colors, motion."""
+"""Replay Waving Cell Dark Valleys on both cubes: lit share, widths, crisp colors, motion."""
 from pathlib import Path
 import tempfile
 from render_regression_test import function, compile_and_run, SOURCE
@@ -69,12 +69,12 @@ int main(){
         bool on;const uint8_t x=i&15,y=(i>>4)&15,z=i>>8;
         assert(TextureDetail::wavingCellIndex(x,y,z,ms,&on)==TextureDetail::wavingCellIndex(x,y,z,ms));
     }
-    Boxes::animateWavingCellValleys(300000,CRGBPalette16(),50);
+    Boxes::animateWavingCellValleys(300000,CRGBPalette16(),STEP_MS);
     const double mean=sum/frames/4096,lo=least/4096.,hi=most/4096.;
-    printf("Dark Valleys, 300 s: lit %.1f%% (%.1f-%.1f%%); ridge %.1f (%.1f-%.1f), valley %.1f (%.1f-%.1f) bulbs; "
-           "%.0f%% of bulbs switch per 67 ms frame (most %.0f%%).\n",100*mean,100*lo,100*hi,
+    printf(CUBE " Dark Valleys, 300 s: lit %.1f%% (%.1f-%.1f%%); ridge %.1f (%.1f-%.1f), valley %.1f (%.1f-%.1f) bulbs; "
+           "%.0f%% of bulbs switch per %d ms frame (most %.0f%%).\n",100*mean,100*lo,100*hi,
            at(ridge,.5),at(ridge,.25),at(ridge,.75),at(valley,.5),at(valley,.25),at(valley,.75),
-           100*toggled/(frames-1)/4096,100*maxToggle/4096.);
+           100*toggled/(frames-1)/4096,STEP_MS+17,100*maxToggle/4096.);
     assert(mean>.54&&mean<.61&&lo>.45&&hi<.70);
     assert(at(ridge,.5)>=2.8&&at(ridge,.5)<=4.5&&at(valley,.5)>=2&&at(valley,.5)<=3.5);
 }
@@ -85,4 +85,5 @@ code = (HARNESS.replace('__FULL__', function(texture, 'static CRGB fullValue('))
         .replace('__INDEX__', function(texture, 'inline uint8_t wavingCellIndex('))
         .replace('__VALLEYS__', function(boxes, 'static void animateWavingCellValleys(')))
 with tempfile.TemporaryDirectory(prefix='cubina-valleys-') as temp:
-    compile_and_run(Path(temp), 'valleys', code, '-O2', '-DHARDWARE_BURNCUBE')
+    compile_and_run(Path(temp), 'valleys', code, '-O2', '-DHARDWARE_BURNCUBE', '-DSTEP_MS=50', '-DCUBE="BurnCube"')
+    compile_and_run(Path(temp), 'desktop', code, '-O2', '-DSTEP_MS=25', '-DCUBE="Desktop"')
