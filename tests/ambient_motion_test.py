@@ -198,7 +198,24 @@ int main(){
  printf("%ux%ux16: stable full-value seed colors; XOR fade; %u wall poses; soft full-value edges; legacy hinge brightness; equal-duration moves, render-load compensation and clock wrap pass\n",RNDR_X,RNDR_Y,foldFrames);
 }
 '''
+def check_waiting_cards():
+    """Hinge Dance Crisp/Smooth wait for Next, but never where Next is missing."""
+    source=(ROOT/'render-board/src/TestDemo.cpp').read_text()
+    start=source.index('    constexpr bool cardWaitsForNext(')
+    function=source[start:source.index('\n    }\n',start)+7]
+    names=['SPLAT','HINGE_DANCE','HINGE_DANCE_SMOOTH','PALETTE_AUDITION','PALETTE_REVIEW']
+    enum='enum{'+','.join('CONCEPT_SCENE_'+n for n in names)+'};'
+    for flags,hinges in (([],1),(['-DHARDWARE_BURNCUBE'],0),
+                         (['-DHARDWARE_BURNCUBE','-DCUBINA_WEB_REMOTE=1'],1),(['-DCUBINA_WEB_REMOTE=1'],1)):
+        checks=''.join(f'static_assert(cardWaitsForNext({i})=={want},"{names[i]}");'
+                       for i,want in enumerate([0,hinges,hinges,1,1]))
+        subprocess.run(['clang++','-std=c++11','-Werror=c++14-extensions','-fsyntax-only',*flags,'-x','c++','-'],
+                       input='#include <cstdint>\n'+enum+function+checks,text=True,check=True)
+    print('Hinge Dance Crisp and Smooth wait for Next; the plain BurnCube build advances.')
+
+
 def main():
+    check_waiting_cards()
     geometry=(SRC/'GeometryEngine.h').read_text();textures=(SRC/'TextureEngine.h').read_text();planes=(SRC/'Planes.h').read_text();flows=(SRC/'Flows.h').read_text()
     parts=[function(geometry,'struct TumbleRotation')+';',function(geometry,'struct PlaneFrame3D')+';',function(geometry,'inline void drawHingedWall('),function(geometry,'inline void foldedWallFrames('),'template<class Material>\n'+function(geometry,'inline void drawPlanePatch('),'template<class Field,class Material>\n'+function(geometry,'inline unsigned rasterFractalVolume(')]
     support=(SRC/'AnimationStudySupport.h').read_text();support=support[support.index('namespace AmbientMotion {'):]

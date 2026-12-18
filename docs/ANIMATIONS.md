@@ -379,10 +379,11 @@ brightness falls monotonically to zero for both variants on both canvas sizes.
 The previous moving-copy model fails this regression, even after its abrupt
 entry gate was softened.
 
-Since 2026-12-18 (owner) the Scaffold draws crisp lines: whole lights, one light
-thick, no dim neighbors (`Surfaces::drawCrispScaffold`). Its leader sits on the
-nearest plane and turns there instead of blending between two layers. Trail
-fading is unchanged. The disabled Spiral keeps the soft line, since it is curved.
+Since 2026-12-18 (owner) the Scaffold's corners snap to whole lights in its
+square position (`Surfaces::drawScaffold`). Square planes are sharp, with nothing
+on neighboring lights; its turning and diagonal lines are anti-aliased, because
+they pass through every angle. A fully crisp version was tried the same day and
+dropped: it stair-stepped while turning.
 
 The field director prints the look, palette period, tumble rate and frame work
 time. The sweep director prints the pattern, chosen face, sweep duration, and
@@ -526,6 +527,9 @@ Two adjacent cards since 2026-12-18 (owner), to compare crisp with
 anti-aliased motion: **Hinge Dance Crisp**, then **Hinge Dance Smooth**. They
 share everything but how a wall is drawn (`HingeLook`). The single card before
 them mixed the two: crisp ordinary hinges, smooth folds.
+Both wait for Next, even with Hold off (`cardWaitsForNext`, owner 2026-12-18),
+as a reminder to compare them; the phone page says so. The plain `burncube`
+build has no Next button, so there they advance like any other card.
 
 One entry-time coin flip selects ordinary-only or folding-enabled for the
 whole invocation. When enabled, each wall transition has a 1/4 chance of a

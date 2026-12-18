@@ -194,7 +194,9 @@ void CubeSystem::frameCheckpoint() {
         uint8_t ceiling, set, applied;
         float lit, dark;
         estimateRemotePower(ceiling, set, applied, lit, dark);
-        WebRemote::publishFrame(ceiling, set, applied, lit, dark, hold, ambient);
+        // Held: by the Hold button, or a card that stays until Next.
+        WebRemote::publishFrame(ceiling, set, applied, lit, dark,
+                                hold || TestDemo::Detail::animationDurationHeld(), ambient);
     }
     if (web.action != WebRemote::Action::None && currentState == SYS_STATE_RUN_APP) {
         if (selectedMenuIndex == 0) {

@@ -316,7 +316,7 @@ function show(){
  $('detail').textContent=st.detail;
  const key=JSON.stringify([st.serial,st.variants]);
  if(key!=varKey){varKey=key;showVariants()}
- $('left').textContent=st.held?'Held':(Math.ceil(st.left/1000)+' s left of '+Math.round(st.dur/1000));
+ $('left').textContent=st.holdReq?'Held':st.held?'Waiting for Next':(Math.ceil(st.left/1000)+' s left of '+Math.round(st.dur/1000));
  $('hold').className=st.holdReq?'on':'';
  $('hold').textContent=st.holdReq?'Held':'Hold';
  if(!drag.bri)$('bri').value=st.briPct;

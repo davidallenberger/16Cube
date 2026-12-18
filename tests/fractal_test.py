@@ -344,44 +344,43 @@ int main() {
         }
         if(RNDR_X==16) assert(planes==trail);
     }
-    // The crisp Scaffold (owner, 2026-12-18): at any angle, every light on a
-    // single drawing has full line brightness and stays on one plane.
-    for(unsigned degrees=0;degrees<90;++degrees) {
+    // Scaffold (owner, 2026-12-18): square, every line is on a row at full
+    // brightness with dark neighbors; turning, no light jumps; always fourfold.
+    uint8_t last[RNDR_Z][RNDR_Y]={};
+    unsigned largestStep=0,softAngles=0;
+    for(unsigned half=0;half<=180;++half) {
         clearAll();
-        const float c=cosf(degrees*PI/180),s=sinf(degrees*PI/180);
+        const float angle=half*PI/360,c=cosf(angle),s=sinf(angle);
         PlaneFrame3D plane;
-        plane.center={2.4f,RNDR_CY,RNDR_CZ};plane.u={0,c,s};plane.v={0,-s,c};
-        Surfaces::drawCrispScaffold(plane,RNDR_CY,RNDR_CZ,paint,255);
-        uint8_t allowed[5];
-        for(unsigned step=0;step<5;++step) {
-            CRGB color=paint.getFlowColor(uint8_t(step*36));color.nscale8(255);
-            allowed[step]=max(color.r,max(color.g,color.b));
-        }
-        unsigned lit=0;
+        plane.center={2,RNDR_CY,RNDR_CZ};plane.u={0,c,s};plane.v={0,-s,c};
+        TextureState white=paint;
+        Surfaces::drawScaffold(plane,RNDR_CY,RNDR_CZ,white,255);
+        unsigned lit=0,partial=0;
         for(unsigned z=0;z<RNDR_Z;++z) for(unsigned y=0;y<RNDR_Y;++y) for(unsigned x=0;x<RNDR_X;++x) {
             const auto p=frame[z][y][x];
             const uint8_t peak=max(p.r,max(p.g,p.b));
-            if(!peak) continue;
-            ++lit;assert(x==2);
-            bool whole=false;
-            for(uint8_t value: allowed) whole|=value==peak;
-            assert(whole);
+            if(x!=2) { assert(peak==0);continue; }
+            lit+=peak>2;partial+=peak>2&&peak<120;
+            if(half) largestStep=max(largestStep,unsigned(abs(int(peak)-last[z][y])));
+            last[z][y]=peak;
+            if(RNDR_Y==RNDR_Z) {
+                const auto q=frame[y][RNDR_Z-1-z][2];
+                assert(abs(int(peak)-int(max(q.r,max(q.g,q.b))))<=3);
+            }
         }
         assert(lit>20);
-        // On a square face the four arms match exactly: a quarter turn maps
-        // the lit set onto itself.
-        if(RNDR_Y==RNDR_Z) for(unsigned z=0;z<RNDR_Z;++z) for(unsigned y=0;y<RNDR_Y;++y) {
-            const auto p=frame[z][y][2],q=frame[y][RNDR_Z-1-z][2];
-            assert(bool(p.r||p.g||p.b)==bool(q.r||q.g||q.b));
-        }
-        if(RNDR_Y==16 && (degrees==0 || degrees==45 || degrees==22)) {
-            printf("Crisp scaffold at %u degrees, %u lights:\n",degrees,lit);
+        if(half==0||half==180) assert(partial==0);
+        softAngles+=partial>0;
+        if(RNDR_Y==16 && (half==0||half==90||half==44)) {
+            printf("Scaffold at %.0f degrees, %u lights (# bright, + half, - faint):\n",half*.5,lit);
             for(int z=RNDR_Z-1;z>=0;--z) {
-                for(unsigned y=0;y<RNDR_Y;++y) { const auto p=frame[z][y][2];printf("%c",p.r||p.g||p.b?'#':'.'); }
+                for(unsigned y=0;y<RNDR_Y;++y) printf("%c",last[z][y]>170?'#':last[z][y]>85?'+':last[z][y]>20?'-':'.');
                 printf("\n");
             }
         }
     }
+    printf("Scaffold: largest change of one light per half degree %u/255; %u soft angles.\n",largestStep,softAngles);
+    assert(largestStep<80&&softAngles>170);
     // Shuffled directions visit all four side faces once per bag and never
     // repeat at bag boundaries, even if the shuffle wants the previous face.
     Surfaces::FibonacciDirectionCycle directions;
@@ -411,20 +410,7 @@ int main() {
         Surfaces::animateFibonacciSweep(settings.frameMs+1,spiral,settings);
         unsigned jump=0;
         for(unsigned z=0;z<RNDR_Z;++z) for(unsigned y=0;y<RNDR_Y;++y) for(unsigned x=0;x<RNDR_X;++x)
-            if(spiral) jump=max(jump,unsigned(abs(int(frame[z][y][x].r)-before[z][y][x])));
-        // Crisp scaffold lines turn by whole lights, so a single light may
-        // switch. What must not pop is a whole plane: compare plane peaks.
-        if(!spiral) {
-            fakeRandom=0;Surfaces::FibonacciDirectionCycle look;const unsigned axis=look.nextFace()/2;
-            for(unsigned p=0;p<RNDR_X;++p) {
-                unsigned was=0,is=0;
-                for(unsigned z=0;z<RNDR_Z;++z) for(unsigned u=0;u<RNDR_X;++u) {
-                    was=max(was,unsigned(axis==0 ? before[z][u][p] : before[z][p][u]));
-                    is=max(is,unsigned(axis==0 ? frame[z][u][p].r : frame[z][p][u].r));
-                }
-                jump=max(jump,unsigned(abs(int(is)-int(was))));
-            }
-        }
+            jump=max(jump,unsigned(abs(int(frame[z][y][x].r)-before[z][y][x])));
         assert(jump<80);
         printf("Fibonacci %u crossing %u %ux%ux%u: maximum entry brightness step=%u/255.\n",
                unsigned(spiral),crossing,RNDR_X,RNDR_Y,RNDR_Z,jump);
@@ -530,8 +516,8 @@ def main():
     code=code.replace('__MICE__',function(surfaces,'static void animateRecursiveCube('))
     code=code.replace('__PRIMESETTINGS__',surfaces[surfaces.index('    enum class PrimeStudy'):surfaces.index('    // Geometric auditions')])
     code=code.replace('__PRIMEDIRECTOR__',function(surfaces,'static void animatePrimeStudy('))
-    code=code.replace('__FIBSETTINGS__',surfaces[surfaces.index('    struct FibonacciSweepSettings'):surfaces.index('    // Crisp golden scaffold')])
-    code=code.replace('__FIBDIRECTOR__',function(surfaces,'static void drawCrispScaffold(')+'\n'+function(surfaces,'static void animateFibonacciSweep('))
+    code=code.replace('__FIBSETTINGS__',surfaces[surfaces.index('    struct FibonacciSweepSettings'):surfaces.index('    // Golden scaffold (owner')])
+    code=code.replace('__FIBDIRECTOR__',function(surfaces,'static void drawScaffold(')+'\n'+function(surfaces,'static void animateFibonacciSweep('))
     code=code.replace('__FIBENTRY__',function(surfaces,'static void animateFibonacci('))
     code=code.replace('__ADVANCE__',function(texture,'void advance('))
     code=code.replace('__COLOR__',function(texture,'inline CRGB getFlowColor('))

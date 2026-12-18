@@ -289,6 +289,18 @@ namespace {
     static_assert(sizeof(orderedConcepts) / sizeof(orderedConcepts[0]) == TOTAL_CONCEPTS,
                   "Ordered deck must contain every concept");
 
+    // Watch cards: they stay until Next even when the deck advances by itself.
+    // Hinge Dance Crisp and Smooth (owner, 2026-12-18) wait so the owner
+    // remembers to compare them; not in the plain BurnCube build, which has no
+    // Next button and would never leave them.
+    constexpr bool cardWaitsForNext(uint8_t concept) {
+        return concept == CONCEPT_SCENE_PALETTE_AUDITION || concept == CONCEPT_SCENE_PALETTE_REVIEW
+#if !defined(HARDWARE_BURNCUBE) || CUBINA_WEB_REMOTE
+            || concept == CONCEPT_SCENE_HINGE_DANCE || concept == CONCEPT_SCENE_HINGE_DANCE_SMOOTH
+#endif
+            ;
+    }
+
     struct ShapeRule { bool enabled; uint8_t demoBoost; uint16_t allowedMotions; uint8_t allowedRenders; };
     struct SceneRule { bool enabled; uint8_t demoBoost; };
 
@@ -683,7 +695,8 @@ namespace {
         }
         if (remoteOneLookAtATime(concept)) {
             shader = color = "Choosing"; // remoteLogged fills these in at each move.
-            detail = "Picks a new look every move";
+            detail = cardWaitsForNext(concept) ? "New look every move. Compare Crisp and Smooth, then tap Next"
+                                               : "Picks a new look every move";
             return;
         }
         if (remotePaletteOnlyCard(concept) && concept != CONCEPT_SCENE_BOUNCING_BALLS) shader = "Fixed: the palette moves with the shape";
@@ -1944,8 +1957,7 @@ namespace TestDemo {
 #endif
         if (concept == CONCEPT_SHAPE_BOX && playingBoxStep == boxShaderCount - 1)
             wavingCellPalette = PaletteUtils::lastPaletteDescription().id;
-        Detail::animationDurationHeld() = animationHoldUntilNext() || concept == CONCEPT_SCENE_PALETTE_AUDITION ||
-                                          concept == CONCEPT_SCENE_PALETTE_REVIEW; // Watch cards: until Next.
+        Detail::animationDurationHeld() = animationHoldUntilNext() || cardWaitsForNext(concept);
         animationSceneActive = true;
         animationSceneOrdered = isTestMode;
 #if CUBINA_WEB_REMOTE

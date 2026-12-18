@@ -535,21 +535,20 @@ public:
         }
     };
 
-    // Crisp golden scaffold (owner, 2026-12-18): straight lines on whole lights,
-    // one light thick, with no dim neighbors. Same path as GeometryEngine's
-    // drawGoldenScaffoldPlane, which softens its edges: four quarter-turn copies,
-    // each segment shorter by 1/phi. Corners snap to whole lights, so segments
-    // always join. Where lines cross, the brighter one wins.
-    static void drawCrispScaffold(const GeometryEngine::PlaneFrame3D &plane,float halfU,float halfV,
-                                  const TextureState &texture,uint8_t brightness) {
+    // Golden scaffold (owner, 2026-12-18): four quarter-turn copies of a path
+    // whose segments shorten by 1/phi. It turns through every angle, so its lines
+    // are anti-aliased. Its corners are whole lights when square, so there every
+    // line lies exactly on a row: full brightness, nothing on its neighbors.
+    // (GeometryEngine's drawGoldenScaffoldPlane blurs the square ones too.)
+    static void drawScaffold(const GeometryEngine::PlaneFrame3D &plane,float halfU,float halfV,
+                             const TextureState &texture,uint8_t brightness) {
+        // Canvas centers fall between two lights, so lights sit at half steps.
+        const auto snap=[](float v) { return copysignf(floorf(fabsf(v))+.5f,v); };
         const auto corner=[&](unsigned arm,float a,float b) {
-            // A hair of twist (0.015 light at the rim): a corner exactly between
-            // two lights then rounds the same way in all four arms.
-            const float twist=.002f,straightA=a;
-            a-=twist*b;b+=twist*straightA;
-            const auto p=arm==0 ? plane.point(a*halfU,b*halfV) : arm==1 ? plane.point(-b*halfU,a*halfV) :
-                         arm==2 ? plane.point(-a*halfU,-b*halfV) : plane.point(b*halfU,-a*halfV);
-            return GeometryEngine::Point3{roundf(p.x),roundf(p.y),roundf(p.z)};
+            return arm==0 ? plane.point(snap(a*halfU),snap(b*halfV)) :
+                   arm==1 ? plane.point(snap(-b*halfU),snap(a*halfV)) :
+                   arm==2 ? plane.point(snap(-a*halfU),snap(-b*halfV)) :
+                            plane.point(snap(b*halfU),snap(-a*halfV));
         };
         for(unsigned arm=0;arm<4;++arm) {
             float a=-1,b=-1,length=2;
@@ -563,16 +562,7 @@ public:
                 const auto to=corner(arm,a,b);
                 CRGB color=texture.getFlowColor(uint8_t(step*36));
                 color.nscale8(brightness);
-                const uint8_t peak=max(color.r,max(color.g,color.b));
-                const float dx=to.x-from.x,dy=to.y-from.y,dz=to.z-from.z;
-                const int lights=max(1,int(max(fabsf(dx),max(fabsf(dy),fabsf(dz)))));
-                for(int i=0;i<=lights;++i) {
-                    const float t=float(i)/lights;
-                    const int x=int(from.x)+int(lroundf(dx*t)),y=int(from.y)+int(lroundf(dy*t)),z=int(from.z)+int(lroundf(dz*t));
-                    if(x<0 || y<0 || z<0 || x>=RNDR_X || y>=RNDR_Y || z>=RNDR_Z) continue;
-                    const CRGB old=getVoxel(x,y,z);
-                    if(peak>max(old.r,max(old.g,old.b))) setVoxel(x,y,z,color);
-                }
+                GeometryEngine::drawSdfLine3D(from.x,from.y,from.z,to.x,to.y,to.z,0,color,false,true);
                 from=to;
             }
         }
@@ -618,7 +608,7 @@ public:
                 if(axis==0) { plane.center.x+=depth;plane.u={0,c,s};plane.v={0,-s,c}; }
                 else { plane.center.y+=depth;plane.u={c,0,s};plane.v={-s,0,c}; }
                 if(spiral) GeometryEngine::drawFibonacciSpiral3D(plane,halfU,halfV,texture,brightness);
-                else drawCrispScaffold(plane,halfU,halfV,texture,brightness);
+                else drawScaffold(plane,halfU,halfV,texture,brightness);
             };
             clearAll();
             const int passedPlane=int(floorf(distance));
@@ -631,7 +621,6 @@ public:
             // The only moving pattern is the leader. At an integer plane it
             // coincides with its impression; strongest-hue blending prevents
             // duplicate brightness. Material color cycling remains continuous.
-            // The crisp scaffold leader sits on its nearest plane while it turns.
             drawAt(distance,255);
             showCube();
             const uint32_t spent=uint32_t(millis()-now);
