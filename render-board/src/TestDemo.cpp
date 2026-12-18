@@ -623,6 +623,60 @@ namespace {
         return concept == CONCEPT_SCENE_WOBBLING_DISH || concept == CONCEPT_SCENE_HELIX;
     }
 
+    // Cards that give each object its own look, listed on the page.
+    const char *remotePartsLabel(uint8_t concept) {
+        switch (concept) {
+            case CONCEPT_SCENE_VERT_STREAMER: return "Streams";
+            case CONCEPT_SCENE_MOVING_BOXES: return "Boxes";
+            case CONCEPT_SCENE_BOUNCING_BALL: return "Balls";
+            case CONCEPT_SCENE_WILD_MOUSE: return "Mice";
+            case CONCEPT_SCENE_SMASHING_PLANES:
+            case CONCEPT_SCENE_BOUNCE: return "Planes";
+            default: return nullptr;
+        }
+    }
+
+    // Cards that use one look at a time and roll a new one every move.
+    bool remoteOneLookAtATime(uint8_t concept) {
+        return concept == CONCEPT_SCENE_HINGE_DANCE || concept == CONCEPT_SCENE_SPLAT ||
+               concept == CONCEPT_SCENE_SPLAT_QUICK || concept == CONCEPT_SCENE_FLYING_BOX;
+    }
+
+    // What the page says where the serial log says "Internal". The effect's
+    // own report (remoteLogged, remotePlan) then fills in the live ones.
+    void remoteDescribe(uint8_t concept, const char *&shader, const char *&color, const char *&detail) {
+        if (remotePartsLabel(concept)) {
+            shader = concept == CONCEPT_SCENE_WILD_MOUSE ? "Linear Flow" : "Each object picks its own";
+            color = concept == CONCEPT_SCENE_WILD_MOUSE ? "Each mouse picks its own, listed below" : "Listed below";
+            return;
+        }
+        if (remoteOneLookAtATime(concept)) {
+            shader = color = "Choosing"; // remoteLogged fills these in at each move.
+            detail = "Picks a new look every move";
+            return;
+        }
+        if (remotePaletteOnlyCard(concept) && concept != CONCEPT_SCENE_BOUNCING_BALLS) shader = "Fixed: the palette moves with the shape";
+        if (!strcmp(shader, "Internal")) shader = "Fixed design";
+        switch (concept) {
+            case CONCEPT_SCENE_SHAPE_MORPH: color = "Choosing"; break; // remoteLogged
+            case CONCEPT_SCENE_FIREWORKS: shader = "Each burst picks its own"; color = "Solid, palette or rainbow"; break;
+            case CONCEPT_SCENE_FLOATING_RINGS_08: color = "Rainbow / gentle hue drift"; break;
+            case CONCEPT_SCENE_TEXT_FYB:
+            case CONCEPT_SCENE_TEXT_YEAH: color = "Yellow letters / Lava background"; break;
+            case CONCEPT_SCENE_TEXT_PIZZA:
+            case CONCEPT_SCENE_TEXT_CUBINA: color = "Gold letters / Ocean background"; break;
+            case CONCEPT_SCENE_TEXT_YES: color = "White letters / Forest background"; break;
+            case CONCEPT_SCENE_TEXT_ISRAEL: color = "White letters / Ocean background"; break;
+            case CONCEPT_SCENE_ICONS_CW:
+            case CONCEPT_SCENE_ICONS_CCW: color = "Each icon's own colors"; break;
+            case CONCEPT_SCENE_RUBIKS: color = "Cube face colors"; break;
+            case CONCEPT_SCENE_TETRIS: color = "Piece colors"; break;
+            default:
+                if (!strcmp(color, "Per-object choices follow")) color = "Fixed design";
+                break;
+        }
+    }
+
     // Cards whose Uniform Cycle is always a Rainbow cycle.
     bool remoteRainbowCycle(uint8_t concept) {
         return concept < NUM_SHAPES || concept == CONCEPT_SCENE_SINE_WAVE;
@@ -1040,8 +1094,10 @@ namespace {
 #if CUBINA_WEB_REMOTE
             char fullName[64];
             remoteCardName(fullName, sizeof(fullName), concept, motion, rMode, sModeTracker, sceneName);
-            WebRemote::publishCard(fullName, currentStep, totalSteps, displayShader, displayColor,
-                                   speedBuf, speedConstantName(concept, motion), "");
+            const char *pageShader = displayShader, *pageColor = displayColor, *pageDetail = "";
+            remoteDescribe(concept, pageShader, pageColor, pageDetail);
+            WebRemote::publishCard(fullName, currentStep, totalSteps, pageShader, pageColor,
+                                   speedBuf, speedConstantName(concept, motion), pageDetail);
             if (isTestMode && !remoteOwnPlanCard(concept)) remotePublishLook();
             // Axis rolls are each effect's next draw (Planes.h, or the call below).
             constexpr const char *axes = "X 33%|Y 33%|Z (vertical) 33%";
@@ -1049,8 +1105,6 @@ namespace {
                 WebRemote::publishVariant(0, "Travels along", axes, remoteEffectRoll(0, 3));
             else if (concept == CONCEPT_SCENE_SADDLE)
                 WebRemote::publishVariant(0, "Spins around", axes, remoteEffectRoll(0, 3));
-            else if (concept == CONCEPT_SCENE_VERT_STREAMER)
-                WebRemote::publishMaterial("Four streams, each its own", "listed below");
             if (tartanOrPassingPlanes)
                 WebRemote::publishVariant(0, "Version", "Tartan 50%|Passing Planes 50%", useTartan ? 0 : 1);
             else if (concept == CONCEPT_SCENE_SINE_WAVE) {
@@ -1405,18 +1459,41 @@ namespace TestDemo {
         if (animationSceneOrdered) remotePublishLook();
     }
 
-    void remotePartPlan(uint8_t index, const TexturePlan &plan) {
+    void remoteLogged(const char *effect, ShaderMode shader, const PaletteDescription &color, unsigned object) {
+        if (!animationSceneActive) return; // The audio deck logs here too.
+        const uint8_t concept = remoteShown.concept;
+        char look[44];
+        char paint[28];
+        if (shader == MODE_HIPHOTIC) snprintf(paint, sizeof(paint), "its own colors");
+        else if (color.isSolid) snprintf(paint, sizeof(paint), "#%02X%02X%02X", color.solidColor.r,
+                                         color.solidColor.g, color.solidColor.b);
+        else snprintf(paint, sizeof(paint), "%s", color.name);
+        snprintf(look, sizeof(look), "%s + %s", PaletteUtils::shaderName(shader), paint);
+
+        if (concept == CONCEPT_SCENE_SHAPE_MORPH) {
+            // "initial", then one "next" per change: now -> becoming.
+            static char now[44], coming[44];
+            char line[96];
+            memcpy(now, coming, sizeof(now));
+            memcpy(coming, look, sizeof(coming));
+            if (strstr(effect, "initial")) snprintf(line, sizeof(line), "%s", look);
+            else snprintf(line, sizeof(line), "%s → %s", now, coming);
+            WebRemote::publishMaterial("Continuous geometric morph", line);
+            return;
+        }
+        if (remoteOneLookAtATime(concept)) {
+            WebRemote::publishMaterial(PaletteUtils::shaderName(shader), paint);
+            return;
+        }
+        const char *label = remotePartsLabel(concept);
+        if (!label) return;
+        if (concept == CONCEPT_SCENE_BOUNCE) object = effect[strlen(effect) - 1] - 'X' + 1; // "Plane Bounce X"
         static char parts[200];
-        if (index == 0) parts[0] = 0;
-        char color[32];
-        if (plan.sMode == MODE_HIPHOTIC) color[0] = 0;
-        else if (plan.color.isSolid) snprintf(color, sizeof(color), " + #%02X%02X%02X", plan.color.solidColor.r,
-                                              plan.color.solidColor.g, plan.color.solidColor.b);
-        else snprintf(color, sizeof(color), " + %s", plan.color.name);
+        if (object <= 1) parts[0] = 0;
         const size_t used = strlen(parts);
-        snprintf(parts + used, sizeof(parts) - used, "%s%s%s", index ? "|" : "",
-                 PaletteUtils::shaderName(plan.sMode), color);
-        WebRemote::publishVariant(0, "Streams", parts, -1, false);
+        snprintf(parts + used, sizeof(parts) - used, "%s%s", used ? "|" : "",
+                 concept == CONCEPT_SCENE_WILD_MOUSE ? paint : look);
+        WebRemote::publishVariant(2, label, parts, -1, false);
     }
 
     void remoteStepLook(bool color, int direction) {

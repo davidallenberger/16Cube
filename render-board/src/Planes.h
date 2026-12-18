@@ -240,6 +240,13 @@ public:
         };
         // Pick once so the mix stays consistent throughout the run.
         const auto &recipe = recipes[random8(sizeof(recipes) / sizeof(recipes[0]))];
+#if CUBINA_WEB_REMOTE
+        char mix[64];
+        snprintf(mix, sizeof(mix), "#%02X%02X%02X and #%02X%02X%02X, crossing in #%02X%02X%02X",
+                 recipe[0].r, recipe[0].g, recipe[0].b, recipe[1].r, recipe[1].g, recipe[1].b,
+                 recipe[2].r, recipe[2].g, recipe[2].b);
+        WebRemote::publishMaterial("Fixed design", mix);
+#endif
 #if CUBINA_LOG_ANIMATION_COLORS
         Serial.printf("Colors | Passing Planes | #%02X%02X%02X + #%02X%02X%02X | overlap #%02X%02X%02X\n",
                       recipe[0].r, recipe[0].g, recipe[0].b, recipe[1].r, recipe[1].g, recipe[1].b,

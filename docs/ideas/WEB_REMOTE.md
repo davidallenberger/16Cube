@@ -74,6 +74,11 @@ four streams' looks. "Save look: block" adds the shader and color to the saved
 list. Remix goes back to rolls. Plane Trails, Saddle and the radial Sine Wave
 let you pick the axis.
 
+The page never says "Internal" (that stays in the serial log): a card shows its
+live look, lists each object's look, or says "Fixed design" where the color is
+the design. Effects need no extra code for this: `PaletteUtils::logTexture`,
+which they already call for each choice, also reports to the page.
+
 **Amps.** The estimate is for the cube the build is for, and the page names it:
 BurnCube 24 V bulbs (60 mA each at full white), desktop 5 V seed pixels (15 mA
 each at full white, owner 2026-12-18). Dark chips are assumed to draw 1 mA each

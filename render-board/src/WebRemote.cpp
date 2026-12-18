@@ -50,7 +50,7 @@ namespace {
     struct Status {
         char name[64] = "Starting";
         char shader[48] = "";
-        char color[72] = "";
+        char color[96] = "";
         char speed[24] = "";
         char speedConstant[40] = "";
         char detail[72] = "";

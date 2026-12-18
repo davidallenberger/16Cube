@@ -112,6 +112,12 @@ struct TexturePlan {
 #ifndef CUBINA_LOG_ANIMATION_COLORS
 #define CUBINA_LOG_ANIMATION_COLORS 0
 #endif
+#if CUBINA_WEB_REMOTE
+namespace TestDemo {
+    // The phone page shows the same choices the log prints (TestDemo.cpp).
+    void remoteLogged(const char *effect, ShaderMode shader, const PaletteDescription &color, unsigned object);
+}
+#endif
 
 class PaletteUtils {
 public:
@@ -164,6 +170,9 @@ public:
 
     static void logTexture(const char *effect, ShaderMode shader,
                            const PaletteDescription &color, unsigned object = 0) {
+#if CUBINA_WEB_REMOTE
+        TestDemo::remoteLogged(effect, shader, color, object);
+#endif
 #if CUBINA_LOG_ANIMATION_COLORS
         Serial.printf("Colors | %s | object %u | %s | ", effect, object, shaderName(shader));
         if (shader == MODE_HIPHOTIC) Serial.println("Native HSV");

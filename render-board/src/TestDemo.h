@@ -107,8 +107,6 @@ namespace TestDemo {
     // (Wobbling Dish, What The Helix): puts the page's choice in its place
     // and reports what plays. Call right after the roll.
     void remotePlan(TexturePlan &plan);
-    // For effects whose parts each get their own: reports part `index`.
-    void remotePartPlan(uint8_t index, const TexturePlan &plan);
 #endif
 
     // Used by each audio effect's drawing loop. TestDemo alone interprets the

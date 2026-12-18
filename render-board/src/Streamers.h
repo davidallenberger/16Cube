@@ -420,9 +420,6 @@ public:
                 plans[i].palette = pal;
                 plans[i].color = firstColor;
             }
-#if CUBINA_WEB_REMOTE
-            TestDemo::remotePartPlan(i, plans[i]);
-#endif
             PaletteUtils::logTexture("Vert Streamer", plans[i], i + 1);
             // Restore the original full-footprint freedom for every head.
             lowX[i] = min(thickness, (RNDR_X - 1.0f) * 0.5f);
