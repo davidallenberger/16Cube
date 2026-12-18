@@ -194,4 +194,27 @@ public:
             if (speedMs > 0) delay(speedMs); else yield();
         }
     }
+
+    // Box's Waving Cell with dark valleys (BurnCube, owner 2026-12-18): the
+    // same pattern, color drift and clock as the full Box, but only the high
+    // parts of its wave are lit, at full value; the rest is black. No
+    // in-between bulbs.
+    static void animateWavingCellValleys(uint32_t durationMs, const CRGBPalette16 &palette, uint32_t speedMs) {
+        const uint32_t started = millis();
+        while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
+            const float elapsedMs = float(uint32_t(millis() - started));
+            clearAll();
+            for (uint8_t x = 0; x < RNDR_X; ++x) {
+                for (uint8_t y = 0; y < RNDR_Y; ++y) {
+                    for (uint8_t z = 0; z < RNDR_Z; ++z) {
+                        bool onRidge = false;
+                        const uint8_t index = TextureDetail::wavingCellIndex(x, y, z, elapsedMs, &onRidge);
+                        if (onRidge) setVoxel(x, y, z, PaletteUtils::fullValue(ColorFromPalette(palette, index, 255, LINEARBLEND)));
+                    }
+                }
+            }
+            showCube();
+            if (speedMs > 0) delay(speedMs); else yield();
+        }
+    }
 };

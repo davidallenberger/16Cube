@@ -20,7 +20,7 @@ audition has its own per-palette Next stepping.
 | Disabled | Fractal Sculpture | Surfaces.h / GeometryEngine.h | Disabled after rough-sphere feedback; retained callable for comparison. |
 | Disabled | Palette Audition | TestDemo.cpp / Shapes.h | 49 Linear Flow full-box samples when enabled. |
 | Disabled | Spring Sculpture | SpringSculpture.h / GeometryEngine.h | Original single spring retained; audition ended by owner. Other spring cards removed. |
-| 1 | Box | Shapes.h | Nine-brush full-volume texture rotation. |
+| 1 | Box | Shapes.h | Nine-brush full-volume texture rotation. BurnCube only (owner 2026-12-18): two more steps straight after the full Waving Cell, in its palette: Waving Cell Hollow (six faces, one bulb thick, 1,352 of 4,096 bulbs, dark inside), then Waving Cell Dark Valleys (Boxes.h; full volume, the low parts of the same wave black, lit bulbs at full value, 57% lit). |
 | 2 | Sphere | Shapes.h | Static or expanding sphere with textured coverage; expansion stops at the faces (radius 7.5, owner 2026-12-17). |
 | 3 | Tetrahedron | Shapes.h / GeometryEngine.h | Expansion rolls equally: classic, merkaba-like companions, or alternating four/eight corner fill. Normal solid/wireframe choice; tumbling unchanged. |
 | 4 | Octahedron | Shapes.h | Spinning solid; two contrasting halves are available through shape color hooks. |

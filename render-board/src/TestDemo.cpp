@@ -295,9 +295,28 @@ namespace {
         MODE_NOISE_FIELD, MODE_SCATTER, MODE_DISTANCE_FIELD, MODE_HIPHOTIC,
         MODE_DISTORTION_WAVES, MODE_SOAP, MODE_WAVING_CELL};
     constexpr uint8_t boxShaderCount = sizeof(boxShaders) / sizeof(boxShaders[0]);
+    // BurnCube (owner, 2026-12-18): two more Box steps straight after the full
+    // Waving Cell and in its palette, against glare and inner layers showing
+    // through. Hollow: only the six faces, one bulb thick (1,352 of 4,096
+    // bulbs). Dark Valleys: the full volume, its wave's low parts black
+    // (Boxes::animateWavingCellValleys).
+#ifdef HARDWARE_BURNCUBE
+    constexpr uint8_t boxStepCount = boxShaderCount + 2;
+#else
+    constexpr uint8_t boxStepCount = boxShaderCount;
+#endif
+    constexpr bool boxStepHollow(uint8_t step) { return step == boxShaderCount; }
+    constexpr bool boxStepValleys(uint8_t step) { return step == boxShaderCount + 1; }
+    constexpr ShaderMode boxStepShader(uint8_t step) {
+        return step < boxShaderCount ? boxShaders[step] : MODE_WAVING_CELL;
+    }
+    inline const char *boxStepName(uint8_t step) {
+        return boxStepHollow(step) ? "Waving Cell Hollow" : boxStepValleys(step) ? "Waving Cell Dark Valleys" :
+               PaletteUtils::shaderName(boxStepShader(step));
+    }
 
     const ShapeRule SHAPE_RULES[] = {
-        /* BOX         */ { true,  boxShaderCount, MASK_STATIC, MASK_SOLID },
+        /* BOX         */ { true,  boxStepCount, MASK_STATIC, MASK_SOLID },
         /* SPHERE      */ { true,  1, MASK_STATIC | MASK_EXPAND_COLLAPSE, MASK_SOLID  },
         /* OVOID       */ { false, 1, MASK_STATIC | MASK_EXPAND_COLLAPSE | MASK_TUMBLING, MASK_SOLID  },
         /* TETRAHEDRON */ { true, 1, MASK_EXPAND_COLLAPSE | MASK_TUMBLING, MASK_SOLID | MASK_WIREFRAME },
@@ -438,6 +457,8 @@ namespace {
     size_t paletteAuditionIndex = 0;
 #endif
     uint8_t shuffledBoxStep = 0;
+    uint8_t playingBoxStep = 0;     // The Box step on the cube now.
+    int16_t wavingCellPalette = -1; // The full card's last palette ID, for hollow and dark valleys.
 
     // Only playback state lives here. Rendering, durations and weighted normal
     // deck membership below remain unchanged. Audio has a separate index bag.
@@ -515,7 +536,7 @@ namespace {
     void remoteCardName(char *out, size_t size, uint8_t concept, uint8_t motion,
                         RenderMode rMode, ShaderMode shader, const char *sceneName) {
         if (concept == CONCEPT_SHAPE_BOX) {
-            snprintf(out, size, "Box · %s", PaletteUtils::shaderName(shader));
+            snprintf(out, size, "Box · %s", boxStepName(playingBoxStep));
             return;
         }
         if (concept < NUM_SHAPES) {
@@ -570,7 +591,7 @@ namespace {
     // and the die rolls (filled/wireframe, tetrahedron treatment).
     void remoteShapeVariants(uint8_t concept, uint8_t motion, RenderMode rMode,
                              ShaderMode shader, const CRGBPalette16 &pal) {
-        char list[144] = "";
+        char list[200] = "";
         int selected = -1, count = 0;
         const auto add = [&](const char *name, bool playing) {
             const size_t used = strlen(list);
@@ -579,8 +600,8 @@ namespace {
             ++count;
         };
         if (concept == CONCEPT_SHAPE_BOX) {
-            for (uint8_t i = 0; i < boxShaderCount; ++i)
-                add(PaletteUtils::shaderName(boxShaders[i]), boxShaders[i] == shader);
+            for (uint8_t i = 0; i < boxStepCount; ++i)
+                add(boxStepName(i), i == playingBoxStep);
             WebRemote::publishVariant(0, "Textures", list, selected);
             return;
         }
@@ -697,7 +718,8 @@ namespace {
         const bool still = concept < NUM_SHAPES && motion == MOTION_STATIC;
         if (box || concept == CONCEPT_SHAPE_SPHERE || concept == CONCEPT_SHAPE_TETRAHEDRON) {
             if (box || still) {
-                for (ShaderMode mode : boxShaders) out[count++] = mode;
+                static_assert(boxStepCount <= SHADER_MODE_COUNT, "Callers' lists hold SHADER_MODE_COUNT");
+                for (uint8_t i = 0; i < (box ? boxStepCount : boxShaderCount); ++i) out[count++] = boxStepShader(i);
                 return count;
             }
         } else if (concept == CONCEPT_SCENE_RAIN || concept == CONCEPT_SCENE_CYCLONE) {
@@ -820,12 +842,19 @@ namespace {
         PaletteUtils::describePalette(pairs[pair].name);
     }
 
+    // Which of remoteShaders() is playing. Box lists its steps, and the three
+    // Waving Cells share one shader.
+    int remoteShaderIndex(const ShaderMode *shaders, uint8_t count) {
+        if (remoteShown.concept == CONCEPT_SHAPE_BOX) return playingBoxStep;
+        return remoteIndexOf(shaders, count, remoteShown.shader);
+    }
+
     void remotePublishLook() {
         ShaderMode shaders[SHADER_MODE_COUNT];
         int16_t colors[kRemoteMaxColors];
         const uint8_t shaderCount = remoteShaders(remoteShown.concept, remoteShown.motion, remoteShown.rMode, shaders);
         const uint8_t colorCount = remoteColors(remoteShown.concept, remoteShown.shader, colors);
-        WebRemote::publishLook(remoteIndexOf(shaders, shaderCount, remoteShown.shader), shaderCount,
+        WebRemote::publishLook(remoteShaderIndex(shaders, shaderCount), shaderCount,
                                remoteIndexOf(colors, colorCount, remoteShown.color), colorCount);
     }
 
@@ -932,6 +961,7 @@ namespace {
         if (tartanOrPassingPlanes) sceneName = useTartan ? "Tartan" : "Passing Planes";
         const bool isSelfManaged = isSelfManagedScene(concept);
         const char* displayShader = isSelfManaged ? "Internal" : PaletteUtils::shaderName(sModeTracker);
+        if (concept == CONCEPT_SHAPE_BOX) displayShader = boxStepName(playingBoxStep);
         const char* displayColor = isSelfManaged ? "Per-object choices follow" : (sModeTracker == MODE_HIPHOTIC ? "N/A" : PaletteUtils::getPaletteNameBuffer());
 #if INCLUDE_WLED_PALETTES
         const auto *paletteAudition = concept == CONCEPT_SCENE_PALETTE_AUDITION
@@ -1172,7 +1202,12 @@ namespace {
 
         if (concept < NUM_SHAPES) { 
             switch(motion) {
-                case MOTION_STATIC:          Shapes::animateStatic(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_STATIC, stretch); break;
+                case MOTION_STATIC:
+                    if (shape == SHAPE_BOX && boxStepValleys(playingBoxStep)) {
+                        Boxes::animateWavingCellValleys(durationMs, pal, SPEED_MOTION_STATIC);
+                        break;
+                    }
+                    Shapes::animateStatic(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_STATIC, stretch); break;
                 case MOTION_EXPAND_COLLAPSE: Shapes::animateExpandingCollapsing(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_EXPAND_COLLAPSE, stretch); break;
                 case MOTION_SPRING:          Shapes::animateSpring(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_SPRING, stretch); break;
                 case MOTION_TUMBLING:        Shapes::animateTumbling(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_TUMBLING, stretch); break;
@@ -1527,7 +1562,7 @@ namespace TestDemo {
         // Keep the palette now showing. One chosen earlier stays remembered
         // through shaders that cannot use it.
         if (card.look.color < 0) card.look.color = remoteShown.color;
-        const int at = next(remoteIndexOf(shaders, count, remoteShown.shader), count);
+        const int at = next(remoteShaderIndex(shaders, count), count);
         // Box's shader is its texture version, so Remix carries on from it.
         if (remoteShown.concept == CONCEPT_SHAPE_BOX) card.boxStep = uint8_t(at);
         else card.look.shader = int8_t(shaders[at]);
@@ -1543,7 +1578,7 @@ namespace TestDemo {
             // Motions and Box textures are deck state, not die rolls.
             memset(remotePicks, -1, sizeof(remotePicks));
             if (concept == CONCEPT_SHAPE_BOX) {
-                if (index < boxShaderCount) orderedBoxStep = index;
+                if (index < boxStepCount) orderedBoxStep = index;
                 remoteLook = kRemoteNoLook;
             } else {
                 uint8_t seen = 0;
@@ -1769,7 +1804,9 @@ namespace TestDemo {
             uint8_t &boxStep = isTestMode ? orderedBoxStep : shuffledBoxStep;
             if (motion == MOTION_STATIC) {
                 if (shape == SHAPE_BOX) { 
-                    sModeTracker = boxShaders[boxStep];
+                    playingBoxStep = boxStep;
+                    sModeTracker = boxStepShader(boxStep);
+                    if (boxStepHollow(boxStep)) rMode = RENDER_SHELL;
 #if !INCLUDE_WLED_PALETTES
                     if (boxStep == 0) {
                         for (int i = 4; i > 0; i--) {
@@ -1817,8 +1854,15 @@ namespace TestDemo {
 #endif
                 }
                 
+                // Hollow and Dark Valleys keep the full card's colors, to compare them.
+                if (playingBoxStep >= boxShaderCount && wavingCellPalette >= 0) {
+                    const bool party = wavingCellPalette == 6;
+                    pal = party ? CRGBPalette16(PartyColors_p) : CRGBPalette16(RainbowColors_p);
+                    PaletteUtils::describePalette(party ? "Party (Neon Mix)" : "Rainbow", party ? 6 : 11);
+                }
+
                 // Increment tracker AFTER assignment is complete
-                boxStep = (boxStep + 1) % boxShaderCount;
+                boxStep = (boxStep + 1) % boxStepCount;
             } 
             else {
                 if (sModeTracker == MODE_UNIFORM_CYCLE) { pal = RainbowColors_p; strcpy(PaletteUtils::getPaletteNameBuffer(), "Rainbow"); }
@@ -1891,7 +1935,12 @@ namespace TestDemo {
         if (!isTestMode) remoteLook = kRemoteNoLook;
         if (remoteOwnPlanCard(concept)) remoteShown = {concept, motion, rMode, sModeTracker, -1}; // remotePlan applies it.
         else remoteApplyLook(concept, motion, rMode, sModeTracker, pal);
+        // Previous must bring these two back in the colors they had.
+        if (isTestMode && shape == SHAPE_BOX && playingBoxStep >= boxShaderCount && remoteCount)
+            remoteHistory[remoteCursor].look.color = remoteShown.color;
 #endif
+        if (concept == CONCEPT_SHAPE_BOX && boxStepCount > boxShaderCount && playingBoxStep == boxShaderCount - 1)
+            wavingCellPalette = PaletteUtils::lastPaletteDescription().id;
         Detail::animationDurationHeld() = animationHoldUntilNext() || concept == CONCEPT_SCENE_PALETTE_AUDITION ||
                                           concept == CONCEPT_SCENE_PALETTE_REVIEW; // Watch cards: until Next.
         animationSceneActive = true;

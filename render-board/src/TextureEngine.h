@@ -72,7 +72,10 @@ namespace TextureDetail {
         return soapPalettePosition(soapNoise(seed, phase, sx, sy, sz));
     }
 
-    inline uint8_t wavingCellIndex(uint8_t x, uint8_t y, uint8_t z, float elapsedMs) {
+    // onRidge (Waving Cell Dark Valleys): true on the high parts of the same
+    // moving wave at 1.5x its spacing, which puts ridges about 4 bulbs and
+    // valleys about 3 apart on 16^3, 57% lit (tests/waving_cell_valleys_test.py).
+    inline uint8_t wavingCellIndex(uint8_t x, uint8_t y, uint8_t z, float elapsedMs, bool *onRidge = nullptr) {
 #ifdef HARDWARE_BURNCUBE
         const int column = y, depth = x;
         constexpr int depthSize = RNDR_X;
@@ -89,6 +92,7 @@ namespace TextureDetail {
         const uint8_t bend = sin8(uint8_t((((uint32_t(row) << 8) + time) * 9) >> 8));
         const uint8_t anchor = cos8(uint8_t(row * 17 + anchorShift));
         const uint8_t wave = sin8(uint8_t(column * 17 + bend + depthWave));
+        if (onRidge) *onRidge = sin8(uint8_t(((column * 17 + bend + depthWave) * 3) >> 1)) > 98;
         return uint8_t(wave + anchor + (time >> 8));
     }
 }
