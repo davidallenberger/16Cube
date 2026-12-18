@@ -44,7 +44,8 @@ audition has its own per-palette Next stepping.
 | 14 | Plane Trails | Planes.h | Sparse matrix of heads/trails moving along a randomly selected dimension. |
 | 15 | Tartan / Passing Planes | Patterns.h / Planes.h | 50/50 on entry; Tartan is in Patterns.h, Passing Planes in Planes.h. |
 | 16 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface with axis selection. |
-| 17 | Sine Wave | Surfaces.h | One-third rocking variant (around X or Y, a coin toss since 2026-12-18); otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
+| 17 | Sine Wave Crisp | Surfaces.h | Every wave on whole lights (the rocking one was anti-aliased until 2026-12-18). One-third rocking variant (around X or Y, a coin toss since 2026-12-18); otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
+| Compare | Sine Wave Smooth | Surfaces.h | Right after Crisp (owner 2026-12-18): the same radial and rocking waves, anti-aliased. Waits for Next like Crisp. The owner expects to delete it, and Hinge Dance Smooth, once the BurnCube confirms Crisp. |
 | 18 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. |
 | 19 | Fractal Cavern | Surfaces.h / GeometryEngine.h | Moving Mandelbox window; 3× motion/color speed after first audition. |
 | 20 | Wobbling Dish | Surfaces.h | Rotating/wobbling curved dish with selected material. |
@@ -228,6 +229,11 @@ gravity, a short retained image, and a full-brightness nozzle floor. This is
 still an audition: brightness, visual flicker, overlapping RGB, and sparse
 frequency energy make matching the upstream 2D GIF difficult. The removed
 WLED-comparison and old V1/V2/V3 cards are not additional active deck entries.
+
+## Crisp or anti-aliased
+
+Rule 15 of the [design principles](AUDIO.md#design-principles-2026-12-02) decides,
+for ambient cards too.
 
 ## Shape versus scene semantics
 

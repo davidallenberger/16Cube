@@ -129,11 +129,30 @@ Rule numbers are kept stable because code and docs cite them.
   a surface (an LED wall's cross hatch) become rods in a volume: a sparse
   lattice of one-light rods, see-through from every side (Lattice).
 - **14. Never look dead.** Keep a dim sign of life in silence.
-- **15. Crisp lines, soft surfaces.** Lines crisp at full brightness, with
-  restraint about extra simultaneous motion. A crisp height-field sheet
-  "looks dumb" (owner, 2026-12-04): anti-alias surfaces with Sine Wave's
-  technique (`drawWuVoxel`, or `drawStrandVoxel` for a height field).
-  Particles may be soft (PS GEQ, an A).
+- **15. Crisp or anti-aliased: speed first, then shape** (owner, 2026-12-18;
+  all cards, ambient and audio; was "Crisp lines, soft surfaces"). Speeds
+  are in lights per second, desktop. The BurnCube runs most cards at half
+  speed and is the judge.
+  - **15a. Fast: crisp.** The eye blends the steps; anti-aliasing only dims
+    and softens. Sine Wave (up to 59), Hinge Dance (outer edge about 38),
+    Splat.
+  - **15b. Large tilted or curved surface: crisp.** Its lights change at
+    different moments, which hides the steps. Saddle, Sine Wave.
+    Exception: a slow sheet. Music Sheet drifts between beats, and crisp it
+    "looks dumb" (owner, 2026-12-04), so it stays anti-aliased
+    (`drawStrandVoxel`).
+  - **15c. Thin, slow, and turning or at odd angles: anti-aliased.** Nothing
+    hides a jagged line. Pinwheel Arms (tips about 14), Prime Symmetry,
+    Coprime Weave, Vector Arms, Fibonacci Scaffold while it turns.
+  - **15d. Lined up with the lights: crisp, full brightness.** Rows and exact
+    45-degree diagonals have no steps to hide. Tetrahedron wireframes,
+    Fibonacci Scaffold when square. Anti-aliased code must not light the
+    neighbors of a line that sits exactly on a row.
+  - **15e. Large, flat and slow: judge by eye.** The whole sheet steps at
+    once, but anti-aliasing splits it into two dim layers. Hinge Dance on
+    the BurnCube.
+  - Particles may be soft (PS GEQ, an A). Use restraint about extra
+    simultaneous motion.
 - **Fun and beauty count on their own.** A card can earn an A with no
   obvious audio tie (Rotating Planes; Freqwave a B).
 - **19. Full-value colors.** New cards lift each palette color so its
@@ -382,7 +401,7 @@ the browser, made musical in our own way: the waves lurch on each beat.
 **Success**
 - The waves' clock idles at 0.4x and lurches +3x on each beat (gone in
   0.25 s, ~3 lights of flow per kick); the field turns ~13° per kick.
-- Anti-aliased as Sine Wave's rocking version (`drawStrandVoxel`), at
+- Anti-aliased as Sine Wave Smooth's rocking wave (`drawStrandVoxel`), at
   Music Sheet's own loudness and colors.
 - Music Sheet was a grade A; this replaced it.
 

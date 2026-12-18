@@ -764,8 +764,54 @@ public:
     static void animateHyperbolicParaboloid(uint32_t durationMs, float step, Orientation axis, ShaderMode sMode, uint32_t speedMs = 0) { float sx = (axis == AXIS_X) ? step : 0.0f; float sy = (axis == AXIS_Y) ? step : 0.0f; float sz = (axis == AXIS_Z) ? step : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, sMode, PaletteUtils::getSmartPalette(sMode), speedMs); }
 
     // --- Sine Waves ---
+    // Sine Wave Crisp and Sine Wave Smooth (owner, 2026-12-18): the same waves on
+    // whole lights, or anti-aliased. The BurnCube decides between them.
+    enum class WaveLook { Crisp, Smooth };
+
+    // The rocking sheet: a radial wave tipped around X (its Y edges rise and
+    // fall) or around Y.
+    static void drawRockingWave(uint16_t phase, float angle, float amplitude, float angleScale,
+                                bool aroundY, WaveLook look, const TextureState &tex) {
+        const float sine = sinf(angle), cosine = cosf(angle);
+        const int crossSize = aroundY ? RNDR_Y : RNDR_X, alongSize = aroundY ? RNDR_X : RNDR_Y;
+        const float crossCenter = aroundY ? RNDR_CY : RNDR_CX, alongCenter = aroundY ? RNDR_CX : RNDR_CY;
+        for (int cross = 0; cross < crossSize; ++cross) {
+            const float u = cross - crossCenter;
+            float tipped, wz;
+            const auto place = [&](float step) {
+                const float along = step - alongCenter;
+                const float height = GeometryEngine::sineWaveHeight(sqrtf(u * u + along * along), angleScale, phase, amplitude);
+                tipped = alongCenter + along * cosine - height * sine;
+                wz = RNDR_CZ + along * sine + height * cosine;
+            };
+            const auto color = [&]() {
+                const int a = constrain(int(lroundf(tipped)), 0, alongSize - 1);
+                return tex.getColor(aroundY ? a : cross, aroundY ? cross : a, constrain(int(lroundf(wz)), 0, RNDR_Z - 1));
+            };
+            const auto light = [&]() {
+                const int a = lroundf(tipped), z = lroundf(wz);
+                if (a < 0 || a >= alongSize || z < 0 || z >= RNDR_Z) return;
+                setVoxel(aroundY ? a : cross, aroundY ? cross : a, z, color());
+            };
+            int previous = 0;
+            for (int step = 0; step < alongSize; ++step) {
+                place(step);
+                if (look == WaveLook::Smooth) {
+                    GeometryEngine::drawWuVoxel(lroundf((aroundY ? tipped : cross) * 256),
+                                                lroundf((aroundY ? cross : tipped) * 256), lroundf(wz * 256), color());
+                    continue;
+                }
+                light();
+                // Tipping stretches part of the sheet; fill the row it skips.
+                const int row = lroundf(tipped);
+                if (step && abs(row - previous) > 1) { place(step - 0.5f); light(); }
+                previous = row;
+            }
+        }
+    }
+
     static void animateRockingSineWave(uint32_t durationMs, float waveSpeed, const CRGBPalette16 &palette,
-                                       ShaderMode shader, bool aroundY = false) {
+                                       ShaderMode shader, bool aroundY = false, WaveLook look = WaveLook::Crisp) {
         constexpr float rockPeriodMs = 8000.0f;
         constexpr float maxTilt = 25.0f * PI / 180.0f;
         const float extent = min(RNDR_X, RNDR_Y);
@@ -781,27 +827,42 @@ public:
             tex.advance(now - lastFrame);
             lastFrame = now;
             const uint16_t phase = uint16_t(fmodf(waveSpeed * elapsed, 360.0f) * (65536.0f / 360.0f));
-            const float angle = maxTilt * sinf(TWO_PI * elapsed / rockPeriodMs);
-            const float sine = sinf(angle), cosine = cosf(angle);
             clearAll();
-            for (int x = 0; x < RNDR_X; ++x) {
-                const float u = x - RNDR_CX;
-                for (int y = 0; y < RNDR_Y; ++y) {
-                    const float v = y - RNDR_CY;
-                    const float distance = sqrtf(u * u + v * v);
-                    const float height = GeometryEngine::sineWaveHeight(distance, angleScale, phase, amplitude);
-                    // The sheet tips around X (its Y edges rise and fall) or around Y.
-                    const float along = aroundY ? u : v;
-                    const float tipped = along * cosine - height * sine;
-                    const float wx = aroundY ? RNDR_CX + tipped : x;
-                    const float wy = aroundY ? y : RNDR_CY + tipped;
-                    const float wz = RNDR_CZ + along * sine + height * cosine;
-                    const CRGB color = tex.getColor(constrain(int(lroundf(wx)), 0, RNDR_X - 1),
-                                                    constrain(int(lroundf(wy)), 0, RNDR_Y - 1),
-                                                    constrain(int(lroundf(wz)), 0, RNDR_Z - 1));
-                    GeometryEngine::drawWuVoxel(lroundf(wx * 256), lroundf(wy * 256), lroundf(wz * 256), color);
-                }
-            }
+            drawRockingWave(phase, maxTilt * sinf(TWO_PI * elapsed / rockPeriodMs), amplitude, angleScale, aroundY, look, tex);
+            showCube();
+            yield();
+        }
+    }
+
+    // GeometryEngine::drawSineWave's radial wave with each light's height shared
+    // between the two layers it lies between (Sine Wave Smooth).
+    static void drawSmoothRadialWave(uint16_t phase, Orientation axis, const TextureState &tex) {
+        const int sizeU = axis == AXIS_X ? RNDR_Y : RNDR_X, sizeV = axis == AXIS_Z ? RNDR_Y : RNDR_Z;
+        const int sizeW = axis == AXIS_Z ? RNDR_Z : axis == AXIS_Y ? RNDR_Y : RNDR_X;
+        const float centerU = axis == AXIS_X ? RNDR_CY : RNDR_CX, centerV = axis == AXIS_Z ? RNDR_CY : RNDR_CZ;
+        for (int u = 0; u < sizeU; ++u) for (int v = 0; v < sizeV; ++v) {
+            const float fu = u - centerU, fv = v - centerV;
+            const float w = GeometryEngine::sineWaveHeight(sqrtf(fu * fu + fv * fv), 4096.0f, phase, sizeW / 2.0f - 1.0f) +
+                            sizeW / 2.0f - 0.5f;
+            const int near = constrain(int(lroundf(w)), 0, sizeW - 1);
+            const int32_t height = lroundf(w * 256);
+            if (axis == AXIS_Z) GeometryEngine::drawWuVoxel(u * 256, v * 256, height, tex.getColor(u, v, near));
+            else if (axis == AXIS_Y) GeometryEngine::drawWuVoxel(u * 256, height, v * 256, tex.getColor(u, near, v));
+            else GeometryEngine::drawWuVoxel(height, u * 256, v * 256, tex.getColor(near, u, v));
+        }
+    }
+
+    static void animateSmoothRadialWave(uint32_t durationMs, Orientation axis, const CRGBPalette16 &palette,
+                                        ShaderMode shader, float waveSpeed) {
+        TextureState tex(shader, palette, 1.0f);
+        const uint32_t start = millis();
+        uint32_t lastFrame = start;
+        while (TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) {
+            const uint32_t now = millis();
+            tex.advance(now - lastFrame);
+            lastFrame = now;
+            clearAll();
+            drawSmoothRadialWave(uint16_t(fmodf(waveSpeed * (now - start), 360.0f) * (65536.0f / 360.0f)), axis, tex);
             showCube();
             yield();
         }

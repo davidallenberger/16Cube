@@ -69,6 +69,7 @@ __HINGE__
 __CLASSIFICATION__
 int main(){
  assert(!isSelfManagedScene(CONCEPT_SCENE_BRUSH_XOR)&&!isSelfManagedScene(CONCEPT_SCENE_BRUSH_VORONOI));
+ assert(!isSelfManagedScene(CONCEPT_SCENE_SINE_WAVE)&&!isSelfManagedScene(CONCEPT_SCENE_SINE_WAVE_SMOOTH));
  assert(isSelfManagedScene(CONCEPT_SCENE_KALEIDOSCOPE));
  assert(isSelfManagedScene(CONCEPT_SCENE_HINGE_DANCE)&&isSelfManagedScene(CONCEPT_SCENE_PS_FIRE));
  CRGBPalette16 palette;
@@ -199,19 +200,19 @@ int main(){
 }
 '''
 def check_waiting_cards():
-    """Hinge Dance Crisp/Smooth wait for Next, but never where Next is missing."""
+    """The Crisp/Smooth twins wait for Next, but never where Next is missing."""
     source=(ROOT/'render-board/src/TestDemo.cpp').read_text()
-    start=source.index('    constexpr bool cardWaitsForNext(')
-    function=source[start:source.index('\n    }\n',start)+7]
-    names=['SPLAT','HINGE_DANCE','HINGE_DANCE_SMOOTH','PALETTE_AUDITION','PALETTE_REVIEW']
+    start=source.index('    constexpr bool sineWaveCard(')
+    function=source[start:source.index('\n    }\n',source.index('constexpr bool cardWaitsForNext('))+7]
+    names=['SPLAT','HINGE_DANCE','HINGE_DANCE_SMOOTH','SINE_WAVE','SINE_WAVE_SMOOTH','PALETTE_AUDITION','PALETTE_REVIEW']
     enum='enum{'+','.join('CONCEPT_SCENE_'+n for n in names)+'};'
-    for flags,hinges in (([],1),(['-DHARDWARE_BURNCUBE'],0),
+    for flags,twins in (([],1),(['-DHARDWARE_BURNCUBE'],0),
                          (['-DHARDWARE_BURNCUBE','-DCUBINA_WEB_REMOTE=1'],1),(['-DCUBINA_WEB_REMOTE=1'],1)):
         checks=''.join(f'static_assert(cardWaitsForNext({i})=={want},"{names[i]}");'
-                       for i,want in enumerate([0,hinges,hinges,1,1]))
+                       for i,want in enumerate([0,twins,twins,twins,twins,1,1]))
         subprocess.run(['clang++','-std=c++11','-Werror=c++14-extensions','-fsyntax-only',*flags,'-x','c++','-'],
                        input='#include <cstdint>\n'+enum+function+checks,text=True,check=True)
-    print('Hinge Dance Crisp and Smooth wait for Next; the plain BurnCube build advances.')
+    print('Hinge Dance and Sine Wave twins wait for Next; the plain BurnCube build advances.')
 
 
 def main():
@@ -230,11 +231,12 @@ def main():
     legacy+='int8_t dir_f=f_pos==0?1:-1,dir_p=pin_pos==0?1:-1;float sin_a=sin(angle),cos_a=cos(angle);'+legacy_loop+'}};'
     code=code.replace('__CLASSIFICATION__',legacy+'\n__CLASSIFICATION__')
     demo=(SRC/'TestDemo.cpp').read_text();order=demo.split('constexpr ConceptType orderedConcepts[] = {')[1].split('};')[0]
-    code=code.replace('__CLASSIFICATION__',function(demo,'enum ConceptType')+';\nconstexpr int TOTAL_CONCEPTS=CONCEPT_COUNT;\n'+function(demo,'bool isSelfManagedScene('))
+    code=code.replace('__CLASSIFICATION__',function(demo,'enum ConceptType')+';\nconstexpr int TOTAL_CONCEPTS=CONCEPT_COUNT;\n'+function(demo,'constexpr bool sineWaveCard(')+'\n'+function(demo,'bool isSelfManagedScene('))
     ids=re.findall(r'CONCEPT_(?:SHAPE|SCENE)_[A-Z_]+',order)
-    assert len(ids)==len(set(ids))==96
+    assert len(ids)==len(set(ids))==97
     boxes=ids.index('CONCEPT_SCENE_MOVING_BOXES')
     assert ids[boxes+1:boxes+4]==['CONCEPT_SCENE_BRUSH_XOR','CONCEPT_SCENE_KALEIDOSCOPE','CONCEPT_SCENE_BRUSH_VORONOI']
+    assert ids[ids.index('CONCEPT_SCENE_SADDLE')-2:][:2]==['CONCEPT_SCENE_SINE_WAVE_SMOOTH','CONCEPT_SCENE_SINE_WAVE']
     assert ids[ids.index('CONCEPT_SCENE_SPLAT')+1:][:2]==['CONCEPT_SCENE_HINGE_DANCE_SMOOTH','CONCEPT_SCENE_HINGE_DANCE']
     assert ids[-3:]==['CONCEPT_SCENE_SPRING_SCULPTURE','CONCEPT_SCENE_FRACTAL_SCULPTURE','CONCEPT_SCENE_PALETTE_REVIEW']
     assert ids[ids.index('CONCEPT_SCENE_PS_IMPACT')-1]=='CONCEPT_SCENE_VAPOR_BURST'

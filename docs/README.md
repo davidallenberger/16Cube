@@ -17,7 +17,7 @@ changing a contract, default, deck membership, or wiring configuration.
 | [Graphics](architecture/GRAPHICS.md) | Geometry, textures, rotation, antialiasing, particles, and brightness |
 | [Palettes](architecture/PALETTES.md) | Central pickers, shader restrictions, dark palettes, and diagnostics |
 | [Animation catalog](ANIMATIONS.md) | Actual ambient/audio play order, combined cards, disabled experiments |
-| [Audio routines](AUDIO.md) | What audio data routines can use; each audio routine's aim, history, verdict and current state |
+| [Audio routines](AUDIO.md) | What audio data routines can use; each audio routine's aim, history, verdict and current state; the numbered design rules for all cards |
 | [Development](DEVELOPMENT.md) | Build/monitor commands, validation, commissioning, and change discipline |
 | [Tools](TOOLS.md) | Inventory of every build, test, audio, visual, power and recovery tool |
 | [State and open work](STATE.md) | What is on the cube now and what is unfinished |

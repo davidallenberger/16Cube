@@ -62,8 +62,9 @@ colors and everything else are rolled again. The pick lasts for that showing
 during the card, so theirs are listed but not tappable. Choices that only change
 direction, position or color are not listed.
 
-**Cards that wait (owner, 2026-12-18).** Hinge Dance Crisp and Smooth stay until
-Next even with Hold off, as a reminder to compare them. The page then shows
+**Cards that wait (owner, 2026-12-18).** Hinge Dance and Sine Wave, each Crisp and
+Smooth, stay until Next even with Hold off, as a reminder to compare them. The
+page then shows
 "Waiting for Next" instead of a countdown. The desktop build keeps every card
 until Next, so there it shows this on all of them when Hold is off.
 
