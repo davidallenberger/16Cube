@@ -42,6 +42,10 @@ namespace ScatterReview {
                      step + 1, count, unsigned(step * holdMs / 60000), unsigned(step * holdMs / 1000 % 60),
                      unsigned(entry->id), entry->name, entry->isDarkPalette ? " (dark-listed)" : "");
             PaletteUtils::logColor("Scatter Review", line);
+#if CUBINA_WEB_REMOTE
+            snprintf(line, sizeof(line), "%s (%u of %u)", entry->name, step + 1, count);
+            WebRemote::publishMaterial("Scatter", line);
+#endif
             TextureState texture(MODE_SCATTER, WledPalettes::load(*entry));
             const uint32_t stepStart = millis();
             uint32_t last = stepStart;

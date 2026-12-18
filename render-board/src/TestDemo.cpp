@@ -618,6 +618,11 @@ namespace {
                concept == CONCEPT_SCENE_LAVA_LAMP;
     }
 
+    // Effects that roll one shader and palette themselves (remotePlan).
+    bool remoteOwnPlanCard(uint8_t concept) {
+        return concept == CONCEPT_SCENE_WOBBLING_DISH || concept == CONCEPT_SCENE_HELIX;
+    }
+
     // Cards whose Uniform Cycle is always a Rainbow cycle.
     bool remoteRainbowCycle(uint8_t concept) {
         return concept < NUM_SHAPES || concept == CONCEPT_SCENE_SINE_WAVE;
@@ -638,8 +643,8 @@ namespace {
                                     MODE_SCATTER, MODE_DISTORTION_WAVES, MODE_SOAP, MODE_WAVING_CELL}) out[count++] = mode;
             return count;
         } else if (concept != CONCEPT_SCENE_SADDLE && concept != CONCEPT_SCENE_SINE_WAVE &&
-                   concept != CONCEPT_SCENE_ROLLING_BALL) return 0;
-        for (uint8_t mode = rMode == RENDER_WIREFRAME ? MODE_UNIFORM_CYCLE : MODE_SOLID;
+                   concept != CONCEPT_SCENE_ROLLING_BALL && !remoteOwnPlanCard(concept)) return 0;
+        for (uint8_t mode = rMode == RENDER_WIREFRAME || concept == CONCEPT_SCENE_HELIX ? MODE_UNIFORM_CYCLE : MODE_SOLID;
              mode < SHADER_MODE_COUNT; ++mode) out[count++] = ShaderMode(mode);
         return count;
     }
@@ -659,7 +664,8 @@ namespace {
         ShaderMode modes[SHADER_MODE_COUNT];
         if (remotePaletteOnlyCard(concept)) shader = MODE_LINEAR_FLOW; // Blocks nothing.
         else if (!remoteShaders(concept, MOTION_STATIC, RENDER_SOLID, modes)) return 0;
-        const bool fullPool = concept == CONCEPT_SCENE_SADDLE || concept == CONCEPT_SCENE_SINE_WAVE;
+        const bool fullPool = concept == CONCEPT_SCENE_SADDLE || concept == CONCEPT_SCENE_SINE_WAVE ||
+                              remoteOwnPlanCard(concept);
         if (shader == MODE_HIPHOTIC || (shader == MODE_UNIFORM_CYCLE && remoteRainbowCycle(concept))) return 0;
         if (shader == MODE_WAVING_CELL) { out[0] = 6; out[1] = 11; return 2; }
         if (shader == MODE_SOLID || (shader == MODE_SPATIAL_GRADIENT && !fullPool)) {
@@ -1036,11 +1042,21 @@ namespace {
             remoteCardName(fullName, sizeof(fullName), concept, motion, rMode, sModeTracker, sceneName);
             WebRemote::publishCard(fullName, currentStep, totalSteps, displayShader, displayColor,
                                    speedBuf, speedConstantName(concept, motion), "");
-            if (isTestMode) remotePublishLook();
+            if (isTestMode && !remoteOwnPlanCard(concept)) remotePublishLook();
+            // Axis rolls are each effect's next draw (Planes.h, or the call below).
+            constexpr const char *axes = "X 33%|Y 33%|Z (vertical) 33%";
+            if (concept == CONCEPT_SCENE_PLANE_TRAILS)
+                WebRemote::publishVariant(0, "Travels along", axes, remoteEffectRoll(0, 3));
+            else if (concept == CONCEPT_SCENE_SADDLE)
+                WebRemote::publishVariant(0, "Spins around", axes, remoteEffectRoll(0, 3));
+            else if (concept == CONCEPT_SCENE_VERT_STREAMER)
+                WebRemote::publishMaterial("Four streams, each its own", "listed below");
             if (tartanOrPassingPlanes)
                 WebRemote::publishVariant(0, "Version", "Tartan 50%|Passing Planes 50%", useTartan ? 0 : 1);
-            else if (concept == CONCEPT_SCENE_SINE_WAVE)
+            else if (concept == CONCEPT_SCENE_SINE_WAVE) {
                 WebRemote::publishVariant(0, "Version", "Radial wave 67%|Rocking wave 33%", rockingSineWave ? 1 : 0);
+                if (!rockingSineWave) WebRemote::publishVariant(1, "Waves rise along", axes, remoteEffectRoll(1, 3));
+            }
             else if (concept == CONCEPT_SCENE_FIREWORKS)
                 WebRemote::publishVariant(0, "Mixed together", "Classic 33%|Loose 33%|Layered 33%", -1, false);
             else if (concept == CONCEPT_SCENE_KALEIDOSCOPE)
@@ -1379,6 +1395,28 @@ namespace TestDemo {
             // Remix: same card, its next motion/texture, fresh random choices.
             remoteStart = RemoteStart::NewVersion;
         }
+    }
+
+    void remotePlan(TexturePlan &plan) {
+        remoteApplyLook(remoteShown.concept, remoteShown.motion, remoteShown.rMode, plan.sMode, plan.palette);
+        plan.color = PaletteUtils::lastPaletteDescription();
+        WebRemote::publishMaterial(PaletteUtils::shaderName(plan.sMode),
+                                   plan.sMode == MODE_HIPHOTIC ? "N/A" : PaletteUtils::getPaletteNameBuffer());
+        if (animationSceneOrdered) remotePublishLook();
+    }
+
+    void remotePartPlan(uint8_t index, const TexturePlan &plan) {
+        static char parts[200];
+        if (index == 0) parts[0] = 0;
+        char color[32];
+        if (plan.sMode == MODE_HIPHOTIC) color[0] = 0;
+        else if (plan.color.isSolid) snprintf(color, sizeof(color), " + #%02X%02X%02X", plan.color.solidColor.r,
+                                              plan.color.solidColor.g, plan.color.solidColor.b);
+        else snprintf(color, sizeof(color), " + %s", plan.color.name);
+        const size_t used = strlen(parts);
+        snprintf(parts + used, sizeof(parts) - used, "%s%s%s", index ? "|" : "",
+                 PaletteUtils::shaderName(plan.sMode), color);
+        WebRemote::publishVariant(0, "Streams", parts, -1, false);
     }
 
     void remoteStepLook(bool color, int direction) {
@@ -1760,7 +1798,8 @@ namespace TestDemo {
 
 #if CUBINA_WEB_REMOTE
         if (!isTestMode) remoteLook = kRemoteNoLook;
-        remoteApplyLook(concept, motion, rMode, sModeTracker, pal);
+        if (remoteOwnPlanCard(concept)) remoteShown = {concept, motion, rMode, sModeTracker, -1}; // remotePlan applies it.
+        else remoteApplyLook(concept, motion, rMode, sModeTracker, pal);
 #endif
         Detail::animationDurationHeld() = animationHoldUntilNext() || concept == CONCEPT_SCENE_PALETTE_AUDITION ||
                                           concept == CONCEPT_SCENE_PALETTE_REVIEW; // Watch cards: until Next.

@@ -67,9 +67,17 @@ step through what the card itself may roll: its shaders, and its palettes minus
 the per-shader block lists (dark ones only on Box). Solid colors step through
 ROYGBIV; the normal random rolls still use every hue. The card restarts with
 the same seed, so only the look changes. Two-color shapes step through the
-named pairs. No arrows where objects pick their own colors (Vertical Streamer's
-four streams included), or where the color is the design. "Save look: good /
-block" adds the shader and color to the saved list. Remix goes back to rolls.
+named pairs. Wobbling Dish and What The Helix roll one look inside the effect;
+`remotePlan` reports it and gives them arrows too. No arrows where objects pick
+their own colors, or where the color is the design; Vertical Streamer lists its
+four streams' looks. "Save look: block" adds the shader and color to the saved
+list. Remix goes back to rolls. Plane Trails, Saddle and the radial Sine Wave
+let you pick the axis.
+
+**Amps.** The estimate is for the cube the build is for, and the page names it:
+BurnCube 24 V bulbs (60 mA each at full white), desktop 5 V seed pixels (15 mA
+each at full white, owner 2026-12-18). Dark chips are assumed to draw 1 mA each
+on both; that figure is not measured on the desktop.
 
 Not done yet: BurnCube verification. Not in version 1: Remix on the audio
 deck, and speed for cards that step once per frame without a clock.

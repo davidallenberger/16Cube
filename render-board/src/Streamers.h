@@ -286,6 +286,9 @@ public:
         helixStyle = (helixStyle + 1) % 4; 
         
         TexturePlan plan = PaletteUtils::getRandomNonSolidTexturePlan(true);
+#if CUBINA_WEB_REMOTE
+        TestDemo::remotePlan(plan);
+#endif
         PaletteUtils::logTexture("What The Helix", plan);
         TextureState tex(plan.sMode, plan.palette, 1.0f);
 
@@ -417,6 +420,9 @@ public:
                 plans[i].palette = pal;
                 plans[i].color = firstColor;
             }
+#if CUBINA_WEB_REMOTE
+            TestDemo::remotePartPlan(i, plans[i]);
+#endif
             PaletteUtils::logTexture("Vert Streamer", plans[i], i + 1);
             // Restore the original full-footprint freedom for every head.
             lowX[i] = min(thickness, (RNDR_X - 1.0f) * 0.5f);

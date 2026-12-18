@@ -47,6 +47,9 @@ namespace WebRemote {
     // color now playing sit in the lists the arrows step through (-1 = not
     // one of them). The page shows arrows for a list of two or more.
     void publishLook(int shader, int shaderCount, int color, int colorCount);
+    // Render task: replace the shader and color lines, for effects that pick
+    // their own after the card is published.
+    void publishMaterial(const char *shader, const char *color);
     // Render task: the version shown on a tappable line, or -1.
     int shownVariant(uint8_t line);
     // Render task, about four times a second.

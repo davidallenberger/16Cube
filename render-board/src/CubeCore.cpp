@@ -447,7 +447,9 @@ void estimateRemotePower(uint8_t &ceiling, uint8_t &set, uint8_t &applied,
     leds += lens[n];
   }
   applied = set;  // the desktop has no power cap
-  litAmps = float(colorMw) * applied / 256.0f / 5.0f / 1000.0f;
+  // Desktop: 5 V seed pixels, 15 mA each at full white (owner, 2026-12-18),
+  // so 75 mW where FastLED's model counts 210.
+  litAmps = float(colorMw) * applied / 256.0f * (75.0f / 210.0f) / 5.0f / 1000.0f;
 #endif
   darkAmps = float(leds) * 0.001f;
 }

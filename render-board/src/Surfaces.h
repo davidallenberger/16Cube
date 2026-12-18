@@ -101,6 +101,9 @@ private:
     uint32_t startTime = millis(), lastFrame = millis();
 
     TexturePlan plan = PaletteUtils::getRandomTexturePlan(true);
+#if CUBINA_WEB_REMOTE
+    TestDemo::remotePlan(plan);
+#endif
     PaletteUtils::logTexture("Wobbling Dish", plan);
     TextureState tex(plan.sMode, plan.palette, 1.5f);
 

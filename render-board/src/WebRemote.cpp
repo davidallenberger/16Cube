@@ -22,6 +22,12 @@
 #ifndef CUBINA_WIFI_CHANNEL
 #define CUBINA_WIFI_CHANNEL 6
 #endif
+// Which cube the page's amp estimate is for (estimateRemotePower).
+#ifdef HARDWARE_BURNCUBE
+#define CUBINA_SUPPLY_TEXT "BurnCube, 24 V"
+#else
+#define CUBINA_SUPPLY_TEXT "desktop cube, 5 V"
+#endif
 // Below this much free heap after Wi-Fi starts, the remote turns itself off
 // and the cube keeps playing without it.
 #ifndef CUBINA_REMOTE_MIN_HEAP
@@ -48,7 +54,7 @@ namespace {
         char speed[24] = "";
         char speedConstant[40] = "";
         char detail[72] = "";
-        struct Variant { char label[16] = ""; char options[144] = ""; int8_t selected = -1; bool tappable = false; };
+        struct Variant { char label[20] = ""; char options[200] = ""; int8_t selected = -1; bool tappable = false; };
         Variant variants[WebRemote::kVariantLines];
         int8_t shaderPos = -1, shaderCount = 0, colorPos = -1, colorCount = 0;
         int16_t step = 0, total = 0;
@@ -188,7 +194,7 @@ namespace {
             "\"step\":%d,\"total\":%d,\"left\":%ld,\"dur\":%lu,\"serial\":%lu,"
             "\"held\":%d,\"holdReq\":%d,\"ambient\":%d,"
             "\"ceil\":%u,\"briSet\":%u,\"briApplied\":%u,\"briPct\":%u,"
-            "\"lit\":%.1f,\"dark\":%.1f,\"spd\":%u,"
+            "\"supply\":\"" CUBINA_SUPPLY_TEXT "\",\"lit\":%.1f,\"dark\":%.1f,\"spd\":%u,"
             "\"heap\":%u,\"heapMin\":%u,\"heapBlock\":%u,\"clients\":%u}",
             s.shaderPos, s.shaderCount, s.colorPos, s.colorCount,
             s.step, s.total, long(leftMs), (unsigned long)s.cardDurationMs,
@@ -253,7 +259,7 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div class="sub" id="step"></div>
 <div class="look"><button id="s0">◀</button><span id="shader"></span><button id="s1">▶</button></div>
 <div class="look"><button id="c0">◀</button><span id="color"></span><button id="c1">▶</button></div>
-<div class="row" id="rate"><button class="small" id="good">Save look: good</button><button class="small" id="block">Save look: block</button></div>
+<div class="row" id="rate"><button class="small" id="block">Save look: block</button></div>
 <div class="sub" id="detail"></div>
 <div id="vars"></div>
 <div class="big" id="left">—</div>
@@ -305,7 +311,7 @@ function show(){
  $('step').textContent=st.ambient?('Step '+st.step+' / '+st.total):'Not on the ambient deck';
  look('s','shader','Shader: '+st.shader,st.sp,st.sn);
  look('c','color','Color: '+st.color,st.cp,st.cn);
- $('rate').style.display=st.sn>1||st.cn>1?'':'none';
+ $('rate').style.display=st.sn>1||st.cn>1||/Scatter Review/.test(st.name)?'':'none';
  $('detail').textContent=st.detail;
  const key=JSON.stringify([st.serial,st.variants]);
  if(key!=varKey){varKey=key;showVariants()}
@@ -318,7 +324,7 @@ function show(){
  let b='Setting '+st.briSet+'/255 (ceiling '+st.ceil+'/255)';
  if(st.briApplied<st.briSet)b+=' · power cap trims this frame to '+st.briApplied+'/255';
  $('brin').textContent=b;
- $('amps').textContent='Estimated: '+st.lit.toFixed(1)+' A lit + '+st.dark.toFixed(1)+' A dark = '+(st.lit+st.dark).toFixed(1)+' A';
+ $('amps').textContent='Estimated ('+st.supply+'): '+st.lit.toFixed(1)+' A lit + '+st.dark.toFixed(1)+' A dark = '+(st.lit+st.dark).toFixed(1)+' A';
  const p=+$('spd').value;
  $('spdv').textContent=p+'%';
  const sc=scaled(st.speed||'',p);
@@ -362,7 +368,7 @@ function cardLabel(){
  return st.name+(picks.length?' ['+picks.join(', ')+']':'');
 }
 function addSaved(line){localStorage.setItem('cubinaSpeeds',(localStorage.getItem('cubinaSpeeds')||'')+line+'\n');loadSaved()}
-for(const w of ['good','block'])$(w).onclick=()=>addSaved(cardLabel()+' | look | '+st.shader+' + '+st.color+' | '+w);
+$('block').onclick=()=>addSaved(cardLabel()+' | look | '+st.shader+' + '+st.color+' | block');
 $('saveBri').onclick=()=>{
  const p=+$('bri').value,n=Math.round(p*st.ceil/100);
  addSaved(cardLabel()+' | brightness | '+p+'% of ceiling = '+n+'/'+st.ceil);
@@ -526,6 +532,13 @@ namespace WebRemote {
         status.shaderCount = int8_t(shaderCount);
         status.colorPos = int8_t(color);
         status.colorCount = int8_t(colorCount);
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void publishMaterial(const char *shader, const char *color) {
+        portENTER_CRITICAL(&lock);
+        copyText(status.shader, sizeof(status.shader), shader);
+        copyText(status.color, sizeof(status.color), color);
         portEXIT_CRITICAL(&lock);
     }
 

@@ -10,6 +10,7 @@
 // Playback belongs here. Audio/Streamers/Surfaces contain effects; they do
 // not own approved lists, selected indices, shuffles or mode-button policy.
 // Everything below is owned by the render task. No UART task calls it.
+struct TexturePlan;
 namespace TestDemo {
     // Shared temporary controls for the adjacent arm-shape auditions.
     struct ArmComparison {
@@ -102,6 +103,12 @@ namespace TestDemo {
     void remotePickVersion(uint8_t line, uint8_t index);
     // The card's next/previous shader or color; everything else stays.
     void remoteStepLook(bool color, int direction);
+    // For effects that roll one shader and palette for the whole card
+    // (Wobbling Dish, What The Helix): puts the page's choice in its place
+    // and reports what plays. Call right after the roll.
+    void remotePlan(TexturePlan &plan);
+    // For effects whose parts each get their own: reports part `index`.
+    void remotePartPlan(uint8_t index, const TexturePlan &plan);
 #endif
 
     // Used by each audio effect's drawing loop. TestDemo alone interprets the
