@@ -208,6 +208,68 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
         }
     }
 
+    // Crisp tetrahedron wireframes (owner, 2026-12-18), for tetrahedra that grow
+    // without turning. Their edges are cube-edge or exact 45 degree lines, so
+    // anti-aliasing only added a half-bright copy beside each edge and made
+    // small ones flash as blobs. Every edge is one light thick, at full
+    // brightness, between whole lights. (The deck only tumbles it filled.)
+    static void drawCrispEdges(const int (&v)[4][3],const TextureState& texture){
+        for(unsigned i=0;i<4;++i)for(unsigned j=i+1;j<4;++j){
+            const int dx=v[j][0]-v[i][0],dy=v[j][1]-v[i][1],dz=v[j][2]-v[i][2];
+            const int lights=max(1,int(max(abs(dx),max(abs(dy),abs(dz)))));
+            for(int n=0;n<=lights;++n){
+                const float t=float(n)/lights;
+                const int x=v[i][0]+int(lroundf(dx*t)),y=v[i][1]+int(lroundf(dy*t)),z=v[i][2]+int(lroundf(dz*t));
+                if(x<0||y<0||z<0||x>=RNDR_X||y>=RNDR_Y||z>=RNDR_Z)continue;
+                setVoxel(x,y,z,texture.getColor(x,y,z));
+            }
+        }
+    }
+    // Lights from the center to the corner, less the half light that puts an
+    // even canvas's center between two lights.
+    static int crispReach(float radius){return max(0,int(lroundf(radius-.5f)));}
+
+    // Same signature as GeometryEngine::drawTetrahedron. rotZ is 0 or 90 (the
+    // inverted tetrahedron); there is no other rotation.
+    static void drawCrispTetrahedron(float,float,float,float radius,RenderMode,const TextureState& texture,
+                                     float,float,float rotZ,bool eraseBackground,float aspectZ){
+        if(eraseBackground)clearAll();
+        if(radius<=0)return;
+        const float mirror=rotZ>45?-1:1,reach=crispReach(radius)+.5f,reachZ=crispReach(radius*aspectZ)+.5f;
+        static constexpr int8_t signs[4][3]={{1,1,1},{1,-1,-1},{-1,1,-1},{-1,-1,1}};
+        int v[4][3];
+        for(unsigned i=0;i<4;++i){
+            v[i][0]=lroundf(RNDR_CX+mirror*signs[i][0]*reach);
+            v[i][1]=lroundf(RNDR_CY+signs[i][1]*reach);
+            v[i][2]=lroundf(RNDR_CZ+signs[i][2]*reachZ);
+        }
+        drawCrispEdges(v,texture);
+    }
+
+    // A tetrahedron growing out of cube corner `sx..sz` (-1 or 1), starting as
+    // that single light; `grown` is 0..1. A companion is regular and stops one
+    // light short of the companion across the cube. A corner pyramid has its
+    // other three corners on the cube's edges and grows to the far corners.
+    static void drawCrispCorner(float sx,float sy,float sz,float maxRadius,float grown,bool pyramid,
+                                const TextureState& texture,float aspectZ){
+        const int reach=crispReach(maxRadius),reachZ=crispReach(maxRadius*aspectZ);
+        const int side=lroundf((pyramid?2*reach+1:reach)*grown),sideZ=lroundf((pyramid?2*reachZ+1:reachZ)*grown);
+        const int corner[3]={int(lroundf(RNDR_CX+sx*(reach+.5f))),int(lroundf(RNDR_CY+sy*(reach+.5f))),
+                             int(lroundf(RNDR_CZ+sz*(reachZ+.5f)))};
+        const int in[3]={int(-sx)*side,int(-sy)*side,int(-sz)*sideZ};
+        int v[4][3];
+        for(unsigned i=0;i<4;++i)for(unsigned axis=0;axis<3;++axis)
+            v[i][axis]=corner[axis]+(i&&(axis==i-1)==pyramid?in[axis]:0);
+        drawCrispEdges(v,texture);
+    }
+    static void drawCrispPyramids(float maxRadius,float grown,bool inverted,bool eight,
+                                  const TextureState& texture,float aspectZ){
+        for(int x:{-1,1})for(int y:{-1,1})for(int z:{-1,1}){
+            if(!eight&&x*y*z==(inverted?-1:1))continue; // The tetrahedron's own corners.
+            drawCrispCorner(x,y,z,maxRadius,grown,true,texture,aspectZ);
+        }
+    }
+
     static void animateTetrahedronCompanionsInternal(uint32_t durationMs,RenderMode mode,
                                              ShaderMode shader,uint32_t speedMs,
                                              const CRGBPalette16& palette,float maxRadius,bool stretch,bool fillVoids=false,
@@ -227,15 +289,22 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
             // Both center and companions use this same evolving material.
             clearAll();
             const float angle=frame.inverted?90.f:0.f;
-            if(frame.main>0)GeometryEngine::drawTetrahedron(RNDR_CX,RNDR_CY,RNDR_CZ,maxRadius*frame.main,
+            const bool crisp=mode==RENDER_WIREFRAME;
+            if(frame.main>0)(crisp?drawCrispTetrahedron:GeometryEngine::drawTetrahedron)(RNDR_CX,RNDR_CY,RNDR_CZ,maxRadius*frame.main,
                 mode,centerTexture,0,0,angle,false,aspectZ);
-            if(fillVoids&&frame.companions>0)
+            if(crisp&&fillVoids&&frame.companions>0)
+                drawCrispPyramids(maxRadius,frame.companions,frame.inverted,false,centerTexture,aspectZ);
+            else if(fillVoids&&frame.companions>0)
                 GeometryEngine::drawTetrahedronCornerPyramids(maxRadius,frame.companions,frame.inverted,centerTexture,aspectZ,GeometryEngine::CornerPyramidMode::FourCorners,mode);
             if(!fillVoids&&frame.companions>0){
                 const GeometryEngine::Point3 corners[4]={{-1,-1,-1},{-1,1,1},{1,-1,1},{1,1,-1}};
                 const float radius=maxRadius*.5f*frame.companions;
                 for(unsigned i=0;i<4;++i){
                     const float x=frame.inverted?-corners[i].x:corners[i].x;
+                    if(crisp){
+                        drawCrispCorner(x,corners[i].y,corners[i].z,maxRadius,frame.companions,false,centerTexture,aspectZ);
+                        continue;
+                    }
                     // Keep the outer vertex anchored to its unused cube corner;
                     // its opposite face advances toward the central tetrahedron.
                     const float inset=maxRadius-radius;
@@ -244,7 +313,10 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
                         0,0,frame.inverted?0.f:90.f,false,aspectZ);
                 }
             }
-            if(frame.eight>0)
+            if(crisp&&frame.eight>0)
+                drawCrispPyramids(maxRadius,frame.eight,frame.inverted,
+                    eightMode==GeometryEngine::CornerPyramidMode::EightCorners,centerTexture,aspectZ);
+            else if(frame.eight>0)
                 GeometryEngine::drawTetrahedronCornerPyramids(maxRadius,frame.eight,frame.inverted,
                     centerTexture,aspectZ,eightMode,mode);
             showCube();yield();
@@ -511,6 +583,7 @@ public:
                     treatment==2,treatment==2?GeometryEngine::CornerPyramidMode::EightCorners:GeometryEngine::CornerPyramidMode::FourCorners);
                 return;
             }
+            if(rMode==RENDER_WIREFRAME)cfg.drawFunc=drawCrispTetrahedron;
         }
         float zOff = (shape == SHAPE_OCTAHEDRON) ? 45.0f : 0.0f;
         animateExpandingCollapsingBase(cfg.drawFunc, cfg.expandMaxRadius, durationMs, rMode, sMode, speedMs, pal, false, 0.0f, 0.0f, 0.0f, zOff, stretch);

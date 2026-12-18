@@ -36,7 +36,8 @@ audition has its own per-palette Next stepping.
 | Trial | Splat Quick | Planes.h | Right after Splat (owner 2026-12-17): same travel, holds of 8 frames after the splat and after the collapse instead of 15 (about 0.45 s instead of 0.83 s on the BurnCube). |
 | Trial | Floating Rings 0.8 | Streamers.h | Right after Floating Rings (owner 2026-12-17): tube radius 0.8 bulb instead of 0.525, anti-aliasing kept. Modelled on 16^3: about 273 lit bulbs per ring instead of 189, average lit level 61% instead of 53%, total light 1.7x. Hoop radius 6.55 instead of 6.83. |
 | 9 | Shape Morph | ShapeMorph.h / GeometryEngine.h | Complete: five full-size solids, random next shape without immediate repeats; static gradients/solids crossfade during morphs; grows from nothing; 0.5s holds. |
-| 10 | Hinge Dance | Planes.h | 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
+| 10 | Hinge Dance Crisp | Planes.h | Every wall on whole lights. 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
+| Compare | Hinge Dance Smooth | Planes.h | Right after Crisp (owner 2026-12-18): the same dance, every wall anti-aliased. The BurnCube decides between them; at desktop speed the owner barely notices the difference. |
 | 11 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. |
 | 12 | Bounce | Planes.h | Axis-oriented planes bounce through the volume. |
 | 13 | Smashing Planes | Planes.h | Single-voxel-thick sheets travel, split into counter-moving planes, then destroy into particles; no adjacent-layer interpolation. |
@@ -378,6 +379,11 @@ brightness falls monotonically to zero for both variants on both canvas sizes.
 The previous moving-copy model fails this regression, even after its abrupt
 entry gate was softened.
 
+Since 2026-12-18 (owner) the Scaffold draws crisp lines: whole lights, one light
+thick, no dim neighbors (`Surfaces::drawCrispScaffold`). Its leader sits on the
+nearest plane and turns there instead of blending between two layers. Trail
+fading is unchanged. The disabled Spiral keeps the soft line, since it is curved.
+
 The field director prints the look, palette period, tumble rate and frame work
 time. The sweep director prints the pattern, chosen face, sweep duration, and
 rotation per plane. Target frame interval remains 40 ms.
@@ -516,6 +522,11 @@ fields. Physical visual acceptance remains pending.
 
 ### Hinge Dance
 
+Two adjacent cards since 2026-12-18 (owner), to compare crisp with
+anti-aliased motion: **Hinge Dance Crisp**, then **Hinge Dance Smooth**. They
+share everything but how a wall is drawn (`HingeLook`). The single card before
+them mixed the two: crisp ordinary hinges, smooth folds.
+
 One entry-time coin flip selects ordinary-only or folding-enabled for the
 whole invocation. When enabled, each wall transition has a 1/4 chance of a
 three-stage move: fold the wall in half about its midline, carry it 90 degrees
@@ -531,11 +542,13 @@ stops or duplicate endpoint frames at stage boundaries. Pacing accounts for
 render/show cost, texture time advances by actual elapsed time, and unsigned
 clock differences preserve wrap behavior.
 
-Ordinary hinges use `GeometryEngine::drawHingedWall`, reproducing the original
+Crisp ordinary hinges use `GeometryEngine::drawHingedWall`, and crisp folds
+follow its rule in `Planes::drawCrispFold`. It reproduces the original
 integer-rounded full-material voxel writes. The interim fractional panel
 renderer changed per-LED brightness unintentionally and was removed from the
-ordinary path. Folded panels still use `foldedWallFrames` and `drawPlanePatch`
-coverage rendering in GeometryEngine. Overlapping halves share physical LEDs
+ordinary path. Every Smooth wall uses `foldedWallFrames` and `drawPlanePatch`
+coverage rendering in GeometryEngine, with no extra thickness since 2026-12-18
+(owner): a wall lying on a layer lights only that layer. Overlapping halves share physical LEDs
 rather than adding brightness; the visible emitting area shrinks when folded.
 Global brightness and other plane effects remain unchanged.
 
@@ -597,6 +610,12 @@ added treatments alternate orientation and use the classic 3 × speedMs hold
 filled/wireframe selection. In wireframe mode the corner pyramids use the same
 core two-face coverage rule as the classic tetrahedron, retaining individual
 pyramid edges without painting face interiors or adding RGB at overlaps.
+Since 2026-12-18 (owner) every wireframe in these three treatments is crisp
+instead: one light thick at full brightness (`Shapes::drawCrispEdges`). Nothing
+here turns, so all edges are cube-edge or exact 45 degree lines. The soft rule
+added a half-bright copy beside each growing edge, and newborn companions
+flashed as blobs of up to 20 lights. Filled versions, the only ones
+that tumble, stay soft.
 Tumbling is unchanged. The standalone Companions, four-only Gap Fill and eight-
 corner audition cards and their dispatch wrappers have been removed. The four-
 only Gap Fill sequence is not a fourth random option. Tests exercise all three

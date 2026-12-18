@@ -12,6 +12,9 @@
 // traverses the same outer-edge arc as a full wall's 90-degree hinge.
 namespace HingeMotion {
     struct Pose {float fold,carry,width;};
+    // No extra thickness (owner, 2026-12-18): a folding wall lying on a layer
+    // lights only that layer; between two layers, they share its light.
+    constexpr float foldThickness=0;
     inline float moveDurationMs(uint32_t delayMs,unsigned arm,unsigned maximumArm) {
         const float normalized=arm?delayMs*float(maximumArm)/arm:delayMs;
         // Preserve the old hinge's nominal pace, including 60Hz LED output.
@@ -25,6 +28,11 @@ namespace HingeMotion {
         return {-float(PI)+float(PI)*(q-2),float(PI)*.5f,newWidth};
     }
 }
+
+// Hinge Dance Crisp and Hinge Dance Smooth (owner, 2026-12-18): the same dance,
+// every wall drawn one way, to compare whole lights with anti-aliasing. The
+// original card mixed them: crisp plain hinges, smooth folds.
+enum class HingeLook {Crisp,Smooth};
 
 class Planes {
 private:
@@ -44,9 +52,26 @@ private:
 
     // One elapsed-time trajectory covers the entire transition, with no
     // duplicate endpoint frames or ease-to-stop pauses between fold stages.
+    // A folding wall on whole lights, by drawHingedWall's rule: one light per
+    // light of wall length, each rounded to its nearest and at full brightness.
+    static void drawCrispFold(const GeometryEngine::PlaneFrame3D (&panels)[2],unsigned alongAxis,unsigned arm,
+                              float width,const TextureState& texture) {
+        for(unsigned i=0;i<=arm;++i) {
+            const float distance=width*i/arm;
+            const bool outer=distance>width*.5f;
+            const float v=distance-width*(outer?.75f:.25f);
+            for(unsigned u=0;u<getDimSize(alongAxis);++u) {
+                const auto p=panels[outer].point(u-(getDimSize(alongAxis)-1)*.5f,v);
+                const uint8_t x=constrain(int(lroundf(p.x)),0,RNDR_X-1),y=constrain(int(lroundf(p.y)),0,RNDR_Y-1),
+                              z=constrain(int(lroundf(p.z)),0,RNDR_Z-1);
+                setVoxel(x,y,z,texture.getColor(x,y,z));
+            }
+        }
+    }
+
     static bool animateWallAcrossCorner(uint32_t start,uint32_t durationMs,uint32_t speedMs,
                                        uint8_t faceAxis,uint8_t facePosition,uint8_t pinAxis,uint8_t pinPosition,
-                                       TextureState& texture,bool folded) {
+                                       TextureState& texture,bool folded,HingeLook look) {
         const unsigned alongAxis=3-faceAxis-pinAxis;
         const float oldWidth=getDimSize(pinAxis)-1,newWidth=getDimSize(faceAxis)-1;
         const unsigned arm=max(unsigned(oldWidth),unsigned(newWidth));
@@ -55,8 +80,8 @@ private:
         const float total=folded?3.0f:1.0f;
         const uint32_t frameUs=constrain(uint32_t(1000*moveMs/(arm+1)),uint32_t(16667),uint32_t(40000));
         const uint32_t motionStart=millis();uint32_t previous=motionStart;
-        Serial.printf("Hinge Dance | %s | move=%.0fms | 180deg half-fold = 90deg full hinge\n",
-                      folded?"fold -> carry -> unfold":"hinge",moveMs);
+        Serial.printf("Hinge Dance %s | %s | move=%.0fms | 180deg half-fold = 90deg full hinge\n",
+                      look==HingeLook::Crisp?"Crisp":"Smooth",folded?"fold -> carry -> unfold":"hinge",moveMs);
         while(true) {
             if(!TestDemo::routineTimeRemaining(uint32_t(millis()-start),durationMs))return false;
             const uint32_t frameStart=micros(),now=millis();
@@ -65,12 +90,13 @@ private:
             GeometryEngine::PlaneFrame3D panels[2];
             GeometryEngine::foldedWallFrames(faceAxis,facePosition,pinAxis,pinPosition,pose.width,pose.fold,pose.carry,panels);
             texture.advance(uint32_t(now-previous));previous=now;clearAll();
-            if(!folded)GeometryEngine::drawHingedWall(faceAxis,facePosition,pinAxis,pinPosition,pose.carry,texture);
+            if(look==HingeLook::Crisp&&!folded)GeometryEngine::drawHingedWall(faceAxis,facePosition,pinAxis,pinPosition,pose.carry,texture);
+            else if(look==HingeLook::Crisp)drawCrispFold(panels,alongAxis,arm,pose.width,texture);
             else for(const auto& panel:panels)GeometryEngine::drawPlanePatch(panel,(getDimSize(alongAxis)-1)*.5f,pose.width*.25f,
                 [&](float u,float v){
                     const auto p=panel.point(u,v);
                     return texture.getColor(uint8_t(constrain(lroundf(p.x),0L,long(RNDR_X-1))),uint8_t(constrain(lroundf(p.y),0L,long(RNDR_Y-1))),uint8_t(constrain(lroundf(p.z),0L,long(RNDR_Z-1))));
-                });
+                },HingeMotion::foldThickness);
             showCube();
             if(q>=total)return true;
             const uint32_t elapsed=micros()-frameStart;
@@ -377,8 +403,8 @@ public:
         }
     }
    
-    static void animateHingeDance(uint32_t durationMs,uint32_t speedMs) {
-        // One policy per run; ordinary-only runs keep the established renderer.
+    static void animateHingeDance(uint32_t durationMs,uint32_t speedMs,HingeLook look=HingeLook::Crisp) {
+        // One policy per run: ordinary hinges only, or with folds.
         const bool foldingEnabled=random8(2)==0;
 #if CUBINA_WEB_REMOTE
         WebRemote::publishVariant(0,"Version","Hinges with folds 50%|Hinges only 50%",foldingEnabled?0:1);
@@ -388,12 +414,12 @@ public:
         const uint32_t start=millis();
         while(TestDemo::routineTimeRemaining(uint32_t(millis()-start),durationMs)) {
             const TexturePlan plan=PaletteUtils::getRandomTexturePlan(false,true);
-            PaletteUtils::logTexture("Hinge Dance",plan);
+            PaletteUtils::logTexture(look==HingeLook::Crisp?"Hinge Dance Crisp":"Hinge Dance Smooth",plan);
             TextureState texture(plan.sMode,plan.palette,1.0f);
             const uint8_t pinAxis=(faceAxis+1+random8(2))%3;
             const uint8_t pinPosition=(random8()&1)?getDimSize(pinAxis)-1:0;
             const bool folded=foldingEnabled && random8(4)==0;
-            if(!animateWallAcrossCorner(start,durationMs,speedMs,faceAxis,facePosition,pinAxis,pinPosition,texture,folded))break;
+            if(!animateWallAcrossCorner(start,durationMs,speedMs,faceAxis,facePosition,pinAxis,pinPosition,texture,folded,look))break;
             faceAxis=pinAxis;facePosition=pinPosition;
         }
     }

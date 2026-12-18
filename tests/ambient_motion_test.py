@@ -127,9 +127,29 @@ int main(){
          for(unsigned axis=0;axis<3;++axis){if(!(coords[axis]>=-.001f&&coords[axis]<=dims[axis]-1+.001f))fprintf(stderr,"fold bounds face=%u pin=%u corner=%u phase=%u tick=%u axis=%u pos=%f\n",face,pin,corner,phase,tick,axis,coords[axis]);assert(coords[axis]>=-.001f&&coords[axis]<=dims[axis]-1+.001f);}
          if(phase==2&&tick==20)assert(fabsf(coords[pin]-pinPosition)<.001f);
        }
-       GeometryEngine::drawPlanePatch(panel,(dims[along]-1)*.5f,width*.25f,[](float,float){return CRGB(255,0,0);});
+       GeometryEngine::drawPlanePatch(panel,(dims[along]-1)*.5f,width*.25f,[](float,float){return CRGB(255,0,0);},HingeMotion::foldThickness);
      }
      assert(coverage()>0);++foldFrames;
+     // Flat on its wall, before and after the move: that layer only, all full.
+     if((phase==0&&tick==0)||(phase==2&&tick==20)){
+       const unsigned flat=phase?pin:face,at=phase?pinPosition:facePosition;
+       for(unsigned z=0;z<RNDR_Z;++z)for(unsigned y=0;y<RNDR_Y;++y)for(unsigned x=0;x<RNDR_X;++x){
+         const unsigned p[3]={x,y,z};const uint8_t light=getVoxel(x,y,z).r;
+         if(p[flat]==at)assert(light>=250);else assert(light<=2);
+       }
+     }
+     // The crisp fold: full lights only, one per light of wall length at most.
+     // Each row along the hinge is lit end to end.
+     TextureState whole;clearAll();
+     HingeHarness::drawCrispFold(panels,along,max(dims[pin],dims[face])-1,width,whole);
+     unsigned lit=0;
+     for(unsigned z=0;z<RNDR_Z;++z)for(unsigned y=0;y<RNDR_Y;++y)for(unsigned x=0;x<RNDR_X;++x){
+       const CRGB c=getVoxel(x,y,z);const uint8_t peak=max(c.r,max(c.g,c.b));
+       if(!peak)continue;
+       ++lit;assert(peak==255);
+     }
+     assert(lit%dims[along]==0&&lit<=dims[along]*max(dims[pin],dims[face])&&lit>=dims[along]*(min(dims[pin],dims[face])*3/8)); // A folded half-wall on a diagonal.
+     if((phase==0&&tick==0)||(phase==2&&tick==20))assert(lit==dims[along]*(phase?dims[face]:dims[pin]));
    }
  }
  // Each operation has equal duration. A half-width 180-degree fold and
@@ -167,9 +187,9 @@ int main(){
    clearAll();GeometryEngine::drawHingedWall(f,fp,p,pp,angle,white);
    assert(memcmp(expected,voxels,sizeof(expected))==0);
  }
- for(unsigned cost:{0U,12U,35U})for(bool folded:{false,true})for(uint32_t start:{0U,0xfffffff0U}){
+ for(unsigned cost:{0U,12U,35U})for(bool folded:{false,true})for(HingeLook look:{HingeLook::Crisp,HingeLook::Smooth})for(uint32_t start:{0U,0xfffffff0U}){
    nowMs=start;renderCostMs=cost;TextureState texture;
-   const bool done=HingeHarness::animateWallAcrossCorner(start,20000,22,0,0,1,0,texture,folded);
+   const bool done=HingeHarness::animateWallAcrossCorner(start,20000,22,0,0,1,0,texture,folded,look);
    assert(done);const float expected=HingeMotion::moveDurationMs(22,max(RNDR_X-1,RNDR_Y-1),15)*(folded?3:1);
    const unsigned elapsed=uint32_t(nowMs-start);
    assert(elapsed>=expected&&elapsed-expected<2*(cost+40));
@@ -185,7 +205,7 @@ def main():
     brush=textures[textures.index('namespace TextureStudies {'):]
     code=HARNESS.replace('__GEOMETRY__','\n'.join(parts)).replace('__SUPPORT__',support).replace('__TEXTURES__',brush)
     hinge=planes[planes.index('namespace HingeMotion {'):planes.index('class Planes {')]
-    hinge+='struct HingeHarness {'+function(planes,'static inline uint8_t getDimSize(')+function(planes,'static bool animateWallAcrossCorner(')+'};'
+    hinge+='struct HingeHarness {'+function(planes,'static inline uint8_t getDimSize(')+function(planes,'static void drawCrispFold(')+function(planes,'static bool animateWallAcrossCorner(')+'};'
     code=code.replace('__HINGE__',hinge)
     legacy_loop=(ROOT/'tests/fixtures/legacy_hinge_wall.inc').read_text()
     legacy='struct LegacyWall { static void draw(float angle,uint8_t f_axis,uint8_t f_pos,uint8_t pin_axis,uint8_t pin_pos,const TextureState& tex){'
@@ -195,10 +215,10 @@ def main():
     demo=(SRC/'TestDemo.cpp').read_text();order=demo.split('constexpr ConceptType orderedConcepts[] = {')[1].split('};')[0]
     code=code.replace('__CLASSIFICATION__',function(demo,'enum ConceptType')+';\nconstexpr int TOTAL_CONCEPTS=CONCEPT_COUNT;\n'+function(demo,'bool isSelfManagedScene('))
     ids=re.findall(r'CONCEPT_(?:SHAPE|SCENE)_[A-Z_]+',order)
-    assert len(ids)==len(set(ids))==95
+    assert len(ids)==len(set(ids))==96
     boxes=ids.index('CONCEPT_SCENE_MOVING_BOXES')
     assert ids[boxes+1:boxes+4]==['CONCEPT_SCENE_BRUSH_XOR','CONCEPT_SCENE_KALEIDOSCOPE','CONCEPT_SCENE_BRUSH_VORONOI']
-    assert ids[ids.index('CONCEPT_SCENE_SPLAT')+1]=='CONCEPT_SCENE_HINGE_DANCE'
+    assert ids[ids.index('CONCEPT_SCENE_SPLAT')+1:][:2]==['CONCEPT_SCENE_HINGE_DANCE_SMOOTH','CONCEPT_SCENE_HINGE_DANCE']
     assert ids[-3:]==['CONCEPT_SCENE_SPRING_SCULPTURE','CONCEPT_SCENE_FRACTAL_SCULPTURE','CONCEPT_SCENE_PALETTE_REVIEW']
     assert ids[ids.index('CONCEPT_SCENE_PS_IMPACT')-1]=='CONCEPT_SCENE_VAPOR_BURST'
     assert '/* Spring Sculpture */ { false, 1 }' in demo

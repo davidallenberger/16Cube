@@ -159,6 +159,7 @@ namespace {
         CONCEPT_SCENE_SPLAT_QUICK, CONCEPT_SCENE_FLOATING_RINGS_08,
         CONCEPT_SCENE_TARTAN_HOLLOW, CONCEPT_SCENE_TARTAN_FADE, CONCEPT_SCENE_TARTAN,
         CONCEPT_SCENE_PASSING_PLANES_FADE,
+        CONCEPT_SCENE_HINGE_DANCE_SMOOTH,
         CONCEPT_COUNT
     };
 
@@ -264,7 +265,8 @@ namespace {
         CONCEPT_SCENE_BOUNCE,
         CONCEPT_SCENE_SPLAT_QUICK, // Descending: right after Splat (trial).
         CONCEPT_SCENE_SPLAT,
-        CONCEPT_SCENE_HINGE_DANCE,
+        CONCEPT_SCENE_HINGE_DANCE_SMOOTH, // Descending: right after Hinge Dance Crisp, to compare.
+        CONCEPT_SCENE_HINGE_DANCE, // Crisp.
         CONCEPT_SCENE_SHAPE_MORPH, // Descending: immediately after the Shapes group.
         // Shapes
         CONCEPT_SHAPE_HOURGLASS,
@@ -325,7 +327,7 @@ namespace {
     };
 
     const SceneRule SCENE_RULES[] = {
-        /* Hinge Dance  */ { true,  2 }, /* Plane Splat  */ { true,  2 }, /* Plane Bounce */ { true,  2 },
+        /* Hinge Crisp  */ { true,  1 }, /* Plane Splat  */ { true,  2 }, /* Plane Bounce */ { true,  2 },
         /* Saddle       */ { true,  1 }, /* Sine Wave    */ { true,  3 }, /* Rain         */ { true,  1 },
         /* Cyclone      */ { true,  2 }, /* Vert Stream  */ { true,  1 }, /* Tornado      */ { true,  1 },
         /* Hula         */ { true,  1 }, /* Random Fall  */ { true,  1 },
@@ -378,11 +380,12 @@ namespace {
         /* Tartan Fade */ { true, 1 }, // Trial (owner, 2026-12-18).
         /* Tartan */ { true, 1 }, // Always Tartan, to compare with the trials (owner, 2026-12-18).
         /* Passing Planes Fade */ { true, 1 }, // Trial (owner, 2026-12-18).
+        /* Hinge Dance Smooth */ { true, 1 }, // Anti-aliased twin of Hinge Dance Crisp (owner, 2026-12-18).
     };
 
     static const char* sceneNames[] = {
         "Box", "Sphere", "Ovoid", "Tetrahedron", "Octahedron", "Merkaba", "Torus", "Cylinder", "Hemispheres", "Opposing Cones",
-        "Hinge Dance", "Splat", "Bounce", "Saddle", "Sine Wave", "Rain", "Cyclone", "Vert Streamer", "Tornado", "Hula", 
+        "Hinge Dance Crisp", "Splat", "Bounce", "Saddle", "Sine Wave", "Rain", "Cyclone", "Vert Streamer", "Tornado", "Hula", 
         "Random Fall", "Pipes", "Wild Mouse", "Wobbling Dish", "What The Helix",
         "Flying Box", "Moving Boxes", "Rolling Ball", "DNA Spiral", "Drift Rose 3D",
         "Color Twinkles", "Vector Arms", "Chunchun (Serp)", "Chunchun (Liss)", "BPM Volumetric", "Bouncing Balls",
@@ -404,7 +407,8 @@ namespace {
         "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
         "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform",
         "Julia Shell", "Splat Quick", "Floating Rings 0.8",
-        "Tartan Hollow", "Tartan Fade", "Tartan", "Passing Planes Fade"
+        "Tartan Hollow", "Tartan Fade", "Tartan", "Passing Planes Fade",
+        "Hinge Dance Smooth"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -503,6 +507,7 @@ namespace {
         }
         switch (concept) {
 #define REMOTE_SPEED(c) case CONCEPT_SCENE_##c: return "SPEED_SCENE_" #c;
+            case CONCEPT_SCENE_HINGE_DANCE_SMOOTH:
             REMOTE_SPEED(HINGE_DANCE) REMOTE_SPEED(SPLAT) REMOTE_SPEED(BOUNCE)
             REMOTE_SPEED(SADDLE) REMOTE_SPEED(SINE_WAVE) REMOTE_SPEED(RAIN)
             REMOTE_SPEED(CYCLONE) REMOTE_SPEED(VERT_STREAMER) REMOTE_SPEED(TORNADO)
@@ -663,7 +668,8 @@ namespace {
 
     // Cards that use one look at a time and roll a new one every move.
     bool remoteOneLookAtATime(uint8_t concept) {
-        return concept == CONCEPT_SCENE_HINGE_DANCE || concept == CONCEPT_SCENE_SPLAT ||
+        return concept == CONCEPT_SCENE_HINGE_DANCE || concept == CONCEPT_SCENE_HINGE_DANCE_SMOOTH ||
+               concept == CONCEPT_SCENE_SPLAT ||
                concept == CONCEPT_SCENE_SPLAT_QUICK || concept == CONCEPT_SCENE_FLYING_BOX;
     }
 
@@ -1084,7 +1090,7 @@ namespace {
         }
 #endif
         else {
-            if (concept == CONCEPT_SCENE_HINGE_DANCE) sprintf(speedBuf, "%u ms", SPEED_SCENE_HINGE_DANCE);
+            if (concept == CONCEPT_SCENE_HINGE_DANCE || concept == CONCEPT_SCENE_HINGE_DANCE_SMOOTH) sprintf(speedBuf, "%u ms", SPEED_SCENE_HINGE_DANCE);
             else if (concept == CONCEPT_SCENE_SPLAT || concept == CONCEPT_SCENE_SPLAT_QUICK) sprintf(speedBuf, "%u ms", SPEED_SCENE_SPLAT);
             else if (concept == CONCEPT_SCENE_BOUNCE) sprintf(speedBuf, "%u ms", SPEED_SCENE_BOUNCE);
             else if (concept == CONCEPT_SCENE_SADDLE) sprintf(speedBuf, "%.2f step", SPEED_SCENE_SADDLE);
@@ -1149,7 +1155,7 @@ namespace {
                 WebRemote::publishVariant(0, "Mixed together", "Classic 33%|Loose 33%|Layered 33%", -1, false);
             else if (concept == CONCEPT_SCENE_KALEIDOSCOPE)
                 WebRemote::publishVariant(0, "Version", "Hexagon and star 50%|Hexagon and diamond 50%", remoteEffectRoll(0, 2));
-            else if (concept == CONCEPT_SCENE_HINGE_DANCE)
+            else if (concept == CONCEPT_SCENE_HINGE_DANCE || concept == CONCEPT_SCENE_HINGE_DANCE_SMOOTH)
                 (void)remoteEffectRoll(0, 2); // Planes.h publishes it
             else if (concept == CONCEPT_SCENE_LAVA_LAMP)
                 WebRemote::publishVariant(0, "Version", "Classic 50%|Slow 50%", remoteEffectRoll(0, 2));
@@ -1327,6 +1333,7 @@ namespace {
                 case CONCEPT_SCENE_SHAPE_MORPH: ShapeMorph::animate(durationMs);break;
                 case CONCEPT_SCENE_FLOATING_RINGS: Streamers::animateFloatingRings(durationMs);break;
                 case CONCEPT_SCENE_FLOATING_RINGS_08: Streamers::animateFloatingRings(durationMs,0.8f);break;
+                case CONCEPT_SCENE_HINGE_DANCE_SMOOTH: Planes::animateHingeDance(durationMs, SPEED_SCENE_HINGE_DANCE, HingeLook::Smooth); break;
                 case CONCEPT_SCENE_SPLAT_QUICK: Planes::animateSplat(durationMs, SPEED_SCENE_SPLAT, 8); break;
                 case CONCEPT_SCENE_HULA:           Streamers::animateHula(durationMs, 20, pal, SPEED_SCENE_HULA); break;
                 case CONCEPT_SCENE_RANDOM_FALL:    Patterns::animateRandomFall(durationMs, SPEED_SCENE_RANDOM_FALL, SPEED_SCENE_RANDOM_FALL * 2.0f); break;
