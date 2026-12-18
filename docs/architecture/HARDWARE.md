@@ -12,6 +12,8 @@ hand-edited:
 | --- | --- | --- |
 | `esp32dev`, `wiring`, `nouart` | `HARDWARE_DESKTOP` (default) | CP2102 `10C4:EA60` in hub socket `0-1.3` |
 | `burncube` | `HARDWARE_BURNCUBE` (16×16×16), UART receiver off | CH340 `1A86:7523` on any USB port |
+| `burncube_remote` | `burncube` + phone web remote (`CUBINA_WEB_REMOTE`, Wi-Fi "Cubina", 3 MB app partition); see [WEB_REMOTE.md](../ideas/WEB_REMOTE.md) | Same as `burncube` |
+| `esp32dev_remote` | `esp32dev` + the same remote and the HEALTH heap log | Same as `esp32dev` |
 
 `HARDWARE_BURNCUBE` with `TARGET_2026_CUBOID` is a compile error. Flash
 with `pio run -e burncube -t upload` from `render-board/`;

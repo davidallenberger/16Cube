@@ -1,0 +1,300 @@
+# Cubina web remote: design for approval (2026-12-17)
+
+[Documentation index](../README.md) · [Hardware](../architecture/HARDWARE.md) · [Build](../DEVELOPMENT.md)
+
+**Status (2026-12-17): approved and built. Verified by the owner on the
+desktop cube (`esp32dev_remote`, Android phone): Next, Previous, Remix, Hold,
+brightness and speed all work. BurnCube test still to do.**
+
+Phones: the cube answers the Android, Apple and Windows "is there internet?"
+checks, because Android otherwise drops Cubina within seconds of joining.
+So no sign-in sheet appears: open `http://192.168.4.1` by hand. Both
+remote builds log joins and page requests on USB serial (useful on the
+desktop). Env
+`burncube_remote` (and `esp32dev_remote` for the desktop). The plain
+`burncube` and `esp32dev` builds are unchanged: same code, same sizes.
+
+## Try it on the BurnCube
+
+```sh
+~/.platformio/penv/bin/pio run -d render-board -e burncube_remote -t upload
+```
+
+Join the open Wi-Fi network **Cubina** and open http://192.168.4.1. Most
+phones offer the page as soon as they join. It boots **held**: cards change
+only on Next or Previous. Tap Hold to turn it off and get auto-advance back.
+
+Checklist:
+1. Boot wiring test and a Box card look right while the page is open
+   (no shifted planes, no stray pixels). Then drag both sliders for a minute
+   and watch again.
+2. Next, Previous, Remix and Hold. Next and Previous move one whole card.
+3. Brightness: 100 % shows 64/255; 0 % is dark.
+4. Speed: 25 % and 400 % visibly slow down and speed up a moving card; "100%"
+   returns to the tuned look.
+5. The heap line at the bottom stays steady over a few minutes.
+
+Back to normal at any time:
+`~/.platformio/penv/bin/pio run -d render-board -e burncube -t upload`
+
+**Tuning speeds and brightness.** For a card that looks better faster,
+slower or dimmer, set the slider, then tap **Save speed for this card** or
+**Save brightness for this card**. Per-card brightness is not in the
+firmware yet; the saved lines say what to add (dim only, never above the
+ceiling). The list (kept on the phone)
+records the card, its constant in TestDemo.cpp, today's value and the value
+that matches the slider. Copy it and send it back; the numbers go into the
+code as the new BurnCube speeds. The values shown are the BurnCube's
+effective ones (`SCALE_MS`/`SCALE_RATE` already applied).
+
+**Cards and versions (owner, 2026-12-18; replaces the per-step Next below).**
+In the remote builds Next, Previous and auto-advance move whole cards. A
+shape's motions and Box's nine textures are versions: Remix steps to the next
+one, and each lap of the deck shows the next one too. Previous returns to the
+version you saw (deck state and random seed are kept for 32 cards). The plain
+builds still play every motion and texture as its own step.
+
+The page gives full names ("Hemispheres · Tumbling") and lists a card's
+versions with the one playing in bold, and the odds where it is a die roll.
+Tapping a version replays the card with it and keeps the other listed choices;
+colors and everything else are rolled again. The pick lasts for that showing
+(Previous returns to it); Remix rolls normally. Fireworks and Flying Box change
+during the card, so theirs are listed but not tappable. Choices that only change
+direction, position or color are not listed.
+
+**Shader and color arrows (owner, 2026-12-18).** ◀ ▶ beside Shader and Color
+step through what the card itself may roll: its shaders, and its palettes minus
+the per-shader block lists (dark ones only on Box). Solid colors step through
+ROYGBIV; the normal random rolls still use every hue. The card restarts with
+the same seed, so only the look changes. Two-color shapes step through the
+named pairs. No arrows where objects pick their own colors (Vertical Streamer's
+four streams included), or where the color is the design. "Save look: good /
+block" adds the shader and color to the saved list. Remix goes back to rolls.
+
+Not done yet: BurnCube verification. Not in version 1: Remix on the audio
+deck, and speed for cards that step once per frame without a clock.
+
+## Design (approved 2026-12-17)
+
+## What it is
+
+The render board's own ESP32 radio starts a Wi-Fi access point named
+**Cubina**. A phone joins it and opens one page (http://192.168.4.1; a
+captive-portal answer makes most phones open it on their own). The page is
+live over a WebSocket and has these controls:
+
+| Control | Effect on the cube |
+| --- | --- |
+| **Next** / **Previous** | Jump one card step in the deck's visiting order. Each Box texture and each shape motion counts as its own step, as today. |
+| **Remix** | Replay the current card step with new random choices (palette, shader, render, stretch, arms and so on). The card itself, its Box texture and its shape motion stay the same. |
+| **Hold** | Same latch as the command board's Hold: the card keeps running and does not auto-advance. Next, Previous and Remix still work. |
+| **Brightness** 0–100 % | 0 to `BRIGHTNESS` (64/255 on the BurnCube, 32 on the desktop). It can never go higher. |
+| **Speed** 25–400 % | One runtime factor on motion. 100 % is today's tuned speed, including the BurnCube's `SCALE_MS`/`SCALE_RATE` slow-down. |
+
+The page shows, updated four times a second:
+
+- Card name, step (for example `[34/71]`), shader, palette/color, and for
+  shapes the render, motion and stretch: the same fields as the debug line
+  `renderScene()` prints.
+- Time left on the card, or "held".
+- Brightness as `N/255`, and when the power cap is trimming a frame, the
+  brightness actually applied.
+- Estimated current for the shown frame, as lit amps plus about 4.1 A for dark
+  chips, from the FastLED power model and the same 1440/210 conversion
+  `POWER_CAP_AMPS` uses.
+- Speed as a % and in the card's own unit, scaled. For example
+  `50 ms/step × 1/2 → 25 ms/step` at 200 %, `0.30 RPS → 0.60 RPS`,
+  `Spd 32 → 64`, or `Self-Timed`.
+- Free heap and its low-water mark, so memory can be watched without serial.
+  Serial is unusable on the BurnCube after boot.
+
+## Build flag and environments
+
+- A new flag, `CUBINA_WEB_REMOTE`, defaults to 0. With 0, none of the new code
+  is compiled and every current env builds exactly as today.
+- A new env, **`burncube_remote`**, extends `burncube` and sets the flag
+  to 1. The plain `burncube` env stays the known-good fallback: flash it to
+  remove the remote entirely.
+- Later, with the owner's OK, an `esp32dev-remote` env does the same for the
+  desktop cube. The desktop has working USB serial, so it is also the easiest
+  place to measure heap with the existing HEALTH log.
+- **Partition table:** the current BurnCube image is 870 KB of a 1.31 MB app
+  slot. Wi-Fi, lwIP and the web server add roughly 550–750 KB, which does not
+  fit. The remote envs use `huge_app.csv`: a 3 MB app and no OTA. It fits the
+  board's flash (16 MB on the Brainboard). `pio run -t upload` always writes
+  the partition table too, so switching between `burncube` and
+  `burncube-remote` needs no extra step.
+- **New libraries**, pinned to exact versions like FastLED:
+  `ESP32Async/AsyncTCP` and `ESP32Async/ESPAsyncWebServer`, which includes the
+  WebSocket. The fallback is Arduino's built-in `WebServer` plus a small
+  WebSocket library on its own core-0 task.
+
+## 1. Speed as one runtime factor
+
+Today `SCALE_MS`/`SCALE_RATE` are compile-time constants that set the
+BurnCube base speed. Effects also keep their own time: about 400 `millis()`
+calls in roughly 30 files, dozens of `delay(stepMs)`/`delay(15)` pacing calls,
+and FastLED's `beat8`/`beatsin8`, which read `millis()` through `GET_MILLIS`.
+Adding a speed argument to every effect would mean editing GeometryEngine and
+Shapes draw functions, which is not allowed.
+
+**Proposal: a scene clock, swapped in at compile time and only in the remote
+build.**
+
+- `SceneClock::millis()` returns virtual time:
+  `v = vBase + (wall − wBase) × speed`. It uses a 64-bit microsecond count, so
+  there is no drift at 100 %. When speed changes, `vBase`/`wBase` are re-anchored
+  so motion never jumps. With speed never changed, `v == millis()` exactly, so
+  100 % is bit-for-bit today's motion.
+- `SceneClock::delay(ms)` waits `ms / speed` of wall time. Delay-paced
+  effects, such as Planes, Boxes, Pipes, text scroll, Rubiks and Tetris,
+  scale with it.
+- In the remote env, a forced include (`build_src_flags = -include
+  SceneClock.h`) redirects `millis()` and `delay()` in project sources to the
+  scene clock. FastLED's `beat*` functions follow through
+  `-DUSE_GET_MILLISECOND_TIMER`. **No effect source file changes.** Files that
+  need real time opt out with an `#undef` at the top: CubeCore.cpp (frame
+  pacing, which uses `micros()` anyway), CubeSystem.cpp, UARTReceiver.cpp, the
+  web remote itself and the deck's card timer.
+- **Card length stays in real seconds.** Every effect loop already calls
+  `TestDemo::routineTimeRemaining(elapsed, duration)`. In the remote build,
+  that check uses the deck's own wall-clock start for the active card instead
+  of the effect's (now virtual) `elapsed`. A 15 s card is still 15 s at 25 %
+  or 400 %, and "time left" is honest. Cards that end themselves (Rubiks,
+  text that scrolls a fixed number of cycles, Tetris) take longer or shorter
+  with speed.
+- The speed is read once per frame at the frame checkpoint on the render
+  task, so the clock is only ever touched from that one task.
+- **Known limit:** an effect that adds a fixed step per frame and paces only
+  on `showCube()`'s 60 Hz cap (no clock, no `delay`) will not change speed. If
+  the owner finds such cards on the cube, the fallback for slowing them is a
+  per-card extra frame wait in `showCube()`. That is not part of version 1.
+- The page's native-unit readout comes from the same base values `speedBuf`
+  prints today, kept as value plus unit (ms/step, RPS, phase, vel, Spd,
+  Self-Timed) and scaled for display.
+
+## 2. Heap and DRAM headroom
+
+- Static DRAM today: 82 KB of 328 KB (BurnCube build). The render arena is a
+  fixed 8 KB allocated at startup.
+- Budget for the remote, typical ESP32 Arduino 2.0.x figures:
+  - Wi-Fi SoftAP with static RX buffers: about 45–60 KB of heap.
+  - About 5–10 KB for each connected phone.
+  - AsyncTCP task stack: 8 KB.
+  - Server, WebSocket and JSON buffer: about 10 KB.
+  - Total: about 80–100 KB.
+- Limits: at most two clients (owner plus a spare). JSON goes into a fixed
+  512-byte buffer. The page is a gzipped `PROGMEM` blob, about 6 KB, so no
+  file system is needed.
+- Guard: if free heap is under 60 KB after Wi-Fi starts, the remote shuts
+  itself down and the cube keeps playing.
+- Verification: the page shows free, minimum and largest-block heap. The
+  first measurement is on the desktop build over USB serial, if the owner
+  agrees.
+
+## 3. Wi-Fi interrupts and the FastLED I2S output
+
+Read from the code:
+
+- FastLED's I2S refill interrupt is allocated with flags `0`
+  (`i2s_esp32dev.cpp:429`). That makes it a level-1 interrupt on the core that
+  called `initCube()`, which is core 1, the Arduino loop. It is **not**
+  `ESP_INTR_FLAG_IRAM`. The 2026-12-02 fix put its code in IRAM; it did not
+  make it run while flash is busy.
+- The Wi-Fi driver and lwIP run on core 0 (Arduino 2.x default). The new
+  server task is pinned to core 0 too (`CONFIG_ASYNC_TCP_RUNNING_CORE=0`).
+  Interrupts on core 0 do not mask core 1. No web code touches FastLED or
+  the LED arrays.
+
+The real risk is **flash writes**. Any flash erase or write, from either core,
+disables the cache on both cores and holds every non-IRAM interrupt,
+including the I2S refill. Four DMA buffers cover only about 120 µs. A held
+refill stretches the LED stream: the same shifted-geometry symptom as the
+December bug.
+
+Rules that follow:
+
+1. **No flash writes after the LEDs start.** `WiFi.persistent(false)`, no
+   NVS, no SPIFFS or LittleFS, no OTA. Brightness and speed live in RAM and
+   reset on reboot, to the ceiling and 100 %. That is today's behavior.
+2. **Start Wi-Fi in `setup()` before `initCube()`.** PHY calibration may write
+   NVS on first start; it does so before any LED frame is sent.
+3. Keep the tested four DMA buffers. No other driver flags change.
+4. Check on the cube:
+   - With a phone connected and the page open (it streams status four times a
+     second), watch the boot wiring test and a Box card for shifted planes or
+     stray pixels.
+   - Then drag both sliders continuously for a minute.
+   - If anything glitches, flashing `burncube` removes the remote completely.
+
+## 4. Where Next, Previous, Remix and Hold hook in
+
+Everything runs on the render task at the existing checkpoint. The web task
+only records requests.
+
+- **Mailbox** (`WebRemote.cpp`): the web task bumps request counters for
+  Next, Previous and Remix and stores Hold, brightness % and speed %, under a
+  spinlock. `CubeSystem::frameCheckpoint()`, called by every `showCube()`,
+  reads it once per frame. This is the same pattern as `RemoteInputs` for the
+  UART.
+- **Next:** `TestDemo::requestNext(Deck::Animation)`, then `changeState()`, then
+  `throw AppExit::ModeChanged`. This is exactly what a second Animation button
+  press does today. The throw unwinds the running effect within one frame. The
+  ordered deck's own post-card `seqIndex` step is skipped by the unwind, and
+  `advanceAnimation()` moves the cursor (Box textures and shape motions
+  advance one step).
+- **Previous:** a new card-step history in TestDemo.cpp. At each card start,
+  `runEngine()` records `{seqIndex, orderedBoxStep, states[concept].motionMask}`
+  in a 32-entry ring. Previous restores the entry before the current one and
+  throws. This steps back exactly one card, Box texture or shape motion. Past
+  the ring's start, it steps the cursor back one card.
+- **Remix:** restores the *current* entry's snapshot and throws. `runEngine()`
+  then replays the same step and re-rolls its random picks: palette, shader,
+  render, stretch, Sine Wave rocking, Tartan or Passing Planes, Galaxy arms,
+  Spray aim, Lava Lamp variant and so on. Some random choices are made inside
+  effects. Those re-roll too, because the effect starts over.
+- **Hold:** `frameCheckpoint()` sets `TestDemo::playbackHeld()` from the UART
+  link every frame. On the BurnCube that is always false, because the receiver
+  is compiled out. The change makes it `uartHold || webHold`. Release lets an
+  expired card end at its next exit check, as today.
+- **Brightness:** applied on the render task. The clamp is one function:
+  `applied = min(BRIGHTNESS, (pct × BRIGHTNESS + 50) / 100)`, with `pct`
+  clamped to 0–100 first. A `static_assert` and a host test in
+  `tests/check.sh` cover it. `FastLED.setMaxPowerInMilliWatts` is not
+  touched, so the 46 A cap still trims any frame on top of the slider. The
+  ceiling and the cap are never raised.
+- **Status:** `renderScene()` fills a small `CardStatus` struct at the same
+  point it prints the debug line (name, step, shader, palette, render/motion,
+  speed value plus unit). `showCube()` adds time left and the amps estimate
+  every 250 ms. The estimate is `calculate_unscaled_power_mW` over the eight
+  lines, about 4,096 pixel reads. The web task copies the struct under the
+  spinlock and sends JSON.
+- **Audio deck** (desktop, later): Next and Previous map to the existing
+  `requestNext(Deck::Audio)` and `requestPrevious()`. Remix is not offered
+  there in version 1.
+
+## Owner answers (2026-12-17)
+
+- Wi-Fi: **open network** for now (testing at home).
+- Desktop heap measurement env: Claude's call. It will be added as a
+  separate env; the desktop's own `esp32dev` env stays unchanged.
+- Advance: today the BurnCube auto-advances every 15 s because it had no
+  Next button. With the page, the remote build **starts with Hold on**
+  (manual advance, use Next/Previous). Turning Hold off resumes auto-advance.
+
+## Questions for the owner (original)
+
+1. **Wi-Fi password.** Open, or WPA2? I recommend WPA2: anyone on the playa
+   could otherwise change cards, though never past the brightness ceiling. The
+   password would be a build flag in `platformio.ini`.
+2. **Card length while speed is not 100 %.** Real seconds (recommended
+   above), or stretch the card with speed?
+3. **Env plan.** A separate `burncube-remote` env first, folded into
+   `burncube` after you verify it on the cube (recommended)? Or put the flag
+   straight into `burncube`?
+4. **Card time.** The task brief says BurnCube cards run 35 s. The code on
+   this branch says 15 s (`fb8552a`). The remote does not depend on it; which
+   value do you want?
+5. **Desktop.** May I add `esp32dev-remote` early, only to measure heap over
+   USB serial before flashing the BurnCube? The desktop's own env stays
+   unchanged.

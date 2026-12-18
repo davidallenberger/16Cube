@@ -356,6 +356,9 @@ public:
     static void animateHingeDance(uint32_t durationMs,uint32_t speedMs) {
         // One policy per run; ordinary-only runs keep the established renderer.
         const bool foldingEnabled=random8(2)==0;
+#if CUBINA_WEB_REMOTE
+        WebRemote::publishVariant(0,"Version","Hinges with folds 50%|Hinges only 50%",foldingEnabled?0:1);
+#endif
         uint8_t faceAxis=random8(3);
         uint8_t facePosition=(random8()&1)?getDimSize(faceAxis)-1:0;
         const uint32_t start=millis();

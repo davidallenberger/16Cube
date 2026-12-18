@@ -14,6 +14,14 @@
 #include "Games/Snake.h"
 #include "Games/Snake2d.h"
 #include "Games/Asteroids3d.h"
+#if CUBINA_WEB_REMOTE
+// Menu timers and remote status pacing use real time (SceneClock.h).
+#undef millis
+#undef micros
+#undef delay
+#include "WebRemote.h"
+#include "RemoteLimits.h"
+#endif
 
 SystemState CubeSystem::currentState = SYS_STATE_RUN_APP;
 int16_t CubeSystem::selectedMenuIndex = 0;
@@ -156,12 +164,60 @@ void CubeSystem::frameCheckpoint() {
     // Hold is independent of mode revision: heartbeat repetition must never
     // advance/restart a routine or toggle the latch. Link loss releases it.
     // Restrict it to playlists so short menu-icon drawing calls still return.
+#if CUBINA_WEB_REMOTE
+    const bool playlist = currentState == SYS_STATE_RUN_APP &&
+                          (selectedMenuIndex == 0 || selectedMenuIndex == AUDIO_APP);
+    // Phone remote: requests recorded by the web task (core 0) are applied
+    // here, on the render task, once per frame.
+    const WebRemote::Controls web = WebRemote::takeControls(teleportArmed);
+    const bool ambient = currentState == SYS_STATE_RUN_APP && selectedMenuIndex == 0;
+    // Speed scales the ambient deck only; games, menus and audio stay real time.
+    // Leaving the deck snaps the scene clock back to wall time, so audio
+    // and games see real time with no offset.
+    if (ambient) SceneClock::setSpeedPercent(RemoteLimits::clampSpeedPercent(web.speedPercent));
+    else SceneClock::syncToWall();
+    applyRemoteBrightnessPercent(web.brightnessPercent);  // clamped to BRIGHTNESS
+    const bool hold = playlist && ((c.linked && c.playbackHeld) || web.hold);
+#else
     const bool hold = c.linked && c.playbackHeld && currentState == SYS_STATE_RUN_APP &&
                       (selectedMenuIndex == 0 || selectedMenuIndex == AUDIO_APP);
+#endif
     if (TestDemo::playbackHeld() != hold) {
         TestDemo::playbackHeld() = hold;
         Serial.printf("Playback hold: %s\r\n", hold ? "ON" : "OFF");
     }
+
+#if CUBINA_WEB_REMOTE
+    static uint32_t lastPublish = 0;
+    if (uint32_t(millis() - lastPublish) >= 250) {
+        lastPublish = millis();
+        uint8_t ceiling, set, applied;
+        float lit, dark;
+        estimateRemotePower(ceiling, set, applied, lit, dark);
+        WebRemote::publishFrame(ceiling, set, applied, lit, dark, hold, ambient);
+    }
+    if (web.action != WebRemote::Action::None && currentState == SYS_STATE_RUN_APP) {
+        if (selectedMenuIndex == 0) {
+            // Same escape as a command-board Animation press: move the deck
+            // cursor, then unwind the running card within this frame.
+            if (web.action == WebRemote::Action::Pick) TestDemo::remotePickVersion(web.pickLine, web.pickIndex);
+            else if (web.action == WebRemote::Action::Look) TestDemo::remoteStepLook(web.pickLine == 1, web.pickIndex ? 1 : -1);
+            else TestDemo::remoteStep(web.action == WebRemote::Action::Next ? TestDemo::RemoteStep::Next :
+                                 web.action == WebRemote::Action::Previous ? TestDemo::RemoteStep::Previous :
+                                 TestDemo::RemoteStep::Remix);
+            changeState(SYS_STATE_RUN_APP);
+            if (teleportArmed) {
+                teleportArmed = false;
+                throw AppExit::ModeChanged;
+            }
+            return;
+        }
+        if (selectedMenuIndex == AUDIO_APP) {
+            if (web.action == WebRemote::Action::Previous) TestDemo::requestPrevious();
+            else if (web.action == WebRemote::Action::Next) TestDemo::requestNext(TestDemo::Deck::Audio);
+        }
+    }
+#endif
 
     // A linked command is new to us if this is the first one, the command
     // board rebooted (session changed), or another mode demand was issued

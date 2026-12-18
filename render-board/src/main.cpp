@@ -19,6 +19,9 @@
 #include "Surfaces.h"
 #include "Streamers.h"
 #include "CubeSystem.h"
+#if CUBINA_WEB_REMOTE
+#include "WebRemote.h"
+#endif
 
 
 void setup()
@@ -26,6 +29,12 @@ void setup()
   Serial.begin(115200);
   delay(200);
   Serial.println("Cube mapping test (I2S + gaps + sacrificial) with debug");
+
+#if CUBINA_WEB_REMOTE
+  // Phone remote: start Wi-Fi BEFORE the LEDs. Its first start may write
+  // calibration to flash, which stalls the LED refill if frames are going.
+  WebRemote::begin();
+#endif
 
   // This handles FastLED.addLeds, brightness, clearAll, show, and seeding
   initCube();

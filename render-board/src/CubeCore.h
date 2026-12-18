@@ -80,6 +80,13 @@ void showCube();
 void clearAll();
 void seedAllRng();
 void fadeAll(uint8_t fadeAmt);
+#if CUBINA_WEB_REMOTE
+// Phone remote (render task only): brightness as 0..100 % of the build's
+// BRIGHTNESS ceiling, and the current frame's estimated draw.
+void applyRemoteBrightnessPercent(uint8_t percent);
+void estimateRemotePower(uint8_t &ceiling, uint8_t &set, uint8_t &applied,
+                         float &litAmps, float &darkAmps);
+#endif
 // Slow, endless wiring check; built only in the "wiring" environment
 // (CUBINA_WIRING_LOOP=1), where main.cpp runs it instead of the OS.
 #if CUBINA_WIRING_LOOP

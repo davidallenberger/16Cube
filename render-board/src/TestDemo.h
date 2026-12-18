@@ -2,6 +2,10 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#if CUBINA_WEB_REMOTE
+#include "SceneClock.h"
+#include "WebRemote.h"
+#endif
 
 // Playback belongs here. Audio/Streamers/Surfaces contain effects; they do
 // not own approved lists, selected indices, shuffles or mode-button policy.
@@ -41,9 +45,26 @@ namespace TestDemo {
             static bool active = false;
             return active;
         }
+#if CUBINA_WEB_REMOTE
+        // The ambient card now playing, in REAL time (phone remote builds).
+        struct RemoteCard { bool active = false; uint32_t startMs = 0; uint32_t durationMs = 0; };
+        inline RemoteCard &remoteCard() {
+            static RemoteCard card;
+            return card;
+        }
+#endif
     }
 
     inline bool routineTimeRemaining(uint32_t elapsedMs, uint32_t durationMs) {
+#if CUBINA_WEB_REMOTE
+        // Effects measure elapsed time on the speed-scaled scene clock. The
+        // card's own length stays in real seconds at any speed: a check
+        // against the card duration uses the deck's wall-clock start.
+        const Detail::RemoteCard &card = Detail::remoteCard();
+        if (card.active && durationMs != 0 && durationMs == card.durationMs) {
+            elapsedMs = SceneClock::wallMillis() - card.startMs;
+        }
+#endif
         return playbackHeld() || Detail::animationDurationHeld() || elapsedMs < durationMs;
     }
 
@@ -70,6 +91,18 @@ namespace TestDemo {
     void requestNext(Deck deck);
     // Temporary (Game button in audio modes): step back one audio routine.
     void requestPrevious();
+
+#if CUBINA_WEB_REMOTE
+    // Phone remote, ambient deck. The caller (frameCheckpoint) then unwinds
+    // the running card. Next/Previous = whole cards, going back to the same
+    // version; Remix = this card's next motion/texture, new random choices.
+    enum class RemoteStep : uint8_t { Next = 1, Previous = 2, Remix = 3 };
+    void remoteStep(RemoteStep step);
+    // The version the owner tapped: line and index as published.
+    void remotePickVersion(uint8_t line, uint8_t index);
+    // The card's next/previous shader or color; everything else stays.
+    void remoteStepLook(bool color, int direction);
+#endif
 
     // Used by each audio effect's drawing loop. TestDemo alone interprets the
     // deadline/button flag; the effect just returns when it becomes false.

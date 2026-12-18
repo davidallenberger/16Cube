@@ -1,0 +1,56 @@
+#pragma once
+// Phone web remote (CUBINA_WEB_REMOTE=1 only). docs/ideas/WEB_REMOTE.md.
+//
+// The render board's radio runs an open access point "Cubina" and one page
+// at http://192.168.4.1 that talks over a WebSocket. Threads:
+//   - Wi-Fi, the web server and the status sender run on core 0. They only
+//     write the request mailbox and read the status snapshot below.
+//   - The render task (core 1) takes requests once per frame at
+//     CubeSystem::frameCheckpoint() and publishes status. Only it touches
+//     the deck, FastLED and the LED arrays.
+
+#include <stdint.h>
+
+#if CUBINA_WEB_REMOTE
+namespace WebRemote {
+    // setup(), BEFORE initCube(): Wi-Fi start may write PHY calibration to
+    // flash, which must not happen while LED frames are going out.
+    void begin();
+
+    enum class Action : uint8_t { None, Next, Previous, Remix, Pick, Look };
+
+    struct Controls {
+        Action action;              // at most one per frame
+        uint8_t pickLine, pickIndex; // Pick: the version tapped (publishVariant)
+                                     // Look: 0 shader / 1 color; 0 back / 1 on
+        bool hold;                  // page Hold latch (on at boot)
+        uint8_t brightnessPercent;  // 0..100 of the build's ceiling
+        uint16_t speedPercent;      // 25..400, 100 = tuned speed
+    };
+    // Render task, once per frame. A button press stays queued until a card
+    // is running (takeAction), so quick presses each land on a real card.
+    Controls takeControls(bool takeAction);
+
+    // Render task: a card step started (wall clock), or was replayed.
+    void cardStarted(uint32_t wallStartMs, uint32_t durationMs);
+    // Render task: the fields of the per-card debug line.
+    void publishCard(const char *name, int step, int total, const char *shader,
+                     const char *color, const char *speed, const char *speedConstant,
+                     const char *detail);
+    // Render task, after publishCard (which clears them): one line of named
+    // variations, "A|B|C", with the one now playing (-1 = several at once).
+    constexpr uint8_t kVariantLines = 3;
+    // tappable: the page may ask for any of them (Action::Pick).
+    void publishVariant(uint8_t line, const char *label, const char *options, int selected,
+                        bool tappable = true);
+    // Render task, after publishCard (which clears it): where the shader and
+    // color now playing sit in the lists the arrows step through (-1 = not
+    // one of them). The page shows arrows for a list of two or more.
+    void publishLook(int shader, int shaderCount, int color, int colorCount);
+    // Render task: the version shown on a tappable line, or -1.
+    int shownVariant(uint8_t line);
+    // Render task, about four times a second.
+    void publishFrame(uint8_t ceiling, uint8_t setBrightness, uint8_t appliedBrightness,
+                      float litAmps, float darkAmps, bool held, bool ambient);
+}
+#endif

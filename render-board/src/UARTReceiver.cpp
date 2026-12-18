@@ -1,3 +1,12 @@
+#if CUBINA_WEB_REMOTE
+// Audio and the command-board link keep real time; the remote's speed
+// setting applies to the ambient deck only (SceneClock.h).
+#undef millis
+#undef micros
+#undef delay
+#endif
+// Keep this file's line numbers (used in its log calls) as they were.
+#line 1
 #include "UARTReceiver.h"
 
 #if CUBINA_ENABLE_UART_RECEIVER

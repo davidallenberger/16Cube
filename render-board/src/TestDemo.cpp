@@ -23,6 +23,9 @@
 #include "SpringSculpture.h"
 #include "PaletteReview.h"
 #include "Streamers.h"
+#if CUBINA_WEB_REMOTE
+#include "WebRemote.h"
+#endif
 
 // =========================================================================================
 // ⚙️ INTERNAL ENGINE STATE & DICTIONARIES (Completely Hidden from main.cpp)
@@ -418,6 +421,383 @@ namespace {
     bool animationSceneActive = false;
     bool animationSceneOrdered = false;
 
+#if CUBINA_WEB_REMOTE
+    // Phone remote: the cards played, like a browser's history. One entry per
+    // CARD (owner, 2026-12-18): its motions and Box textures are versions that
+    // Remix steps through, not extra Next presses. An entry holds the deck
+    // state from before the card consumed its version, and the random seed, so
+    // going back shows the same version with the same opening choices.
+    // The shader and color chosen with the page's arrows (-1 = as rolled).
+    // Colors: a palette ID, kRemoteSolid + n, or kRemotePair + n.
+    struct RemoteLook { int8_t shader; int16_t color; };
+    constexpr int16_t kRemoteSolid = 300, kRemotePair = 400;
+    constexpr RemoteLook kRemoteNoLook = {-1, -1};
+    struct RemoteCardState { int16_t seqIndex; uint8_t boxStep; uint16_t motionMask; uint16_t seed;
+                             int8_t picks[WebRemote::kVariantLines]; RemoteLook look; };
+    constexpr uint8_t kRemoteHistory = 32;
+    RemoteCardState remoteHistory[kRemoteHistory]; // oldest first
+    uint8_t remoteCount = 0, remoteCursor = 0;
+    enum class RemoteStart : uint8_t { NewCard, Replay, NewVersion, Picked };
+    RemoteStart remoteStart = RemoteStart::NewCard;
+    RemoteLook remoteLook = kRemoteNoLook;
+    // Versions the owner tapped for the card now playing (-1 = roll as usual).
+    int8_t remotePicks[WebRemote::kVariantLines] = {-1, -1, -1};
+
+    // A roll the deck makes itself: the tapped version wins.
+    uint8_t remoteRoll(uint8_t line, uint8_t sides, uint8_t rolled) {
+        return remotePicks[line] >= 0 && remotePicks[line] < sides ? uint8_t(remotePicks[line]) : rolled;
+    }
+
+    // The tuning constant behind each card's speed (the native unit the
+    // page shows). Empty: the card keeps its own time.
+    const char *speedConstantName(uint8_t concept, uint8_t motion) {
+        if (concept < NUM_SHAPES) {
+            switch (motion) {
+                case MOTION_STATIC: return "SPEED_MOTION_STATIC";
+                case MOTION_EXPAND_COLLAPSE: return "SPEED_MOTION_EXPAND_COLLAPSE";
+                case MOTION_SPRING: return "SPEED_MOTION_SPRING";
+                case MOTION_TUMBLING: return "SPEED_MOTION_TUMBLING";
+                default: return concept == CONCEPT_SHAPE_OCTAHEDRON ?
+                    "SPEED_MOTION_SPINNING (x0.5 for Octahedron)" : "SPEED_MOTION_SPINNING";
+            }
+        }
+        switch (concept) {
+#define REMOTE_SPEED(c) case CONCEPT_SCENE_##c: return "SPEED_SCENE_" #c;
+            REMOTE_SPEED(HINGE_DANCE) REMOTE_SPEED(SPLAT) REMOTE_SPEED(BOUNCE)
+            REMOTE_SPEED(SADDLE) REMOTE_SPEED(SINE_WAVE) REMOTE_SPEED(RAIN)
+            REMOTE_SPEED(CYCLONE) REMOTE_SPEED(VERT_STREAMER) REMOTE_SPEED(TORNADO)
+            REMOTE_SPEED(HULA) REMOTE_SPEED(RANDOM_FALL) REMOTE_SPEED(PIPES)
+            REMOTE_SPEED(WILD_MOUSE) REMOTE_SPEED(WOBBLING_DISH) REMOTE_SPEED(HELIX)
+            REMOTE_SPEED(FLYING_BOX) REMOTE_SPEED(MOVING_BOXES) REMOTE_SPEED(ROLLING_BALL)
+            REMOTE_SPEED(BOUNCING_BALL) REMOTE_SPEED(LAVA_LAMP) REMOTE_SPEED(DNA_SPIRAL)
+            REMOTE_SPEED(DRIFT_ROSE) REMOTE_SPEED(COLOR_TWINKLES) REMOTE_SPEED(VECTOR_ARMS)
+            REMOTE_SPEED(BPM_CHECKERBOARD) REMOTE_SPEED(PINWHEEL_ARMS)
+#undef REMOTE_SPEED
+            case CONCEPT_SCENE_CHUNCHUN_SERP:
+            case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: return "SPEED_SCENE_CHUNCHUN";
+            case CONCEPT_SCENE_JULIA: return "Julia call: 40 * SCALE_MS";
+            default:
+                if (concept >= CONCEPT_SCENE_TEXT_FYB && concept <= CONCEPT_SCENE_TEXT_ISRAEL)
+                    return "SPEED_TEXT_ICONS";
+                return "";
+        }
+    }
+
+    const char *remoteMotionName(uint8_t motion) {
+        static const char *names[] = {"Still", "Growing and shrinking", "Springing", "Tumbling", "Spinning"};
+        return names[motion];
+    }
+
+    // Full names for the page; abbreviations in sceneNames are spelled out.
+    void remoteCardName(char *out, size_t size, uint8_t concept, uint8_t motion,
+                        RenderMode rMode, ShaderMode shader, const char *sceneName) {
+        if (concept == CONCEPT_SHAPE_BOX) {
+            snprintf(out, size, "Box · %s", PaletteUtils::shaderName(shader));
+            return;
+        }
+        if (concept < NUM_SHAPES) {
+            snprintf(out, size, "%s · %s%s", sceneNames[concept], remoteMotionName(motion),
+                     rMode == RENDER_WIREFRAME ? " · Wireframe" : "");
+            return;
+        }
+        const char *name = sceneName;
+        switch (concept) {
+            case CONCEPT_SCENE_SPLAT: name = "Plane Splat"; break;
+            case CONCEPT_SCENE_BOUNCE: name = "Plane Bounce"; break;
+            case CONCEPT_SCENE_VERT_STREAMER: name = "Vertical Streamer"; break;
+            case CONCEPT_SCENE_CHUNCHUN_SERP: name = "Chunchun · Serpentine"; break;
+            case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: name = "Chunchun · Lissajous"; break;
+            case CONCEPT_SCENE_BPM_CHECKERBOARD: name = "BPM Volumetric · Checkerboard"; break;
+            case CONCEPT_SCENE_ICONS_CW: name = "Icons · Clockwise"; break;
+            case CONCEPT_SCENE_ICONS_CCW: name = "Icons · Counterclockwise"; break;
+            default: break;
+        }
+        snprintf(out, size, "%s", name);
+    }
+
+    // The next random8(sides) an effect will make, without using it up: for
+    // effects whose own roll stays untouched. Only valid just before the call.
+    uint8_t remotePeekRoll(uint8_t sides, bool afterColorRoll = false) {
+        const uint16_t seed = random16_get_seed();
+        if (afterColorRoll) (void)PaletteUtils::getRandomVibrantColor();
+        const uint8_t roll = random8(sides);
+        random16_set_seed(seed);
+        return roll;
+    }
+
+    // Move the generator along until that roll will come out as `want`.
+    void remoteForceRoll(uint8_t sides, uint8_t want) {
+        for (int tries = 0; tries < 1000 && remotePeekRoll(sides) != want; ++tries) random8();
+    }
+
+    // The same for a roll made inside an effect: when a version was tapped,
+    // move the generator along until that roll will come out as asked.
+    uint8_t remoteEffectRoll(uint8_t line, uint8_t sides, bool afterColorRoll = false) {
+        uint8_t roll = remotePeekRoll(sides, afterColorRoll);
+        for (int tries = 0; tries < 1000 && roll != remoteRoll(line, sides, roll); ++tries) {
+            random8();
+            roll = remotePeekRoll(sides, afterColorRoll);
+        }
+        return roll;
+    }
+
+    // The shape versions: motions and Box textures the deck steps through,
+    // and the die rolls (filled/wireframe, tetrahedron treatment).
+    void remoteShapeVariants(uint8_t concept, uint8_t motion, RenderMode rMode,
+                             ShaderMode shader, const CRGBPalette16 &pal) {
+        char list[144] = "";
+        int selected = -1, count = 0;
+        const auto add = [&](const char *name, bool playing) {
+            const size_t used = strlen(list);
+            snprintf(list + used, sizeof(list) - used, "%s%s", count ? "|" : "", name);
+            if (playing) selected = count;
+            ++count;
+        };
+        if (concept == CONCEPT_SHAPE_BOX) {
+            for (uint8_t i = 0; i < boxShaderCount; ++i)
+                add(PaletteUtils::shaderName(boxShaders[i]), boxShaders[i] == shader);
+            WebRemote::publishVariant(0, "Textures", list, selected);
+            return;
+        }
+        for (uint8_t i = 0; i <= MOTION_SPINNING; ++i)
+            if (SHAPE_RULES[concept].allowedMotions & (1 << i)) add(remoteMotionName(i), i == motion);
+        if (count > 1) WebRemote::publishVariant(0, "Motions", list, selected);
+        if (concept != CONCEPT_SHAPE_TETRAHEDRON || motion != MOTION_EXPAND_COLLAPSE) return;
+        WebRemote::publishVariant(1, "Drawn as", "Filled 50%|Wireframe 50%", rMode == RENDER_WIREFRAME ? 1 : 0);
+        // Shapes.h rolls the treatment itself and stays untouched. It first
+        // draws a vibrant color when the palette is the white/gray marker.
+        const bool colorRoll = (shader == MODE_SOLID || shader == MODE_SPATIAL_GRADIENT) &&
+            (pal[0] == CRGB(CRGB::White) || pal[0] == CRGB(CRGB::Gray));
+        const uint8_t treatment = remoteEffectRoll(2, 3, colorRoll);
+        WebRemote::publishVariant(2, "Version",
+            "Classic 33%|Companions 33%|Alternating four/eight corners 33%", treatment);
+    }
+
+    // ---- The shader and color arrows ----
+    // Only for cards that draw everything with the one shader and palette the
+    // deck hands them. Cards that color each object themselves (Vertical
+    // Streamer's four streams included) or have a fixed design get no arrows.
+    struct RemoteShown { uint8_t concept, motion; RenderMode rMode; ShaderMode shader; int16_t color; };
+    RemoteShown remoteShown = {0, 0, RENDER_SOLID, MODE_SOLID, -1};
+    constexpr uint8_t kRemoteMaxColors = 64;
+
+    const struct { const char *name; CRGB color; } kRemoteSolids[] = {
+        {"Red", CRGB(255, 0, 0)}, {"Orange", CRGB(255, 128, 0)}, {"Yellow", CRGB(255, 255, 0)},
+        {"Green", CRGB(0, 255, 0)}, {"Blue", CRGB(0, 0, 255)}, {"Indigo", CRGB(75, 0, 255)},
+        {"Violet", CRGB(180, 0, 255)},
+    };
+
+    // Shapes drawn in a pair of colors that GeometryEngine picks apart.
+    bool remotePairCard(uint8_t concept) {
+        return concept == CONCEPT_SHAPE_OCTAHEDRON || concept == CONCEPT_SHAPE_MERKABA ||
+               concept == CONCEPT_SHAPE_CYLINDER || concept == CONCEPT_SHAPE_HEMISPHERES ||
+               concept == CONCEPT_SHAPE_HOURGLASS;
+    }
+
+    bool remotePaletteOnlyCard(uint8_t concept) {
+        return concept == CONCEPT_SCENE_TORNADO || concept == CONCEPT_SCENE_HULA ||
+               concept == CONCEPT_SCENE_CHUNCHUN_SERP || concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS ||
+               concept == CONCEPT_SCENE_BPM_CHECKERBOARD || concept == CONCEPT_SCENE_BOUNCING_BALLS ||
+               concept == CONCEPT_SCENE_LAVA_LAMP;
+    }
+
+    // The shaders the deck itself may roll for this card.
+    uint8_t remoteShaders(uint8_t concept, uint8_t motion, RenderMode rMode, ShaderMode *out) {
+        uint8_t count = 0;
+        const bool box = concept == CONCEPT_SHAPE_BOX;
+        const bool still = concept < NUM_SHAPES && motion == MOTION_STATIC;
+        if (box || concept == CONCEPT_SHAPE_SPHERE || concept == CONCEPT_SHAPE_TETRAHEDRON) {
+            if (box || still) {
+                for (ShaderMode mode : boxShaders) out[count++] = mode;
+                return count;
+            }
+        } else if (concept == CONCEPT_SCENE_RAIN || concept == CONCEPT_SCENE_CYCLONE) {
+            for (ShaderMode mode : {MODE_SOLID, MODE_UNIFORM_CYCLE, MODE_LINEAR_FLOW, MODE_NOISE_FIELD,
+                                    MODE_SCATTER, MODE_DISTORTION_WAVES, MODE_SOAP, MODE_WAVING_CELL}) out[count++] = mode;
+            return count;
+        } else if (concept != CONCEPT_SCENE_SADDLE && concept != CONCEPT_SCENE_SINE_WAVE &&
+                   concept != CONCEPT_SCENE_ROLLING_BALL) return 0;
+        for (uint8_t mode = rMode == RENDER_WIREFRAME ? MODE_UNIFORM_CYCLE : MODE_SOLID;
+             mode < SHADER_MODE_COUNT; ++mode) out[count++] = ShaderMode(mode);
+        return count;
+    }
+
+    // The colors to step through with this shader, under the card's own rules:
+    // the owner's per-shader block lists, and dark palettes only on Box.
+    uint8_t remoteColors(uint8_t concept, ShaderMode shader, int16_t *out) {
+        uint8_t count = 0;
+        if (remotePairCard(concept)) {
+            uint8_t pairs;
+            PaletteUtils::shapeColorPairs(pairs);
+            for (uint8_t i = 0; i < pairs; ++i) out[count++] = kRemotePair + i;
+            if (concept == CONCEPT_SHAPE_MERKABA) out[count++] = kRemotePair + pairs; // Its four colors.
+            return count;
+        }
+        if (concept == CONCEPT_SCENE_BRUSH_XOR) { out[0] = 6; out[1] = 11; return 2; }
+        ShaderMode modes[SHADER_MODE_COUNT];
+        if (remotePaletteOnlyCard(concept)) shader = MODE_LINEAR_FLOW; // Blocks nothing.
+        else if (!remoteShaders(concept, MOTION_STATIC, RENDER_SOLID, modes)) return 0;
+        const bool fullPool = concept == CONCEPT_SCENE_SADDLE || concept == CONCEPT_SCENE_SINE_WAVE;
+        if (shader == MODE_HIPHOTIC || (shader == MODE_UNIFORM_CYCLE && concept < NUM_SHAPES)) return 0;
+        if (shader == MODE_WAVING_CELL) { out[0] = 6; out[1] = 11; return 2; }
+        if (shader == MODE_SOLID || (shader == MODE_SPATIAL_GRADIENT && !fullPool)) {
+            for (uint8_t i = 0; i < sizeof(kRemoteSolids) / sizeof(kRemoteSolids[0]); ++i) out[count++] = kRemoteSolid + i;
+            return count;
+        }
+#if INCLUDE_WLED_PALETTES
+        static_assert(WledPalettes::count <= kRemoteMaxColors, "Room for every palette");
+        for (const auto &entry : WledPalettes::entries) {
+            if (entry.isDarkPalette && concept != CONCEPT_SHAPE_BOX) continue;
+            if (!PaletteUtils::paletteBlockedFor(shader, entry.id)) out[count++] = entry.id;
+        }
+#endif
+        return count;
+    }
+
+    template <typename T, typename V>
+    int remoteIndexOf(const T *list, uint8_t count, V value) {
+        for (uint8_t i = 0; i < count; ++i) if (int(list[i]) == int(value)) return i;
+        return -1;
+    }
+
+    CRGBPalette16 remoteLoadColor(int16_t color) {
+        if (color >= kRemotePair) {
+            uint8_t pairs;
+            PaletteUtils::shapeColorPairs(pairs);
+            return CRGBPalette16(color == kRemotePair + pairs ? CRGB(CRGB::White) : CRGB(CRGB::Gray));
+        }
+        if (color >= kRemoteSolid) {
+            const auto &solid = kRemoteSolids[color - kRemoteSolid];
+            PaletteUtils::describeSolid(solid.color);
+            snprintf(PaletteUtils::getPaletteNameBuffer(), 64, "Solid %s", solid.name);
+            return CRGBPalette16(solid.color);
+        }
+#if INCLUDE_WLED_PALETTES
+        for (const auto &entry : WledPalettes::entries) {
+            if (entry.id != color) continue;
+            PaletteUtils::describePalette(entry.name, entry.id);
+            return WledPalettes::load(entry);
+        }
+#endif
+        PaletteUtils::describePalette(color == 6 ? "Party" : "Rainbow", color == 6 ? 6 : 11);
+        return color == 6 ? CRGBPalette16(PartyColors_p) : CRGBPalette16(RainbowColors_p);
+    }
+
+    // After the deck rolled a card's shader and palette: put the chosen ones
+    // in their place, and note what is playing for the next arrow press.
+    void remoteApplyLook(uint8_t concept, uint8_t motion, RenderMode rMode,
+                         ShaderMode &shader, CRGBPalette16 &pal) {
+        ShaderMode shaders[SHADER_MODE_COUNT];
+        const uint8_t shaderCount = remoteShaders(concept, motion, rMode, shaders);
+        const bool newShader = remoteLook.shader >= 0 && remoteLook.shader != int(shader) &&
+                               remoteIndexOf(shaders, shaderCount, remoteLook.shader) >= 0;
+        if (newShader) shader = ShaderMode(remoteLook.shader);
+
+        int16_t colors[kRemoteMaxColors];
+        const uint8_t colorCount = remoteColors(concept, shader, colors);
+        const auto &rolled = PaletteUtils::lastPaletteDescription();
+        int16_t color = rolled.isSolid ? int16_t(-1) : rolled.id;
+        if (remoteIndexOf(colors, colorCount, color) < 0) color = -1;
+        if (remoteIndexOf(colors, colorCount, remoteLook.color) >= 0) {
+            color = remoteLook.color;
+            pal = remoteLoadColor(color);
+        } else if (newShader && colorCount) {
+            // The kept color does not suit this shader: Rainbow, or the first.
+            if (color < 0) color = remoteIndexOf(colors, colorCount, 11) >= 0 ? int16_t(11) : colors[0];
+            pal = remoteLoadColor(color);
+        } else if (newShader) {
+            pal = remoteLoadColor(11); // Uniform Cycle on a shape; Hiphotic ignores it.
+        }
+        if (shader == MODE_UNIFORM_CYCLE && concept < NUM_SHAPES) color = 11;
+        remoteShown = {concept, motion, rMode, shader, color};
+    }
+
+    // Just before a two-color shape draws: GeometryEngine's own pair roll is
+    // its next draw. Settle it here so the page can name the pair.
+    void remoteSettlePair(uint8_t concept, const CRGBPalette16 &pal) {
+        if (!remotePairCard(concept)) return;
+        uint8_t count;
+        const auto *pairs = PaletteUtils::shapeColorPairs(count);
+        if (pal[0] == CRGB(CRGB::White)) {
+            remoteShown.color = kRemotePair + count;
+            PaletteUtils::describePalette("Red / Green / Blue / Dark Violet");
+            return;
+        }
+        const int want = remoteLook.color - kRemotePair;
+        if (want >= 0 && want < count) remoteForceRoll(count, uint8_t(want));
+        const uint8_t pair = remotePeekRoll(count);
+        remoteShown.color = kRemotePair + pair;
+        PaletteUtils::describePalette(pairs[pair].name);
+    }
+
+    void remotePublishLook() {
+        ShaderMode shaders[SHADER_MODE_COUNT];
+        int16_t colors[kRemoteMaxColors];
+        const uint8_t shaderCount = remoteShaders(remoteShown.concept, remoteShown.motion, remoteShown.rMode, shaders);
+        const uint8_t colorCount = remoteColors(remoteShown.concept, remoteShown.shader, colors);
+        WebRemote::publishLook(remoteIndexOf(shaders, shaderCount, remoteShown.shader), shaderCount,
+                               remoteIndexOf(colors, colorCount, remoteShown.color), colorCount);
+    }
+
+    bool remoteCardEnabled(int index) {
+        const ConceptType card = orderedConcepts[index];
+        return card < NUM_SHAPES ? SHAPE_RULES[card].enabled : SCENE_RULES[card - NUM_SHAPES].enabled;
+    }
+
+    // The next enabled card in either direction, wrapping.
+    int remoteNeighbor(int index, int direction) {
+        for (int checked = 0; checked < TOTAL_CONCEPTS; ++checked) {
+            index = (index + direction + TOTAL_CONCEPTS) % TOTAL_CONCEPTS;
+            if (remoteCardEnabled(index)) break;
+        }
+        return index;
+    }
+
+    // Called as an ordered card starts, before it consumes any state.
+    void remoteRecordStart(uint8_t concept) {
+        const RemoteStart start = remoteStart;
+        remoteStart = RemoteStart::NewCard;
+        if (start == RemoteStart::Replay && remoteCount) {
+            const RemoteCardState &card = remoteHistory[remoteCursor];
+            orderedBoxStep = card.boxStep;
+            states[concept].motionMask = card.motionMask;
+            random16_set_seed(card.seed);
+            memcpy(remotePicks, card.picks, sizeof(remotePicks));
+            remoteLook = card.look;
+            return;
+        }
+        // A tapped version set remotePicks and the deck state already.
+        if (start != RemoteStart::Picked) {
+            memset(remotePicks, -1, sizeof(remotePicks));
+            remoteLook = kRemoteNoLook;
+        }
+        random16_add_entropy(uint16_t(esp_random()));
+        if (start == RemoteStart::NewCard && remoteCount) {
+            // A new card follows the current one; anything ahead is dropped.
+            if (remoteCursor + 1 == kRemoteHistory) {
+                memmove(remoteHistory, remoteHistory + 1, sizeof(remoteHistory[0]) * (kRemoteHistory - 1));
+            } else {
+                ++remoteCursor;
+            }
+        }
+        remoteCount = remoteCursor + 1 > remoteCount || start == RemoteStart::NewCard ?
+            remoteCursor + 1 : remoteCount;
+        remoteHistory[remoteCursor] = {int16_t(seqIndex), orderedBoxStep,
+                                       states[concept].motionMask, random16_get_seed(), {}, remoteLook};
+        memcpy(remoteHistory[remoteCursor].picks, remotePicks, sizeof(remotePicks));
+    }
+
+    // Next, by button or because the card's time ran out.
+    void remoteNextCard(int direction) {
+        if (remoteCursor + 1 < remoteCount) {
+            seqIndex = remoteHistory[++remoteCursor].seqIndex;
+            remoteStart = RemoteStart::Replay;
+        } else {
+            seqIndex = remoteNeighbor(seqIndex, direction);
+        }
+    }
+#endif
+
     uint16_t pickNormalDeckIndex(uint16_t limit) {
         // Keep FastLED's existing random generator for the normal decks.
         // A full 256-entry deck needs the unbounded byte form at that bound.
@@ -448,10 +828,17 @@ namespace {
             if (motion == MOTION_TUMBLING && shape == SHAPE_BOX) { rMode = RENDER_SOLID; stretch = false; }
         }
 
-        const bool rockingSineWave = concept == CONCEPT_SCENE_SINE_WAVE && random8(3) == 0;
+        bool rockingSineWave = concept == CONCEPT_SCENE_SINE_WAVE && random8(3) == 0;
         const bool tartanOrPassingPlanes = concept == CONCEPT_SCENE_TARTAN_OR_PASSING_PLANES;
-        const bool useTartan = tartanOrPassingPlanes && random8(2) == 0;
+        bool useTartan = tartanOrPassingPlanes && random8(2) == 0;
+#if CUBINA_WEB_REMOTE
+        if (concept == CONCEPT_SCENE_SINE_WAVE) rockingSineWave = remoteRoll(0, 2, rockingSineWave) == 1;
+        if (tartanOrPassingPlanes) useTartan = remoteRoll(0, 2, useTartan ? 0 : 1) == 0;
+#endif
         const char* sceneName = sceneNames[concept];
+#if CUBINA_WEB_REMOTE
+        remoteSettlePair(concept, pal);
+#endif
         if (tartanOrPassingPlanes) sceneName = useTartan ? "Tartan" : "Passing Planes";
         const bool isSelfManaged = isSelfManagedScene(concept);
         const char* displayShader = isSelfManaged ? "Internal" : PaletteUtils::shaderName(sModeTracker);
@@ -559,6 +946,17 @@ namespace {
             const char* displayStretch = (shape == SHAPE_BOX || shape == SHAPE_TETRAHEDRON || shape == SHAPE_OCTAHEDRON) ? (stretch ? "Yes" : "No") : "N/A";
             Serial.printf("[%02d/%02d] Concept: %02d | Shape: %-12s | Render: %-9s | Shader: %-16s | Color: %-22s | Motion: %-10s | Stretch: %-3s | Speed: %s\n", 
                 currentStep, totalSteps, concept, sceneNames[concept], renderNames[rMode], displayShader, displayColor, motionNames[motion], displayStretch, speedBuf);
+#if CUBINA_WEB_REMOTE
+            char detail[72];
+            snprintf(detail, sizeof(detail), "Render %s | Motion %s | Stretch %s",
+                     renderNames[rMode], motionNames[motion], displayStretch);
+            char fullName[64];
+            remoteCardName(fullName, sizeof(fullName), concept, motion, rMode, sModeTracker, sceneName);
+            WebRemote::publishCard(fullName, currentStep, totalSteps, displayShader,
+                                   displayColor, speedBuf, speedConstantName(concept, motion), detail);
+            remoteShapeVariants(concept, motion, rMode, sModeTracker, pal);
+            if (isTestMode) remotePublishLook();
+#endif
         }
 #if INCLUDE_WLED_PALETTES
         else if (paletteAudition) {
@@ -608,6 +1006,23 @@ namespace {
             
             Serial.printf("[%02d/%02d] Concept: %02d | Scene: %-17s | Shader: %-16s | Color: %-22s | Speed: %s\n", 
                 currentStep, totalSteps, concept, sceneName, displayShader, displayColor, speedBuf);
+#if CUBINA_WEB_REMOTE
+            char fullName[64];
+            remoteCardName(fullName, sizeof(fullName), concept, motion, rMode, sModeTracker, sceneName);
+            WebRemote::publishCard(fullName, currentStep, totalSteps, displayShader, displayColor,
+                                   speedBuf, speedConstantName(concept, motion), "");
+            if (isTestMode) remotePublishLook();
+            if (tartanOrPassingPlanes)
+                WebRemote::publishVariant(0, "Version", "Tartan 50%|Passing Planes 50%", useTartan ? 0 : 1);
+            else if (concept == CONCEPT_SCENE_SINE_WAVE)
+                WebRemote::publishVariant(0, "Version", "Radial wave 67%|Rocking wave 33%", rockingSineWave ? 1 : 0);
+            else if (concept == CONCEPT_SCENE_FIREWORKS)
+                WebRemote::publishVariant(0, "Mixed together", "Classic 33%|Loose 33%|Layered 33%", -1, false);
+            else if (concept == CONCEPT_SCENE_KALEIDOSCOPE)
+                WebRemote::publishVariant(0, "Version", "Hexagon and star 50%|Hexagon and diamond 50%", remoteEffectRoll(0, 2));
+            else if (concept == CONCEPT_SCENE_HINGE_DANCE)
+                (void)remoteEffectRoll(0, 2); // Planes.h publishes it
+#endif
         }
 
 #if CUBINA_CHECK_SPACERS
@@ -727,6 +1142,10 @@ namespace {
                 case CONCEPT_SCENE_PS_GALAXY: {
                     Swirls::GalaxySettings settings;
                     settings.arms = random8(2, 4);
+#if CUBINA_WEB_REMOTE
+                    settings.arms = 2 + remoteRoll(0, 2, settings.arms - 2);
+                    WebRemote::publishVariant(0, "Version", "Two arms 50%|Three arms 50%", settings.arms - 2);
+#endif
                     Swirls::animatePSGalaxy(durationMs, settings);
                     break;
                 }
@@ -747,7 +1166,14 @@ namespace {
                 }
                 case CONCEPT_SCENE_ATOMIC_ORBITS:    Swirls::animateAtomicOrbits(durationMs); break;
                 case CONCEPT_SCENE_JULIA:          Surfaces::animateJulia(durationMs, 40 * SCALE_MS); break;
-                case CONCEPT_SCENE_RAIN:           Patterns::animateRain(durationMs, random8(1, 4), SPEED_SCENE_RAIN, pal, sModeTracker); break;
+                case CONCEPT_SCENE_RAIN: {
+                    uint8_t drops = random8(1, 4);
+#if CUBINA_WEB_REMOTE
+                    drops = 1 + remoteRoll(0, 3, drops - 1);
+                    WebRemote::publishVariant(0, "Version", "Light rain 33%|Medium rain 33%|Heavy rain 33%", drops - 1);
+#endif
+                    Patterns::animateRain(durationMs, drops, SPEED_SCENE_RAIN, pal, sModeTracker); break;
+                }
                 case CONCEPT_SCENE_CYCLONE:        Swirls::animateCyclone(durationMs, random8(2, 3), 0.04f, pal, sModeTracker, SPEED_SCENE_CYCLONE); break;
                 case CONCEPT_SCENE_VERT_STREAMER:  Streamers::animateVerticalStreamer(durationMs, SPEED_SCENE_VERT_STREAMER, 0.1875f, pal, sModeTracker); break;
                 case CONCEPT_SCENE_TORNADO:        Swirls::animateTornado(durationMs, 25, pal, SPEED_SCENE_TORNADO); break;
@@ -767,7 +1193,14 @@ namespace {
                 case CONCEPT_SCENE_HELIX:          Streamers::animateWhatTheHelix(durationMs, SPEED_SCENE_HELIX); break;
                 case CONCEPT_SCENE_FLYING_BOX:     Boxes::animateFlyingBox(durationMs, SPEED_SCENE_FLYING_BOX); break;
                 case CONCEPT_SCENE_MOVING_BOXES:   Boxes::animateMovingBoxes(durationMs, SPEED_SCENE_MOVING_BOXES); break;
-                case CONCEPT_SCENE_ROLLING_BALL:   Balls::animateRollingBall(durationMs, (RenderMode)(random8(100) < 30 ? RENDER_SHELL : RENDER_SOLID), pal, sModeTracker, SPEED_SCENE_ROLLING_BALL); break;
+                case CONCEPT_SCENE_ROLLING_BALL: {
+                    RenderMode ballMode = random8(100) < 30 ? RENDER_SHELL : RENDER_SOLID;
+#if CUBINA_WEB_REMOTE
+                    ballMode = remoteRoll(0, 2, ballMode == RENDER_SHELL) ? RENDER_SHELL : RENDER_SOLID;
+                    WebRemote::publishVariant(0, "Version", "Solid ball 70%|Hollow ball 30%", ballMode == RENDER_SHELL ? 1 : 0);
+#endif
+                    Balls::animateRollingBall(durationMs, ballMode, pal, sModeTracker, SPEED_SCENE_ROLLING_BALL); break;
+                }
                 case CONCEPT_SCENE_BOUNCING_BALL:  Balls::animateBouncingBall(durationMs, SPEED_SCENE_BOUNCING_BALL); break;
                 
                 case CONCEPT_SCENE_DNA_SPIRAL:     Streamers::animateDNASpiral(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL); break;
@@ -785,6 +1218,10 @@ namespace {
 
                 case CONCEPT_SCENE_LAVA_LAMP: {
                     uint8_t lavaR = random8(3);
+#if CUBINA_WEB_REMOTE
+                    lavaR = remoteRoll(0, 3, lavaR);
+                    WebRemote::publishVariant(0, "Version", "Classic 33%|Fast small blobs 33%|Slow 33%", lavaR);
+#endif
                     if (lavaR == 0) Balls::animateLavaLamp(durationMs, 1.0f * SCALE_RATE, 0.20f, pal);
                     else if (lavaR == 1) Balls::animateLavaLamp(durationMs, 2.5f * SCALE_RATE, 0.10f, pal);
                     else Balls::animateLavaLamp(durationMs, 0.3f * SCALE_RATE, 0.20f, pal);
@@ -874,7 +1311,101 @@ namespace TestDemo {
     void Detail::stopAnimation() {
         Detail::animationDurationHeld() = false;
         animationSceneActive = false;
+#if CUBINA_WEB_REMOTE
+        Detail::remoteCard().active = false;
+#endif
     }
+
+#if CUBINA_WEB_REMOTE
+    void remoteStep(RemoteStep step) {
+        if (!animationSceneOrdered) {
+            // Shuffled deck: its cursor already moved past the current card.
+            int &index = playingArt ? artIndex : billboardIndex;
+            if (step == RemoteStep::Remix && index > 0) index -= 1;
+            else if (step == RemoteStep::Previous) index = index >= 2 ? index - 2 : 0;
+            return;
+        }
+        if (remoteCount == 0) return;
+        const int direction = animationOrder() == PlaybackOrder::Descending ? -1 : 1;
+        if (step == RemoteStep::Next) {
+            remoteNextCard(direction);
+        } else if (step == RemoteStep::Previous) {
+            if (remoteCursor > 0) {
+                --remoteCursor;
+            } else {
+                // Before the first card played: the one above it in the deck.
+                const int index = remoteNeighbor(seqIndex, -direction);
+                if (remoteCount < kRemoteHistory) ++remoteCount;
+                memmove(remoteHistory + 1, remoteHistory, sizeof(remoteHistory[0]) * (remoteCount - 1));
+                const ConceptType card = orderedConcepts[index];
+                remoteHistory[0] = {int16_t(index),
+                                    card == CONCEPT_SHAPE_BOX ? uint8_t(0) : orderedBoxStep,
+                                    card < TOTAL_CONCEPTS ? states[card].motionMask : uint16_t(0),
+                                    uint16_t(esp_random()), {-1, -1, -1}, kRemoteNoLook};
+            }
+            seqIndex = remoteHistory[remoteCursor].seqIndex;
+            remoteStart = RemoteStart::Replay;
+        } else {
+            // Remix: same card, its next motion/texture, fresh random choices.
+            remoteStart = RemoteStart::NewVersion;
+        }
+    }
+
+    void remoteStepLook(bool color, int direction) {
+        if (!animationSceneOrdered || remoteCount == 0) return;
+        // Same card, same seed: only the shader or color differs.
+        RemoteCardState &card = remoteHistory[remoteCursor];
+        remoteStart = RemoteStart::Replay;
+        const auto next = [direction](int at, int count) {
+            return at < 0 ? (direction > 0 ? 0 : count - 1) : (at + direction + count) % count;
+        };
+        if (color) {
+            int16_t colors[kRemoteMaxColors];
+            const uint8_t count = remoteColors(remoteShown.concept, remoteShown.shader, colors);
+            if (count) card.look.color = colors[next(remoteIndexOf(colors, count, remoteShown.color), count)];
+            return;
+        }
+        ShaderMode shaders[SHADER_MODE_COUNT];
+        const uint8_t count = remoteShaders(remoteShown.concept, remoteShown.motion, remoteShown.rMode, shaders);
+        if (!count) return;
+        // Keep the palette now showing. One chosen earlier stays remembered
+        // through shaders that cannot use it.
+        if (card.look.color < 0) card.look.color = remoteShown.color;
+        const int at = next(remoteIndexOf(shaders, count, remoteShown.shader), count);
+        // Box's shader is its texture version, so Remix carries on from it.
+        if (remoteShown.concept == CONCEPT_SHAPE_BOX) card.boxStep = uint8_t(at);
+        else card.look.shader = int8_t(shaders[at]);
+    }
+
+    void remotePickVersion(uint8_t line, uint8_t index) {
+        if (!animationSceneOrdered || remoteCount == 0 || line >= WebRemote::kVariantLines) return;
+        const uint8_t concept = orderedConcepts[seqIndex];
+        const RemoteCardState &card = remoteHistory[remoteCursor];
+        orderedBoxStep = card.boxStep;
+        states[concept].motionMask = card.motionMask;
+        if (concept < NUM_SHAPES && line == 0) {
+            // Motions and Box textures are deck state, not die rolls.
+            memset(remotePicks, -1, sizeof(remotePicks));
+            if (concept == CONCEPT_SHAPE_BOX) {
+                if (index < boxShaderCount) orderedBoxStep = index;
+                remoteLook = kRemoteNoLook;
+            } else {
+                uint8_t seen = 0;
+                const uint16_t allowed = SHAPE_RULES[concept].allowedMotions;
+                for (uint8_t i = 0; i <= MOTION_SPINNING; ++i) {
+                    if ((allowed & (1 << i)) && seen++ == index) states[concept].motionMask = allowed & ~((1 << i) - 1);
+                }
+            }
+        } else {
+            // Keep the card's other choices as they are now showing.
+            for (uint8_t i = 0; i < WebRemote::kVariantLines; ++i) {
+                remotePicks[i] = concept < NUM_SHAPES && i == 0 ? int8_t(-1) : int8_t(WebRemote::shownVariant(i));
+            }
+            remotePicks[line] = int8_t(index);
+        }
+        remoteStart = RemoteStart::Picked;
+    }
+#endif
 
   void runHardwareWiringTest() {
         Serial.println("\n--- STARTING FAST BOOT DIAGNOSTIC ---");
@@ -947,6 +1478,9 @@ namespace TestDemo {
                 seqIndex += direction;
             }
             concept = orderedConcepts[seqIndex];
+#if CUBINA_WEB_REMOTE
+            remoteRecordStart(concept);
+#endif
 #ifdef HARDWARE_BURNCUBE
             // BurnCube (owner, 2026-12-14): 15 s per card (each Box texture
             // and each shape motion is its own 15 s step).
@@ -1060,6 +1594,11 @@ namespace TestDemo {
             uint8_t rPool[3]; uint8_t rn = 0;
             for (int i = 0; i < 3; i++) if (allowedRenders & (1 << i)) rPool[rn++] = i;
             rMode = (RenderMode)rPool[random8(rn)];
+#if CUBINA_WEB_REMOTE
+            if (concept == CONCEPT_SHAPE_TETRAHEDRON && motion == MOTION_EXPAND_COLLAPSE) {
+                rMode = remoteRoll(1, 2, rMode == RENDER_WIREFRAME) ? RENDER_WIREFRAME : RENDER_SOLID;
+            }
+#endif
             
             bool allowSolid = (rMode != RENDER_WIREFRAME) && (random8(100) < 25); 
             if (shape == SHAPE_BOX) stretch = (motion != MOTION_TUMBLING);
@@ -1183,10 +1722,23 @@ namespace TestDemo {
             }        
         }
 
+#if CUBINA_WEB_REMOTE
+        if (!isTestMode) remoteLook = kRemoteNoLook;
+        remoteApplyLook(concept, motion, rMode, sModeTracker, pal);
+#endif
         Detail::animationDurationHeld() = animationHoldUntilNext() || concept == CONCEPT_SCENE_PALETTE_AUDITION ||
                                           concept == CONCEPT_SCENE_PALETTE_REVIEW; // Watch cards: until Next.
         animationSceneActive = true;
         animationSceneOrdered = isTestMode;
+#if CUBINA_WEB_REMOTE
+        {
+            Detail::RemoteCard &card = Detail::remoteCard();
+            card.active = true;
+            card.startMs = SceneClock::wallMillis();
+            card.durationMs = durationMs;
+            WebRemote::cardStarted(card.startMs, durationMs);
+        }
+#endif
         // Finite shows (for example Rubiks) may return without a duration
         // loop. While held, repeat this same selected scene and its parameters.
         do {
@@ -1194,7 +1746,16 @@ namespace TestDemo {
         } while (TestDemo::playbackHeld() || Detail::animationDurationHeld());
         Detail::animationDurationHeld() = false;
         animationSceneActive = false;
+#if CUBINA_WEB_REMOTE
+        Detail::remoteCard().active = false;
+#endif
 
+#if CUBINA_WEB_REMOTE
+        if (isTestMode) {
+            remoteNextCard(animationOrder() == PlaybackOrder::Descending ? -1 : 1);
+            return;
+        }
+#endif
         if (isTestMode) {
             const bool moreBoxTextures = concept == CONCEPT_SHAPE_BOX && orderedBoxStep != 0;
             const bool moreMotions = concept < NUM_SHAPES && states[concept].motionMask != 0;

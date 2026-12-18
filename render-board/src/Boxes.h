@@ -87,6 +87,10 @@ public:
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             bool travel = (random8(2) == 0);
             RenderMode rMode = (RenderMode)random8(3);
+#if CUBINA_WEB_REMOTE
+            WebRemote::publishVariant(0, "This pass", "Same corner 50%|Corner to corner 50%", travel ? 1 : 0, false);
+            WebRemote::publishVariant(1, "Drawn as", "Solid|Shell|Wireframe", int(rMode), false);
+#endif
 
             // Ask the engine for a guaranteed good aesthetic pairing
             TexturePlan plan = PaletteUtils::getRandomTexturePlan(false, rMode != RENDER_WIREFRAME);

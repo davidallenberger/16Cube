@@ -1,6 +1,13 @@
 #include "CubeCore.h"
 #include "CubeSystem.h"
 #include "SpacerCheck.h"
+#if CUBINA_WEB_REMOTE
+// Frame pacing and LED timing stay in real time (SceneClock.h).
+#undef millis
+#undef micros
+#undef delay
+#include "RemoteLimits.h"
+#endif
 
 // ========================================================
 //                 WIRING & PINS CONFIGURATION
@@ -390,6 +397,50 @@ void showCube () {
     FastLED.show ();
 }
 
+
+#if CUBINA_WEB_REMOTE
+// Phone remote brightness: the only path from the page to FastLED. The
+// result is clamped to BRIGHTNESS (RemoteLimits.h); setMaxPowerInMilliWatts
+// above is untouched, so the power cap still trims frames on top of it.
+static_assert(RemoteLimits::brightnessFromPercent(100, BRIGHTNESS) == BRIGHTNESS,
+              "remote 100% must equal the ceiling, never more");
+void applyRemoteBrightnessPercent(uint8_t percent) {
+  uint8_t b = RemoteLimits::brightnessFromPercent(percent, BRIGHTNESS);
+  if (b > BRIGHTNESS) b = BRIGHTNESS;
+  if (FastLED.getBrightness() != b) FastLED.setBrightness(b);
+}
+
+// Estimated current for the frame now in the LED arrays, from FastLED's
+// power model (5 V WS2812 mW). BurnCube: the 24 V bulbs draw 1440/210 of
+// that (same conversion as POWER_CAP_FASTLED_MW); dark chips ~1 mA each.
+void estimateRemotePower(uint8_t &ceiling, uint8_t &set, uint8_t &applied,
+                         float &litAmps, float &darkAmps) {
+  ceiling = BRIGHTNESS;
+  set = FastLED.getBrightness();
+  uint32_t colorMw = 0, leds = 0;
+#ifdef HARDWARE_BURNCUBE
+  for (uint8_t n = 0; n < 8; ++n) {
+    if (!kBurnLines[n].poles) continue;
+    colorMw += calculate_unscaled_power_mW(kLinePixels[n], lineLen(n)) - 5u * lineLen(n);
+    leds += lineLen(n);
+  }
+  applied = calculate_max_brightness_for_power_mW(set, POWER_CAP_FASTLED_MW);
+  const float realMw = float(colorMw) * applied / 256.0f * (1440.0f / 210.0f);
+  litAmps = realMw / 24.0f / 1000.0f;
+#else
+  CRGB *const strips[8] = {strip0, strip1, strip2, strip3, strip4, strip5, strip6, strip7};
+  const uint16_t lens[8] = {STRIP0_LEN, STRIP1_LEN, STRIP2_LEN, STRIP3_LEN,
+                            STRIP4_LEN, STRIP5_LEN, STRIP6_LEN, STRIP7_LEN};
+  for (uint8_t n = 0; n < 8; ++n) {
+    colorMw += calculate_unscaled_power_mW(strips[n], lens[n]) - 5u * lens[n];
+    leds += lens[n];
+  }
+  applied = set;  // the desktop has no power cap
+  litAmps = float(colorMw) * applied / 256.0f / 5.0f / 1000.0f;
+#endif
+  darkAmps = float(leds) * 0.001f;
+}
+#endif
 
 void clearAll() {
 #ifdef HARDWARE_BURNCUBE

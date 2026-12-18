@@ -1,0 +1,554 @@
+// Phone web remote (CUBINA_WEB_REMOTE=1 only). See WebRemote.h and
+// docs/ideas/WEB_REMOTE.md.
+#include "WebRemote.h"
+#if CUBINA_WEB_REMOTE
+// Real time here: this file runs on core 0 and never touches scene timing.
+#undef millis
+#undef micros
+#undef delay
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <DNSServer.h>
+#include <AsyncTCP.h>
+#include <ESPAsyncWebServer.h>
+#include <esp_heap_caps.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
+#ifndef CUBINA_WIFI_SSID
+#define CUBINA_WIFI_SSID "Cubina"
+#endif
+#ifndef CUBINA_WIFI_CHANNEL
+#define CUBINA_WIFI_CHANNEL 6
+#endif
+// Below this much free heap after Wi-Fi starts, the remote turns itself off
+// and the cube keeps playing without it.
+#ifndef CUBINA_REMOTE_MIN_HEAP
+#define CUBINA_REMOTE_MIN_HEAP 60000
+#endif
+
+namespace {
+    portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
+
+    // ---- Requests: web task writes, render task takes (under lock) ----
+    constexpr uint8_t kQueue = 8;
+    struct Request { WebRemote::Action action; uint8_t line, index; uint32_t serial; };
+    Request queue[kQueue];
+    uint8_t queueHead = 0, queueCount = 0;
+    bool reqHold = true;          // owner 2026-12-17: manual advance at boot
+    uint8_t reqBrightness = 100;
+    uint16_t reqSpeed = 100;
+
+    // ---- Status: render task writes, web task reads (under lock) ----
+    struct Status {
+        char name[64] = "Starting";
+        char shader[48] = "";
+        char color[72] = "";
+        char speed[24] = "";
+        char speedConstant[40] = "";
+        char detail[72] = "";
+        struct Variant { char label[16] = ""; char options[144] = ""; int8_t selected = -1; bool tappable = false; };
+        Variant variants[WebRemote::kVariantLines];
+        int8_t shaderPos = -1, shaderCount = 0, colorPos = -1, colorCount = 0;
+        int16_t step = 0, total = 0;
+        uint32_t cardStartMs = 0, cardDurationMs = 0;
+        uint8_t ceiling = 0, setBrightness = 0, appliedBrightness = 0;
+        float litAmps = 0, darkAmps = 0;
+        bool held = false, ambient = true;
+        uint32_t cardSerial = 0;
+    } status;
+
+    bool running = false;
+    DNSServer dns;
+    AsyncWebServer server(80);
+    AsyncWebSocket ws("/ws");
+
+    void copyText(char *dst, size_t size, const char *src) {
+        strncpy(dst, src ? src : "", size - 1);
+        dst[size - 1] = 0;
+    }
+
+    void push(WebRemote::Action a, uint8_t line = 0, uint8_t index = 0, uint32_t serial = 0) {
+        portENTER_CRITICAL(&lock);
+        if (queueCount < kQueue) {
+            queue[(queueHead + queueCount) % kQueue] = {a, line, index, serial};
+            ++queueCount;
+        }
+        portEXIT_CRITICAL(&lock);
+    }
+
+    // Commands are short text: next, prev, remix, hold:0|1, bri:0..100,
+    // spd:25..400. Every value is clamped here AND again where it is used.
+    void handleCommand(const char *msg) {
+        if (!strcmp(msg, "next")) push(WebRemote::Action::Next);
+        else if (!strcmp(msg, "prev")) push(WebRemote::Action::Previous);
+        else if (!strcmp(msg, "remix")) push(WebRemote::Action::Remix);
+        else if (!strncmp(msg, "pick:", 5)) {
+            // pick:line:index:serial. Accepted only for a version the page
+            // was really offered on the card now playing.
+            unsigned line = 0, index = 0; unsigned long serial = 0;
+            if (sscanf(msg + 5, "%3u:%3u:%10lu", &line, &index, &serial) != 3 ||
+                line >= WebRemote::kVariantLines) return;
+            unsigned options = 0;
+            portENTER_CRITICAL(&lock);
+            const Status::Variant &v = status.variants[line];
+            if (v.tappable && v.options[0] && serial == status.cardSerial) {
+                options = 1;
+                for (const char *c = v.options; *c; ++c) options += *c == '|';
+            }
+            portEXIT_CRITICAL(&lock);
+            if (index < options) push(WebRemote::Action::Pick, uint8_t(line), uint8_t(index), uint32_t(serial));
+        }
+        else if (!strncmp(msg, "look:", 5)) {
+            // look:0|1 (shader|color):0|1 (back|on):card number. Quick taps
+            // each count, so this checks the card and not the showing.
+            unsigned color = 0, on = 0; unsigned long step = 0;
+            if (sscanf(msg + 5, "%1u:%1u:%5lu", &color, &on, &step) != 3 || color > 1 || on > 1) return;
+            portENTER_CRITICAL(&lock);
+            const bool offered = status.step == int(step) &&
+                (color ? status.colorCount : status.shaderCount) > 1;
+            portEXIT_CRITICAL(&lock);
+            if (offered) push(WebRemote::Action::Look, uint8_t(color), uint8_t(on), uint32_t(step));
+        }
+        else if (!strncmp(msg, "hold:", 5)) {
+            portENTER_CRITICAL(&lock); reqHold = msg[5] == '1'; portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "bri:", 4)) {
+            const long v = constrain(atol(msg + 4), 0L, 100L);
+            portENTER_CRITICAL(&lock); reqBrightness = uint8_t(v); portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "spd:", 4)) {
+            const long v = constrain(atol(msg + 4), 25L, 400L);
+            portENTER_CRITICAL(&lock); reqSpeed = uint16_t(v); portEXIT_CRITICAL(&lock);
+        }
+    }
+
+    void onWsEvent(AsyncWebSocket *, AsyncWebSocketClient *, AwsEventType type,
+                   void *arg, uint8_t *data, size_t len) {
+        if (type == WS_EVT_CONNECT || type == WS_EVT_DISCONNECT) {
+            Serial.printf("WebRemote: live link %s (%u open)\n",
+                          type == WS_EVT_CONNECT ? "opened" : "closed", unsigned(ws.count()));
+        }
+        if (type != WS_EVT_DATA) return;
+        const AwsFrameInfo *info = static_cast<AwsFrameInfo *>(arg);
+        if (!info->final || info->index != 0 || info->len != len ||
+            info->opcode != WS_TEXT || len >= 32) return;
+        char msg[32];
+        memcpy(msg, data, len);
+        msg[len] = 0;
+        handleCommand(msg);
+    }
+
+    // JSON string body with quotes and backslashes escaped.
+    size_t putString(char *out, size_t room, const char *s) {
+        size_t n = 0;
+        if (n < room) out[n++] = '"';
+        for (; *s && n + 3 < room; ++s) {
+            const char c = *s;
+            if (c == '"' || c == '\\') out[n++] = '\\';
+            out[n++] = (uint8_t(c) < 0x20) ? ' ' : c;
+        }
+        if (n < room) out[n++] = '"';
+        return n;
+    }
+
+    size_t buildStatus(char *buf, size_t size) {
+        Status s;
+        bool hold; uint8_t bri; uint16_t spd;
+        portENTER_CRITICAL(&lock);
+        s = status; hold = reqHold; bri = reqBrightness; spd = reqSpeed;
+        portEXIT_CRITICAL(&lock);
+
+        const uint32_t now = millis();
+        const uint32_t elapsed = now - s.cardStartMs;
+        const int32_t leftMs = s.cardDurationMs > elapsed ? int32_t(s.cardDurationMs - elapsed) : 0;
+
+        size_t n = 0;
+        auto lit = [&](const char *t) { n += snprintf(buf + n, size - n, "%s", t); };
+        auto str = [&](const char *key, const char *v) {
+            n += snprintf(buf + n, size - n, "\"%s\":", key);
+            n += putString(buf + n, size - n, v);
+            lit(",");
+        };
+        lit("{");
+        str("name", s.name); str("shader", s.shader); str("color", s.color);
+        str("speed", s.speed); str("speedConst", s.speedConstant); str("detail", s.detail);
+        lit("\"variants\":[");
+        bool first = true;
+        for (const auto &v : s.variants) {
+            if (!v.options[0]) continue;
+            if (!first) lit(",");
+            first = false;
+            lit("{"); str("label", v.label);
+            n += snprintf(buf + n, size - n, "\"line\":%d,", int(&v - s.variants)); str("options", v.options);
+            n += snprintf(buf + n, size - n, "\"sel\":%d,\"tap\":%d}", v.selected, v.tappable);
+        }
+        lit("],");
+        n += snprintf(buf + n, size - n,
+            "\"sp\":%d,\"sn\":%d,\"cp\":%d,\"cn\":%d,"
+            "\"step\":%d,\"total\":%d,\"left\":%ld,\"dur\":%lu,\"serial\":%lu,"
+            "\"held\":%d,\"holdReq\":%d,\"ambient\":%d,"
+            "\"ceil\":%u,\"briSet\":%u,\"briApplied\":%u,\"briPct\":%u,"
+            "\"lit\":%.1f,\"dark\":%.1f,\"spd\":%u,"
+            "\"heap\":%u,\"heapMin\":%u,\"heapBlock\":%u,\"clients\":%u}",
+            s.shaderPos, s.shaderCount, s.colorPos, s.colorCount,
+            s.step, s.total, long(leftMs), (unsigned long)s.cardDurationMs,
+            (unsigned long)s.cardSerial, s.held, hold, s.ambient,
+            s.ceiling, s.setBrightness, s.appliedBrightness, bri,
+            s.litAmps, s.darkAmps, spd,
+            unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
+            unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
+            unsigned(ws.count()));
+        return n < size ? n : size - 1;
+    }
+
+    // Core 0: captive DNS, status four times a second, socket cleanup.
+    void statusTask(void *) {
+        static char buf[2048];
+        uint32_t lastSend = 0;
+        for (;;) {
+            dns.processNextRequest();
+            const uint32_t now = millis();
+            if (uint32_t(now - lastSend) >= 250) {
+                lastSend = now;
+                ws.cleanupClients(3);
+                if (ws.count()) {
+                    const size_t n = buildStatus(buf, sizeof(buf));
+                    ws.textAll(buf, n);
+                }
+            }
+            vTaskDelay(pdMS_TO_TICKS(10));
+        }
+    }
+
+    const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Cubina</title>
+<style>
+body{margin:0;background:#0b0b0f;color:#e8e8ee;font:16px -apple-system,system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:14px}
+h1{font-size:24px;margin:4px 0 2px}
+.sub{color:#9a9aa8;font-size:14px;margin:2px 0}
+.big{font-size:36px;font-variant-numeric:tabular-nums;margin:8px 0}
+.row{display:flex;gap:10px;margin:10px 0}
+button{flex:1;font-size:20px;padding:18px 0;border:0;border-radius:12px;background:#24243a;color:#fff}
+button:active{background:#3b3b60}
+#hold.on{background:#b5651d}
+.card{background:#16161f;border-radius:12px;padding:12px;margin:12px 0}
+label{display:flex;justify-content:space-between;font-size:15px;color:#c8c8d4}
+input[type=range]{width:100%;height:36px}
+.mono{font:13px ui-monospace,Menlo,monospace;color:#b8b8c8;white-space:pre-wrap}
+.look{display:flex;align-items:center;gap:10px;margin:6px 0;color:#c8c8d4;font-size:15px}
+.look span{flex:1}.look button{flex:0 0 52px;font-size:18px;padding:11px 0}
+#vars div{font-size:15px;color:#85859a;margin:5px 0}#vars b{color:#fff}
+#vars button{flex:none;font-size:15px;padding:9px 12px;margin:4px 6px 2px 0;border-radius:9px;color:#b8b8c8}
+#vars button.on{background:#3d5afe;color:#fff;font-weight:700}
+#conn{position:fixed;top:8px;right:10px;font-size:12px;color:#888}
+#conn.bad{color:#f55}
+textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid #333;border-radius:8px;font:12px ui-monospace,Menlo,monospace}
+.small{flex:0 0 auto;font-size:15px;padding:10px 14px}
+</style></head><body><main>
+<div id="conn">connecting…</div>
+<h1 id="name">—</h1>
+<div class="sub" id="step"></div>
+<div class="look"><button id="s0">◀</button><span id="shader"></span><button id="s1">▶</button></div>
+<div class="look"><button id="c0">◀</button><span id="color"></span><button id="c1">▶</button></div>
+<div class="row" id="rate"><button class="small" id="good">Save look: good</button><button class="small" id="block">Save look: block</button></div>
+<div class="sub" id="detail"></div>
+<div id="vars"></div>
+<div class="big" id="left">—</div>
+<div class="row"><button id="prev">◀ Prev</button><button id="hold">Hold</button><button id="next">Next ▶</button></div>
+<div class="row"><button id="remix">Remix</button></div>
+<div class="sub">Remix: next version of this card, new random choices. Or tap a version above.</div>
+<div class="card">
+<label><span>Brightness</span><span id="briv"></span></label>
+<input type="range" id="bri" min="0" max="100" value="100">
+<div class="sub" id="brin"></div>
+<div class="sub" id="amps"></div>
+<div class="row"><button class="small" id="saveBri">Save brightness for this card</button></div>
+</div>
+<div class="card">
+<label><span>Speed</span><span id="spdv"></span></label>
+<input type="range" id="spd" min="25" max="400" step="5" value="100">
+<div class="row"><button class="small" id="s100">100%</button></div>
+<div class="sub" id="native"></div>
+<div class="mono" id="tune"></div>
+<div class="row"><button class="small" id="save">Save speed for this card</button></div>
+</div>
+<div class="card">
+<label><span>Saved card settings</span><span></span></label>
+<textarea id="saved" readonly></textarea>
+<div class="row"><button class="small" id="copy">Copy</button><button class="small" id="clear">Clear</button></div>
+</div>
+<div class="sub" id="heap"></div>
+</main><script>
+let varKey='',ws,st={},lastSend=0;const drag={bri:0,spd:0};
+const $=id=>document.getElementById(id);
+function connect(){
+ ws=new WebSocket('ws://'+location.host+'/ws');
+ ws.onopen=()=>{$('conn').textContent='live';$('conn').className=''};
+ ws.onclose=()=>{$('conn').textContent='reconnecting…';$('conn').className='bad';setTimeout(connect,1000)};
+ ws.onmessage=e=>{st=JSON.parse(e.data);show()};
+}
+function send(m){if(ws&&ws.readyState==1)ws.send(m)}
+function scaled(s,p){
+ let m=s.match(/^Spd:\s*(\d+)/);
+ if(m){const v=Math.round(m[1]*p/100);return{now:'Spd '+m[1],at:'Spd '+Math.min(255,v)+(v>255?' (max 255)':'')}}
+ m=s.match(/^([\d.]+)\s*ms$/);
+ if(m)return{now:m[1]+' ms/step',at:Math.max(1,Math.round(m[1]*100/p))+' ms/step'};
+ m=s.match(/^([\d.]+)\s*(RPS|RPM|step|phase|vel|x)$/);
+ if(m)return{now:(+m[1]).toFixed(2)+' '+m[2],at:(m[1]*p/100).toFixed(3)+' '+m[2]};
+ return null;
+}
+function show(){
+ $('name').textContent=st.name;
+ $('step').textContent=st.ambient?('Step '+st.step+' / '+st.total):'Not on the ambient deck';
+ look('s','shader','Shader: '+st.shader,st.sp,st.sn);
+ look('c','color','Color: '+st.color,st.cp,st.cn);
+ $('rate').style.display=st.sn>1||st.cn>1?'':'none';
+ $('detail').textContent=st.detail;
+ const key=JSON.stringify([st.serial,st.variants]);
+ if(key!=varKey){varKey=key;showVariants()}
+ $('left').textContent=st.held?'Held':(Math.ceil(st.left/1000)+' s left of '+Math.round(st.dur/1000));
+ $('hold').className=st.holdReq?'on':'';
+ $('hold').textContent=st.holdReq?'Held':'Hold';
+ if(!drag.bri)$('bri').value=st.briPct;
+ if(!drag.spd)$('spd').value=st.spd;
+ $('briv').textContent=$('bri').value+'%';
+ let b='Setting '+st.briSet+'/255 (ceiling '+st.ceil+'/255)';
+ if(st.briApplied<st.briSet)b+=' · power cap trims this frame to '+st.briApplied+'/255';
+ $('brin').textContent=b;
+ $('amps').textContent='Estimated: '+st.lit.toFixed(1)+' A lit + '+st.dark.toFixed(1)+' A dark = '+(st.lit+st.dark).toFixed(1)+' A';
+ const p=+$('spd').value;
+ $('spdv').textContent=p+'%';
+ const sc=scaled(st.speed||'',p);
+ $('native').textContent='Card speed: '+(sc?(sc.now+' → '+sc.at+' at '+p+'%'):(st.speed||'N/A')+' (no step speed; % still scales its clock)');
+ $('tune').textContent=st.speedConst?('In code: '+st.speedConst+(sc?'\nNew value for '+p+'%: '+sc.at:'')):'';
+ $('heap').textContent='Heap '+(st.heap/1024).toFixed(0)+' KB free, min '+(st.heapMin/1024).toFixed(0)+' KB, block '+(st.heapBlock/1024).toFixed(0)+' KB · '+st.clients+' phone(s)';
+}
+function look(k,id,text,pos,n){
+ $(id).textContent=text+(n>1?(pos>=0?' · '+(pos+1)+' of '+n:' · '+n+' to step through'):'');
+ for(const b of [$(k+'0'),$(k+'1')])b.style.display=n>1?'':'none';
+}
+function showVariants(){
+ const box=$('vars'),serial=st.serial;box.textContent='';
+ for(const v of st.variants||[]){
+  const d=document.createElement('div');d.append(v.label+': ');
+  v.options.split('|').forEach((o,i)=>{
+   if(v.tap){
+    const b=document.createElement('button');b.textContent=o;b.className=i==v.sel?'on':'';
+    b.onclick=()=>send('pick:'+v.line+':'+i+':'+serial);d.append(b);return;
+   }
+   if(i)d.append(' · ');
+   if(i==v.sel){const b=document.createElement('b');b.textContent=o;d.append(b)}else d.append(o);
+  });
+  box.append(d);
+ }
+}
+function slider(id,cmd){
+ const el=$(id);
+ el.addEventListener('input',()=>{drag[id]=1;const t=Date.now();if(t-lastSend>120){lastSend=t;send(cmd+el.value)}show()});
+ el.addEventListener('change',()=>{send(cmd+el.value);setTimeout(()=>drag[id]=0,600)});
+}
+slider('bri','bri:');slider('spd','spd:');
+$('next').onclick=()=>send('next');$('prev').onclick=()=>send('prev');
+$('remix').onclick=()=>send('remix');
+['s','c'].forEach((k,c)=>[0,1].forEach(on=>{$(k+on).onclick=()=>send('look:'+c+':'+on+':'+st.step)}));
+$('hold').onclick=()=>send('hold:'+(st.holdReq?0:1));
+$('s100').onclick=()=>{$('spd').value=100;send('spd:100')};
+function loadSaved(){$('saved').value=localStorage.getItem('cubinaSpeeds')||''}
+function cardLabel(){
+ const picks=(st.variants||[]).filter(v=>v.sel>=0).map(v=>v.options.split('|')[v.sel].replace(/ \d+%$/,'')).filter(p=>!st.name.includes(p));
+ return st.name+(picks.length?' ['+picks.join(', ')+']':'');
+}
+function addSaved(line){localStorage.setItem('cubinaSpeeds',(localStorage.getItem('cubinaSpeeds')||'')+line+'\n');loadSaved()}
+for(const w of ['good','block'])$(w).onclick=()=>addSaved(cardLabel()+' | look | '+st.shader+' + '+st.color+' | '+w);
+$('saveBri').onclick=()=>{
+ const p=+$('bri').value,n=Math.round(p*st.ceil/100);
+ addSaved(cardLabel()+' | brightness | '+p+'% of ceiling = '+n+'/'+st.ceil);
+};
+$('save').onclick=()=>{
+ const p=+$('spd').value,sc=scaled(st.speed||'',p);
+ addSaved(cardLabel()+' | speed '+p+'% | '+(st.speedConst||'no constant')+' | '+(sc?sc.now+' -> '+sc.at:(st.speed||'N/A')));
+};
+$('copy').onclick=()=>{const t=$('saved');t.removeAttribute('readonly');t.select();document.execCommand('copy');t.setAttribute('readonly','')};
+$('clear').onclick=()=>{if(confirm('Clear saved card settings?')){localStorage.removeItem('cubinaSpeeds');loadSaved()}};
+loadSaved();connect();
+</script></body></html>)HTML";
+
+    // USB-serial diagnostics (desktop; the BurnCube's serial is unusable).
+    void logRequest(const char *what, AsyncWebServerRequest *request) {
+        Serial.printf("WebRemote: %s %s http://%s%s from %s\n", what, request->methodToString(),
+                      request->host().c_str(), request->url().c_str(),
+                      request->client()->remoteIP().toString().c_str());
+    }
+
+    void sendPage(AsyncWebServerRequest *request) {
+        logRequest("page", request);
+        request->send(200, "text/html", reinterpret_cast<const uint8_t *>(PAGE), strlen(PAGE));
+    }
+}
+
+namespace WebRemote {
+    void begin() {
+        // RAM-only Wi-Fi settings: no flash writes later (see header).
+        WiFi.persistent(false);
+        WiFi.mode(WIFI_AP);
+        if (!WiFi.softAP(CUBINA_WIFI_SSID, nullptr, CUBINA_WIFI_CHANNEL, 0, 4)) {
+            Serial.println("WebRemote: softAP failed; remote off");
+            WiFi.mode(WIFI_OFF);
+            return;
+        }
+        const uint32_t heap = ESP.getFreeHeap();
+        if (heap < CUBINA_REMOTE_MIN_HEAP) {
+            Serial.printf("WebRemote: only %u bytes heap; remote off\n", unsigned(heap));
+            WiFi.softAPdisconnect(true);
+            WiFi.mode(WIFI_OFF);
+            return;
+        }
+        WiFi.onEvent([](arduino_event_id_t event, arduino_event_info_t) {
+            if (event == ARDUINO_EVENT_WIFI_AP_STACONNECTED) Serial.println("WebRemote: phone joined Wi-Fi");
+            else if (event == ARDUINO_EVENT_WIFI_AP_STADISCONNECTED) Serial.println("WebRemote: phone left Wi-Fi");
+            else if (event == ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED) Serial.println("WebRemote: phone got an address");
+        });
+        dns.start(53, "*", WiFi.softAPIP());
+        ws.onEvent(onWsEvent);
+        server.addHandler(&ws);
+        server.on("/", HTTP_GET, sendPage);
+        // Phones test for internet when they join and leave a network that
+        // fails (Android after a few seconds). Answer each check the way
+        // the real service does, so the phone stays on Cubina.
+        auto probe = [](const char *path, int code, const char *type, const char *body) {
+            server.on(path, HTTP_GET, [code, type, body](AsyncWebServerRequest *request) {
+                logRequest("internet check", request);
+                request->send(code, type, body);
+            });
+        };
+        probe("/generate_204", 204, "text/plain", "");          // Android
+        probe("/gen_204", 204, "text/plain", "");               // Android
+        probe("/hotspot-detect.html", 200, "text/html",         // Apple
+              "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>");
+        probe("/library/test/success.html", 200, "text/html",   // Apple (older)
+              "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>");
+        probe("/connecttest.txt", 200, "text/plain", "Microsoft Connect Test");
+        server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest *request) {
+            request->send(204);  // no icon; do not resend the page
+        });
+        probe("/ncsi.txt", 200, "text/plain", "Microsoft NCSI");
+        // Any other address goes to the page.
+        server.onNotFound([](AsyncWebServerRequest *request) {
+            logRequest("redirect", request);
+            request->redirect("http://" + WiFi.softAPIP().toString() + "/");
+        });
+        server.begin();
+        xTaskCreatePinnedToCore(statusTask, "WebRemote", 4096, nullptr, 1, nullptr, 0);
+        running = true;
+        Serial.printf("WebRemote: \"%s\" open, channel %d, http://%s  heap %u\n",
+                      CUBINA_WIFI_SSID, CUBINA_WIFI_CHANNEL,
+                      WiFi.softAPIP().toString().c_str(), unsigned(ESP.getFreeHeap()));
+    }
+
+    Controls takeControls(bool takeAction) {
+        Controls c;
+        portENTER_CRITICAL(&lock);
+        c.action = Action::None;
+        c.pickLine = c.pickIndex = 0;
+        if (takeAction && queueCount) {
+            const Request &r = queue[queueHead];
+            // A tap meant for a card that has since changed is dropped.
+            const bool stale = r.action == Action::Pick ? r.serial != status.cardSerial :
+                               r.action == Action::Look && int(r.serial) != status.step;
+            if (!stale) {
+                c.action = r.action;
+                c.pickLine = r.line;
+                c.pickIndex = r.index;
+            }
+            queueHead = (queueHead + 1) % kQueue;
+            --queueCount;
+        }
+        c.hold = reqHold;
+        c.brightnessPercent = reqBrightness;
+        c.speedPercent = reqSpeed;
+        portEXIT_CRITICAL(&lock);
+        return c;
+    }
+
+    void cardStarted(uint32_t wallStartMs, uint32_t durationMs) {
+        portENTER_CRITICAL(&lock);
+        status.cardStartMs = wallStartMs;
+        status.cardDurationMs = durationMs;
+        ++status.cardSerial;
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void publishCard(const char *name, int step, int total, const char *shader,
+                     const char *color, const char *speed, const char *speedConstant,
+                     const char *detail) {
+        Status s;
+        portENTER_CRITICAL(&lock);
+        s = status;
+        portEXIT_CRITICAL(&lock);
+        copyText(s.name, sizeof(s.name), name);
+        copyText(s.shader, sizeof(s.shader), shader);
+        copyText(s.color, sizeof(s.color), color);
+        copyText(s.speed, sizeof(s.speed), speed);
+        copyText(s.speedConstant, sizeof(s.speedConstant), speedConstant);
+        copyText(s.detail, sizeof(s.detail), detail);
+        portENTER_CRITICAL(&lock);
+        memcpy(status.name, s.name, sizeof(s.name));
+        memcpy(status.shader, s.shader, sizeof(s.shader));
+        memcpy(status.color, s.color, sizeof(s.color));
+        memcpy(status.speed, s.speed, sizeof(s.speed));
+        memcpy(status.speedConstant, s.speedConstant, sizeof(s.speedConstant));
+        memcpy(status.detail, s.detail, sizeof(s.detail));
+        for (auto &v : status.variants) v.options[0] = 0;
+        status.shaderCount = status.colorCount = 0;
+        status.step = int16_t(step);
+        status.total = int16_t(total);
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void publishVariant(uint8_t line, const char *label, const char *options, int selected,
+                        bool tappable) {
+        if (line >= kVariantLines) return;
+        portENTER_CRITICAL(&lock);
+        Status::Variant &v = status.variants[line];
+        copyText(v.label, sizeof(v.label), label);
+        copyText(v.options, sizeof(v.options), options);
+        v.selected = int8_t(selected);
+        v.tappable = tappable;
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void publishLook(int shader, int shaderCount, int color, int colorCount) {
+        portENTER_CRITICAL(&lock);
+        status.shaderPos = int8_t(shader);
+        status.shaderCount = int8_t(shaderCount);
+        status.colorPos = int8_t(color);
+        status.colorCount = int8_t(colorCount);
+        portEXIT_CRITICAL(&lock);
+    }
+
+    int shownVariant(uint8_t line) {
+        if (line >= kVariantLines) return -1;
+        portENTER_CRITICAL(&lock);
+        const Status::Variant &v = status.variants[line];
+        const int shown = v.options[0] && v.tappable ? v.selected : -1;
+        portEXIT_CRITICAL(&lock);
+        return shown;
+    }
+
+    void publishFrame(uint8_t ceiling, uint8_t setBrightness, uint8_t appliedBrightness,
+                      float litAmps, float darkAmps, bool held, bool ambient) {
+        portENTER_CRITICAL(&lock);
+        status.ceiling = ceiling;
+        status.setBrightness = setBrightness;
+        status.appliedBrightness = appliedBrightness;
+        status.litAmps = litAmps;
+        status.darkAmps = darkAmps;
+        status.held = held;
+        status.ambient = ambient;
+        portEXIT_CRITICAL(&lock);
+    }
+}
+#endif

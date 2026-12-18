@@ -119,6 +119,12 @@ ASAN_OPTIONS=detect_leaks=0 "$work/spacer_check_test"
     -o "$work/burncube_mapping_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/burncube_mapping_test"
 
+# Phone web remote (burncube_remote env): page brightness can never exceed
+# the BRIGHTNESS ceiling; speed stays 25..400 %.
+"$CXX" -std=c++17 -Wall -Wextra -fsanitize=address,undefined -g tests/remote_limits_test.cpp \
+    -o "$work/remote_limits_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/remote_limits_test"
+
 # Exercise the real physical LED arrays/mapping, rather than setVoxel stubs.
 # Check both supported canvases using only a temporary header copy; the real
 # project's hardware selection stays untouched.
