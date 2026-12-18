@@ -270,8 +270,13 @@ public:
 
     // Based on WLED's Tartan (Elliott Kember, modified by Andrew Tuline).
     // The three stripe profiles are evaluated separately, then added in RGB.
-    static void animateTartan(uint32_t durationMs, uint32_t stepMs = 24) {
-        constexpr float bandCutoff = 0.35f;
+    // crisp = Tartan Crisp (trial, owner 2026-12-17; the card next to Tartan):
+    // hard-edged stripes at full value, about 18% of layers per axis instead of
+    // 39% with soft shoulders at 144, so about 45% of the cube is lit (was ~77%)
+    // and the rest is real black. Motion, drift and hues are unchanged.
+    static void animateTartan(uint32_t durationMs, uint32_t stepMs = 24, bool crisp = false) {
+        const float bandCutoff = crisp ? 0.844f : 0.35f; // cos(0.18 * pi) = 0.844
+        const uint8_t peak = crisp ? 255 : 144;
         const CRGBPalette16 palette = RainbowColors_p;
         const uint32_t started = millis();
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
@@ -283,16 +288,24 @@ public:
             const float driftY = 360.0f * oscillate(30000, PI / 2.0f);
             const float driftZ = 360.0f * oscillate(15000, PI);
             const float hueSpread = 5.5f + 2.5f * oscillate(6000, 0.0f);
-            const auto stripe = [&palette](int position, int span, float phaseSpan,
+            const auto stripe = [&palette, bandCutoff, peak, crisp](int position, int span, float phaseSpan,
                                            float drift, float hueOffset, float hueStep) {
                 // Keep fractional stripe positions through the turn. Use
                 // only the part above the cutoff, with soft shoulders.
                 const float phase = position * phaseSpan / span + drift;
                 const float wave = sinf(phase * (TWO_PI / 256.0f));
                 const float crest = max(0.0f, (wave - bandCutoff) / (1.0f - bandCutoff));
-                const uint8_t brightness = uint8_t(144.0f * crest * crest * (2.0f - crest));
+                const uint8_t brightness = crisp ? (wave > bandCutoff ? peak : 0) :
+                    uint8_t(float(peak) * crest * crest * (2.0f - crest));
                 const uint8_t hue = uint8_t(lroundf(hueOffset + position * (16.0f * hueStep) / span));
-                return ColorFromPalette(palette, hue, brightness, LINEARBLEND);
+                CRGB color = ColorFromPalette(palette, hue, brightness, LINEARBLEND);
+                if (crisp && brightness) {
+                    // Full value (rule 19): lift each stripe's peak channel to 255.
+                    const uint8_t top = max(color.r, max(color.g, color.b));
+                    if (top) color = CRGB(uint8_t(color.r * 255 / top), uint8_t(color.g * 255 / top),
+                                          uint8_t(color.b * 255 / top));
+                }
+                return color;
             };
 
             CRGB across[RNDR_X], depth[RNDR_Y], height[RNDR_Z];

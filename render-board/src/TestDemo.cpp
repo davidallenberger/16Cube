@@ -22,6 +22,7 @@
 #include "SculptureBurst.h"
 #include "SpringSculpture.h"
 #include "PaletteReview.h"
+#include "ScatterReview.h"
 #include "Streamers.h"
 
 // =========================================================================================
@@ -151,6 +152,9 @@ namespace {
         CONCEPT_SCENE_SHAPE_MORPH,
         CONCEPT_SCENE_SPRING_SCULPTURE,
         CONCEPT_SCENE_VAPOR_BURST,
+        // Trials and review (owner, 2026-12-17).
+        CONCEPT_SCENE_TARTAN_CRISP, CONCEPT_SCENE_JULIA_SHELL, CONCEPT_SCENE_SCATTER_REVIEW,
+        CONCEPT_SCENE_SPLAT_QUICK, CONCEPT_SCENE_FLOATING_RINGS_08,
         CONCEPT_COUNT
     };
 
@@ -225,6 +229,7 @@ namespace {
         CONCEPT_SCENE_WILD_MOUSE,
         CONCEPT_SCENE_RECURSIVE_CUBE,
         CONCEPT_SCENE_PIPES,
+        CONCEPT_SCENE_FLOATING_RINGS_08, // Descending: right after Floating Rings (trial).
         CONCEPT_SCENE_FLOATING_RINGS, // Descending: immediately after Hula.
         CONCEPT_SCENE_HULA,
         CONCEPT_SCENE_PS_GHOST_RIDER,
@@ -239,13 +244,16 @@ namespace {
         CONCEPT_SCENE_WOBBLING_DISH,
         CONCEPT_SCENE_FRACTAL_CAVERN,
         CONCEPT_SCENE_JULIA,
+        CONCEPT_SCENE_JULIA_SHELL, // Descending: just before Julia (trial; Cavern stays after Julia).
         CONCEPT_SCENE_SINE_WAVE,
         CONCEPT_SCENE_SADDLE,
         // Planes
+        CONCEPT_SCENE_TARTAN_CRISP, // Descending: right after Tartan (trial).
         CONCEPT_SCENE_TARTAN_OR_PASSING_PLANES,
         CONCEPT_SCENE_PLANE_TRAILS,
         CONCEPT_SCENE_SMASHING_PLANES,
         CONCEPT_SCENE_BOUNCE,
+        CONCEPT_SCENE_SPLAT_QUICK, // Descending: right after Splat (trial).
         CONCEPT_SCENE_SPLAT,
         CONCEPT_SCENE_HINGE_DANCE,
         CONCEPT_SCENE_SHAPE_MORPH, // Descending: immediately after the Shapes group.
@@ -257,6 +265,7 @@ namespace {
         CONCEPT_SHAPE_OCTAHEDRON,
         CONCEPT_SHAPE_TETRAHEDRON,
         CONCEPT_SHAPE_SPHERE,
+        CONCEPT_SCENE_SCATTER_REVIEW, // Descending: right after the Box textures.
         CONCEPT_SHAPE_BOX,
         CONCEPT_SCENE_PALETTE_AUDITION,
         CONCEPT_SCENE_SPRING_SCULPTURE, // Retained, disabled.
@@ -315,7 +324,7 @@ namespace {
         /* PS Box */ { true, 1 },
         /* Atom Smasher */ { true, 1 }, /* Fireworks */ { true, 1 },
         /* Lava Lamp */ { true, 2 },
-        /* PS Spray */ { true, 1 },
+        /* PS Spray */ { false, 1 }, // Owner, 2026-12-17: disabled, a mess at both sizes.
         /* The Matrix */ { true, 1 },
         /* PS Attractor */ { true, 1 }, /* PS Waterfall */ { true, 1 },
         /* PS Volcano */ { true, 1 }, /* PS Fire */ { true, 1 },
@@ -339,10 +348,15 @@ namespace {
         /* Shape Morph */ { true, 1 },
         /* Spring Sculpture */ { false, 1 }, // Retained; owner ended audition.
         /* Vapor Burst / Reform */ { true, 1 },
+        /* Tartan Crisp */ { true, 1 }, // Trial (owner, 2026-12-17).
+        /* Julia Shell */ { true, 1 }, // Trial (owner, 2026-12-17).
+        /* Box Scatter Review */ { true, 0 }, // Watch only: ordered deck, never shuffled.
+        /* Splat Quick */ { true, 1 }, // Trial (owner, 2026-12-17).
+        /* Floating Rings 0.8 */ { true, 1 }, // Trial (owner, 2026-12-17).
     };
 
     static const char* sceneNames[] = {
-        "Box", "Sphere", "Ovoid", "Tetrahedron", "Octahedron", "Merkaba", "Torus", "Cylinder", "Hemispheres", "Hourglass",
+        "Box", "Sphere", "Ovoid", "Tetrahedron", "Octahedron", "Merkaba", "Torus", "Cylinder", "Hemispheres", "Opposing Cones",
         "Hinge Dance", "Splat", "Bounce", "Saddle", "Sine Wave", "Rain", "Cyclone", "Vert Streamer", "Tornado", "Hula", 
         "Random Fall", "Pipes", "Wild Mouse", "Wobbling Dish", "What The Helix",
         "Flying Box", "Moving Boxes", "Rolling Ball", "DNA Spiral", "Drift Rose 3D",
@@ -363,7 +377,8 @@ namespace {
         "Eye of Sauron", "Black Hole", "PS Galaxy", "Bouncing Ball",
         "Plasma Arms", "Aurora", "Palette Audition", "Current Automated Palette Review", "Fractal Cavern", "Fractal Sculpture",
         "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
-        "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform"
+        "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform",
+        "Tartan Crisp", "Julia Shell", "Box Scatter Review", "Splat Quick", "Floating Rings 0.8"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -514,6 +529,9 @@ namespace {
             case CONCEPT_SCENE_PS_VOLCANO: displayColor = "Red / Orange Red / Orange / Yellow by age"; break;
             case CONCEPT_SCENE_ATOMIC_ORBITS: displayColor = "Rainbow (ID 11) rings / cycling HSV nucleus"; break;
             case CONCEPT_SCENE_JULIA: displayColor = "Canonical ROYGBIV / 4s hold + 2s transition"; break;
+            case CONCEPT_SCENE_JULIA_SHELL: displayColor = "Canonical ROYGBIV from red / shell bands 6-8"; break;
+            case CONCEPT_SCENE_TARTAN_CRISP: displayColor = "Rainbow / crisp full-value stripes"; break;
+            case CONCEPT_SCENE_SCATTER_REVIEW: displayColor = "Each palette printed, brightest first"; break;
             case CONCEPT_SCENE_AURORA: displayColor = "Green / Pink / Teal / Violet by altitude"; break;
             case CONCEPT_SCENE_COMETS: displayColor = "Rainbow (ID 11) / fading trails"; break;
             case CONCEPT_SCENE_PLANE_TRAILS: displayColor = "Rainbow (ID 11) / fading lanes"; break;
@@ -569,7 +587,7 @@ namespace {
 #endif
         else {
             if (concept == CONCEPT_SCENE_HINGE_DANCE) sprintf(speedBuf, "%u ms", SPEED_SCENE_HINGE_DANCE);
-            else if (concept == CONCEPT_SCENE_SPLAT)  sprintf(speedBuf, "%u ms", SPEED_SCENE_SPLAT);
+            else if (concept == CONCEPT_SCENE_SPLAT || concept == CONCEPT_SCENE_SPLAT_QUICK) sprintf(speedBuf, "%u ms", SPEED_SCENE_SPLAT);
             else if (concept == CONCEPT_SCENE_BOUNCE) sprintf(speedBuf, "%u ms", SPEED_SCENE_BOUNCE);
             else if (concept == CONCEPT_SCENE_SADDLE) sprintf(speedBuf, "%.2f step", SPEED_SCENE_SADDLE);
             else if (concept == CONCEPT_SCENE_SINE_WAVE) sprintf(speedBuf, "%.2f phase", SPEED_SCENE_SINE_WAVE);
@@ -747,6 +765,12 @@ namespace {
                 }
                 case CONCEPT_SCENE_ATOMIC_ORBITS:    Swirls::animateAtomicOrbits(durationMs); break;
                 case CONCEPT_SCENE_JULIA:          Surfaces::animateJulia(durationMs, 40 * SCALE_MS); break;
+                // Julia Shell (trial): escape count 6+ only, shape changes at half speed.
+                case CONCEPT_SCENE_JULIA_SHELL:
+                    JuliaRenderer::animateJulia(durationMs, 40 * SCALE_MS, true, true, nullptr, nullptr, 0, 0, 6, 0.5f);
+                    break;
+                case CONCEPT_SCENE_TARTAN_CRISP:   Patterns::animateTartan(durationMs, 24, true); break;
+                case CONCEPT_SCENE_SCATTER_REVIEW: ScatterReview::animate(); break;
                 case CONCEPT_SCENE_RAIN:           Patterns::animateRain(durationMs, random8(1, 4), SPEED_SCENE_RAIN, pal, sModeTracker); break;
                 case CONCEPT_SCENE_CYCLONE:        Swirls::animateCyclone(durationMs, random8(2, 3), 0.04f, pal, sModeTracker, SPEED_SCENE_CYCLONE); break;
                 case CONCEPT_SCENE_VERT_STREAMER:  Streamers::animateVerticalStreamer(durationMs, SPEED_SCENE_VERT_STREAMER, 0.1875f, pal, sModeTracker); break;
@@ -755,6 +779,8 @@ namespace {
                 case CONCEPT_SCENE_VAPOR_BURST: SculptureBurst::animate(durationMs);break;
                 case CONCEPT_SCENE_SHAPE_MORPH: ShapeMorph::animate(durationMs);break;
                 case CONCEPT_SCENE_FLOATING_RINGS: Streamers::animateFloatingRings(durationMs);break;
+                case CONCEPT_SCENE_FLOATING_RINGS_08: Streamers::animateFloatingRings(durationMs,0.8f);break;
+                case CONCEPT_SCENE_SPLAT_QUICK: Planes::animateSplat(durationMs, SPEED_SCENE_SPLAT, 8); break;
                 case CONCEPT_SCENE_HULA:           Streamers::animateHula(durationMs, 20, pal, SPEED_SCENE_HULA); break;
                 case CONCEPT_SCENE_RANDOM_FALL:    Patterns::animateRandomFall(durationMs, SPEED_SCENE_RANDOM_FALL, SPEED_SCENE_RANDOM_FALL * 2.0f); break;
                 case CONCEPT_SCENE_FIREWORKS:      Explosions::animateFireworks(durationMs); break;
@@ -784,9 +810,8 @@ namespace {
                 case CONCEPT_SCENE_BLACKHOLE:      Swirls::animateBlackHole(durationMs); break;
 
                 case CONCEPT_SCENE_LAVA_LAMP: {
-                    uint8_t lavaR = random8(3);
-                    if (lavaR == 0) Balls::animateLavaLamp(durationMs, 1.0f * SCALE_RATE, 0.20f, pal);
-                    else if (lavaR == 1) Balls::animateLavaLamp(durationMs, 2.5f * SCALE_RATE, 0.10f, pal);
+                    // Owner, 2026-12-17: the 2.5x speed was too fast for a lava lamp; removed.
+                    if (random8(2) == 0) Balls::animateLavaLamp(durationMs, 1.0f * SCALE_RATE, 0.20f, pal);
                     else Balls::animateLavaLamp(durationMs, 0.3f * SCALE_RATE, 0.20f, pal);
                     break;
                 }
@@ -948,9 +973,9 @@ namespace TestDemo {
             }
             concept = orderedConcepts[seqIndex];
 #ifdef HARDWARE_BURNCUBE
-            // BurnCube (owner, 2026-12-14): 15 s per card (each Box texture
-            // and each shape motion is its own 15 s step).
-            durationMs = 15000;
+            // BurnCube (owner, 2026-12-16): 35 s per card for note-taking, was
+            // 15 (each Box texture and each shape motion is its own step).
+            durationMs = 35000;
 #else
             durationMs = 10000;
 #endif
@@ -1165,6 +1190,12 @@ namespace TestDemo {
                 if (concept == CONCEPT_SCENE_HULA || concept == CONCEPT_SCENE_CHUNCHUN_SERP ||
                     concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS) {
                     pal = PaletteUtils::getRandomPalette(false, sModeTracker);
+                }
+                else if (concept == CONCEPT_SCENE_SINE_WAVE && sModeTracker == MODE_UNIFORM_CYCLE) {
+                    // Owner, 2026-12-17: Uniform Cycle is a Rainbow cycle. Other palettes'
+                    // dark stretches dimmed the whole sheet at once.
+                    pal = RainbowColors_p;
+                    PaletteUtils::describePalette("Rainbow", 11);
                 }
                 else if (concept == CONCEPT_SCENE_VERT_STREAMER || concept == CONCEPT_SCENE_SADDLE ||
                          concept == CONCEPT_SCENE_SINE_WAVE) {

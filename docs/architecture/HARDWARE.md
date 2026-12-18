@@ -25,7 +25,7 @@ port resolver requires exactly one matching device and never guesses.
 | Render centers | 7.5, 7.5, 7.5 | Same |
 | Perimeter positions | 60 | Same |
 | LED color order | GRB | RGB |
-| FastLED brightness | 32/255, approximately 12.5% | 64/255, approximately 25% |
+| FastLED brightness | 32/255, approximately 12.5% | 64/255, approximately 25%; `burncube_half` env 32/255 |
 | Typical ambient speed scaling | Base rates | Many deck intervals doubled / rates halved |
 
 `TARGET_2026_CUBOID` (10×10×16, centers 4.5/4.5/7.5, perimeter 36) is the
@@ -165,12 +165,13 @@ it as a hardware configuration change.
 ### BurnCube electrical protection (2026-12-12)
 
 `BRIGHTNESS` and `POWER_CAP_AMPS` sit together at the top of the BurnCube
-block in `CubeCore.cpp`, with the arithmetic in the comments. Both exist to
-protect the supplies and the circuit.
+block in `CubeCore.cpp`, with the arithmetic in the comments. The
+brightness ceiling (64) and the cap protect the supplies and the circuit;
+`BRIGHTNESS` itself is the viewing level, tuned by eye at or under the ceiling.
 
 | Limit | Value | Basis |
 | --- | --- | --- |
-| Brightness | 64/255 | Full white = 4,096 × 60 mA × 64/255 = 61.7 A DC |
+| Brightness ceiling | 64/255 | Full white = 4,096 × 60 mA × 64/255 = 61.7 A DC |
 | Power cap (FastLED limiter) | 46 A lit LEDs (+ ~4 A dark chips ≈ 50 A) | 15 A circuit × 80% = 12 A AC → ~53.6 A DC at 94% efficiency, PF 0.95; margin |
 
 The cap dims a frame only when it would exceed the limit. A replay of both

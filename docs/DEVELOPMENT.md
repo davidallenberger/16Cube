@@ -79,7 +79,7 @@ the inter-board binary link uses 921600. Never write diagnostic text to Serial2.
 | Setting | Location / checked-in value | Purpose |
 | --- | --- | --- |
 | Wiring and canvas | CubeCore.h: Desktop, 16³ | Independent physical map and rendering dimensions |
-| Brightness | CubeCore.cpp: Desktop 32, BurnCube 64 | Global output scale |
+| Brightness | CubeCore.cpp: Desktop 32, BurnCube 64 (electrical ceiling), `burncube_half` env 32 | Global output scale |
 | UART receiver | Render build flag `CUBINA_ENABLE_UART_RECEIVER=1` | 0 compiles out receiver/task/mutex/parser and gives neutral inputs |
 | Spacer checks | Render build flag `CUBINA_CHECK_SPACERS=0` | Optional desktop unmapped-pixel diagnostics; enabling also forces shuffled ambient order |
 | WLED palette catalog | Render build flag `INCLUDE_WLED_PALETTES=1` | 0 returns to classic picker pools |

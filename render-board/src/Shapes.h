@@ -415,7 +415,8 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
             }
         #else
             switch (shape) {
-            case SHAPE_SPHERE:      return {(DrawShapeFunc)GeometryEngine::drawSphere, 8.0f, 10.0f, 8.0f};
+            // Sphere grows only to the faces (7.5), never past the cube (owner, 2026-12-17; was 10).
+            case SHAPE_SPHERE:      return {(DrawShapeFunc)GeometryEngine::drawSphere, 8.0f, 7.5f, 8.0f};
             case SHAPE_OVOID:       return {(DrawShapeFunc)GeometryEngine::drawOvoid, 6.0f, 8.0f, 6.0f};
             case SHAPE_TETRAHEDRON: return {(DrawShapeFunc)GeometryEngine::drawTetrahedron, 7.5f, 7.5f, 7.5f};
             case SHAPE_OCTAHEDRON:  return {(DrawShapeFunc)GeometryEngine::drawOctahedron, 10.5f, 10.5f, 8.5f};

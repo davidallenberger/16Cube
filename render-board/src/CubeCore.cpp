@@ -10,17 +10,28 @@
 #ifdef HARDWARE_BURNCUBE
     // --- BURN CUBE (QuinLED Dig-Octa Brainboard32-8L v2) ---
     // ===== ELECTRICAL PROTECTION: brightness ceiling + power cap =====
-    // Both exist to protect the supplies and the AC circuit, not for looks.
+    // BRIGHTNESS_CEILING and the cap protect the supplies and the AC circuit.
+    // BRIGHTNESS is the viewing level: tune it by eye, at or under the ceiling.
     //
     // Installation (2026-12-12): 4096 bulbs, 24 V, 1.44 W = 60 mA each at
     // full white; four Mean Well HLG-480H-24 (20 A each), all on one 15 A /
     // 120 V circuit.
     //
-    // BRIGHTNESS 64 of 255: full white = 4096 x 60 mA x 64/255 = 61.7 A DC.
-    #define BRIGHTNESS 64
+    // CEILING 64 of 255: full white = 4096 x 60 mA x 64/255 = 61.7 A DC.
+    // Do not raise it without redoing this arithmetic.
+    #define BRIGHTNESS_CEILING 64
+    // Viewing level: 64, or the burncube_half env's 32 (owner trial, 2026-12-16:
+    // 64 looked too bright under the backyard pavilion, where reflected light
+    // showed up the unlit bulbs). Full white at 32 = 30.8 A, under the cap.
+    #ifdef BURNCUBE_VIEW_BRIGHTNESS
+        #define BRIGHTNESS BURNCUBE_VIEW_BRIGHTNESS
+    #else
+        #define BRIGHTNESS 64
+    #endif
+    static_assert(BRIGHTNESS <= BRIGHTNESS_CEILING, "BurnCube electrical ceiling");
     //
     // POWER CAP: FastLED dims any frame that would draw more than this, for
-    // that frame only. Measured content stays at or under it (2026-12-12
+    // that frame only. At the ceiling, replayed content stays at or under it (2026-12-12
     // replay of both decks, ~1.4M frames: worst lit-LED frame 44.8 A, the Box
     // card, trimmed under 1% at most); it guards against full-white frames,
     // bugs and a raised BRIGHTNESS.
@@ -35,7 +46,7 @@
     // 5 V = 210 mW. Our bulb is 1440 mW at full white, 6.86x that, so the cap
     // is expressed in FastLED's units:
     //   46 A x 24 V = 1,104,000 mW real  x 210/1440  = 161,000 mW (FastLED)
-    // Full white is then dimmed from brightness 64 to 46: 44.3 A lit
+    // At the ceiling, full white is then dimmed from brightness 64 to 46: 44.3 A lit
     // + ~4.1 A dark = ~48.4 A total.
     #define POWER_CAP_FASTLED_MW (uint32_t(POWER_CAP_AMPS) * 24u * 1000u * 210u / 1440u)
     static_assert(POWER_CAP_FASTLED_MW == 161000u, "power cap arithmetic");
