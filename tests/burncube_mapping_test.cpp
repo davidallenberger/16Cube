@@ -104,11 +104,16 @@ int main() {
     assert(checked == RNDR_X * RNDR_Y * RNDR_Z);
     // Out-of-range voxels must never map.
     assert(!mapXYZ(RNDR_X, 0, 0).ok && !mapXYZ(0, RNDR_Y, 0).ok && !mapXYZ(0, 0, RNDR_Z).ok);
-    // Electrical protection is set at init: brightness 64 and the power cap
+    // Electrical protection is set at init: the env's brightness and the power cap
     // (46 A of lit LEDs at 24 V, in FastLED's 5 V model units).
     initCube();
-    assert(FastLED.brightness == 64);
+#ifdef BURNCUBE_VIEW_BRIGHTNESS
+    constexpr int expected = BURNCUBE_VIEW_BRIGHTNESS;
+#else
+    constexpr int expected = 64;
+#endif
+    assert(FastLED.brightness == expected);
     assert(FastLED.maxPowerMilliWatts == 161000u);
-    std::printf("burncube_mapping_test: %d voxels OK; brightness 64, power cap 161000 FastLED mW (46 A)\n", checked);
+    std::printf("burncube_mapping_test: %d voxels OK; brightness %d, power cap 161000 FastLED mW (46 A)\n", checked, expected);
     return 0;
 }

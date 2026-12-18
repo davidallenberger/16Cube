@@ -374,7 +374,9 @@ public:
         }
     }
 
-    static void animateSplat(uint32_t durationMs, uint32_t speedMs=0) {    
+    // holdFrames: Splat Quick (trial, owner 2026-12-17) holds 8 frames
+    // after the splat and after the collapse instead of 15.
+    static void animateSplat(uint32_t durationMs, uint32_t speedMs=0, uint8_t holdFrames=15) {    
         uint32_t startTime = millis();
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             TexturePlan plan= PaletteUtils::getRandomTexturePlan(false, true);
@@ -403,7 +405,7 @@ public:
             }
             if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
 
-            for(int p = 0; p < 15; p++) { 
+            for(int p = 0; p < holdFrames; p++) { 
                 uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
                 clearAll(); 
                 for (uint8_t u = 0; u < dimU; u++) {
@@ -434,7 +436,7 @@ public:
             }
             if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
 
-            for(int p = 0; p < 15; p++) { 
+            for(int p = 0; p < holdFrames; p++) { 
                 uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
                 clearAll(); 
                 for (uint8_t u = 0; u < dimU; u++) {

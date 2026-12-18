@@ -21,13 +21,18 @@ audition has its own per-palette Next stepping.
 | Disabled | Palette Audition | TestDemo.cpp / Shapes.h | 49 Linear Flow full-box samples when enabled. |
 | Disabled | Spring Sculpture | SpringSculpture.h / GeometryEngine.h | Original single spring retained; audition ended by owner. Other spring cards removed. |
 | 1 | Box | Shapes.h | Nine-brush full-volume texture rotation. |
-| 2 | Sphere | Shapes.h | Static or expanding sphere with textured coverage. |
+| 2 | Sphere | Shapes.h | Static or expanding sphere with textured coverage; expansion stops at the faces (radius 7.5, owner 2026-12-17). |
 | 3 | Tetrahedron | Shapes.h / GeometryEngine.h | Expansion rolls equally: classic, merkaba-like companions, or alternating four/eight corner fill. Normal solid/wireframe choice; tumbling unchanged. |
 | 4 | Octahedron | Shapes.h | Spinning solid; two contrasting halves are available through shape color hooks. |
 | 5 | Merkaba | Shapes.h | Tumbling interlocking tetrahedra; component contrast schemes. |
 | 6 | Cylinder | Shapes.h | Tumbling body and end caps. |
 | 7 | Hemispheres | Shapes.h | Opposed hemispheres; expansion or tumble. |
-| 8 | Hourglass | Shapes.h | Tumbling pinched waist profile. |
+| 8 | Opposing Cones | Shapes.h | Tumbling pinched waist profile (renamed from Hourglass, owner 2026-12-17; code keeps SHAPE_HOURGLASS). |
+| Trial | Tartan Crisp | Patterns.h | Next to Tartan (owner 2026-12-17): Tartan with crisp full-value stripes, about 18% of layers per axis, about 45% of the cube lit (Tartan about 77%). |
+| Trial | Julia Shell | JuliaRenderer.h | Next to Julia (owner 2026-12-17): only escape counts 6-8, the skin hugging the black set (about 14% lit on average, 9-26%, vs 55%); colors start at red; shape changes at half speed. Disable both if it still reads as a mess. |
+| Trial | Splat Quick | Planes.h | Right after Splat (owner 2026-12-17): same travel, holds of 8 frames after the splat and after the collapse instead of 15 (about 0.45 s instead of 0.83 s on the BurnCube). |
+| Trial | Floating Rings 0.8 | Streamers.h | Right after Floating Rings (owner 2026-12-17): tube radius 0.8 bulb instead of 0.525, anti-aliasing kept. Modelled on 16^3: about 273 lit bulbs per ring instead of 189, average lit level 61% instead of 53%, total light 1.7x. Hoop radius 6.55 instead of 6.83. |
+| Review | Box Scatter Review | ScatterReview.h | After Box (owner 2026-12-17): all 49 Scatter palettes, brightest first, 4 s each; see [SCATTER_REVIEW.md](SCATTER_REVIEW.md). |
 | 9 | Shape Morph | ShapeMorph.h / GeometryEngine.h | Complete: five full-size solids, random next shape without immediate repeats; static gradients/solids crossfade during morphs; grows from nothing; 0.5s holds. |
 | 10 | Hinge Dance | Planes.h | 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
 | 11 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. |
@@ -53,12 +58,12 @@ audition has its own per-palette Next stepping.
 | 31 | Pipes | Streamers.h | Independent vertical pipe motion with its own coloring. |
 | 32 | Recursive Cube | Surfaces.h / GeometryEngine.h | Eight synchronized crisp rainbow mice; immediate start and deeper recursive rectangles. |
 | 33 | Wild Mouse | Streamers.h | Wandering heads with solid or independently selected palette materials. |
-| 34 | PS Spray | Streamers.h | Position and aim randomized on entry. |
+| 34 | PS Spray | Streamers.h | Disabled (owner 2026-12-17: a mess at both cube sizes). Position and aim randomized on entry. |
 | 35 | Comets | Streamers.h | Volume-scaled 3D heads with fading rainbow trails. |
 | 36 | Drift Rose 3D | Streamers.h | Non-audio shared irregular petal/rose geometry. |
 | 37 | Vector Arms | Streamers.h | Vector-driven arms with its preserved color treatment. |
 | 38 | Plasma Arms | Streamers.h | Rainbow plasma-field arm presentation. |
-| 39 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; rocking full disc. |
+| 39 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; full disc tumbling slowly in 3D, sized each frame to fill the cube (owner 2026-12-17; was a +/-45 degree rock). |
 | 40 | Black Hole | Swirls.h | Orbital stars/rings around the center; distinct from PS Galaxy. |
 | 41 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
 | 42 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |
@@ -80,7 +85,7 @@ audition has its own per-palette Next stepping.
 | 58 | Bouncing Balls | Balls.h | Separate older strand-oriented bouncing scene; not the same as Bouncing Ball. |
 | 59 | PS Box | Balls.h | 200 reference balls; 250 ms displayed-color transition. |
 | 60 | Bouncing Ball | Balls.h | Multiple material-bearing bodies; gravity, contacts, bounded energy reinjection. |
-| 61 | Lava Lamp | Balls.h | Palette-colored evolving volumetric blobs/metaballs. |
+| 61 | Lava Lamp | Balls.h | Palette-colored evolving volumetric blobs/metaballs; speed 1.0x or 0.3x (the 2.5x choice was removed, owner 2026-12-17). |
 | 62 | Color Twinkles | Patterns.h | Independent colored sparkle/twinkle population. |
 | 63 | Rain | Patterns.h | Falling textured/colored rain presentation. |
 | 64 | Random Fall | Patterns.h | Falling points with a faster return journey. |

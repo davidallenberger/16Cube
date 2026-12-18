@@ -118,6 +118,13 @@ ASAN_OPTIONS=detect_leaks=0 "$work/spacer_check_test"
     -fsanitize=address,undefined -g tests/burncube_mapping_test.cpp \
     -o "$work/burncube_mapping_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/burncube_mapping_test"
+# The burncube_half env: same wiring, brightness 32.
+"$CXX" "${common[@]}" -UCUBINA_ENABLE_UART_RECEIVER -DCUBINA_ENABLE_UART_RECEIVER=0 \
+    -DHARDWARE_BURNCUBE -DCUBINA_CHECK_SPACERS=0 \
+    -DFASTLED_ESP32_I2S_NUM_DMA_BUFFERS=2 -I "$work/render" \
+    -fsanitize=address,undefined -g -DBURNCUBE_VIEW_BRIGHTNESS=32 tests/burncube_mapping_test.cpp \
+    -o "$work/burncube_half_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/burncube_half_test"
 
 # Phone web remote (burncube_remote env): page brightness can never exceed
 # the BRIGHTNESS ceiling; speed stays 25..400 %.

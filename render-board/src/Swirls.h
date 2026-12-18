@@ -23,8 +23,9 @@ public:
         uint8_t speed = 80, intensity = 128, size = 1, color = 4;
         uint8_t arms = 3; // Share the existing particle budget across evenly spaced arms.
         bool starfield = false, trace = false;
-        float rockSweepDegrees = 90.0f; // Total excursion about horizontal: +45 to -45 degrees.
-        float rockPeriodSeconds = 24.0f; // Full out-and-back cycle with eased reversals.
+        // Owner, 2026-12-17: tumble in 3D instead of rocking +/-45 degrees.
+        // Degrees per second about x, y and z; unequal rates never repeat a pose.
+        float tumbleX = 7.0f, tumbleY = 11.0f, tumbleZ = 4.0f;
         float discParticleFraction = 0.5f; // Leave dark gaps between the visible spiral arms.
     };
 
@@ -99,23 +100,28 @@ public:
                                     0.18f * sinf(elapsedSeconds * 0.35f + r * 3.0f);
                 return {r * cosf(angle), r * sinf(angle), seed.z};
             };
-            const float tilt = settings.rockSweepDegrees * (TWO_PI / 720.0f) *
-                               cosf(TWO_PI * elapsedSeconds / max(1.0f, settings.rockPeriodSeconds));
-            const float tiltCos = cosf(tilt), tiltSin = sinf(tilt);
-            float extentX = 0.001f, extentY = 0.001f;
+            const GeometryEngine::TumbleRotation rotation({elapsedSeconds * settings.tumbleX,
+                                                          elapsedSeconds * settings.tumbleY,
+                                                          elapsedSeconds * settings.tumbleZ});
+            const Point3 u = rotation.apply({1, 0, 0}), v = rotation.apply({0, 1, 0});
+            float extent = 0.001f;
             if (!settings.starfield) {
                 for (int i = 0; i < pool.size(); ++i) {
                     const Point3 p = discPoint(i);
-                    extentX = max(extentX, fabsf(p.x));
-                    extentY = max(extentY, fabsf(p.y));
+                    extent = max(extent, sqrtf(p.x * p.x + p.y * p.y));
                 }
             }
-            // Fit the actual arms to the cube, extending the tilted disc into an
-            // ellipse as space permits. Reserve only its small thickness, not whole
-            // dark planes. At horizontal, a thin disc cannot reach top and bottom.
+            // Largest round disc that fits the cube in this pose: along each axis
+            // the disc reaches radius * sqrt(u^2 + v^2). Bounded: 7.5 face-on,
+            // about 9.2 with the normal on a body diagonal (16^3).
             const float thickness = 0.02f * min(RNDR_CX, min(RNDR_CY, RNDR_CZ));
-            const float across = min((RNDR_CY - thickness * fabsf(tiltSin)) / max(0.0001f, fabsf(tiltCos)),
-                                     (RNDR_CZ - thickness * fabsf(tiltCos)) / max(0.0001f, fabsf(tiltSin)));
+            const float half[3] = {RNDR_CX, RNDR_CY, RNDR_CZ};
+            const float reachU[3] = {u.x, u.y, u.z}, reachV[3] = {v.x, v.y, v.z};
+            float radius = 1e9f;
+            for (int axis = 0; axis < 3; ++axis) {
+                const float reach = sqrtf(reachU[axis] * reachU[axis] + reachV[axis] * reachV[axis]);
+                if (reach > 0.001f) radius = min(radius, (half[axis] - thickness) / reach);
+            }
             for (int i = 0; i < pool.size(); ++i) {
                 const auto& p = pool[i];
                 if (!p.active) continue;
@@ -123,11 +129,10 @@ public:
                 uint8_t index = p.type;
                 if (!settings.starfield) {
                     const Point3 local = discPoint(i);
-                    const float y = local.y * across / extentY;
                     const float normal = local.z * thickness / 0.02f;
-                    display = {center.x + local.x * RNDR_CX / extentX,
-                               center.y + y * tiltCos - normal * tiltSin,
-                               center.z + y * tiltSin + normal * tiltCos};
+                    const Point3 turned = rotation.apply({local.x * radius / extent,
+                                                          local.y * radius / extent, normal});
+                    display = {center.x + turned.x, center.y + turned.y, center.z + turned.z};
                     index = uint8_t(int((atan2f(local.y, local.x) + PI) * (256.0f / TWO_PI)) + int(hue));
                 } else {
                     const float x = display.x-center.x, y = display.y-center.y, z = display.z-center.z;

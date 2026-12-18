@@ -88,8 +88,11 @@ class Streamers {
     }
 
 public:
-    static void animateFloatingRings(uint32_t durationMs){
-        const FloatingRingsMotion::Settings settings;
+    // tubeVoxels > 0: Floating Rings 0.8 (trial, owner 2026-12-17) sets the tube
+    // radius in bulbs (finished card: 0.035 x 15 = 0.525). Anti-aliasing stays.
+    static void animateFloatingRings(uint32_t durationMs,float tubeVoxels=0){
+        FloatingRingsMotion::Settings settings;
+        if(tubeVoxels>0)settings.tubeFraction=tubeVoxels/FloatingRingsMotion::shortestSpan();
         const uint32_t started=millis();uint32_t last=started;
         float seconds=0;
         while(TestDemo::routineTimeRemaining(uint32_t(millis()-started),durationMs)){
