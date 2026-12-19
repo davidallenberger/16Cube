@@ -7,6 +7,8 @@
 #undef micros
 #undef delay
 
+#include "TouchPad.h"
+#include "TouchPadPage.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <DNSServer.h>
@@ -69,6 +71,16 @@ namespace {
     DNSServer dns;
     AsyncWebServer server(80);
     AsyncWebSocket ws("/ws");
+    AsyncWebSocket padWs("/pad");
+
+    // ---- Touch games (all under lock) ----
+    TouchPad touch;
+    int playRequest = -1;         // the latest tap wins
+    int playIndex = 0;
+    bool playPaused = false;
+    const char *gameNames[WebRemote::kMaxGames] = {};
+    uint8_t gameCount = 0;
+    int firstGame = 1;
 
     void copyText(char *dst, size_t size, const char *src) {
         strncpy(dst, src ? src : "", size - 1);
@@ -144,6 +156,64 @@ namespace {
         handleCommand(msg);
     }
 
+    // /pad messages: pad:<bits>:<x>:<y>, play:<number>, exit, and
+    // ping:<page time>, whose answer carries the state the page shows (so
+    // this socket never sends anything the page did not ask for).
+    void handlePad(AsyncWebSocketClient *client, const char *msg) {
+        const uint32_t now = millis();
+        const uint32_t id = client->id();
+        if (!strncmp(msg, "pad:", 4)) {
+            TouchPad::Sample sample;
+            if (!TouchPad::parse(msg, sample)) return;
+            portENTER_CRITICAL(&lock); touch.update(id, sample, now); portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "play:", 5)) {
+            const int index = atoi(msg + 5);
+            portENTER_CRITICAL(&lock);
+            if (index >= firstGame && index < firstGame + gameCount && touch.claim(id, now)) playRequest = index;
+            portEXIT_CRITICAL(&lock);
+        } else if (!strcmp(msg, "exit")) {
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now)) { touch.release(); playRequest = 0; }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "ping:", 5)) {
+            const unsigned long stamp = strtoul(msg + 5, nullptr, 10);
+            portENTER_CRITICAL(&lock);
+            const bool mine = touch.ownedBy(id, now), busy = touch.owned(now) && !mine;
+            const int index = playIndex, first = firstGame, games = gameCount;
+            const bool paused = playPaused;
+            portEXIT_CRITICAL(&lock);
+            char buf[320];
+            int n = snprintf(buf, sizeof(buf),
+                "{\"t\":%lu,\"game\":%d,\"paused\":%d,\"mine\":%d,\"busy\":%d,\"first\":%d,\"games\":\"",
+                stamp, index, paused, mine, busy, first);
+            // Names are set once at boot and never contain quotes.
+            for (int i = 0; i < games && n < int(sizeof(buf)) - 40; ++i) {
+                n += snprintf(buf + n, sizeof(buf) - n, "%s%.24s", i ? "|" : "", gameNames[i]);
+            }
+            n += snprintf(buf + n, sizeof(buf) - n, "\"}");
+            client->text(buf, size_t(n));
+        }
+    }
+
+    void onPadEvent(AsyncWebSocket *, AsyncWebSocketClient *client, AwsEventType type,
+                    void *arg, uint8_t *data, size_t len) {
+        if (type == WS_EVT_CONNECT) {
+            client->client()->setNoDelay(true);
+            Serial.printf("WebRemote: game pad %u opened\n", unsigned(client->id()));
+        } else if (type == WS_EVT_DISCONNECT) {
+            portENTER_CRITICAL(&lock); touch.drop(client->id()); portEXIT_CRITICAL(&lock);
+            Serial.printf("WebRemote: game pad %u closed\n", unsigned(client->id()));
+        }
+        if (type != WS_EVT_DATA) return;
+        const AwsFrameInfo *info = static_cast<AwsFrameInfo *>(arg);
+        if (!info->final || info->index != 0 || info->len != len ||
+            info->opcode != WS_TEXT || len >= 32) return;
+        char msg[32];
+        memcpy(msg, data, len);
+        msg[len] = 0;
+        handlePad(client, msg);
+    }
+
     // JSON string body with quotes and backslashes escaped.
     size_t putString(char *out, size_t room, const char *s) {
         size_t n = 0;
@@ -217,6 +287,7 @@ namespace {
             if (uint32_t(now - lastSend) >= 250) {
                 lastSend = now;
                 ws.cleanupClients(3);
+                padWs.cleanupClients(3);
                 if (ws.count()) {
                     const size_t n = buildStatus(buf, sizeof(buf));
                     ws.textAll(buf, n);
@@ -414,6 +485,13 @@ namespace WebRemote {
         dns.start(53, "*", WiFi.softAPIP());
         ws.onEvent(onWsEvent);
         server.addHandler(&ws);
+        padWs.onEvent(onPadEvent);
+        server.addHandler(&padWs);
+        server.on("/play", HTTP_GET, [](AsyncWebServerRequest *request) {
+            logRequest("game pad page", request);
+            request->send(200, "text/html", reinterpret_cast<const uint8_t *>(TOUCH_PAD_PAGE),
+                          strlen(TOUCH_PAD_PAGE));
+        });
         server.on("/", HTTP_GET, sendPage);
         // Phones test for internet when they join and leave a network that
         // fails (Android after a few seconds). Answer each check the way
@@ -471,6 +549,32 @@ namespace WebRemote {
         c.speedPercent = reqSpeed;
         portEXIT_CRITICAL(&lock);
         return c;
+    }
+
+    void setGames(int firstIndex, const char *const *names, uint8_t count) {
+        portENTER_CRITICAL(&lock);
+        firstGame = firstIndex;
+        gameCount = count < kMaxGames ? count : kMaxGames;
+        for (uint8_t i = 0; i < gameCount; ++i) gameNames[i] = names[i];
+        portEXIT_CRITICAL(&lock);
+    }
+
+    Play takePlay() {
+        Play p;
+        const uint32_t now = millis();
+        portENTER_CRITICAL(&lock);
+        p.request = playRequest;
+        playRequest = -1;
+        p.pad = touch.takeFrame(now);
+        portEXIT_CRITICAL(&lock);
+        return p;
+    }
+
+    void publishPlay(int index, bool paused) {
+        portENTER_CRITICAL(&lock);
+        playIndex = index;
+        playPaused = paused;
+        portEXIT_CRITICAL(&lock);
     }
 
     void cardStarted(uint32_t wallStartMs, uint32_t durationMs) {

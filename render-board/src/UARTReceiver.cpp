@@ -5,6 +5,11 @@
 #undef micros
 #undef delay
 #endif
+#if CUBINA_WEB_REMOTE
+#include "TouchPad.h"
+// Written and read only by the render task, like framePads below.
+static GamepadState touchPad;
+#endif
 // Keep this file's line numbers (used in its log calls) as they were.
 #line 1
 #include "UARTReceiver.h"
@@ -428,6 +433,9 @@ GamepadState RemoteInputs::gamepad(ControllerRole r) {
         s = framePads[int(r)];
     }
     xSemaphoreGive(mutex);
+#if CUBINA_WEB_REMOTE
+    if (r == ROLE_MASTER) s = mergePads(s, touchPad);
+#endif
     return s;
 }
 
@@ -506,9 +514,15 @@ namespace RemoteInputs {
         return {};
     }
 
+#if CUBINA_WEB_REMOTE
+    GamepadState gamepad(ControllerRole r) {
+        return r == ROLE_MASTER ? touchPad : GamepadState();
+    }
+#else
     GamepadState gamepad(ControllerRole) {
         return {};
     }
+#endif
 
     GamepadState heldGamepad(ControllerRole) {
         return {};
@@ -523,3 +537,9 @@ namespace RemoteInputs {
 }
 
 #endif // CUBINA_ENABLE_UART_RECEIVER
+
+#if CUBINA_WEB_REMOTE
+void RemoteInputs::setTouchPad(const GamepadState &touch) {
+    touchPad = touch;
+}
+#endif

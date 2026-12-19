@@ -67,6 +67,12 @@ namespace RemoteInputs {
     // It contains actual held state, without synthesized one-frame taps.
     GamepadState heldGamepad(ControllerRole role);
 
+#if CUBINA_WEB_REMOTE
+    // Render task, once per frame: the /play page's pad, joined with player
+    // one's Bluetooth pad by gamepad(). Works with the receiver compiled out.
+    void setTouchPad(const GamepadState &touch);
+#endif
+
     // Copy a fresh 512-byte occupancy grid into the caller's buffer.
     // Returns false if there is no fresh grid for the current mode.
     bool depth(uint8_t* occupancy512);

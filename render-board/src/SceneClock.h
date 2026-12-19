@@ -45,6 +45,9 @@ namespace SceneClock {
     // Render task only: the frame checkpoint applies the remote's setting.
     void setSpeedPercent(uint16_t percent);
     uint16_t speedPercent();
+    // Render task: take a pause of this many real ms out of scene time, so a
+    // paused game's timers resume where they stopped.
+    void excludePause(uint32_t wallMs);
     // Render task: 100 % with no offset, so scene time equals wall time
     // again (used whenever the ambient deck is not the running app).
     void syncToWall();

@@ -21,6 +21,7 @@
 #undef delay
 #include "WebRemote.h"
 #include "RemoteLimits.h"
+#include "TouchPad.h"
 #endif
 
 SystemState CubeSystem::currentState = SYS_STATE_RUN_APP;
@@ -52,6 +53,12 @@ namespace {
     // The command board's last accepted mode. This also determines whether
     // a held gamepad Home button is allowed to return to the game menu.
     CubinaWire::Mode demandedMode = CubinaWire::Mode::Animation;
+
+#if CUBINA_WEB_REMOTE
+    // The running game's pad watch (TouchPad.h). Render task only.
+    PlaySession playSession;
+    bool startedFromPage = false;  // the next launch came from /play
+#endif
 
     void renderAmbientIcon(TextureState &) {
         Shapes::animateStatic(SHAPE_MERKABA, 10, RENDER_SOLID, MODE_SPATIAL_GRADIENT);
@@ -117,12 +124,20 @@ static const CubeApp appRegistry[] = {
 
 static constexpr int AUDIO_APP = 10;
 static constexpr int DEPTH_APP = 11;
+// Tetris 3D to Rubiks: what the touch page offers and what pauses.
+static constexpr int FIRST_GAME = 1;
+static constexpr int LAST_GAME = 8;
 
 void CubeSystem::setup() {
     // The render board consumes UART input. Bluetooth pairing and acquisition
     // belong to the command board; no Bluepad32/NVS setup is performed here.
     RemoteInputs::begin();
     initAppMemory();
+#if CUBINA_WEB_REMOTE
+    const char *games[LAST_GAME - FIRST_GAME + 1];
+    for (int i = FIRST_GAME; i <= LAST_GAME; ++i) games[i - FIRST_GAME] = appRegistry[i].name;
+    WebRemote::setGames(FIRST_GAME, games, LAST_GAME - FIRST_GAME + 1);
+#endif
 
     selectedMenuIndex = 0;
     changeState(SYS_STATE_RUN_APP);
@@ -146,6 +161,82 @@ void CubeSystem::changeState(SystemState s) {
     Serial.printf("Cube OS state=%u app=%d\n", unsigned(s), selectedMenuIndex);
 }
 
+#if CUBINA_WEB_REMOTE
+bool CubeSystem::gameRunning() {
+    return currentState == SYS_STATE_RUN_APP && teleportArmed &&
+           selectedMenuIndex >= FIRST_GAME && selectedMenuIndex <= LAST_GAME;
+}
+
+// The touch page's part of the checkpoint: start or leave a game, hand this
+// frame's touch pad to the games, and hold the cube still while the running
+// game has lost its pad (touch or Bluetooth). Waiting here needs no change in
+// any game: the last frame stays lit, and the wait is taken out of scene time.
+void CubeSystem::touchCheckpoint(RemoteInputs::Control &c) {
+    const auto go = [](int index, bool fromPage) {
+        if (index) {
+            selectedMenuIndex = int16_t(index);
+            startedFromPage = fromPage;
+            changeState(SYS_STATE_RUN_APP);
+        } else if (demandedMode == CubinaWire::Mode::Game) {
+            changeState(SYS_STATE_MENU);
+        } else {
+            // Back to whatever the command board last asked for; without one
+            // (BurnCube) that is the ambient deck, on the card it was on.
+            selectedMenuIndex = CubinaWire::audioMode(demandedMode) ? AUDIO_APP :
+                                demandedMode == CubinaWire::Mode::Depth ? DEPTH_APP : 0;
+            changeState(SYS_STATE_RUN_APP);
+        }
+        if (teleportArmed) {
+            teleportArmed = false;
+            throw AppExit::ModeChanged;
+        }
+    };
+
+    uint32_t pausedAt = 0;
+    bool paused = false;
+    for (;;) {
+        const WebRemote::Play play = WebRemote::takePlay();
+        RemoteInputs::setTouchPad(play.pad);
+        if (play.request > 0) {
+            go(play.request, true);
+        } else if (play.request == 0 &&
+                   (currentState == SYS_STATE_MENU ||
+                    (selectedMenuIndex >= FIRST_GAME && selectedMenuIndex <= LAST_GAME))) {
+            go(0, false);
+        }
+        if (!gameRunning()) {
+            WebRemote::publishPlay(0, false);
+            break;
+        }
+
+        const GamepadState p1 = RemoteInputs::gamepad(ROLE_MASTER);
+        const GamepadState p2 = RemoteInputs::gamepad(ROLE_PLAYER_2);
+        const PlaySession::Step step = playSession.update(
+            millis(), p1.connected || p2.connected, padInUse(p1) || padInUse(p2));
+        if (step == PlaySession::Step::Quit) {
+            Serial.println("Game ended: nobody playing");
+            go(0, false);
+        }
+        WebRemote::publishPlay(selectedMenuIndex, step == PlaySession::Step::Pause);
+        if (step == PlaySession::Step::Run) break;
+
+        if (!paused) {
+            paused = true;
+            pausedAt = millis();
+            Serial.println("Game paused: no pad");
+        }
+        delay(10);
+        // Keep the command board's mode buttons working while waiting.
+        c = RemoteInputs::beginFrame();
+        if (c.linked && (!appliedControl || c.session != appliedSession || c.revision != appliedRevision)) break;
+    }
+    if (paused) {
+        SceneClock::excludePause(uint32_t(millis() - pausedAt));
+        Serial.println("Game resumed");
+    }
+}
+#endif
+
 void CubeSystem::frameCheckpoint() {
     // This is the ANIMATION TASK's checkpoint, not the UART receive loop.
     //
@@ -159,7 +250,12 @@ void CubeSystem::frameCheckpoint() {
     // Freeze audio and gamepad input before a possible app escape. The new
     // app must start with the new source's frame, not the preceding source.
     // This also advances the single musical clock once for the drawing pass.
+#if CUBINA_WEB_REMOTE
+    RemoteInputs::Control c = RemoteInputs::beginFrame();
+    touchCheckpoint(c);  // may wait here while a game is paused, or leave it
+#else
     const RemoteInputs::Control c = RemoteInputs::beginFrame();
+#endif
 
     // Hold is independent of mode revision: heartbeat repetition must never
     // advance/restart a routine or toggle the latch. Link loss releases it.
@@ -172,9 +268,11 @@ void CubeSystem::frameCheckpoint() {
     const WebRemote::Controls web = WebRemote::takeControls(teleportArmed);
     const bool ambient = currentState == SYS_STATE_RUN_APP && selectedMenuIndex == 0;
     // Speed scales the ambient deck only; games, menus and audio stay real time.
-    // Leaving the deck snaps the scene clock back to wall time, so audio
-    // and games see real time with no offset.
+    // Leaving the deck for audio or a menu snaps the scene clock back to
+    // wall time. A game runs at real speed but keeps its own offset, so time
+    // spent paused does not count (touchCheckpoint).
     if (ambient) SceneClock::setSpeedPercent(RemoteLimits::clampSpeedPercent(web.speedPercent));
+    else if (gameRunning()) SceneClock::setSpeedPercent(100);
     else SceneClock::syncToWall();
     applyRemoteBrightnessPercent(web.brightnessPercent);  // clamped to BRIGHTNESS
     const bool hold = playlist && ((c.linked && c.playbackHeld) || web.hold);
@@ -403,6 +501,10 @@ void CubeSystem::handleApp() {
 
     teleportArmed = true;
     try {
+#if CUBINA_WEB_REMOTE
+        playSession.start(millis(), startedFromPage);
+        startedFromPage = false;
+#endif
         Serial.printf("Launching %s\n", appRegistry[selectedMenuIndex].name);
         appRegistry[selectedMenuIndex].run();
     } catch (AppExit exit) {

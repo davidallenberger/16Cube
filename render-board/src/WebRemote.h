@@ -10,6 +10,7 @@
 //     the deck, FastLED and the LED arrays.
 
 #include <stdint.h>
+#include "GamepadState.h"
 
 #if CUBINA_WEB_REMOTE
 namespace WebRemote {
@@ -52,6 +53,20 @@ namespace WebRemote {
     void publishMaterial(const char *shader, const char *color);
     // Render task: the version shown on a tappable line, or -1.
     int shownVariant(uint8_t line);
+    // ---- Touch games: page /play, WebSocket /pad (TouchPad.h) ----
+    // setup(): the app registry's games, named for the page's tiles. The
+    // strings must be permanent. Numbers are registry positions.
+    constexpr uint8_t kMaxGames = 16;
+    void setGames(int firstIndex, const char *const *names, uint8_t count);
+    struct Play {
+        int request;        // -1 none, 0 leave the game, else start this one
+        GamepadState pad;   // this frame's touch pad (not connected = none)
+    };
+    // Render task, once per frame.
+    Play takePlay();
+    // Render task: the game now running (0 = none) and whether it waits.
+    void publishPlay(int index, bool paused);
+
     // Render task, about four times a second.
     void publishFrame(uint8_t ceiling, uint8_t setBrightness, uint8_t appliedBrightness,
                       float litAmps, float darkAmps, bool held, bool ambient);
