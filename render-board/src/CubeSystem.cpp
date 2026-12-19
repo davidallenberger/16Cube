@@ -16,6 +16,7 @@
 #include "Games/Asteroids3d.h"
 #include "Games/Crossing2d.h"
 #include "Games/PelletChase2d.h"
+#include "Games/Draw3d.h"
 #if CUBINA_WEB_REMOTE
 // Menu timers and remote status pacing use real time (SceneClock.h).
 #undef millis
@@ -121,17 +122,18 @@ static const CubeApp appRegistry[] = {
     {"Rubiks", Rubiks::renderIcon, Rubiks::run},
     {"Crossing 2D", Crossing2d::renderIcon, Crossing2d::run},
     {"Pellet Chase 2D", PelletChase2d::renderIcon, PelletChase2d::run},
+    {"Draw 3D", Draw3d::renderIcon, Draw3d::run},
     {"Diagnostics", renderDiagIcon, runDiagnostics},
     {"Audio", Audio::renderIcon, TestDemo::runAudio},
     {"Depth Occupancy", Depth::renderIcon, Depth::run}
 };
 
-static constexpr int AUDIO_APP = 12;
-static constexpr int DEPTH_APP = 13;
-// Tetris 3D to Pellet Chase 2D: what the touch page offers and what pauses.
+static constexpr int AUDIO_APP = 13;
+static constexpr int DEPTH_APP = 14;
+// Tetris 3D to Draw 3D: what the touch page offers and what pauses.
 static constexpr int FIRST_GAME = 1;
-static constexpr int LAST_GAME = 10;
-static constexpr int LAST_MENU = 11;  // Diagnostics
+static constexpr int LAST_GAME = 11;
+static constexpr int LAST_MENU = 12;  // Diagnostics
 
 void CubeSystem::setup() {
     // The render board consumes UART input. Bluetooth pairing and acquisition

@@ -100,6 +100,34 @@ owner prefers it by far to a separate controller. The second round below
 **Before an event:** Wi-Fi password, a PIN for admin, and the BurnCube's left
 and right checked from the stand's side.
 
+## Draw 3D (branch `touch-games`, 2026-12-18)
+
+First version of the drawing app: page `/draw`, or the Draw 3D tile on `/play`.
+
+- **Idea:** a finger gives two directions; the guide surface under it gives the
+  third. This is the usual answer in 3D drawing apps.
+- **Guides:** sheet (facing you, flat, sideways: tap Sheet again), ball, box.
+  The cube shows them as faint lines; Hide guide turns them off.
+- **Strip on the left:** moves the sheet, or grows the ball and box. It also
+  works while the other hand draws, so one stroke can travel through the cube.
+- **Also:** 12 full-value colors, erase (takes only the nearest light), undo
+  (60 strokes, Clear included), drag beside the guide to turn the view.
+- **Keeping a drawing:** the page keeps its copy in the browser. If the cube
+  restarts, the link drops or the cube goes back to its show after 3 minutes
+  without a touch, the drawing can be put back.
+- **Code:** `DrawPage.h` (page, all the geometry), `Games/DrawLogic.h`
+  (messages and guide lines, `tests/draw_test.cpp`), `Games/Draw3d.cpp`.
+  One byte per light in the shared arena.
+- **Next:** moving fills, the cube's other shapes as guides and as objects to
+  keep, mirror, spin, saved drawings in the ambient show.
+
+| Check on the cube | Result |
+|---|---|
+| The tablet's "front" edge is the side you face | |
+| Drawing while sliding the strip feels natural from 20 ft | |
+| Guide lines are visible but not distracting | |
+| Delay between finger and light | |
+
 ## G0. Prove the existing games still work on the two-board setup
 
 Before anything new, run each current game with the owner on the real
@@ -254,3 +282,4 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 | 2026-12-18 | Second round | Owner, after playing: Snake 2D left/right reversed; Breakout menus full size, paddles 4 wide and 4x4, Launch smaller; Tetris 2D full width; Rubik's by flicking layers on the tablet; basic Crossing 2D and Pellet Chase 2D | Built; see "Touch game pad" |
 | 2026-12-18 | Asteroids | Owner: impossible to play, not interested now | Deferred |
 | 2026-12-18 | Bluetooth | Owner leans heavily towards no Bluetooth on either board; web server and Wi-Fi could then move to the control board. A later option, on this branch only: the BurnCube is not set up for it | None yet |
+| 2026-12-18 | Drawing app | Owner: 3D, with a finger, using the cube's shapes and fills; chose guide surfaces plus a depth strip after the review of standard methods | New section "Draw 3D"; first version has sheet, ball, box and plain colors |

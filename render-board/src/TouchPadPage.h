@@ -101,6 +101,7 @@ function letGo(){dir=sx=sy=0;down.clear();keys.clear();moveId=null;$('knob').hid
  document.querySelectorAll('.down').forEach(e=>e.classList.remove('down'));arrows()}
 function nameOf(i){return names[i-st.first]||''}
 function begin(i,launch){
+ if(nameOf(i)=='Draw 3D'){location.href='/draw';return}
  letGo();playing=i;last='';launchedAt=now();if(launch)send('play:'+i);
  const n=nameOf(i);cfg=GAMES[n]||OTHER;$('title').textContent=n;
  const solid=cfg.mv=='cube';$('move').hidden=solid;$('cube').hidden=!solid;if(solid)R.reset();
@@ -234,7 +235,7 @@ function show(){
  $('again').hidden=quiet||!on||busy;if(on)$('resume').textContent='Resume '+nameOf(on);
  const key=st?st.games+(quiet||busy?1:0):'';
  if(key!=tileKey){tileKey=key;const g=$('tiles');g.innerHTML='';
-  if(st)names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.disabled=!!(quiet||busy);b.onclick=()=>{wide();begin(st.first+i,true)};g.append(b)})}
+  if(st)names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.disabled=!!(quiet||busy);b.onclick=()=>{if(n!='Draw 3D')wide();begin(st.first+i,true)};g.append(b)})}
 }
 $('resume').onclick=()=>{if(st&&st.game){wide();begin(st.game,false)}};
 $('end').onclick=()=>send('exit');

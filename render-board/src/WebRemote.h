@@ -13,6 +13,7 @@
 #include "GamepadState.h"
 
 #if CUBINA_WEB_REMOTE
+namespace DrawLogic { struct Guide; }  // Games/DrawLogic.h
 namespace WebRemote {
     // setup(), BEFORE initCube(): Wi-Fi start may write PHY calibration to
     // flash, which must not happen while LED frames are going out.
@@ -70,6 +71,13 @@ namespace WebRemote {
     struct Turn { uint8_t axis, layer; int8_t dir; };
     bool takeTurn(Turn &turn);
     void publishStickers(const char *stickers);  // "" = not ready, drops turns
+
+    // Draw 3D (page /draw). Between these two calls the web task writes the
+    // lights a finger touches straight into the app's canvas.
+    void openCanvas(uint8_t *cells);
+    void closeCanvas();
+    // The guide shape, and the light just drawn (-1 after a moment).
+    void canvasState(DrawLogic::Guide &guide, int &brush);
 
     // Render task: the game now running (0 = none) and whether it waits.
     void publishPlay(int index, bool paused);

@@ -144,6 +144,10 @@ ASAN_OPTIONS=detect_leaks=0 "$work/touch_pad_test"
     -o "$work/face_games_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/face_games_test"
 
+# Draw 3D: what the cube accepts from the page, and the guide's lines.
+"$CXX" -std=c++11 -Wall -Wextra -fsanitize=address,undefined -g tests/draw_test.cpp -o "$work/draw_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/draw_test"
+
 # Exercise the real physical LED arrays/mapping, rather than setVoxel stubs.
 # Check both supported canvases using only a temporary header copy; the real
 # project's hardware selection stays untouched.

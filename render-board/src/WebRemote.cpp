@@ -9,6 +9,9 @@
 
 #include "TouchPad.h"
 #include "TouchPadPage.h"
+#include "DrawPage.h"
+#include "Games/DrawLogic.h"
+#include "CubeCore.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <DNSServer.h>
@@ -90,6 +93,14 @@ namespace {
     uint8_t turnHead = 0, turnCount = 0;
     bool turning = false;         // taken by the game, stickers not yet sent
     char stickers[55] = "";
+    // Draw 3D. A new number each time the canvas opens tells the page that
+    // it is blank.
+    uint8_t *canvas = nullptr;
+    uint16_t canvasNumber = 0;
+    DrawLogic::Guide canvasGuide = {};
+    int canvasBrush = -1;
+    uint32_t canvasBrushMs = 0;
+    constexpr int kCanvasCells = RNDR_X * RNDR_Y * RNDR_Z;
 
     void copyText(char *dst, size_t size, const char *src) {
         strncpy(dst, src ? src : "", size - 1);
@@ -166,7 +177,7 @@ namespace {
     }
 
     // /pad messages: pad:<bits>:<x>:<y>, play:<number>, exit, use,
-    // turn:<axis>:<layer>:<0|1>, and
+    // turn:<axis>:<layer>:<0|1>, v:/g: (DrawLogic.h), clear, canvas, and
     // ping:<page time>, whose answer carries the state the page shows (so
     // this socket never sends anything the page did not ask for).
     void handlePad(AsyncWebSocketClient *client, const char *msg) {
@@ -176,6 +187,38 @@ namespace {
             TouchPad::Sample sample;
             if (!TouchPad::parse(msg, sample)) return;
             portENTER_CRITICAL(&lock); touch.update(id, sample, now); portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "v:", 2)) {
+            DrawLogic::Cells cells;
+            if (!DrawLogic::parseCells(msg, RNDR_X, RNDR_Y, RNDR_Z, cells)) return;
+            portENTER_CRITICAL(&lock);
+            if (canvas && touch.claim(id, now)) {
+                for (int i = 0; i < cells.count; ++i) canvas[cells.at[i]] = cells.color;
+                canvasBrush = cells.at[cells.count - 1];
+                canvasBrushMs = now;
+                playUsed = true;
+            }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "g:", 2)) {
+            DrawLogic::Guide guide;
+            if (!DrawLogic::parseGuide(msg, guide)) return;
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now)) { canvasGuide = guide; playUsed = true; }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strcmp(msg, "clear")) {
+            portENTER_CRITICAL(&lock);
+            if (canvas && touch.claim(id, now)) {
+                memset(canvas, 0, kCanvasCells);
+                canvasBrush = -1;
+                playUsed = true;
+            }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strcmp(msg, "canvas")) {
+            // The whole drawing, for a page that was reloaded. The arena is
+            // permanent; the worst a race can do is send a stale light.
+            portENTER_CRITICAL(&lock);
+            const uint8_t *cells = canvas;
+            portEXIT_CRITICAL(&lock);
+            if (cells) client->binary(cells, kCanvasCells);
         } else if (!strncmp(msg, "play:", 5)) {
             const int index = atoi(msg + 5);
             portENTER_CRITICAL(&lock);
@@ -203,14 +246,17 @@ namespace {
             const int index = playIndex, first = firstGame, games = gameCount;
             const bool paused = playPaused;
             const int waiting = turnCount + turning;
+            const int drawing = canvas ? canvasNumber : 0;
             char cube[55];
             memcpy(cube, stickers, sizeof(cube));
             portEXIT_CRITICAL(&lock);
             char buf[480];
             int n = snprintf(buf, sizeof(buf),
                 "{\"t\":%lu,\"game\":%d,\"paused\":%d,\"mine\":%d,\"busy\":%d,\"first\":%d,"
-                "\"burn\":%d,\"turns\":%d,\"cube\":\"%s\",\"games\":\"",
-                stamp, index, paused, mine, busy, first, kBurn, waiting, cube);
+                "\"burn\":%d,\"turns\":%d,\"cube\":\"%s\",\"canvas\":%d,"
+                "\"w\":%d,\"d\":%d,\"h\":%d,\"games\":\"",
+                stamp, index, paused, mine, busy, first, kBurn, waiting, cube,
+                drawing, RNDR_X, RNDR_Y, RNDR_Z);
             // Names are set once at boot and never contain quotes.
             for (int i = 0; i < games && n < int(sizeof(buf)) - 40; ++i) {
                 n += snprintf(buf + n, sizeof(buf) - n, "%s%.24s", i ? "|" : "", gameNames[i]);
@@ -232,8 +278,8 @@ namespace {
         if (type != WS_EVT_DATA) return;
         const AwsFrameInfo *info = static_cast<AwsFrameInfo *>(arg);
         if (!info->final || info->index != 0 || info->len != len ||
-            info->opcode != WS_TEXT || len >= 32) return;
-        char msg[32];
+            info->opcode != WS_TEXT || len > DrawLogic::MAX_MESSAGE) return;
+        char msg[DrawLogic::MAX_MESSAGE + 1];
         memcpy(msg, data, len);
         msg[len] = 0;
         handlePad(client, msg);
@@ -542,6 +588,10 @@ namespace WebRemote {
             request->send(200, "text/html", reinterpret_cast<const uint8_t *>(TOUCH_PAD_PAGE),
                           strlen(TOUCH_PAD_PAGE));
         });
+        server.on("/draw", HTTP_GET, [](AsyncWebServerRequest *request) {
+            logRequest("drawing page", request);
+            request->send(200, "text/html", reinterpret_cast<const uint8_t *>(DRAW_PAGE), strlen(DRAW_PAGE));
+        });
         server.on("/", HTTP_GET, sendPage);
         // Phones test for internet when they join and leave a network that
         // fails (Android after a few seconds). Answer each check the way
@@ -640,6 +690,29 @@ namespace WebRemote {
         copyText(stickers, sizeof(stickers), s);
         turning = false;
         if (!stickers[0]) turnCount = 0;
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void openCanvas(uint8_t *cells) {
+        portENTER_CRITICAL(&lock);
+        canvas = cells;
+        if (!++canvasNumber) canvasNumber = 1;
+        canvasGuide = DrawLogic::Guide{};
+        canvasBrush = -1;
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void closeCanvas() {
+        portENTER_CRITICAL(&lock);
+        canvas = nullptr;
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void canvasState(DrawLogic::Guide &guide, int &brush) {
+        const uint32_t now = millis();
+        portENTER_CRITICAL(&lock);
+        guide = canvasGuide;
+        brush = uint32_t(now - canvasBrushMs) < 200 ? canvasBrush : -1;
         portEXIT_CRITICAL(&lock);
     }
 
