@@ -12,8 +12,8 @@ BreakoutMode Breakout::currentMode = MODE_CLASSIC;
 int Breakout::bricksRemaining = 0;
 bool Breakout::ballInPlay = false;
 
-float Breakout::paddleX = RNDR_CX - 1.5f;
-float Breakout::paddleY = 2.5f;
+float Breakout::paddleX = (RNDR_X - Breakout::PADDLE) / 2.0f;
+float Breakout::paddleY = (RNDR_Y - Breakout::PADDLE) / 2.0f;
 
 float Breakout::ballX = 0.0f;
 float Breakout::ballY = 0.0f;
@@ -63,10 +63,11 @@ bool Breakout::runSubMenu() {
 
         clearAll();
         
-        // Preview: 3x3x1 Green Paddle
-        for(int px = 0; px < 3; px++) {
-            for(int py = 0; py < 3; py++) {
-                setVoxel(2 + px, 2 + py, 0, CRGB::Green);
+        // Previews fill the whole cube, like the game itself.
+        const int midX = RNDR_X / 2, midY = RNDR_Y / 2;
+        for(int px = 0; px < PADDLE; px++) {
+            for(int py = 0; py < PADDLE; py++) {
+                setVoxel(midX - PADDLE / 2 + px, midY - PADDLE / 2 + py, 0, CRGB::Green);
             }
         }
 
@@ -84,7 +85,7 @@ bool Breakout::runSubMenu() {
                     }
                 }
             }
-            drawSubBall(4, 4, 5, CRGB::White); 
+            drawSubBall(midX - 1, midY - 1, 5, CRGB::White); 
         } 
         else if (menuIndex == 1) { 
             // --- BREAKTHRU (OVERDRIVE) DIORAMA ---
@@ -92,8 +93,10 @@ bool Breakout::runSubMenu() {
                 CRGB col = BRICK_COLORS[z - 12];
                 for (int x = 0; x < RNDR_X; x++) {
                     for (int y = 0; y < RNDR_Y; y++) {
-                        float cx = 3.5f, cy = 3.5f;
-                        float dSq = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+                        // Thresholds are for an 8-wide hole pattern.
+                        const float sx = 8.0f / RNDR_X, sy = 8.0f / RNDR_Y;
+                        const float ox = (x - (RNDR_X - 1) / 2.0f) * sx, oy = (y - (RNDR_Y - 1) / 2.0f) * sy;
+                        float dSq = ox * ox + oy * oy;
                         float threshold = 0.0f;
                         if (z == 12) threshold = 8.0f; 
                         else if (z == 13) threshold = 5.0f; 
@@ -106,13 +109,10 @@ bool Breakout::runSubMenu() {
                     }
                 }
             }
-            setVoxel(2, 2, 0, CRGB::Green); setVoxel(4, 2, 0, CRGB::Green);
-            setVoxel(2, 4, 0, CRGB::Green); setVoxel(4, 4, 0, CRGB::Green);
-            drawSubBall(3, 3, 9, CRGB::White);        
-            setVoxel(3, 3, 3, CRGB(100, 100, 100)); setVoxel(3, 4, 3, CRGB(100, 100, 100));
-            setVoxel(4, 3, 3, CRGB(100, 100, 100)); setVoxel(4, 4, 3, CRGB(100, 100, 100));
-            setVoxel(2, 2, 1, CRGB(30, 30, 30)); setVoxel(2, 3, 1, CRGB(30, 30, 30));
-            setVoxel(3, 2, 1, CRGB(30, 30, 30)); setVoxel(3, 3, 1, CRGB(30, 30, 30));
+            // Ball on its way through the hole, with a fading trail.
+            drawSubBall(midX - 1, midY - 1, 9, CRGB::White);
+            drawSubBall(midX - 1, midY - 1, 6, CRGB(90, 90, 90));
+            drawSubBall(midX - 1, midY - 1, 3, CRGB(30, 30, 30));
         }
         showCube(); 
         delay(15);
@@ -147,8 +147,8 @@ void Breakout::resetLevel() {
 
 void Breakout::resetBall() {
     ballInPlay = false;
-    ballX = paddleX + 0.5f; // Centers the 2x2 ball directly over the 3x3 paddle
-    ballY = paddleY + 0.5f;
+    ballX = paddleX + PADDLE / 2.0f - 1.0f; // Centers the 2x2 ball over the paddle
+    ballY = paddleY + PADDLE / 2.0f - 1.0f;
     ballZ = 1.0f; // Rests exactly on top of the 1-high paddle (Z=0)
     velX = 0.0f;
     velY = 0.0f;
@@ -173,9 +173,9 @@ void Breakout::handleInput(GamepadState pad) {
     if (abs(ay) > 0.2f) paddleY += ay * moveSpeed;
 
     if (paddleX < 0.0f) paddleX = 0.0f;
-    if (paddleX > RNDR_X - 3.0f) paddleX = RNDR_X - 3.0f;
+    if (paddleX > RNDR_X - PADDLE) paddleX = RNDR_X - PADDLE;
     if (paddleY < 0.0f) paddleY = 0.0f;
-    if (paddleY > RNDR_Y - 3.0f) paddleY = RNDR_Y - 3.0f;
+    if (paddleY > RNDR_Y - PADDLE) paddleY = RNDR_Y - PADDLE;
 
     if (ballInPlay && currentMode == MODE_OVERDRIVE) {
         if (velZ > 0.0f) {
@@ -204,8 +204,8 @@ void Breakout::handleInput(GamepadState pad) {
 
 void Breakout::updatePhysics() {
     if (!ballInPlay) {
-        ballX = paddleX + 0.5f;
-        ballY = paddleY + 0.5f;
+        ballX = paddleX + PADDLE / 2.0f - 1.0f;
+        ballY = paddleY + PADDLE / 2.0f - 1.0f;
         return;
     }
 
@@ -247,15 +247,15 @@ void Breakout::updatePhysics() {
     if (ballZ < 1.0f && velZ < 0.0f) {
         // THE FIX: Tightened the hitbox so the ball must visibly overlap the paddle.
         // No more magical edge-case bounces when the paddle "really isn't there".
-        if (ballX + 1.5f >= paddleX && ballX + 0.5f <= paddleX + 3.0f &&
-            ballY + 1.5f >= paddleY && ballY + 0.5f <= paddleY + 3.0f) {
+        if (ballX + 1.5f >= paddleX && ballX + 0.5f <= paddleX + PADDLE &&
+            ballY + 1.5f >= paddleY && ballY + 0.5f <= paddleY + PADDLE) {
             
             ballZ = 1.0f;
             velZ = -velZ; 
 
             // THE FIX: Apply hit-offset momentum AND randomness to BOTH modes!
-            float hitOffsetX = (ballX + 1.0f) - (paddleX + 1.5f); 
-            float hitOffsetY = (ballY + 1.0f) - (paddleY + 1.5f); 
+            float hitOffsetX = (ballX + 1.0f) - (paddleX + PADDLE / 2.0f); 
+            float hitOffsetY = (ballY + 1.0f) - (paddleY + PADDLE / 2.0f); 
             
             velX += hitOffsetX * 0.08f + ((random(0, 100) / 1000.0f) - 0.05f);
             velY += hitOffsetY * 0.08f + ((random(0, 100) / 1000.0f) - 0.05f);
@@ -328,8 +328,11 @@ void Breakout::playWinAnimation() {
         CRGB color; 
     };
     
+    // In the shared arena: 4.2 KB on the stack left almost nothing spare.
+    // The bricks there are all gone, and resetLevel() rebuilds them after.
     const int NUM_PARTICLES = 150;
-    Particle particles[NUM_PARTICLES];
+    static_assert(sizeof(Particle) * 150 <= SHARED_APP_MEMORY_BYTES, "win particles fit the arena");
+    Particle *const particles = reinterpret_cast<Particle *>(SharedAppMemory);
 
     for (int i = 0; i < NUM_PARTICLES; i++) {
         particles[i].x = (random8() / 255.0f) * RNDR_X;
@@ -423,11 +426,11 @@ void Breakout::drawFrame() {
         }
     }
 
-    // 3. Draw 3x3x1 Green Paddle 
+    // 3. Draw the Green Paddle 
     int pX = (int)paddleX;
     int pY = (int)paddleY;
-    for(int px = 0; px < 3; px++) {
-        for(int py = 0; py < 3; py++) {
+    for(int px = 0; px < PADDLE; px++) {
+        for(int py = 0; py < PADDLE; py++) {
             setVoxel(pX + px, pY + py, 0, CRGB::Green);
         }
     }
@@ -471,16 +474,17 @@ void Breakout::run() {
 }
 
 void Breakout::renderIcon(TextureState& tex) {
-    for(int px = 0; px < 3; px++) {
-        for(int py = 0; py < 3; py++) {
-            setVoxel(2 + px, 2 + py, 0, CRGB::Green);
+    const int midX = RNDR_X / 2, midY = RNDR_Y / 2;
+    for(int px = 0; px < PADDLE; px++) {
+        for(int py = 0; py < PADDLE; py++) {
+            setVoxel(midX - PADDLE / 2 + px, midY - PADDLE / 2 + py, 0, CRGB::Green);
         }
     }
     
     for(int dx=0; dx<2; dx++) {
         for(int dy=0; dy<2; dy++) {
             for(int dz=0; dz<2; dz++) {
-                setVoxel(3 + dx, 3 + dy, 4 + dz, CRGB::White);
+                setVoxel(midX - 1 + dx, midY - 1 + dy, 4 + dz, CRGB::White);
             }
         }
     }

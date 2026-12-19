@@ -36,7 +36,8 @@ private:
     static int bricksRemaining;
     static bool ballInPlay;
     
-    // Paddle State (3x1 pad)
+    // Paddle: 4 wide on the 16-wide face (owner, 2026-12-18), 3 on 10
+    static constexpr int PADDLE = RNDR_X >= 16 ? 4 : 3;
     static float paddleX;
 
     // Ball State (1x1 ball)

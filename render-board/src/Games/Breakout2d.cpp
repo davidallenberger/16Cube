@@ -9,7 +9,7 @@ Breakout2dMode Breakout2d::currentMode = MODE2D_CLASSIC;
 int Breakout2d::bricksRemaining = 0;
 bool Breakout2d::ballInPlay = false;
 
-float Breakout2d::paddleX = RNDR_CX - 1.5f;
+float Breakout2d::paddleX = (RNDR_X - Breakout2d::PADDLE) / 2.0f;
 float Breakout2d::ballX = 0.0f;
 float Breakout2d::ballZ = 0.0f;
 float Breakout2d::velX = 0.0f;
@@ -72,32 +72,33 @@ bool Breakout2d::runSubMenu() {
 
         clearAll();
         
-        // Preview: 3-Wide Green Paddle
-        for(int px = 0; px < 3; px++) drawMirrored(2 + px, 0, CRGB::Green);
+        // Previews fill the whole face, like the game itself.
+        const int mid = RNDR_X / 2;
+        for(int px = 0; px < PADDLE; px++) drawMirrored(mid - PADDLE / 2 + px, 0, CRGB::Green);
 
        if (menuIndex == 0) { 
             // --- CLASSIC MODE DIORAMA (2D) ---
             for(int z = 12; z <= 15; z++) {
                 CRGB col = BRICK_COLORS_2D[z - 12];
-                for(int x = 1; x <= 6; x++) drawMirrored(x, z, col); 
+                for(int x = 0; x < RNDR_X; x++) drawMirrored(x, z, col); 
             }
-            drawMirrored(5, 5, CRGB::White); 
+            drawMirrored(mid + 3, 6, CRGB::White); 
         } 
         else if (menuIndex == 1) { 
             // --- BREAKTHRU (OVERDRIVE) DIORAMA (2D) ---
             for(int z = 12; z <= 15; z++) {
                 CRGB col = BRICK_COLORS_2D[z - 12];
-                for(int x = 1; x <= 6; x++) {
-                    bool inHole = (x == 3 || x == 4);
-                    if (z <= 13 && (x >= 2 && x <= 5)) inHole = true; 
+                for(int x = 0; x < RNDR_X; x++) {
+                    // The hole the ball has smashed: wide below, narrow above.
+                    const int half = z <= 13 ? RNDR_X / 4 : RNDR_X / 8;
+                    const bool inHole = x >= mid - half && x < mid + half;
                     if (!inHole) drawMirrored(x, z, col); 
                 }
             }
-            drawMirrored(2, 0, CRGB::Green); 
-            drawMirrored(4, 0, CRGB::Green);
-            drawMirrored(3, 9, CRGB::White);
-            drawMirrored(4, 3, CRGB(100, 100, 100)); // Fading Trail
-            drawMirrored(3, 1, CRGB(30, 30, 30));    // Fading Trail
+            drawMirrored(mid, 14, CRGB::White);
+            drawMirrored(mid, 11, CRGB(130, 130, 130)); // Fading Trail
+            drawMirrored(mid, 8, CRGB(70, 70, 70));
+            drawMirrored(mid, 5, CRGB(30, 30, 30));
         }
         showCube(); 
         delay(15);
@@ -127,7 +128,7 @@ void Breakout2d::resetLevel() {
 
 void Breakout2d::resetBall() {
     ballInPlay = false;
-    ballX = paddleX + 1.0f; // Center of the 3-wide pad
+    ballX = paddleX + (PADDLE - 1) / 2.0f; // Center of the pad
     ballZ = 1.0f;           // Rests on top of the pad
     velX = 0.0f;
     velZ = 0.0f;
@@ -155,7 +156,7 @@ void Breakout2d::handleInput(GamepadState pad) {
     if (leftPressed)  paddleX += moveSpeed; 
 
     if (paddleX < 0.0f) paddleX = 0.0f;
-    if (paddleX > RNDR_X - 3.0f) paddleX = RNDR_X - 3.0f;
+    if (paddleX > RNDR_X - PADDLE) paddleX = RNDR_X - PADDLE;
 
     if (ballInPlay && currentMode == MODE2D_OVERDRIVE) {
         if (velZ > 0.0f) {
@@ -183,7 +184,7 @@ void Breakout2d::handleInput(GamepadState pad) {
 
 void Breakout2d::updatePhysics() {
     if (!ballInPlay) {
-        ballX = paddleX + 1.0f;
+        ballX = paddleX + (PADDLE - 1) / 2.0f;
         return;
     }
 
@@ -211,13 +212,13 @@ void Breakout2d::updatePhysics() {
 // --- PADDLE COLLISION ---
     if (ballZ < 1.0f && velZ < 0.0f) {
         // Tightened hit box: require visible overlap
-        if (ballX + 0.5f >= paddleX && ballX + 0.5f <= paddleX + 3.0f) {
+        if (ballX + 0.5f >= paddleX && ballX + 0.5f <= paddleX + PADDLE) {
             
             ballZ = 1.0f;
             velZ = -velZ; 
 
             // Apply hit-offset momentum AND randomness to BOTH modes
-            float hitOffsetX = (ballX + 0.5f) - (paddleX + 1.5f); 
+            float hitOffsetX = (ballX + 0.5f) - (paddleX + PADDLE / 2.0f); 
             velX += hitOffsetX * 0.12f + ((random(0, 100) / 1000.0f) - 0.05f);
 
             if (velX > 0.3f) velX = 0.3f; if (velX < -0.3f) velX = -0.3f;
@@ -355,9 +356,9 @@ void Breakout2d::drawFrame() {
         }
     }
 
-    // 3. Draw 3-Wide Green Paddle 
+    // 3. Draw the Green Paddle 
     int pX = (int)paddleX;
-    for(int px = 0; px < 3; px++) {
+    for(int px = 0; px < PADDLE; px++) {
         drawMirrored(pX + px, 0, CRGB::Green);
     }
 
@@ -394,13 +395,10 @@ void Breakout2d::run() {
 }
 
 void Breakout2d::renderIcon(TextureState& tex) {
-    // 3-wide Green Paddle
-    drawMirrored(2, 0, CRGB::Green);
-    drawMirrored(3, 0, CRGB::Green);
-    drawMirrored(4, 0, CRGB::Green);
+    for (int px = 0; px < PADDLE; px++) drawMirrored((RNDR_X - PADDLE) / 2 + px, 0, CRGB::Green);
     
     // White Ball
-    drawMirrored(3, 4, CRGB::White);
+    drawMirrored(RNDR_X / 2, 5, CRGB::White);
 
     // Brick Stack
     for (int z = 12; z <= 15; z++) {

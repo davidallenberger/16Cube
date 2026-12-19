@@ -1,6 +1,10 @@
 #include "Rubiks.h"
 #include "UARTReceiver.h"
 #include "AppMemory.h"
+#include "RubiksTurn.h"
+#if CUBINA_WEB_REMOTE
+#include "WebRemote.h"
+#endif
 
 #ifdef TARGET_2026_CUBOID
     #define logicalCube ((Rubiks::Cubie (*)[3][5])SharedAppMemory)
@@ -401,6 +405,47 @@ void Rubiks::animateMove(Move m, uint16_t duration_ms) {
     showCube();
 }
 
+#ifndef TARGET_2026_CUBOID
+void Rubiks::animateTurn(int axis, int layer, int dir, uint16_t duration_ms) {
+    const uint32_t start = millis();
+    const int b = (axis + 1) % 3, c = (axis + 2) % 3;
+    const float mid = (RNDR_X - 1) / 2.0f;
+    for (uint32_t gone = 0; gone < duration_ms; gone = millis() - start) {
+        const float angle = dir * (PI / 4.0f) * (1.0f - cosf(PI * gone / duration_ms));
+        const float cs = cosf(angle), sn = sinf(angle);
+        clearAll();
+        for (uint8_t x = 0; x < RNDR_X; ++x) for (uint8_t y = 0; y < RNDR_Y; ++y) for (uint8_t z = 0; z < RNDR_Z; ++z) {
+            int at[3] = {x, y, z};
+            int cubie, local;
+            if (mapToLocal(at[axis], cubie, local) && cubie == layer) {
+                // Where this light's color comes from: turn back by the angle.
+                const float vb = at[b] - mid, vc = at[c] - mid;
+                at[b] = int(roundf(vb * cs + vc * sn + mid));
+                at[c] = int(roundf(-vb * sn + vc * cs + mid));
+                if (at[b] < 0 || at[b] >= RNDR_X || at[c] < 0 || at[c] >= RNDR_X) continue;
+            }
+            setVoxel(x, y, z, getStaticVoxelColor(at[0], at[1], at[2]));
+        }
+        showCube();
+        delay(5);
+    }
+    RubiksTurn::turn(logicalCube, axis, layer, dir);
+}
+
+static char stickerLetter(const CRGB &c) {
+    return c == COLOR_U ? 'W' : c == COLOR_D ? 'Y' : c == COLOR_F ? 'G' : c == COLOR_B ? 'B' : c == COLOR_L ? 'O' : 'R';
+}
+
+bool Rubiks::report() {
+    char text[55];
+    RubiksTurn::stickers(logicalCube, stickerLetter, text);
+#if CUBINA_WEB_REMOTE
+    WebRemote::publishStickers(text);
+#endif
+    return RubiksTurn::solved(text);
+}
+#endif
+
 void Rubiks::performScramble(int moves, Move* historyOut, bool superhuman) {
     for (int i = 0; i < moves; i++) {
         #ifdef TARGET_2026_CUBOID
@@ -509,9 +554,17 @@ void Rubiks::testInitialState() {
 
 void Rubiks::run() {
     init();
+#if CUBINA_WEB_REMOTE
+    WebRemote::publishStickers("");  // not ready; forget an earlier game's turns
+#endif
     
     // 1. THE OPENING SCRAMBLE (Superhuman speed enabled)
     performScramble(30, nullptr, true);
+#ifndef TARGET_2026_CUBOID
+    report();
+#endif
+    // The pulsing layer is for a gamepad; the tablet turns layers directly.
+    bool showLayer = false;
 
     // 2. INTERACTIVE GAME STATE
     enum SelAxis { AXIS_Z, AXIS_X, AXIS_Y };
@@ -522,6 +575,14 @@ void Rubiks::run() {
     
     while(true) { 
         
+#if CUBINA_WEB_REMOTE && !defined(TARGET_2026_CUBOID)
+        WebRemote::Turn turn;
+        if (WebRemote::takeTurn(turn)) {
+            showLayer = false;
+            animateTurn(turn.axis, turn.layer, turn.dir, SPEED_SOLVE_90);
+            if (report()) playStartBlink();
+        }
+#endif
         GamepadState p1 = RemoteInputs::gamepad (ROLE_MASTER);
         GamepadState p2 = RemoteInputs::gamepad (ROLE_PLAYER_2);
         GamepadState activePad = p1.connected ? p1 : p2;
@@ -598,10 +659,13 @@ void Rubiks::run() {
 
                 if (isValidMove) {
                     animateMove(moveToPlay, speedToPlay);
+                    #ifndef TARGET_2026_CUBOID
+                        if (report()) playStartBlink();
+                    #endif
                 }
                 moved = true; 
             }
-            if (moved) lastInputTime = millis();
+            if (moved) { lastInputTime = millis(); showLayer = true; }
         }
 
         clearAll();
@@ -625,7 +689,7 @@ void Rubiks::run() {
                             if (currentAxis == AXIS_Y && mapToLocal(y, cIdx, lIdx) && cIdx == currentSlice) highlight = true;
                         #endif
 
-                        if (highlight) existing.nscale8(pulse); 
+                        if (highlight && showLayer) existing.nscale8(pulse); 
                         
                         setVoxel(x, y, z, existing);
                     }

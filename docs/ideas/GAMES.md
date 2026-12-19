@@ -28,7 +28,8 @@ The audio session **audits the result against the "Done when" lists**.
   games, update those constants and check `tests/mode_button_test.cpp`.
   Inserting new games before "Diagnostics" keeps the menu grouped.
 - **Current games:** Tetris 3D/2D, Asteroids 3D, Breakout 3D/2D, Snake 3D/2D,
-  Rubik's (scrambles itself, then the player solves it).
+  Rubik's (scrambles itself, then the player solves it), Crossing 2D,
+  Pellet Chase 2D.
 
 **Rules** (same as the animation sheet, section 2):
 - don't touch audio files or `command-board/`;
@@ -44,17 +45,28 @@ The audio session **audits the result against the "Done when" lists**.
 The owner wants everything driven from one tablet on a stand about 20 ft from
 the cube: games first, then admin, drawing and a piano. First piece: a touch
 game pad in the two remote builds (`esp32dev_remote`, `burncube_remote`).
-**Status: builds and host tests pass, and the page works in a browser against
-a simulated cube. Not yet flashed or played.**
+**Status: the first version was flashed to the desktop cube and played; the
+owner prefers it by far to a separate controller. The second round below
+(2026-12-18) builds and passes its tests but is not yet flashed or played.**
 
 - **Use:** join Wi-Fi **Cubina**, open http://192.168.4.1/play, tap a game.
   The control page at `/` is unchanged.
 - **Path:** page -> WebSocket `/pad` -> `TouchPad.h` -> `RemoteInputs::gamepad()`.
-  Games need no changes, and a Bluetooth pad still works beside it. This also
+  Most games need no changes, and a Bluetooth pad still works beside it. This also
   gives the BurnCube its first game input.
 - **Controls:** horizontal only. Move area on the left, named buttons on the
   right. Snake starts on Swipe, Breakout uses a sliding stick, the rest start
-  on Arrows; a button at the top switches Swipe and Arrows.
+  on Arrows; a button at the top switches Swipe and Arrows. Crossing hops up
+  on a tap.
+- **Rubik's:** the page draws the same puzzle in 3D. Flick a sticker and its
+  layer turns that way (middle layers too); drag beside it to look around.
+  The cube sends its stickers back, so the two cannot drift apart. The turning
+  rule exists twice, in `RubiksTurn.h` and `TouchPadPage.h`: change both.
+- **Memory:** the first version restarted the cube when a status message for
+  the control page found no memory (crash record decoded). Now unsent messages
+  are capped, status is skipped when memory is low, and the cube waits up to
+  2 s for memory. While a page is open, serial prints `WebRemote: heap=...`
+  every 5 s. `main` still has the old behavior.
 - **One player at a time:** another device sees "Someone else is playing".
 - **Lost pad:** after 0.5 s of silence all buttons release and the game pauses
   with its last frame lit. Bluetooth pads pause too, in the remote builds.
@@ -62,6 +74,18 @@ a simulated cube. Not yet flashed or played.**
   without a touch, or 1 minute without a page.
 - **Delay:** the top right shows the Wi-Fi round trip, middle and worst of the
   last 40. It does not include the cube's own drawing time.
+
+**Second round, to check on the desktop cube:**
+
+| Check | Result |
+|---|---|
+| No restart through all games; lowest `min=` value on serial | |
+| Snake 2D: left and right correct | |
+| Breakout 2D and 3D: menus fill the cube; 4-wide and 4x4 paddles feel right | |
+| Tetris 2D uses the whole face | |
+| Rubik's: layer follows the flick; tablet view matches the side you face | |
+| Crossing 2D: speed and difficulty | |
+| Pellet Chase 2D: speed and difficulty | |
 
 **First test (desktop cube), Snake 2D:**
 
@@ -103,6 +127,10 @@ failure is either fixed or listed.
 
 ## G1. Crossing (road-crossing game, Frogger-style)
 
+**Basic 2D version built 2026-12-18 as Crossing 2D** (rules in
+`Games/CrossingLogic.h`, tested by `tests/face_games_test.cpp`). The rest of
+this section is the original brief.
+
 - **Idea:** get a hopper from the floor to the top across lanes of moving
   traffic.
 - **Build (3D):**
@@ -129,6 +157,10 @@ failure is either fixed or listed.
   - an **autopilot demo** mode exists for attract mode (it may be simple).
 
 ## G2. Pellet chase (maze-chase adaptation, "dots without walls")
+
+**Basic 2D version built 2026-12-18 as Pellet Chase 2D**: no walls, edges wrap,
+three chasers, four big pellets (rules in `Games/PelletLogic.h`; original code).
+The rest of this section is the original brief.
 
 - **The owner's design:** no space wasted on walls. **Every voxel is a pellet**,
   and the only walls are the cube's sides. Chasers hunt you through open 3D
@@ -219,3 +251,6 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 |---|---|---|---|
 | 2026-12-18 | Tablet station | Owner: one touch page on a stand drives everything; work on branch `touch-games`, `main` stays for BurnCube animations | New section "Touch game pad" |
 | 2026-12-18 | Game pad layout | Owner: horizontal only | An upright screen asks to be turned |
+| 2026-12-18 | Second round | Owner, after playing: Snake 2D left/right reversed; Breakout menus full size, paddles 4 wide and 4x4, Launch smaller; Tetris 2D full width; Rubik's by flicking layers on the tablet; basic Crossing 2D and Pellet Chase 2D | Built; see "Touch game pad" |
+| 2026-12-18 | Asteroids | Owner: impossible to play, not interested now | Deferred |
+| 2026-12-18 | Bluetooth | Owner leans heavily towards no Bluetooth on either board; web server and Wi-Fi could then move to the control board. A later option, on this branch only: the BurnCube is not set up for it | None yet |

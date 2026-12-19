@@ -14,6 +14,8 @@
 #include "Games/Snake.h"
 #include "Games/Snake2d.h"
 #include "Games/Asteroids3d.h"
+#include "Games/Crossing2d.h"
+#include "Games/PelletChase2d.h"
 #if CUBINA_WEB_REMOTE
 // Menu timers and remote status pacing use real time (SceneClock.h).
 #undef millis
@@ -117,16 +119,19 @@ static const CubeApp appRegistry[] = {
     {"Snake 3D", Snake::renderIcon, Snake::run},
     {"Snake 2D", Snake2d::renderIcon, Snake2d::run},
     {"Rubiks", Rubiks::renderIcon, Rubiks::run},
+    {"Crossing 2D", Crossing2d::renderIcon, Crossing2d::run},
+    {"Pellet Chase 2D", PelletChase2d::renderIcon, PelletChase2d::run},
     {"Diagnostics", renderDiagIcon, runDiagnostics},
     {"Audio", Audio::renderIcon, TestDemo::runAudio},
     {"Depth Occupancy", Depth::renderIcon, Depth::run}
 };
 
-static constexpr int AUDIO_APP = 10;
-static constexpr int DEPTH_APP = 11;
-// Tetris 3D to Rubiks: what the touch page offers and what pauses.
+static constexpr int AUDIO_APP = 12;
+static constexpr int DEPTH_APP = 13;
+// Tetris 3D to Pellet Chase 2D: what the touch page offers and what pauses.
 static constexpr int FIRST_GAME = 1;
-static constexpr int LAST_GAME = 8;
+static constexpr int LAST_GAME = 10;
+static constexpr int LAST_MENU = 11;  // Diagnostics
 
 void CubeSystem::setup() {
     // The render board consumes UART input. Bluetooth pairing and acquisition
@@ -212,7 +217,7 @@ void CubeSystem::touchCheckpoint(RemoteInputs::Control &c) {
         const GamepadState p1 = RemoteInputs::gamepad(ROLE_MASTER);
         const GamepadState p2 = RemoteInputs::gamepad(ROLE_PLAYER_2);
         const PlaySession::Step step = playSession.update(
-            millis(), p1.connected || p2.connected, padInUse(p1) || padInUse(p2));
+            millis(), p1.connected || p2.connected, play.used || padInUse(p1) || padInUse(p2));
         if (step == PlaySession::Step::Quit) {
             Serial.println("Game ended: nobody playing");
             go(0, false);
@@ -451,7 +456,7 @@ void CubeSystem::handleMenu() {
     GamepadState p2 = RemoteInputs::gamepad(ROLE_PLAYER_2);
     static uint32_t lastInput = 0;
 
-    // The Game-mode menu offers games and diagnostics (indices 1 through 9).
+    // The Game-mode menu offers games and diagnostics (FIRST_GAME to LAST_MENU).
     // It does not change the audio source or the command board's chosen mode.
     if (uint32_t(millis() - lastInput) > 200) {
         bool down = (p1.dpad & (CubinaInput::DpadDown | CubinaInput::DpadRight)) ||
@@ -468,12 +473,12 @@ void CubeSystem::handleMenu() {
         if (down || up) {
             selectedMenuIndex += down ? 1 : -1;
 
-            if (selectedMenuIndex > 9) {
+            if (selectedMenuIndex > LAST_MENU) {
                 selectedMenuIndex = 1;
             }
 
             if (selectedMenuIndex < 1) {
-                selectedMenuIndex = 9;
+                selectedMenuIndex = LAST_MENU;
             }
 
             lastInput = millis();

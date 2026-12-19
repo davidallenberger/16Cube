@@ -13,7 +13,10 @@ public:
 private:
     void play();
     // Pure 2D logical representation
-    CRGB board[8][16];
+    // The whole face (owner, 2026-12-18; it was a quarter of it).
+    static constexpr int W = RNDR_X;
+    static constexpr int H = RNDR_Z;
+    CRGB board[W][H];
     
     int8_t pieceX;
     int8_t pieceY; // Y acts as Z-height in the 2D logic

@@ -47,6 +47,12 @@ private:
     static void performScramble(int moves, Move* historyOut = nullptr, bool superhuman = false);
     static void playStartBlink(uint16_t interval_ms = 300);
 
+#ifndef TARGET_2026_CUBOID
+    // Any of the nine layers, for the tablet (RubiksTurn.h).
+    static void animateTurn(int axis, int layer, int dir, uint16_t duration_ms);
+    static bool report();  // sends the stickers to the page; true if solved
+#endif
+
     static CRGB getStaticVoxelColor(int x, int y, int z);
     
 #ifdef TARGET_2026_CUBOID

@@ -28,8 +28,10 @@
 // Which cube the page's amp estimate is for (estimateRemotePower).
 #ifdef HARDWARE_BURNCUBE
 #define CUBINA_SUPPLY_TEXT "BurnCube, 24 V"
+static constexpr int kBurn = 1;  // which side of the cube players face
 #else
 #define CUBINA_SUPPLY_TEXT "desktop cube, 5 V"
+static constexpr int kBurn = 0;
 #endif
 // Below this much free heap after Wi-Fi starts, the remote turns itself off
 // and the cube keeps playing without it.
@@ -82,6 +84,12 @@ namespace {
     const char *gameNames[WebRemote::kMaxGames] = {};
     uint8_t gameCount = 0;
     int firstGame = 1;
+    bool playUsed = false;
+    constexpr uint8_t kTurns = 12;
+    WebRemote::Turn turns[kTurns];
+    uint8_t turnHead = 0, turnCount = 0;
+    bool turning = false;         // taken by the game, stickers not yet sent
+    char stickers[55] = "";
 
     void copyText(char *dst, size_t size, const char *src) {
         strncpy(dst, src ? src : "", size - 1);
@@ -157,7 +165,8 @@ namespace {
         handleCommand(msg);
     }
 
-    // /pad messages: pad:<bits>:<x>:<y>, play:<number>, exit, and
+    // /pad messages: pad:<bits>:<x>:<y>, play:<number>, exit, use,
+    // turn:<axis>:<layer>:<0|1>, and
     // ping:<page time>, whose answer carries the state the page shows (so
     // this socket never sends anything the page did not ask for).
     void handlePad(AsyncWebSocketClient *client, const char *msg) {
@@ -172,6 +181,17 @@ namespace {
             portENTER_CRITICAL(&lock);
             if (index >= firstGame && index < firstGame + gameCount && touch.claim(id, now)) playRequest = index;
             portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "turn:", 5)) {
+            unsigned axis = 9, layer = 9, dir = 9;
+            if (sscanf(msg + 5, "%1u:%1u:%1u", &axis, &layer, &dir) != 3 || axis > 2 || layer > 2 || dir > 1) return;
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now) && stickers[0] && turnCount < kTurns) {
+                turns[(turnHead + turnCount++) % kTurns] = {uint8_t(axis), uint8_t(layer), int8_t(dir ? 1 : -1)};
+                playUsed = true;
+            }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strcmp(msg, "use")) {
+            portENTER_CRITICAL(&lock); playUsed |= touch.ownedBy(id, now); portEXIT_CRITICAL(&lock);
         } else if (!strcmp(msg, "exit")) {
             portENTER_CRITICAL(&lock);
             if (touch.claim(id, now)) { touch.release(); playRequest = 0; }
@@ -182,11 +202,15 @@ namespace {
             const bool mine = touch.ownedBy(id, now), busy = touch.owned(now) && !mine;
             const int index = playIndex, first = firstGame, games = gameCount;
             const bool paused = playPaused;
+            const int waiting = turnCount + turning;
+            char cube[55];
+            memcpy(cube, stickers, sizeof(cube));
             portEXIT_CRITICAL(&lock);
-            char buf[320];
+            char buf[480];
             int n = snprintf(buf, sizeof(buf),
-                "{\"t\":%lu,\"game\":%d,\"paused\":%d,\"mine\":%d,\"busy\":%d,\"first\":%d,\"games\":\"",
-                stamp, index, paused, mine, busy, first);
+                "{\"t\":%lu,\"game\":%d,\"paused\":%d,\"mine\":%d,\"busy\":%d,\"first\":%d,"
+                "\"burn\":%d,\"turns\":%d,\"cube\":\"%s\",\"games\":\"",
+                stamp, index, paused, mine, busy, first, kBurn, waiting, cube);
             // Names are set once at boot and never contain quotes.
             for (int i = 0; i < games && n < int(sizeof(buf)) - 40; ++i) {
                 n += snprintf(buf + n, sizeof(buf) - n, "%s%.24s", i ? "|" : "", gameNames[i]);
@@ -592,8 +616,31 @@ namespace WebRemote {
         p.request = playRequest;
         playRequest = -1;
         p.pad = touch.takeFrame(now);
+        p.used = playUsed;
+        playUsed = false;
         portEXIT_CRITICAL(&lock);
         return p;
+    }
+
+    bool takeTurn(Turn &turn) {
+        portENTER_CRITICAL(&lock);
+        const bool any = turnCount > 0;
+        if (any) {
+            turn = turns[turnHead];
+            turnHead = (turnHead + 1) % kTurns;
+            --turnCount;
+            turning = true;
+        }
+        portEXIT_CRITICAL(&lock);
+        return any;
+    }
+
+    void publishStickers(const char *s) {
+        portENTER_CRITICAL(&lock);
+        copyText(stickers, sizeof(stickers), s);
+        turning = false;
+        if (!stickers[0]) turnCount = 0;
+        portEXIT_CRITICAL(&lock);
     }
 
     void publishPlay(int index, bool paused) {

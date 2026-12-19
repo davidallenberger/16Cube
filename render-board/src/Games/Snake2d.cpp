@@ -87,6 +87,14 @@ void Snake2d::handleInput(GamepadState pad) {
     bool leftPressed  = pad.dpad & CubinaInput::DpadLeft  || pad.axisX < -200;
     bool rightPressed = pad.dpad & CubinaInput::DpadRight || pad.axisX > 200;
 
+#ifndef HARDWARE_BURNCUBE
+    // The desktop's front face runs right to left in x (owner, 2026-12-18:
+    // left and right were backwards). Breakout 2D and Tetris 2D do the same.
+    const bool wasLeft = leftPressed;
+    leftPressed = rightPressed;
+    rightPressed = wasLeft;
+#endif
+
     // Up/Down manipulates the Z axis in our 2D grid
     if (upPressed) {
         if (dz == 0) { pDx = 0; pDz = 1; }

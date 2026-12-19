@@ -35,7 +35,8 @@ private:
     static int bricksRemaining;
     static bool ballInPlay;
     
-    // Paddle State (4x4 pad)
+    // Paddle: 4x4 on the 16-wide canvas (owner, 2026-12-18), 3x3 on 10
+    static constexpr int PADDLE = RNDR_X >= 16 ? 4 : 3;
     static float paddleX;
     static float paddleY;
 

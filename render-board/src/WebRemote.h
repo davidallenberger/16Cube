@@ -61,9 +61,16 @@ namespace WebRemote {
     struct Play {
         int request;        // -1 none, 0 leave the game, else start this one
         GamepadState pad;   // this frame's touch pad (not connected = none)
+        bool used;          // a layer was flicked or the view turned
     };
     // Render task, once per frame.
     Play takePlay();
+    // Rubik's on the page. Layers flicked wait here until the cube has turned
+    // them; the stickers (54 letters, RubiksTurn.h) tell the page the truth.
+    struct Turn { uint8_t axis, layer; int8_t dir; };
+    bool takeTurn(Turn &turn);
+    void publishStickers(const char *stickers);  // "" = not ready, drops turns
+
     // Render task: the game now running (0 = none) and whether it waits.
     void publishPlay(int index, bool paused);
 

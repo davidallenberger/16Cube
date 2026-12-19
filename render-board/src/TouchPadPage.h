@@ -33,7 +33,10 @@ h1{font-size:26px;margin:0 0 6px}
 #link{color:#9a9aa8;font-size:14px;text-align:right;min-width:96px}
 #zones{flex:1;display:flex;min-height:0;gap:10px;padding:0 10px 10px}
 #move{flex:1;position:relative;touch-action:none;background:#15151c;border:1px solid #2b2b36;border-radius:22px}
+#cube{flex:1;min-width:0;width:100%;height:100%;touch-action:none}
 #btns{flex:1;display:grid;gap:10px;touch-action:none}
+#btns.one{flex:.22}
+#btns.two{flex:.6}
 #btns.two,#btns.four{grid-template-columns:1fr 1fr}
 #btns div{display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;
  background:#23232d;border:1px solid #3a3a48;border-radius:22px;font-size:24px;font-weight:600}
@@ -56,7 +59,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div id="zones"><div id="move">
 <div class="ar" style="left:50%;top:12%">▲</div><div class="ar" style="left:50%;top:88%">▼</div>
 <div class="ar" style="left:90%;top:50%">▶</div><div class="ar" style="left:10%;top:50%">◀</div>
-<div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div></div></div>
+<div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><canvas id="cube" hidden></canvas></div></div>
 <div id="stop" hidden></div>
 <div id="turn">Turn the screen sideways</div>
 <script>
@@ -70,7 +73,9 @@ const GAMES={
  'Breakout 2D':{mv:'stick',b:[['Launch',A]]},
  'Breakout 3D':{mv:'stick',b:[['Launch',A]]},
  'Asteroids 3D':{mv:'arrows',b:[['Shield',Y],['Teleport',A],['Fire',X],['Thrust',B]]},
- 'Rubiks':{mv:'arrows',b:[['Turn back',B],['Turn',A]]}
+ 'Crossing 2D':{mv:'swipe',tap:UP,hint:'Tap to hop up. Swipe to hop any way.',b:[]},
+ 'Pellet Chase 2D':{mv:'swipe',b:[]},
+ 'Rubiks':{mv:'cube',b:[]}
 };
 const OTHER={mv:'arrows',b:[['X',X],['Y',Y],['A',A],['B',B]]};
 let ws,st=null,heard=0,openedAt=0,playing=0,launchedAt=0,names=[],cfg=OTHER,mode='swipe',rtt=[],tileKey='';
@@ -79,7 +84,7 @@ const now=()=>Math.round(performance.now());
 function connect(){
  openedAt=now();const w=ws=new WebSocket('ws://'+location.host+'/pad');
  w.onopen=()=>{heard=now();last='';ping()};
- w.onmessage=e=>{if(w!=ws)return;heard=now();st=JSON.parse(e.data);rtt.push(heard-st.t);if(rtt.length>40)rtt.shift();show()};
+ w.onmessage=e=>{if(w!=ws)return;heard=now();st=JSON.parse(e.data);if(playing&&cfg.mv=='cube')R.sync();rtt.push(heard-st.t);if(rtt.length>40)rtt.shift();show()};
  w.onclose=()=>{if(w==ws){ws=null;setTimeout(connect,400)}};
 }
 const live=()=>ws&&ws.readyState==1;
@@ -98,14 +103,15 @@ function nameOf(i){return names[i-st.first]||''}
 function begin(i,launch){
  letGo();playing=i;last='';launchedAt=now();if(launch)send('play:'+i);
  const n=nameOf(i);cfg=GAMES[n]||OTHER;$('title').textContent=n;
- mode=cfg.mv=='stick'?'stick':localStorage.getItem('move '+n)||cfg.mv;
- const box=$('btns');box.innerHTML='';box.hidden=!cfg.b.length;box.className=cfg.b.length>2?'four':cfg.b.length>1?'two':'';
+ const solid=cfg.mv=='cube';$('move').hidden=solid;$('cube').hidden=!solid;if(solid)R.reset();
+ mode=solid||cfg.mv=='stick'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
+ const box=$('btns');box.innerHTML='';box.hidden=!cfg.b.length;box.className=cfg.b.length>2?'four':cfg.b.length>1?'two':'one';
  cfg.b.forEach(([label,bit])=>{
   const d=document.createElement('div');d.textContent=label;box.append(d);
   d.onpointerdown=e=>{e.preventDefault();d.setPointerCapture(e.pointerId);down.set(e.pointerId,bit);d.classList.add('down');buzz();push()};
   d.onpointerup=d.onpointercancel=d.onlostpointercapture=e=>{if(down.delete(e.pointerId))push();if(![...down.values()].includes(bit))d.classList.remove('down')};
  });
- showMode();$('pick').hidden=true;$('pad').hidden=false;push(true);show();
+ showMode();$('pick').hidden=true;$('pad').hidden=false;push(true);show();if(solid)R.draw();
 }
 function leave(){letGo();playing=0;$('pad').hidden=true;$('pick').hidden=false;show()}
 // Full screen and locked sideways where the browser allows it (not iPhone).
@@ -113,13 +119,13 @@ function wide(){const d=document.documentElement;
  if(d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}
 function buzz(){if(navigator.vibrate)navigator.vibrate(12)}
 function showMode(){
- $('mode').hidden=mode=='stick';$('mode').textContent=mode=='swipe'?'Swipe':'Arrows';
- $('hint').textContent=mode=='swipe'?'Swipe anywhere here':mode=='stick'?'Touch and slide':'';
+ $('mode').hidden=mode=='stick';$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
+ $('hint').textContent=mode=='swipe'?cfg.hint||'Swipe anywhere here':mode=='stick'?'Touch and slide':'';
 }
 function arrows(){[UP,DOWN,RIGHT,LEFT].forEach((b,i)=>document.querySelectorAll('.ar')[i].classList.toggle('on',!!((dir|[...keys].reduce((a,v)=>a|v,0))&b)))}
 // Move area: one finger. Swipe turns follow the finger, so it works without
 // looking; Arrows goes by where the finger is; Stick is how far it has slid.
-let moveId=null,ox=0,oy=0;
+let moveId=null,ox=0,oy=0,tapped=false;
 function heading(dx,dy){return Math.abs(dx)>Math.abs(dy)?(dx>0?RIGHT:LEFT):(dy>0?DOWN:UP)}
 function steer(e){
  const r=$('move').getBoundingClientRect(),px=e.clientX,py=e.clientY;let d=dir;
@@ -129,14 +135,81 @@ function steer(e){
  }
  if(mode=='swipe'){if(Math.hypot(px-ox,py-oy)>=22){d=heading(px-ox,py-oy);ox=px;oy=py}}
  else{const dx=px-r.left-r.width/2,dy=py-r.top-r.height/2;d=Math.hypot(dx,dy)<24?0:heading(dx/r.width,dy/r.height)}
+ if(d)tapped=false;
  if(d!=dir){dir=d;if(d)buzz();arrows();push()}
 }
 const mv=$('move');
 mv.onpointerdown=e=>{e.preventDefault();if(moveId!==null)return;moveId=e.pointerId;mv.setPointerCapture(moveId);
- ox=e.clientX;oy=e.clientY;$('knob').hidden=mode!='stick';steer(e)};
+ ox=e.clientX;oy=e.clientY;tapped=true;$('knob').hidden=mode!='stick';steer(e)};
 mv.onpointermove=e=>{if(e.pointerId===moveId)steer(e)};
 mv.onpointerup=mv.onpointercancel=mv.onlostpointercapture=e=>{if(e.pointerId!==moveId)return;
+ if(e.type=='pointerup'&&mode=='swipe'&&cfg.tap&&tapped){dir=cfg.tap;buzz();push()}
  moveId=null;dir=sx=sy=0;$('knob').hidden=true;arrows();push()};
+// Rubik's: the page shows the same puzzle the cube shows. Flick a sticker and
+// its layer turns that way; drag beside the puzzle to look around it. The
+// turning rule is RubiksTurn.h's; the cube's own stickers have the last word.
+const R=(()=>{
+ const cv=$('cube'),g=cv.getContext('2d'),N=[[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[-1,0,0],[1,0,0]],
+  INK={W:'#fff',Y:'#ffd500',G:'#00b84a',B:'#1a5cff',O:'#ff7a00',R:'#e8102a'},DIST=9;
+ let S=[],yaw,pitch,anim=null,queue=[],sentAt=0,faces=[],hold=null,w=0,h=0,used=0;
+ const ready=()=>S.length==54;
+ function spin(v,a,d){const b=(a+1)%3,c=(a+2)%3,r=[...v];r[b]=-d*v[c];r[c]=d*v[b];return r}
+ function swing(v,a,t){const b=(a+1)%3,c=(a+2)%3,r=[...v],C=Math.cos(t),s=Math.sin(t);r[b]=v[b]*C-v[c]*s;r[c]=v[b]*s+v[c]*C;return r}
+ function each(f){N.forEach((n,i)=>{for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++)if(x*n[0]+y*n[1]+z*n[2]==1)f([x,y,z],n,i)})}
+ function load(t){S=[];let i=0;each((p,n)=>S.push({p,n,c:t[i++]}))}
+ function text(){const m={};S.forEach(s=>m[s.p+'|'+s.n]=s.c);let t='';each((p,n)=>t+=m[p+'|'+n]);return t}
+ // The light cube's x, y, z as seen by the player: right, up, toward them.
+ const seen=v=>st&&st.burn?[v[1],v[2],-v[0]]:[-v[0],v[2],-v[1]];
+ function eye(v){let[x,y,z]=seen(v),C=Math.cos(yaw),s=Math.sin(yaw);[x,z]=[x*C+z*s,z*C-x*s];C=Math.cos(pitch);s=Math.sin(pitch);[y,z]=[y*C-z*s,y*s+z*C];return[x,y,z]}
+ function flat(e){const k=DIST/(DIST-e[2])*Math.min(w,h)/5.4;return[w/2+e[0]*k,h/2-e[1]*k]}
+ function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;w=r.width;h=r.height;cv.width=w*d;cv.height=h*d;g.setTransform(d,0,0,d,0,0)}
+ function draw(){
+  if(cv.hidden)return;size();g.clearRect(0,0,w,h);faces=[];
+  if(!ready()){g.fillStyle='#9a9aa8';g.font='20px system-ui';g.textAlign='center';g.fillText('Scrambling…',w/2,h/2);return}
+  const ink={};S.forEach(s=>ink[s.p+'|'+s.n]=s);
+  const a=anim?anim.a:2,t=anim?anim.t:0,mine=p=>anim&&p[a]==anim.l,put=(v,p)=>mine(p)?swing(v,a,t):v;
+  // Slabs across the turning axis never overlap: far ones first.
+  const along=eye([0,1,2].map(i=>i==a?1:0))[2]*DIST;
+  const deep=p=>{const e=eye(put(p,p));return e[0]**2+e[1]**2+(DIST-e[2])**2};
+  const cubies=[];for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++)cubies.push([x,y,z]);
+  cubies.map(p=>({p,s:Math.abs(p[a]-along),d:deep(p)})).sort((m,n)=>Math.abs(m.s-n.s)>.01?n.s-m.s:n.d-m.d).forEach(({p})=>N.forEach(n=>{
+   const mid=eye(put(p.map((v,i)=>v+n[i]*.5),p)),out=eye(put(n,p));
+   if(-mid[0]*out[0]-mid[1]*out[1]+(DIST-mid[2])*out[2]<=0)return;
+   const q=n.findIndex(v=>v),b=(q+1)%3,c=(q+2)%3;
+   const path=(half,fill)=>{const pts=[[1,1],[1,-1],[-1,-1],[-1,1]].map(([m,k])=>{const v=p.map((e,i)=>e+n[i]*.5);v[b]+=m*half;v[c]+=k*half;return flat(eye(put(v,p)))});
+    const o=new Path2D();pts.forEach((e,i)=>i?o.lineTo(...e):o.moveTo(...e));o.closePath();g.fillStyle=fill;g.fill(o);return o};
+   const body=path(.5,'#101016'),s=ink[p+'|'+n];if(s)path(.43,INK[s.c]);faces.push({o:body,s});
+  }));
+ }
+ function step(){
+  if(!anim){anim=queue.shift()||null;if(!anim)return;anim.from=performance.now()}
+  const k=Math.min(1,(performance.now()-anim.from)/200);anim.t=anim.d*Math.PI/2*(1-Math.cos(k*Math.PI))/2;
+  if(k>=1){const{a,l,d}=anim;S.forEach(s=>{if(s.p[a]==l){s.p=spin(s.p,a,d);s.n=spin(s.n,a,d)}});S.forEach(s=>{s.p=s.p.map(v=>v+0);s.n=s.n.map(v=>v+0)});anim=null}
+  draw();if(anim||queue.length)setTimeout(step,16);
+ }
+ function turn(a,l,d){if(queue.length>5)return;sentAt=now();send('turn:'+a+':'+(l+1)+':'+(d>0?1:0));buzz();const idle=!anim&&!queue.length;queue.push({a,l,d});if(idle)step()}
+ function flick(s,dx,dy){
+  let best=null,top=0;const from=s.p.map((v,i)=>v+s.n[i]*.5),m=flat(eye(from));
+  for(let a=0;a<3;a++)if(!s.n[a])for(const d of[1,-1]){
+   const e=flat(eye(swing(from,a,d*.12))),ex=e[0]-m[0],ey=e[1]-m[1],fit=(ex*dx+ey*dy)/(Math.hypot(ex,ey)||1);
+   if(fit>top){top=fit;best=[a,s.p[a],d]}}
+  if(best)turn(...best);
+ }
+ const at=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ function hit(x,y){const d=devicePixelRatio||1;for(let i=faces.length-1;i>=0;i--)if(g.isPointInPath(faces[i].o,x*d,y*d))return faces[i].s||null;return null}
+ cv.onpointerdown=e=>{e.preventDefault();if(hold||!ready())return;const[x,y]=at(e);cv.setPointerCapture(e.pointerId);hold={id:e.pointerId,x,y,s:anim?null:hit(x,y),busy:!!anim}};
+ cv.onpointermove=e=>{if(!hold||e.pointerId!=hold.id||hold.done)return;const[x,y]=at(e),dx=x-hold.x,dy=y-hold.y;
+  if(hold.busy){if(!anim){hold.busy=false;hold.s=hit(hold.x,hold.y)}return}
+  if(hold.s){if(Math.hypot(dx,dy)>=18){hold.done=true;flick(hold.s,dx,dy)}return}
+  yaw+=dx*.009;pitch=Math.max(-1.3,Math.min(1.3,pitch+dy*.009));hold.x=x;hold.y=y;draw();if(now()-used>5000){used=now();send('use')}};
+ cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{if(hold&&e.pointerId==hold.id)hold=null};
+ addEventListener('resize',()=>draw());
+ function view(){yaw=-.55;pitch=.5;draw()}
+ view();
+ return{draw,view,text,turn,reset(){S=[];queue=[];anim=null;sentAt=now();view()},
+  // Take the cube's stickers only when they include every turn sent.
+  sync(){if(st.game!=playing||st.turns||anim||queue.length||st.t<=sentAt||!st.cube)return;if(!ready()||text()!=st.cube){load(st.cube);draw()}}};
+})();
 // Keyboard, for trying it on a computer.
 const KEYS={ArrowUp:UP,ArrowDown:DOWN,ArrowLeft:LEFT,ArrowRight:RIGHT,z:A,x:B,a:X,s:Y};
 onkeydown=e=>{const b=KEYS[e.key];if(b&&playing){e.preventDefault();keys.add(b);arrows();push()}};
@@ -167,7 +240,7 @@ $('resume').onclick=()=>{if(st&&st.game){wide();begin(st.game,false)}};
 $('end').onclick=()=>send('exit');
 $('exit').onclick=()=>{send('exit');leave()};
 $('restart').onclick=()=>begin(playing,true);
-$('mode').onclick=()=>{mode=mode=='swipe'?'arrows':'swipe';localStorage.setItem('move '+$('title').textContent,mode);letGo();push();showMode()};
+$('mode').onclick=()=>{if(mode=='cube'){R.view();return}mode=mode=='swipe'?'arrows':'swipe';localStorage.setItem('move '+$('title').textContent,mode);letGo();push();showMode()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){letGo();if(playing)send('pad:0:0:0')}else push(true)});
 setInterval(()=>push(true),100);
 setInterval(()=>{ping();show();
