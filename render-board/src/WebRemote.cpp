@@ -15,6 +15,7 @@
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
 #include <esp_heap_caps.h>
+#include <new>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -277,6 +278,22 @@ namespace {
         return n < size ? n : size - 1;
     }
 
+    // Out of memory must not restart the cube (2026-12-18: a page's unsent
+    // data used up the heap, one status message could not be allocated, and
+    // the board rebooted in the middle of a game; crash record decoded).
+    // Wi-Fi frees its buffers within moments, so C++ allocations wait for
+    // that, up to 2 s, before giving up as they did before.
+    void waitForMemory() {
+        static uint32_t since = 0, last = 0;
+        const uint32_t now = millis();
+        if (!since || uint32_t(now - last) > 500) since = now;
+        last = now;
+        if (uint32_t(now - since) > 2000) throw std::bad_alloc();
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    // Below this, status messages are skipped: they are only for show.
+    constexpr uint32_t kStatusHeap = 40000;
+
     // Core 0: captive DNS, status four times a second, socket cleanup.
     void statusTask(void *) {
         static char buf[2048];
@@ -288,10 +305,18 @@ namespace {
                 lastSend = now;
                 ws.cleanupClients(3);
                 padWs.cleanupClients(3);
-                if (ws.count()) {
+                if (ws.count() && ESP.getFreeHeap() >= kStatusHeap && ws.availableForWriteAll()) {
                     const size_t n = buildStatus(buf, sizeof(buf));
                     ws.textAll(buf, n);
                 }
+            }
+            // With a page open: memory and links, for finding a slow leak.
+            static uint32_t lastLog = 0;
+            if ((ws.count() || padWs.count()) && uint32_t(now - lastLog) >= 5000) {
+                lastLog = now;
+                Serial.printf("WebRemote: heap=%u min=%u control=%u pads=%u\n",
+                              unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
+                              unsigned(ws.count()), unsigned(padWs.count()));
             }
             vTaskDelay(pdMS_TO_TICKS(10));
         }
@@ -482,6 +507,7 @@ namespace WebRemote {
             else if (event == ARDUINO_EVENT_WIFI_AP_STADISCONNECTED) Serial.println("WebRemote: phone left Wi-Fi");
             else if (event == ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED) Serial.println("WebRemote: phone got an address");
         });
+        std::set_new_handler(waitForMemory);
         dns.start(53, "*", WiFi.softAPIP());
         ws.onEvent(onWsEvent);
         server.addHandler(&ws);
