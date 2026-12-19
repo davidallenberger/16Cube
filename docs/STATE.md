@@ -110,7 +110,7 @@ checkpoint notes up to this date are in the
 | Full-value colors on the BurnCube | Consider how Cube Division Beat Full Value (palette colors lifted to full value) actually looks on the Burning Man cube before turning it on; the card is off (owner, 2026-12-02). |
 | Dependencies | Pin the command board's Bluepad32 dependency. |
 | Depth / SD / DJ | Hooks exist; adapters return no data. |
-| Games | Not started ([GAMES.md](ideas/GAMES.md)). |
+| Games | Touch game pad page `/play` built on branch `touch-games`; not yet played on a cube ([GAMES.md](ideas/GAMES.md)). New games not started. |
 
 ## Disabled versus deleted
 

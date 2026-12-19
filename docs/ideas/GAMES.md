@@ -28,7 +28,7 @@ The audio session **audits the result against the "Done when" lists**.
   games, update those constants and check `tests/mode_button_test.cpp`.
   Inserting new games before "Diagnostics" keeps the menu grouped.
 - **Current games:** Tetris 3D/2D, Asteroids 3D, Breakout 3D/2D, Snake 3D/2D,
-  Rubik's (autonomous).
+  Rubik's (scrambles itself, then the player solves it).
 
 **Rules** (same as the animation sheet, section 2):
 - don't touch audio files or `command-board/`;
@@ -38,6 +38,43 @@ The audio session **audits the result against the "Done when" lists**.
 - run `tests/check.sh` before handing back.
 - **Original look:** borrow mechanics, never another game's name, characters,
   colours, maze or sounds.
+
+## Touch game pad (branch `touch-games`, 2026-12-18)
+
+The owner wants everything driven from one tablet on a stand about 20 ft from
+the cube: games first, then admin, drawing and a piano. First piece: a touch
+game pad in the two remote builds (`esp32dev_remote`, `burncube_remote`).
+**Status: builds and host tests pass, and the page works in a browser against
+a simulated cube. Not yet flashed or played.**
+
+- **Use:** join Wi-Fi **Cubina**, open http://192.168.4.1/play, tap a game.
+  The control page at `/` is unchanged.
+- **Path:** page -> WebSocket `/pad` -> `TouchPad.h` -> `RemoteInputs::gamepad()`.
+  Games need no changes, and a Bluetooth pad still works beside it. This also
+  gives the BurnCube its first game input.
+- **Controls:** horizontal only. Move area on the left, named buttons on the
+  right. Snake starts on Swipe, Breakout uses a sliding stick, the rest start
+  on Arrows; a button at the top switches Swipe and Arrows.
+- **One player at a time:** another device sees "Someone else is playing".
+- **Lost pad:** after 0.5 s of silence all buttons release and the game pauses
+  with its last frame lit. Bluetooth pads pause too, in the remote builds.
+- **Back to the show:** games started from the page end after 3 minutes
+  without a touch, or 1 minute without a page.
+- **Delay:** the top right shows the Wi-Fi round trip, middle and worst of the
+  last 40. It does not include the cube's own drawing time.
+
+**First test (desktop cube), Snake 2D:**
+
+| Check | Result |
+|---|---|
+| Delay shown: middle / worst | |
+| Swipe or Arrows: which feels better without looking | |
+| Closing the page pauses; Resume continues | |
+| Exit returns to the show | |
+| Box card looks clean while the page is open | |
+
+**Before an event:** Wi-Fi password, a PIN for admin, and the BurnCube's left
+and right checked from the stand's side.
 
 ## G0. Prove the existing games still work on the two-board setup
 
@@ -180,4 +217,5 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 
 | Date | Item | Decision | Spec change |
 |---|---|---|---|
-| | | | |
+| 2026-12-18 | Tablet station | Owner: one touch page on a stand drives everything; work on branch `touch-games`, `main` stays for BurnCube animations | New section "Touch game pad" |
+| 2026-12-18 | Game pad layout | Owner: horizontal only | An upright screen asks to be turned |
