@@ -28,7 +28,7 @@ The audio session **audits the result against the "Done when" lists**.
   games, update those constants and check `tests/mode_button_test.cpp`.
   Inserting new games before "Diagnostics" keeps the menu grouped.
 - **Current games:** Tetris 3D/2D, Breakout 3D/2D, Snake 3D/2D,
-  Rubik's (scrambles itself, then the player solves it), Crossing 2D,
+  Rubik's (scrambles itself, then the player solves it), Frogger,
   Pellet Chase 2D.
 
 **Rules** (same as the animation sheet, section 2):
@@ -87,7 +87,7 @@ owner prefers it by far to a separate controller. The second round below
 | Breakout 2D and 3D: menus fill the cube; 4-wide and 4x4 paddles feel right | |
 | Tetris 2D uses the whole face | |
 | Rubik's: layer follows the flick; tablet view matches the side you face | |
-| Crossing 2D: speed and difficulty | |
+| Frogger: speed and difficulty | |
 | Pellet Chase 2D: speed and difficulty | |
 
 **First test (desktop cube), Snake 2D:**
@@ -158,7 +158,8 @@ failure is either fixed or listed.
 
 ## G1. Crossing (road-crossing game, Frogger-style)
 
-**Basic 2D version built 2026-12-18 as Crossing 2D** (rules in
+**Basic 2D version built 2026-12-18; named Frogger by the owner 2026-12-20**
+(files still say Crossing; rules in
 `Games/CrossingLogic.h`, tested by `tests/face_games_test.cpp`). The rest of
 this section is the original brief.
 
@@ -303,3 +304,4 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 | 2026-12-20 | Asteroids 3D | Owner: remove, will not work on it | Off both menus; source kept |
 | 2026-12-20 | Menu | Owner: use these pictures, text underneath | Picture tiles; Crossing and Draw pictures are our own |
 | 2026-12-20 | Pellet Chase | Owner: blue maze everyone travels along, rainbow big dots, scared color cycle, real behavior per monster | See G2 |
+| 2026-12-20 | Frogger | Owner: the game is "Frogger", with their frog picture | Crossing 2D renamed on the menus; file names unchanged. Overrides the "no original names" rule for this game |

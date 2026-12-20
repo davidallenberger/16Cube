@@ -118,7 +118,7 @@ static const CubeApp appRegistry[] = {
     {"Snake 3D", Snake::renderIcon, Snake::run},
     {"Snake 2D", Snake2d::renderIcon, Snake2d::run},
     {"Rubiks", Rubiks::renderIcon, Rubiks::run},
-    {"Crossing 2D", Crossing2d::renderIcon, Crossing2d::run},
+    {"Frogger", Crossing2d::renderIcon, Crossing2d::run},
     {"Pellet Chase 2D", PelletChase2d::renderIcon, PelletChase2d::run},
     {"Draw 3D", Draw3d::renderIcon, Draw3d::run},
     {"Diagnostics", renderDiagIcon, runDiagnostics},

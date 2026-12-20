@@ -593,7 +593,7 @@ namespace WebRemote {
                           strlen(TOUCH_PAD_PAGE));
         });
         // The name changes when the picture does, so pages may keep it.
-        server.on("/icons1.jpg", HTTP_GET, [](AsyncWebServerRequest *request) {
+        server.on("/icons2.jpg", HTTP_GET, [](AsyncWebServerRequest *request) {
             AsyncWebServerResponse *r = request->beginResponse(200, "image/jpeg", gameIconsStart,
                                                                size_t(gameIconsEnd - gameIconsStart));
             r->addHeader("Cache-Control", "max-age=31536000");

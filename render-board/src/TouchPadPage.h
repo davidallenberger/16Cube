@@ -24,7 +24,7 @@ h1{font-size:26px;margin:0 0 6px}
 #tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;max-width:1100px}
 #tiles button{padding:8px 8px 10px;font-size:18px;min-width:0}
 /* One sheet of 5 x 2 pictures (web/make_game_icons.py). */
-#tiles i{display:block;width:100%;aspect-ratio:1;border-radius:10px;margin-bottom:8px;background:#15151c url(/icons1.jpg);background-size:500% 200%}
+#tiles i{display:block;width:100%;aspect-ratio:1;border-radius:10px;margin-bottom:8px;background:#15151c url(/icons2.jpg);background-size:500% 200%}
 #again{display:flex;gap:12px;margin-bottom:14px}
 #again button{font-size:20px}
 #resume{background:#1d4d33;border-color:#2f7d54}
@@ -75,12 +75,12 @@ const GAMES={
  'Tetris 3D':{mv:'arrows',b:[['Tip',X],['Spin',A],['Tip back',B],['Faster',R1]]},
  'Breakout 2D':{mv:'stick',b:[['Launch',A]]},
  'Breakout 3D':{mv:'stick',b:[['Launch',A]]},
- 'Crossing 2D':{mv:'swipe',tap:UP,hint:'Tap to hop up. Swipe to hop any way.',b:[]},
+ 'Frogger':{mv:'swipe',tap:UP,hint:'Tap to hop up. Swipe to hop any way.',b:[]},
  'Pellet Chase 2D':{mv:'swipe',b:[]},
  'Rubiks':{mv:'cube',b:[]}
 };
 // Order of the pictures in the sheet.
-const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Crossing 2D','Pellet Chase 2D','Draw 3D'];
+const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Frogger','Pellet Chase 2D','Draw 3D'];
 const OTHER={mv:'arrows',b:[['X',X],['Y',Y],['A',A],['B',B]]};
 let ws,st=null,heard=0,openedAt=0,playing=0,launchedAt=0,names=[],cfg=OTHER,mode='swipe',rtt=[],tileKey='';
 let slides=0,dir=0,sx=0,sy=0,last='',queued=false;const down=new Map(),keys=new Set();

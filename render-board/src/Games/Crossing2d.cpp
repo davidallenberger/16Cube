@@ -54,7 +54,7 @@ namespace {
 }
 
 void Crossing2d::run() {
-    Serial.println("Starting Crossing 2D...");
+    Serial.println("Starting Frogger...");
     Logic game;
     int level = 1, lives = LIVES;
     game.start(level, millis());
