@@ -234,7 +234,7 @@ def main():
     code=code.replace('__CLASSIFICATION__',function(demo,'enum ConceptType')+';\nconstexpr int TOTAL_CONCEPTS=CONCEPT_COUNT;\n'+function(demo,'constexpr bool lissajousCard(')+'\n'+function(demo,'bool isSelfManagedScene('))
     ids=re.findall(r'CONCEPT_(?:SHAPE|SCENE)_[A-Z_]+',order)
     assert len(ids)==len(set(ids))==94
-    for pair in (['BLACKHOLE_SMOOTH','BLACKHOLE'],['DRIFT_ROSE_BRIGHTER','DRIFT_ROSE'],
+    for pair in (['BLACKHOLE_SMOOTH','BLACKHOLE'],['DRIFT_ROSE_BRIGHTER','DRIFT_ROSE'],['DNA_SPIRAL_SMOOTH','DNA_SPIRAL'],
                  ['CHUNCHUN_LISS_THICK','CHUNCHUN_LISS_SMOOTH','CHUNCHUN_LISSAJOUS']): # Trials right after their originals.
         cards=['CONCEPT_SCENE_'+name for name in pair];at=ids.index(cards[0])
         assert ids[at:at+len(cards)]==cards

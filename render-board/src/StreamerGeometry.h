@@ -28,4 +28,17 @@ namespace StreamerGeometry {
         const float squared = r * r + radius * radius - 2.0f * pull * cosf(miss - twist * rise) + rise * rise;
         return sqrtf(fmaxf(0.0f, squared));
     }
+
+    // DNA Spiral Smooth: brightness 0..1 of a light at distance r from the
+    // axis. miss = its angle minus strand 1's angle at its own height (strand 2
+    // is opposite). rungHeight = height measured along the moving ladder, which
+    // misses one rung in four; a gap between two layers is shared by both.
+    inline float dnaLevel(float r, float radius, float miss, float twist, float rungHeight) {
+        constexpr float strandCore = 1.15f, rungCore = 1.25f; // Fade to black over the last light; a thicker strand closes the gaps between turns.
+        const float strand = strandCore - helixDistance(r, radius, remainderf(miss, float(M_PI)), twist);
+        float rung = 0.0f;
+        if (r <= radius) rung = fminf(1.0f, rungCore - r * fabsf(sinf(miss))) *
+                                fminf(1.0f, fabsf(remainderf(rungHeight, 4.0f)));
+        return fmaxf(0.0f, fminf(1.0f, fmaxf(strand, rung)));
+    }
 }

@@ -22,22 +22,21 @@ audition has its own per-palette Next stepping.
 | Disabled | Spring Sculpture | SpringSculpture.h / GeometryEngine.h | Original single spring retained; audition ended by owner. Other spring cards removed. |
 | 1 | Box | Shapes.h | Nine-brush full-volume texture rotation. |
 | 2 | Sphere | Shapes.h | Static or expanding sphere with textured coverage; expansion stops at the faces (radius 7.5, owner 2026-12-17). |
-| 3 | Tetrahedron | Shapes.h / GeometryEngine.h | Expansion rolls equally: classic, merkaba-like companions, or alternating four/eight corner fill. Normal solid/wireframe choice; tumbling unchanged. Expansion at 125% on both cubes (owner 2026-12-20). |
-| 4 | Octahedron | Shapes.h | Spinning solid; two contrasting halves are available through shape color hooks. Spin at 125% (owner 2026-12-20). |
+| 3 | Tetrahedron | Shapes.h / GeometryEngine.h | Expansion rolls equally: classic, merkaba-like companions, or alternating four/eight corner fill. Normal solid/wireframe choice; tumbling unchanged. BurnCube only: expansion at 125% (owner 2026-12-20). |
+| 4 | Octahedron | Shapes.h | Spinning solid; two contrasting halves are available through shape color hooks. BurnCube only: spin at 125% (owner 2026-12-20). |
 | 5 | Merkaba | Shapes.h | Tumbling interlocking tetrahedra; component contrast schemes. |
 | 6 | Cylinder | Shapes.h | Tumbling body and end caps. |
 | 7 | Hemispheres | Shapes.h | Opposed hemispheres; expansion or tumble. |
 | 8 | Opposing Cones | Shapes.h | Tumbling pinched waist profile (renamed from Hourglass, owner 2026-12-17; code keeps SHAPE_HOURGLASS). |
-| Trial | Tartan | Patterns.h | Right after Tartan / Passing Planes (2026-12-18): always Tartan, so identical to that card whenever it rolls Tartan. Made to compare with the Hollow and Fade trials, deleted 2026-12-20. |
 | Trial | Floating Rings 0.8 | Streamers.h | Right after Floating Rings (owner 2026-12-17): tube radius 0.8 bulb instead of 0.525, anti-aliasing kept. Modelled on 16^3: about 273 lit bulbs per ring instead of 189, average lit level 61% instead of 53%, total light 1.7x. Hoop radius 6.55 instead of 6.83. |
 | 9 | Shape Morph | ShapeMorph.h / GeometryEngine.h | Complete: five full-size solids, random next shape without immediate repeats; static gradients/solids crossfade during morphs; grows from nothing; 0.5s holds. |
-| 10 | Hinge Dance | Planes.h | Every wall on whole lights (Crisp promoted, Smooth deleted, owner 2026-12-20 on the BurnCube). 125% speed. 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
+| 10 | Hinge Dance | Planes.h | Every wall on whole lights (Crisp promoted, Smooth deleted, owner 2026-12-20 on the BurnCube). BurnCube only: 125% speed. 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
 | 11 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. Holds of 8 frames, not 15 (Splat Quick promoted, owner 2026-12-20). |
-| 12 | Bounce | Planes.h | Axis-oriented planes bounce through the volume. 125% speed (owner 2026-12-20). |
+| 12 | Bounce | Planes.h | Axis-oriented planes bounce through the volume. BurnCube only: 125% speed (owner 2026-12-20). |
 | 13 | Smashing Planes | Planes.h | Single-voxel-thick sheets travel, split into counter-moving planes, then destroy into particles; no adjacent-layer interpolation. |
 | 14 | Plane Trails | Planes.h | Sparse matrix of heads/trails moving along a randomly selected dimension. |
 | 15 | Tartan / Passing Planes | Patterns.h / Planes.h | 50/50 on entry; Tartan is in Patterns.h, Passing Planes in Planes.h. |
-| 16 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface with axis selection. |
+| 16 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface turning around a random axis each visit. Inconsistent on purpose (owner 2026-12-20): Z is a turntable, the same from all sides; Y a pinwheel, face-on from the operative side and its opposite, mostly edge-on from the other two; X tips over and at times lies flat. BurnCube only: Y at 125%, Z at 150%. |
 | 17 | Sine Wave | Surfaces.h | Every wave on whole lights (Crisp promoted, Smooth deleted, owner 2026-12-20). One-third rocking variant (around X or Y, a coin toss since 2026-12-18); otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
 | 18 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. BurnCube: turned 90 degrees clockwise seen from above (owner 2026-12-20; may still be disabled). Julia Shell deleted. |
 | 19 | Fractal Cavern | Surfaces.h / GeometryEngine.h | Moving Mandelbox window; 3× motion/color speed after first audition. |
@@ -46,6 +45,7 @@ audition has its own per-palette Next stepping.
 | 22 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
 | 23 | What The Helix | Streamers.h | Helical rope with non-solid material, drawn as the true curve and anti-aliased between layers too (Smooth promoted, owner 2026-12-20). |
 | 24 | DNA Spiral | Streamers.h | Two intertwined strands, full-value Rainbow, full color inside and fading only at the rim (Brighter promoted, owner 2026-12-20). |
+| Trial | DNA Spiral Smooth | Streamers.h | Right after DNA Spiral (owner 2026-12-20): strands one light further in so no face cuts them, softened up and down as What The Helix, and the missing rung glides with the strands instead of hopping a layer every 200 ms. Same colors and turning speed. |
 | 25 | Fibonacci Scaffold | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
 | 26 | Chunchun (Liss) | Streamers.h | Flock points following the Lissajous-style path. |
 | Trial | Chunchun (Liss) Smooth | Streamers.h | Right after Chunchun (Liss) (owner 2026-12-18): same flock, path and trails, anti-aliased at full brightness; also draws the lights a bird skips between frames. |

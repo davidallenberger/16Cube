@@ -54,18 +54,30 @@ namespace {
         return ((delayMs + 17) * 100 + percent / 2) / percent - 17;
     }
 
+    // A speed-up asked for on the BurnCube only; the desktop cube stays at 100%.
+    constexpr uint32_t burnCubePercent(uint32_t percent) {
+        #ifdef HARDWARE_BURNCUBE
+        return percent;
+        #else
+        return 100;
+        #endif
+    }
+
     const uint32_t SPEED_MOTION_STATIC          = (uint32_t)(25 * SCALE_MS); 
     const uint32_t SPEED_MOTION_EXPAND_COLLAPSE = (uint32_t)(50 * SCALE_MS); 
-    const uint32_t SPEED_TETRAHEDRON_EXPAND     = (uint32_t)(40 * SCALE_MS); // 125% (owner, 2026-12-20); tumble unchanged.
+    const uint32_t SPEED_TETRAHEDRON_EXPAND     = (uint32_t)(50 * SCALE_MS * 100 / burnCubePercent(125)); // BurnCube at 125% (owner, 2026-12-20); tumble unchanged.
     const uint32_t SPEED_MOTION_SPRING          = (uint32_t)(50 * SCALE_MS); 
     const float    SPEED_MOTION_TUMBLING        = (1.0f * SCALE_RATE); 
     const float    SPEED_MOTION_SPINNING        = (2.2f * SCALE_RATE); 
-    const float    SPEED_OCTAHEDRON_SPIN        = (1.375f * SCALE_RATE); // 125% (owner, 2026-12-20; was 1.1)
+    const float    SPEED_OCTAHEDRON_SPIN        = (1.1f * SCALE_RATE * burnCubePercent(125) / 100); // BurnCube at 125% (owner, 2026-12-20).
 
-    const uint32_t SPEED_SCENE_HINGE_DANCE      = frameDelayAt(22 * SCALE_MS, 125); // 125% (owner, 2026-12-20)
+    const uint32_t SPEED_SCENE_HINGE_DANCE      = frameDelayAt(22 * SCALE_MS, burnCubePercent(125)); // BurnCube at 125% (owner, 2026-12-20).
     const uint32_t SPEED_SCENE_SPLAT            = (uint32_t)(19 * SCALE_MS);  
-    const uint32_t SPEED_SCENE_BOUNCE           = frameDelayAt(37 * SCALE_MS, 125); // 125% (owner, 2026-12-20)
+    const uint32_t SPEED_SCENE_BOUNCE           = frameDelayAt(37 * SCALE_MS, burnCubePercent(125)); // BurnCube at 125% (owner, 2026-12-20).
     const float    SPEED_SCENE_SADDLE           = (2.33f * SCALE_RATE); 
+    // Saddle's wait after each frame, by turning axis (X, Y, Z). BurnCube: Y at
+    // 125%, Z at 150% (owner, 2026-12-20); turning and flexing speed up together.
+    const uint32_t SADDLE_DELAY_MS[3] = {15, frameDelayAt(15, burnCubePercent(125)), frameDelayAt(15, burnCubePercent(150))};
     const float    SPEED_SCENE_SINE_WAVE        = (0.48f * SCALE_RATE);
     const float    SPEED_SCENE_RAIN             = (0.58f * SCALE_RATE); 
     const float    SPEED_SCENE_CYCLONE          = (0.60f * SCALE_RATE);
@@ -164,7 +176,7 @@ namespace {
         CONCEPT_SCENE_SPRING_SCULPTURE,
         CONCEPT_SCENE_VAPOR_BURST,
         // Trials and review (owner, 2026-12-17).
-        CONCEPT_SCENE_FLOATING_RINGS_08, CONCEPT_SCENE_TARTAN,
+        CONCEPT_SCENE_FLOATING_RINGS_08, CONCEPT_SCENE_DNA_SPIRAL_SMOOTH,
         CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER, CONCEPT_SCENE_BLACKHOLE_SMOOTH,
         CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH, CONCEPT_SCENE_CHUNCHUN_LISS_THICK,
         CONCEPT_COUNT
@@ -252,6 +264,7 @@ namespace {
         CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH,
         CONCEPT_SCENE_CHUNCHUN_LISSAJOUS,
         CONCEPT_SCENE_FIBONACCI, // After DNA Spiral in descending playback.
+        CONCEPT_SCENE_DNA_SPIRAL_SMOOTH, // Descending: right after DNA Spiral (trial).
         CONCEPT_SCENE_DNA_SPIRAL,
         CONCEPT_SCENE_HELIX,
         CONCEPT_SCENE_VERT_STREAMER,
@@ -263,7 +276,6 @@ namespace {
         CONCEPT_SCENE_SINE_WAVE,
         CONCEPT_SCENE_SADDLE,
         // Planes
-        CONCEPT_SCENE_TARTAN, // Descending: right after Tartan / Passing Planes.
         CONCEPT_SCENE_TARTAN_OR_PASSING_PLANES,
         CONCEPT_SCENE_PLANE_TRAILS,
         CONCEPT_SCENE_SMASHING_PLANES,
@@ -371,7 +383,7 @@ namespace {
         /* Spring Sculpture */ { false, 1 }, // Retained; owner ended audition.
         /* Vapor Burst / Reform */ { true, 1 },
         /* Floating Rings 0.8 */ { true, 1 }, // Trial (owner, 2026-12-17).
-        /* Tartan */ { true, 1 }, // Always Tartan (owner, 2026-12-18).
+        /* DNA Spiral Smooth */ { true, 1 }, // Trial (owner, 2026-12-20).
         /* Drift Rose Brighter */ { true, 1 }, // Trial (owner, 2026-12-18).
         /* Black Hole Smooth */ { true, 1 }, /* Chunchun L Smooth */ { true, 1 }, /* Chunchun L Thick */ { true, 1 },
     };
@@ -399,7 +411,7 @@ namespace {
         "Plasma Arms", "Aurora", "Palette Audition", "Current Automated Palette Review", "Fractal Cavern", "Fractal Sculpture",
         "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
         "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform",
-        "Floating Rings 0.8", "Tartan",
+        "Floating Rings 0.8", "DNA Spiral Smooth",
         "Drift Rose Brighter", "Black Hole Smooth",
         "Chunchun (Liss) Smooth", "Chunchun (Liss) Thick"
     };
@@ -509,7 +521,7 @@ namespace {
             REMOTE_SPEED(HELIX)
             REMOTE_SPEED(FLYING_BOX) REMOTE_SPEED(MOVING_BOXES) REMOTE_SPEED(ROLLING_BALL)
             REMOTE_SPEED(BOUNCING_BALL) REMOTE_SPEED(LAVA_LAMP)
-            REMOTE_SPEED(DNA_SPIRAL)
+            case CONCEPT_SCENE_DNA_SPIRAL_SMOOTH: REMOTE_SPEED(DNA_SPIRAL)
             case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER: REMOTE_SPEED(DRIFT_ROSE)
             REMOTE_SPEED(COLOR_TWINKLES) REMOTE_SPEED(VECTOR_ARMS)
             REMOTE_SPEED(BPM_CHECKERBOARD) REMOTE_SPEED(PINWHEEL_ARMS)
@@ -1013,12 +1025,12 @@ namespace {
             case CONCEPT_SCENE_PS_VOLCANO: displayColor = "Red / Orange Red / Orange / Yellow by age"; break;
             case CONCEPT_SCENE_ATOMIC_ORBITS: displayColor = "Rainbow (ID 11) rings / cycling HSV nucleus"; break;
             case CONCEPT_SCENE_JULIA: displayColor = "Canonical ROYGBIV / 4s hold + 2s transition"; break;
-            case CONCEPT_SCENE_TARTAN: displayColor = "Rainbow (ID 11)"; break;
             case CONCEPT_SCENE_AURORA: displayColor = "Green / Pink / Teal / Violet by altitude"; break;
             case CONCEPT_SCENE_COMETS: displayColor = "Rainbow (ID 11) / fading trails"; break;
             case CONCEPT_SCENE_PLANE_TRAILS: displayColor = "Rainbow (ID 11) / fading lanes"; break;
             case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER: displayColor = "Rainbow (ID 11) / full value"; break;
             case CONCEPT_SCENE_BLACKHOLE_SMOOTH: displayColor = "Rainbow Linear Flow, full value / white center"; break;
+            case CONCEPT_SCENE_DNA_SPIRAL_SMOOTH:
             case CONCEPT_SCENE_DNA_SPIRAL: displayColor = "Rainbow (ID 11) / full value"; break;
             case CONCEPT_SCENE_DRIFT_ROSE: displayColor = "Rainbow (ID 11)"; break;
             case CONCEPT_SCENE_VECTOR_ARMS: displayColor = "Rainbow (ID 11)"; break;
@@ -1104,7 +1116,7 @@ namespace {
             else if (concept == CONCEPT_SCENE_ROLLING_BALL) sprintf(speedBuf, "%u ms", SPEED_SCENE_ROLLING_BALL);
             else if (concept == CONCEPT_SCENE_BOUNCING_BALL) sprintf(speedBuf, "%u ms", SPEED_SCENE_BOUNCING_BALL);
             else if (concept == CONCEPT_SCENE_LAVA_LAMP) sprintf(speedBuf, "%.2fx", SPEED_SCENE_LAVA_LAMP);
-            else if (concept == CONCEPT_SCENE_DNA_SPIRAL) sprintf(speedBuf, "%.2fx", SPEED_SCENE_DNA_SPIRAL);
+            else if (concept == CONCEPT_SCENE_DNA_SPIRAL || concept == CONCEPT_SCENE_DNA_SPIRAL_SMOOTH) sprintf(speedBuf, "%.2fx", SPEED_SCENE_DNA_SPIRAL);
             else if (concept == CONCEPT_SCENE_DRIFT_ROSE || concept == CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_DRIFT_ROSE);
             else if (concept == CONCEPT_SCENE_COLOR_TWINKLES) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_COLOR_TWINKLES);
             else if (concept == CONCEPT_SCENE_VECTOR_ARMS) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_VECTOR_ARMS);
@@ -1207,7 +1219,17 @@ namespace {
             else Planes::animateBounce(durationMs, SPEED_SCENE_BOUNCE);
         }
         else if (concept == CONCEPT_SCENE_SADDLE || concept == CONCEPT_SCENE_SINE_WAVE) { 
-            if (concept == CONCEPT_SCENE_SADDLE) Surfaces::animateHyperbolicParaboloid(durationMs, SPEED_SCENE_SADDLE, (Orientation)random8(3), pal, sModeTracker, 15);
+            if (concept == CONCEPT_SCENE_SADDLE) {
+                // Inconsistent on purpose (owner, 2026-12-20: "a little interesting
+                // when inconsistent"): each visit turns around a random axis, and
+                // each axis is a different show. Z (vertical): a turntable, the same
+                // from all sides. Y: a pinwheel, face-on from the operative side and
+                // its opposite, mostly edge-on from the other two. X: tips over and
+                // at times lies flat, edge-on to everyone.
+                const uint8_t axis = random8(3);
+                Serial.printf("Saddle | turns around %c | wait %u ms\n", "XYZ"[axis], unsigned(SADDLE_DELAY_MS[axis]));
+                Surfaces::animateHyperbolicParaboloid(durationMs, SPEED_SCENE_SADDLE, (Orientation)axis, pal, sModeTracker, SADDLE_DELAY_MS[axis]);
+            }
             else if (rockingSineWave) {
                 // Around X or Y, a coin toss (owner, 2026-12-18; was always X).
                 Surfaces::animateRockingSineWave(durationMs, SPEED_SCENE_SINE_WAVE, pal, sModeTracker, random8(2) == 1);
@@ -1302,7 +1324,6 @@ namespace {
 #endif
                     Patterns::animateRain(durationMs, drops, SPEED_SCENE_RAIN, pal, sModeTracker); break;
                 }
-                case CONCEPT_SCENE_TARTAN:         Patterns::animateTartan(durationMs); break;
                 case CONCEPT_SCENE_CYCLONE:        Swirls::animateCyclone(durationMs, random8(2, 3), 0.04f, pal, sModeTracker, SPEED_SCENE_CYCLONE); break;
                 case CONCEPT_SCENE_VERT_STREAMER:  Streamers::animateVerticalStreamer(durationMs, SPEED_SCENE_VERT_STREAMER, 0.1875f, pal, sModeTracker); break;
                 case CONCEPT_SCENE_TORNADO:        Swirls::animateTornado(durationMs, 25, pal, SPEED_SCENE_TORNADO); break;
@@ -1334,6 +1355,7 @@ namespace {
                 case CONCEPT_SCENE_BOUNCING_BALL:  Balls::animateBouncingBall(durationMs, SPEED_SCENE_BOUNCING_BALL); break;
                 
                 case CONCEPT_SCENE_DNA_SPIRAL:     Streamers::animateDNASpiral(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL); break;
+                case CONCEPT_SCENE_DNA_SPIRAL_SMOOTH: Streamers::animateDNASpiralSmooth(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL); break;
                 case CONCEPT_SCENE_DRIFT_ROSE:     Streamers::animateDriftRose3D(durationMs, RainbowColors_p, SPEED_SCENE_DRIFT_ROSE); break;
                 case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER:
                     Streamers::animateDriftRose3D(durationMs, RainbowColors_p, SPEED_SCENE_DRIFT_ROSE, nullptr, nullptr, 0, true); break;
