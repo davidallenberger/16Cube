@@ -48,7 +48,7 @@ private:
     static void playStartBlink(uint16_t interval_ms = 300);
 
 #ifndef TARGET_2026_CUBOID
-    // Any of the nine layers, for the tablet (RubiksTurn.h).
+    // Any of the nine layers, or the whole cube (layer 3), for the tablet.
     static void animateTurn(int axis, int layer, int dir, uint16_t duration_ms);
     static bool report();  // sends the stickers to the page; true if solved
 #endif

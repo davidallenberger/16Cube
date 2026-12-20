@@ -309,3 +309,8 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 | 2026-12-20 | Pellet Chase | Owner: blue maze everyone travels along, rainbow big dots, scared color cycle, real behavior per monster | See G2 |
 | 2026-12-20 | Frogger | Owner: the game is "Frogger", with their frog picture | Crossing 2D renamed on the menus; file names unchanged. Overrides the "no original names" rule for this game |
 | 2026-12-20 | Tetris 2D and 3D | Owner: swipe down in the game area drops; no Faster or Drop buttons; give their space to the game area | Built; Tetris 3D gained a hard drop (both triggers on a gamepad) |
+| 2026-12-20 | Snake 3D | Owner: grid too fine; everything 2x2 | Snake, apple and picture now 2x2x2 blocks on a half-size grid |
+| 2026-12-20 | Rubik's | Owner: cube should match the side the tablet shows | Turning the tablet view past about 50 degrees turns the whole puzzle a quarter on the cube (animated) and the view back a quarter |
+| 2026-12-20 | Frogger | Owner: rainbow frog, a third of the speed, swipe to hop, everything 2x2, arcade hop, empty homes at the top | Rebuilt as 8 rows of 2x2 blocks: start, 3 road lanes, strip, 2 river lanes, homes (4 wide, 3 on the 10-wide face); frog shows half way for 90 ms on each hop; tap no longer hops |
+| 2026-12-20 | Pellet Chase 2D | Owner: white dots, walls as bright blue as possible, player as bright as possible, player and chasers 25 % slower | Walls 0,0,255; dots white (110); player 255,255,0; player 220 ms a step, chasers 287 ms at level 1; scared chasers dark blue to stand apart from the walls |
+| 2026-12-20 | Breakout | Owner: up/down should slide like left/right; paddle cannot move fast | Page already sends up/down the same as left/right; paddle research reported, not built yet |

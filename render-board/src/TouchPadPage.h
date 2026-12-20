@@ -77,7 +77,7 @@ const GAMES={
  'Tetris 3D':{mv:'slide',drop:L2|R2,ms:200,deep:true,b:[['Tip',X],['Spin',A],['Tip back',B]]},
  'Breakout 2D':{mv:'stick',b:[['Launch',A]]},
  'Breakout 3D':{mv:'stick',b:[['Launch',A]]},
- 'Frogger':{mv:'swipe',tap:UP,hint:'Tap to hop up. Swipe to hop any way.',b:[]},
+ 'Frogger':{mv:'swipe',hint:'Swipe to hop. One hop for each swipe.',b:[]},
  'Pellet Chase 2D':{mv:'swipe',b:[]},
  'Rubiks':{mv:'cube',b:[]}
 };
@@ -229,9 +229,19 @@ const R=(()=>{
  cv.onpointermove=e=>{if(!hold||e.pointerId!=hold.id||hold.done)return;const[x,y]=at(e),dx=x-hold.x,dy=y-hold.y;
   if(hold.busy){if(!anim){hold.busy=false;hold.s=hit(hold.x,hold.y)}return}
   if(hold.s){if(Math.hypot(dx,dy)>=18){hold.done=true;flick(hold.s,dx,dy)}return}
-  yaw+=dx*.009;pitch=Math.max(-1.3,Math.min(1.3,pitch+dy*.009));hold.x=x;hold.y=y;draw();if(now()-used>5000){used=now();send('use')}};
+  yaw+=dx*.009;pitch=Math.max(-1.3,Math.min(1.3,pitch+dy*.009));hold.x=x;hold.y=y;follow();draw();if(now()-used>5000){used=now();send('use')}};
  cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{if(hold&&e.pointerId==hold.id)hold=null};
  addEventListener('resize',()=>draw());
+ // The light cube shows the side that faces you here (owner, 2026-12-20):
+ // turn the view past half way, plus a little so it cannot flip back and
+ // forth, and the whole puzzle turns a quarter on the cube while this view
+ // turns back by the same quarter, so what you see here does not move.
+ function follow(){
+  if(!ready()||anim||queue.length||Math.abs(yaw)<.87)return;
+  const k=Math.sign(yaw),ny=yaw-k*Math.PI/2,lay=(v,y)=>{const[x,,z]=seen(v);return[x*Math.cos(y)+z*Math.sin(y),z*Math.cos(y)-x*Math.sin(y)]};
+  const a=lay([1,0,0],yaw),d=[1,-1].find(d=>{const b=lay(spin([1,0,0],2,d),ny);return Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])<1e-6});
+  S.forEach(s=>{s.p=spin(s.p,2,d);s.n=spin(s.n,2,d)});yaw=ny;sentAt=now();send('turn:2:3:'+(d>0?1:0));
+ }
  function view(){yaw=-.55;pitch=.5;draw()}
  view();
  return{draw,view,text,turn,reset(){S=[];queue=[];anim=null;sentAt=now();view()},

@@ -417,7 +417,7 @@ void Rubiks::animateTurn(int axis, int layer, int dir, uint16_t duration_ms) {
         for (uint8_t x = 0; x < RNDR_X; ++x) for (uint8_t y = 0; y < RNDR_Y; ++y) for (uint8_t z = 0; z < RNDR_Z; ++z) {
             int at[3] = {x, y, z};
             int cubie, local;
-            if (mapToLocal(at[axis], cubie, local) && cubie == layer) {
+            if (mapToLocal(at[axis], cubie, local) && (layer == 3 || cubie == layer)) {
                 // Where this light's color comes from: turn back by the angle.
                 const float vb = at[b] - mid, vc = at[c] - mid;
                 at[b] = int(roundf(vb * cs + vc * sn + mid));

@@ -9,10 +9,12 @@ namespace {
     static_assert(Logic::BYTES <= int(SHARED_APP_MEMORY_BYTES), "maze fits the arena");
 
     // Colors from the arcade picture the owner chose (2026-12-20).
-    const CRGB PLAYER(255, 200, 0);
+    // Owner, 2026-12-20: player and walls as bright as they go, white dots.
+    const CRGB PLAYER(255, 255, 0);
     const CRGB CHASERS[Logic::CHASERS] = {CRGB(255, 0, 0), CRGB(255, 70, 150), CRGB(0, 255, 210), CRGB(255, 80, 0)};
-    const CRGB MAZE(0, 0, 80), HOUSE(30, 8, 18), PELLET(52, 30, 14), EYES(110, 110, 130);
-    const CRGB SCARED(50, 60, 255);
+    const CRGB MAZE(0, 0, 255), HOUSE(30, 8, 18), PELLET(110, 110, 110), EYES(110, 110, 130);
+    // Dark blue, as in the arcade, so they stand apart from the bright walls.
+    const CRGB SCARED(0, 0, 70);
 
     void draw(const Logic &game, bool player, const CRGB &maze = MAZE) {
         for (int z = 0; z < Face2D::H; ++z) {

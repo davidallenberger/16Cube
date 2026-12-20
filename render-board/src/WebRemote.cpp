@@ -230,7 +230,7 @@ namespace {
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "turn:", 5)) {
             unsigned axis = 9, layer = 9, dir = 9;
-            if (sscanf(msg + 5, "%1u:%1u:%1u", &axis, &layer, &dir) != 3 || axis > 2 || layer > 2 || dir > 1) return;
+            if (sscanf(msg + 5, "%1u:%1u:%1u", &axis, &layer, &dir) != 3 || axis > 2 || layer > 3 || dir > 1) return;  // layer 3: the whole cube
             portENTER_CRITICAL(&lock);
             if (touch.claim(id, now) && stickers[0] && turnCount < kTurns) {
                 turns[(turnHead + turnCount++) % kTurns] = {uint8_t(axis), uint8_t(layer), int8_t(dir ? 1 : -1)};

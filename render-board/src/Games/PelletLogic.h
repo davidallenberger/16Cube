@@ -25,7 +25,7 @@ class PelletLogic {
     enum State : uint8_t { HOME, OUT, EYES };  // EYES: caught, on the way home
 
     static constexpr int CHASERS = 4;
-    static constexpr uint32_t PLAYER_MS = 165;
+    static constexpr uint32_t PLAYER_MS = 220;  // 25 % slower than at first (owner)
     static constexpr uint32_t EYES_MS = 70;
     static constexpr uint32_t FLASH_MS = 2000;  // the last part of the scare
     static constexpr int TUNNEL_LOW = 6, TUNNEL_HIGH = 9;  // rows that wrap
@@ -82,10 +82,11 @@ class PelletLogic {
     bool hunting() const { return phase % 2; }
     static uint32_t scareTime(int level) { return level < 5 ? uint32_t(7 - level) * 1000 : 2000; }
 
-    // 215 ms a step at level 1, 10 less each level, never as fast as you.
+    // 287 ms a step at level 1, 13 less each level, never as fast as you
+    // (25 % slower than at first, owner 2026-12-20).
     uint32_t chaserMs(int i) const {
-        const int ms = 225 - 10 * level;
-        const uint32_t step = ms < 175 ? 175 : ms;
+        const int ms = 300 - 13 * level;
+        const uint32_t step = ms < 233 ? 233 : ms;
         // Red hurries when few pellets are left.
         return i == RED && left * 5 < total ? step * 9 / 10 : step;
     }

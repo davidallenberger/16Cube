@@ -1,5 +1,7 @@
 // Rules of Crossing 2D, Pellet Chase 2D and the tablet's Rubik's turns,
 // played by simple bots on both canvas widths. No drawing or hardware.
+#include <algorithm>
+#include <cstdlib>
 #include "../render-board/src/Games/CrossingLogic.h"
 #include "../render-board/src/Games/PelletLogic.h"
 #include "../render-board/src/Games/RubiksTurn.h"
@@ -12,7 +14,8 @@
 static int failures = 0;
 #define CHECK(cond) do { if (!(cond)) { std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond); ++failures; } } while (0)
 
-// A patient player: hop up when that spot stays good for a moment.
+// A patient player: hop when that spot stays good for a moment, and into a
+// home only when one is lined up.
 template <int W> static void testCrossing() {
     typedef CrossingLogic<W, 16> Game;
     typedef typename Game::Event Event;
@@ -20,36 +23,39 @@ template <int W> static void testCrossing() {
     for (int level = 1; level <= 12; ++level) {
         Game g;
         g.start(level, 0);
-        CHECK(g.u == W / 2 && g.z == 0);
+        CHECK(g.u == W / 2 - 1 && g.row == 0);
         bool won = false;
-        for (uint32_t t = 1; t < 300000 && !won; t += 16) {
-            const int z = g.z;
+        for (uint32_t t = 1; t < 900000 && !won; t += 16) {
+            const int row = g.row;
             Event e = g.tick(t);
-            CHECK(g.z == z && g.u >= 0 && g.u < W);
+            CHECK(g.row == row && g.u >= 0 && g.u <= W - 2);
             if (e == Event::None && t % 160 < 16) {
                 // Try each hop on a copy and keep the one that lives longest.
                 static const int H[4][2] = {{0, 1}, {0, 0}, {-1, 0}, {1, 0}};
                 int best = 1, bestScore = -1;
                 for (int k = 0; k < 4; ++k) {
                     Game c = g;
-                    Event f = k == 1 ? Event::None : c.hop(H[k][0], H[k][1]);
+                    Event f = k == 1 ? Event::None : c.hop(H[k][0], H[k][1], t);
                     int alive = 0;
-                    if (f == Event::Won) alive = 1000;
+                    if (f == Event::Won || f == Event::Home) alive = 1000;
                     else if (f == Event::None) while (alive < 25 && c.tick(t + 16 * ++alive) == Event::None) {}
-                    // Equal choices: go up, else drift to the middle.
-                    const int off = c.u > W / 2 ? c.u - W / 2 : W / 2 - c.u;
-                    const int score = alive * 40 + (k == 0 ? 30 : 0) - off;
+                    // Equal choices: go up, else toward the nearest empty home.
+                    int off = W;
+                    for (int i = 0; i < Game::HOME_COUNT; ++i)
+                        if (!c.filled[i]) off = std::min(off, std::abs(c.u - Game::homeAt(i)));
+                    const int score = alive * 40 + (k == 0 && g.row < Game::RIVER_LAST ? 30 : 0) - off;
                     if (score > bestScore) { bestScore = score; best = k; }
                 }
-                if (best != 1) e = g.hop(H[best][0], H[best][1]);
+                if (best != 1) e = g.hop(H[best][0], H[best][1], t);
             }
-            // Standing on the road next to no car, or on a log: always true.
-            if (e == Event::None && Game::kind(g.z) == Game::ROAD) CHECK(!g.covered(g.u, g.z));
-            if (e == Event::None && Game::kind(g.z) == Game::RIVER) CHECK(g.covered(g.u, g.z));
+            // Standing on the road next to no car, or wholly on a log: always true.
+            if (e == Event::None && Game::kind(g.row) == Game::ROAD) CHECK(!g.covered(g.u, g.row) && !g.covered(g.u + 1, g.row));
+            if (e == Event::None && Game::kind(g.row) == Game::RIVER) CHECK(g.covered(g.u, g.row) && g.covered(g.u + 1, g.row));
             if (e == Event::Lost) { ++lost; g.home(); }
+            if (e == Event::Home) g.home();
             if (e == Event::Won) { won = true; ++wins; }
         }
-        if (!won) std::printf("  level %d not won, stopped on row %d at %d\n", level, g.z, g.u);
+        if (!won) std::printf("  level %d not won, stopped on row %d at %d\n", level, g.row, g.u);
     }
     CHECK(wins == 12);
     // Running straight up without looking should usually fail.
@@ -60,11 +66,11 @@ template <int W> static void testCrossing() {
         Event e = Event::None;
         uint32_t t = start * 97;
         g.tick(t);
-        while (e == Event::None) { t += 200; e = g.tick(t); if (e == Event::None) e = g.hop(0, 1); }
-        blind += e == Event::Won;
+        while (e == Event::None) { t += 600; e = g.tick(t); if (e == Event::None) e = g.hop(0, 1, t); }
+        blind += e != Event::Lost;
     }
     CHECK(blind < 100);
-    std::printf("Crossing %d wide: %d of 12 levels won with %d lives lost; running blind wins %d of 200\n", W, wins, lost, blind);
+    std::printf("Crossing %d wide: %d of 12 levels won with %d lives lost; running blind lives %d of 200\n", W, wins, lost, blind);
 }
 
 // The maze itself, then whole games by a bot that looks a few steps ahead.

@@ -27,7 +27,7 @@ namespace RubiksTurn {
         for (int x = 0; x < 3; ++x) for (int y = 0; y < 3; ++y) for (int z = 0; z < 3; ++z) old[x][y][z] = cube[x][y][z];
         for (int x = 0; x < 3; ++x) for (int y = 0; y < 3; ++y) for (int z = 0; z < 3; ++z) {
             const int at[3] = {x, y, z};
-            if (at[axis] != layer) continue;
+            if (layer < 3 && at[axis] != layer) continue;  // 3: the whole cube
             int8_t p[3] = {int8_t(x - 1), int8_t(y - 1), int8_t(z - 1)};
             spin(axis, dir, p);
             Cubie &to = cube[p[0] + 1][p[1] + 1][p[2] + 1];
