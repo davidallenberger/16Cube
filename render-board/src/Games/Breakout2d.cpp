@@ -66,8 +66,11 @@ bool Breakout2d::runSubMenu() {
                 lastInputTime = millis();
             }
 
+            // A, B and Y take the shown mode; X is Zoom thru, so the tablet
+            // can pick without the arrows (owner, 2026-12-20).
             if (activePad.a || activePad.b || activePad.x || activePad.y) {
-                currentMode = static_cast<Breakout2dMode>(menuIndex);
+                currentMode = activePad.x ? MODE2D_OVERDRIVE : static_cast<Breakout2dMode>(menuIndex);
+                Serial.printf("[Breakout 2D] mode %s\n", currentMode == MODE2D_CLASSIC ? "Classic" : "Zoom thru");
                 return true; 
             }
             if (activePad.miscButtons) return false; 

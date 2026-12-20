@@ -21,7 +21,7 @@ button:disabled{opacity:.35}
 #pick{height:100%;overflow:auto;padding:20px}
 h1{font-size:26px;margin:0 0 6px}
 .sub{color:#9a9aa8;min-height:24px;margin-bottom:14px}
-#tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;max-width:1100px}
+#tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;max-width:1100px}
 #tiles button{padding:8px 8px 10px;font-size:18px;min-width:0}
 /* One sheet of 5 x 2 pictures (web/make_game_icons.py). */
 #tiles i{display:block;width:100%;aspect-ratio:1;border-radius:10px;margin-bottom:8px;background:#15151c url(/icons3.jpg);background-size:500% 200%}
@@ -44,7 +44,8 @@ h1{font-size:26px;margin:0 0 6px}
 #btns{flex:1;display:grid;gap:10px;touch-action:none}
 #btns.one{flex:.22}
 #btns.two{flex:.6}
-#btns.col{flex:.25}
+#btns.col{flex:.375}
+#btns.side{flex:.25}
 #btns.two,#btns.four{grid-template-columns:1fr 1fr}
 #btns div{display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;
  background:#23232d;border:1px solid #3a3a48;border-radius:22px;font-size:24px;font-weight:600}
@@ -82,8 +83,11 @@ const GAMES={
  'Tetris 3D':{mv:'slide',drop:L2|R2,ms:200,deep:true,b:[['Tip',X],['Spin',A],['Tip back',B]]},
  // The paddle follows the finger: slow drags are precise, fast swipes go up to
  // 3x as far, and a flick glides to a stop (owner, 2026-12-20).
- 'Breakout 2D':{mv:'paddle',b:[['Launch',A]]},
- 'Breakout 3D':{mv:'paddle',b:[['Launch',A]]},
+ // At the start Launch plays Classic, Zoom thru the ball that smashes on
+ // through the bricks and steers, Watch lets the cube play (owner, 2026-12-20).
+ // In a game any of them launches.
+ 'Breakout 2D':{mv:'paddle',b:[['Launch',A],['Zoom thru',X]]},
+ 'Breakout 3D':{mv:'paddle',b:[['Launch',A],['Zoom thru',X],['Watch',Y]]},
  // Shape Fun (owner, 2026-12-20): tap a shape, it lands on the cube and fades.
  'Shape Fun':{mv:'shapes',b:[]},
  'Frogger':{mv:'swipe',hint:'Swipe to hop. One hop for each swipe.',b:[]},
@@ -92,6 +96,8 @@ const GAMES={
 };
 // Order of the pictures in the sheet.
 const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Frogger','Pellet Chase 2D','Shape Fun'];
+// Menu order: six across, so the 2D games and Rubik's fill the top row.
+const MENU=['Tetris 2D','Breakout 2D','Snake 2D','Frogger','Pellet Chase 2D','Rubiks','Tetris 3D','Breakout 3D','Snake 3D','Shape Fun'];
 const OTHER={mv:'arrows',b:[['X',X],['Y',Y],['A',A],['B',B]]};
 let ws,st=null,heard=0,openedAt=0,playing=0,launchedAt=0,names=[],cfg=OTHER,mode='swipe',rtt=[],tileKey='';
 let steps=[],trail=[],dropped=false,dir=0,sx=0,sy=0,last='',queued=false;const down=new Map(),keys=new Set();
@@ -120,7 +126,7 @@ function begin(i,launch){
  const n=nameOf(i);cfg=GAMES[n]||OTHER;$('title').textContent=n;
  const solid=cfg.mv=='cube',sh=cfg.mv=='shapes';$('move').hidden=solid||sh;$('shapes').hidden=!sh;if(sh)shapeGrid();$('cube').hidden=!solid;if(solid)R.reset();
  mode=solid||cfg.mv=='shapes'||cfg.mv=='paddle'||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
- const box=$('btns');box.innerHTML='';box.hidden=!cfg.b.length;box.className=cfg.mv=='slide'?'col':cfg.b.length>2?'four':cfg.b.length>1?'two':'one';
+ const box=$('btns');box.innerHTML='';box.hidden=!cfg.b.length;box.className=cfg.mv=='slide'?'col':cfg.mv=='paddle'?'side':cfg.b.length>2?'four':cfg.b.length>1?'two':'one';
  cfg.b.forEach(([label,bit])=>{
   const d=document.createElement('div');d.textContent=label;box.append(d);
   d.onpointerdown=e=>{e.preventDefault();d.setPointerCapture(e.pointerId);down.set(e.pointerId,bit);d.classList.add('down');buzz();push()};
@@ -311,7 +317,9 @@ function show(){
  $('again').hidden=quiet||!on||busy;if(on)$('resume').textContent='Resume '+nameOf(on);
  const key=st?st.games+(quiet||busy?1:0):'';
  if(key!=tileKey){tileKey=key;const g=$('tiles');g.innerHTML='';
-  if(st)names.forEach((n,i)=>{const b=document.createElement('button');const k=ICONS.indexOf(n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}b.append(n);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();begin(st.first+i,true)};g.append(b)})}
+  // 2D games and Rubik's on the top row, 3D on the bottom (owner, 2026-12-20).
+  const rank=n=>{const k=MENU.indexOf(n);return k<0?99:k};
+  if(st)names.map((n,i)=>[n,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).forEach(([n,i])=>{const b=document.createElement('button');const k=ICONS.indexOf(n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}b.append(n);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();begin(st.first+i,true)};g.append(b)})}
 }
 $('resume').onclick=()=>{if(st&&st.game){wide();begin(st.game,false)}};
 $('end').onclick=()=>send('exit');

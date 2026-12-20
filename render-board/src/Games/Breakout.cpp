@@ -39,7 +39,7 @@ const CRGB BRICK_COLORS[4] = {
 // =========================================================================
 bool Breakout::runSubMenu() {
     int menuIndex = 0;
-    const int TOTAL_MODES = 2;
+    const int TOTAL_MODES = 3;
     uint32_t lastInputTime = millis();
 
     while (true) {
@@ -57,8 +57,13 @@ bool Breakout::runSubMenu() {
                 lastInputTime = millis();
             }
 
+            // A and B take the shown mode; X is Zoom thru and Y is Watch, so
+            // the tablet can pick without the arrows (owner, 2026-12-20).
             if (activePad.a || activePad.b || activePad.x || activePad.y) {
-                currentMode = static_cast<BreakoutMode>(menuIndex);
+                currentMode = activePad.x ? MODE_OVERDRIVE : activePad.y ? MODE_WATCH
+                                          : static_cast<BreakoutMode>(menuIndex);
+                Serial.printf("[Breakout] mode %s\n", currentMode == MODE_CLASSIC ? "Classic"
+                              : currentMode == MODE_OVERDRIVE ? "Zoom thru" : "Watch");
                 return true; 
             }
             if (activePad.miscButtons) return false; 
@@ -78,8 +83,8 @@ bool Breakout::runSubMenu() {
             for(int dx=0; dx<2; dx++) for(int dy=0; dy<2; dy++) for(int dz=0; dz<2; dz++) setVoxel(bx+dx, by+dy, bz+dz, col);
         };
 
-        if (menuIndex == 0) { 
-            // --- CLASSIC MODE DIORAMA ---
+        if (menuIndex == 0 || menuIndex == 2) { 
+            // --- CLASSIC MODE DIORAMA (Watch: the ball low, the paddle under it) ---
             for (int z = 12; z <= 15; z++) {
                 CRGB col = BRICK_COLORS[z - 12];
                 for (int x = 0; x < RNDR_X; x++) {
@@ -88,7 +93,7 @@ bool Breakout::runSubMenu() {
                     }
                 }
             }
-            drawSubBall(midX - 1, midY - 1, 5, CRGB::White); 
+            drawSubBall(midX - 1, midY - 1, menuIndex == 2 ? 2 : 5, CRGB::White); 
         } 
         else if (menuIndex == 1) { 
             // --- BREAKTHRU (OVERDRIVE) DIORAMA ---
@@ -340,6 +345,58 @@ void Breakout::updatePhysics() {
 }
 
 // =========================================================================
+//                          WATCH: THE CUBE PLAYS
+// =========================================================================
+// Where a ball will be after this many frames, bouncing off the walls.
+float Breakout::landing(float pos, float vel, float frames, float span) {
+    float p = fmodf(pos + vel * frames, 2.0f * span);
+    if (p < 0.0f) p += 2.0f * span;
+    return p > span ? 2.0f * span - p : p;
+}
+
+// The paddle heads for where the ball will come down, at most a little faster
+// than a gamepad can push it, and meets it a little off center so the angles
+// keep changing. It launches a new ball after a short wait.
+void Breakout::autoPlay() {
+    static uint32_t restMs = 0;
+    static float aimX = 0.0f, aimY = 0.0f;
+    static bool falling = false;
+    float tx, ty;
+    if (!ballInPlay) {
+        if (!restMs) restMs = millis();
+        if (millis() - restMs > 900) {
+            restMs = 0;
+            ballInPlay = true;
+            velZ = 0.20f;
+            velX = (random(0, 100) / 1000.0f) - 0.05f;
+            velY = (random(0, 100) / 1000.0f) - 0.05f;
+        }
+        return;
+    }
+    if (velZ < 0.0f) {
+        if (!falling) {  // a new aim for each fall
+            falling = true;
+            aimX = random(-120, 121) / 100.0f;
+            aimY = random(-120, 121) / 100.0f;
+        }
+        const float frames = (ballZ - 1.0f) / -velZ;
+        tx = landing(ballX, velX, frames, RNDR_X - 2.0f) + 1.0f - PADDLE / 2.0f + aimX;
+        ty = landing(ballY, velY, frames, RNDR_Y - 2.0f) + 1.0f - PADDLE / 2.0f + aimY;
+    } else {
+        falling = false;
+        tx = ballX + 1.0f - PADDLE / 2.0f;  // follow lazily on the way up
+        ty = ballY + 1.0f - PADDLE / 2.0f;
+    }
+    const float step = 0.5f;
+    paddleX += constrain(tx - paddleX, -step, step);
+    paddleY += constrain(ty - paddleY, -step, step);
+    if (paddleX < 0.0f) paddleX = 0.0f;
+    if (paddleX > RNDR_X - PADDLE) paddleX = RNDR_X - PADDLE;
+    if (paddleY < 0.0f) paddleY = 0.0f;
+    if (paddleY > RNDR_Y - PADDLE) paddleY = RNDR_Y - PADDLE;
+}
+
+// =========================================================================
 //                          THE WIN REWARD
 // =========================================================================
 void Breakout::playWinAnimation() {
@@ -484,7 +541,8 @@ void Breakout::run() {
                 break;
             }
 
-            handleInput(activePad);
+            if (currentMode == MODE_WATCH) autoPlay();
+            else handleInput(activePad);
             updatePhysics();
             drawFrame();
             

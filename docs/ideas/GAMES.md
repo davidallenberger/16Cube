@@ -303,3 +303,8 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 | 2026-12-20 | Breakout | Owner: up/down should slide like left/right; paddle cannot move fast | Page already sends up/down the same as left/right; paddle research reported, not built yet |
 | 2026-12-20 | Shape Fun | Owner: drawing too painful, throw it out; tap a shape icon, it lands at a random place, size and color and fades over 3 s | Built; Draw 3D removed; menu picture redrawn (`/icons3.jpg`) |
 | 2026-12-20 | Breakout 2D and 3D | Owner: build the paddle research proposal | Tablet sends finger distance (`nudge:x:y`, hundredths of a light); 50 px = 1 light when slow, up to 3x above 0.4 px/ms; a flick glides to a stop in about 1/3 s; up/down same as left/right in 3D |
+| 2026-12-20 | Tetris 2D and 3D | Owner: turn buttons 150 % of their size | Button column 0.25 → 0.375 of the row |
+| 2026-12-20 | Breakout 2D and 3D | Owner: the tablet had no way to pick the mode that zooms through bricks | Page buttons Launch (Classic) and Zoom thru (X); on any pad X picks Zoom thru at the start; the mode is printed on serial |
+| 2026-12-20 | Breakout 3D | Owner: an AI version that just plays | Third mode, Watch (Y on the page or pad): the paddle heads for where the ball will land, a little off center, and relaunches after 0.9 s |
+| 2026-12-20 | Frogger | Owner: the frog can move a single row/column | Hops across move one light; up and down stay one 2-light row, since lanes are 2 high |
+| 2026-12-20 | Touch menu | Owner: 2D games and Rubik's on top, 3D on the bottom | Six across: Tetris 2D, Breakout 2D, Snake 2D, Frogger, Pellet Chase 2D, Rubik's; then Tetris 3D, Breakout 3D, Snake 3D, Shape Fun. The cube's own menu order is unchanged |

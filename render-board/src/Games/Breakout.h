@@ -7,7 +7,8 @@
 
 enum BreakoutMode {
     MODE_CLASSIC,
-    MODE_OVERDRIVE  // The combined Steerable + Breakthru mode
+    MODE_OVERDRIVE, // The combined Steerable + Breakthru mode
+    MODE_WATCH      // Classic, with the cube steering the paddle (owner, 2026-12-20)
 };
 
 class Breakout {
@@ -25,6 +26,8 @@ private:
     static void resetBall();
     static void handleInput(GamepadState pad);
     static void updatePhysics();
+    static void autoPlay();
+    static float landing(float pos, float vel, float frames, float span);
     static void drawFrame();
     
     // The Ultimate Visual Reward

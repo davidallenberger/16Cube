@@ -9,7 +9,8 @@
 //
 // Across, the game counts single lights: the frog stands on two of them, and
 // traffic and logs creep one light at a time, so a frog riding a log can be
-// half a block off. Hops move two lights.
+// half a block off. Hops up and down move one row (two lights); hops across
+// move one light (owner, 2026-12-20).
 #include <stdint.h>
 
 template <int W, int H>
@@ -83,7 +84,7 @@ class CrossingLogic {
     }
 
     Event hop(int du, int dr, uint32_t now) {
-        const int nu = u + 2 * du, nr = row + dr;
+        const int nu = u + du, nr = row + dr;
         if (nu < 0 || nu > W - 2 || nr < 0 || nr >= ROWS) return Event::None;
         fromU = u; fromRow = row; hopMs = now;
         u = nu;
