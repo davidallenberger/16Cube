@@ -143,6 +143,9 @@ ASAN_OPTIONS=detect_leaks=0 "$work/touch_pad_test"
 "$CXX" -std=c++11 -Wall -Wextra -fsanitize=address,undefined -g -O1 tests/face_games_test.cpp \
     -o "$work/face_games_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/face_games_test"
+"$CXX" -std=c++11 -Wall -Wextra -fsanitize=address,undefined -g -O1 tests/message_test.cpp \
+    -o "$work/message_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/message_test"
 
 # Exercise the real physical LED arrays/mapping, rather than setVoxel stubs.
 # Check both supported canvases using only a temporary header copy; the real

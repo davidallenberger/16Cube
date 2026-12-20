@@ -2,6 +2,9 @@
 #include <FastLED.h>
 #include "TextureEngine.h"
 
+// The 8x8 font, 8 bytes a character, top row first (Letters.cpp).
+extern const unsigned char readableFont[];
+
 namespace Letters {
     // THE MASTER INTERNAL DIRECTOR
     void scrollTextInternal(const char* text, uint32_t durationMs, uint16_t iterations, 

@@ -9,6 +9,7 @@
 
 #include "TouchPad.h"
 #include "TouchPadPage.h"
+#include "Games/Message.h"
 #include "CubeCore.h"
 #include <Arduino.h>
 #include <WiFi.h>
@@ -99,7 +100,11 @@ namespace {
     constexpr uint8_t kShapes = 8;
     uint8_t shapes[kShapes];
     uint8_t shapeHead = 0, shapeCount = 0;
-    constexpr size_t kMaxMessage = 64;
+    // The longest: a message from the message page (MessageLogic.h).
+    constexpr size_t kMaxMessage = 160;
+    char message[kMaxMessage + 1] = "";
+    uint8_t messageState = 0;
+    uint32_t messageEnd = 0;
     // Breakout: how far the finger moved, in lights, not yet taken.
     float nudgeX = 0, nudgeY = 0;  // the longest is a ping
 
@@ -208,6 +213,14 @@ namespace {
                 playUsed = true;
             }
             portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "msg:", 4)) {
+            // Checked again by the cube; only the newest one waits.
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now) && !messageState) {
+                copyText(message, sizeof(message), msg);
+                playUsed = true;
+            }
+            portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "play:", 5)) {
             const int index = atoi(msg + 5);
             portENTER_CRITICAL(&lock);
@@ -235,6 +248,8 @@ namespace {
             const int index = playIndex, first = firstGame, games = gameCount;
             const bool paused = playPaused;
             const int waiting = turnCount + turning;
+            const int msgState = messageState;
+            const long msgLeft = messageState ? long(messageEnd - now) : 0;
             char cube[55];
             memcpy(cube, stickers, sizeof(cube));
             portEXIT_CRITICAL(&lock);
@@ -242,9 +257,9 @@ namespace {
             int n = snprintf(buf, sizeof(buf),
                 "{\"t\":%lu,\"game\":%d,\"paused\":%d,\"mine\":%d,\"busy\":%d,\"first\":%d,"
                 "\"burn\":%d,\"turns\":%d,\"cube\":\"%s\","
-                "\"w\":%d,\"d\":%d,\"h\":%d,\"games\":\"",
+                "\"w\":%d,\"d\":%d,\"h\":%d,\"msg\":%d,\"left\":%ld,\"games\":\"",
                 stamp, index, paused, mine, busy, first, kBurn, waiting, cube,
-                RNDR_X, RNDR_Y, RNDR_Z);
+                RNDR_X, RNDR_Y, RNDR_Z, msgState, msgLeft > 0 ? msgLeft : 0L);
             // Names are set once at boot and never contain quotes.
             for (int i = 0; i < games && n < int(sizeof(buf)) - 40; ++i) {
                 n += snprintf(buf + n, sizeof(buf) - n, "%s%.24s", i ? "|" : "", gameNames[i]);
@@ -583,6 +598,15 @@ namespace WebRemote {
             r->addHeader("Cache-Control", "max-age=31536000");
             request->send(r);
         });
+        // The message page's preview art (pictures, font, colors, palettes),
+        // read straight from flash.
+        server.on("/art1.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
+            AsyncWebServerResponse *r = request->beginResponse(
+                "application/octet-stream", Message::artSize(),
+                [](uint8_t *buffer, size_t room, size_t from) -> size_t { return Message::art(buffer, room, from); });
+            r->addHeader("Cache-Control", "max-age=31536000");
+            request->send(r);
+        });
         server.on("/", HTTP_GET, sendPage);
         // Phones test for internet when they join and leave a network that
         // fails (Android after a few seconds). Answer each check the way
@@ -691,6 +715,25 @@ namespace WebRemote {
         nudgeX = nudgeY = 0;
         portEXIT_CRITICAL(&lock);
         return x != 0 || y != 0;
+    }
+
+    bool takeMessage(char *out, size_t room) {
+        portENTER_CRITICAL(&lock);
+        const bool any = message[0] != 0;
+        if (any) {
+            copyText(out, room, message);
+            message[0] = 0;
+        }
+        portEXIT_CRITICAL(&lock);
+        return any;
+    }
+
+    void publishMessage(uint8_t state, uint32_t endMs) {
+        portENTER_CRITICAL(&lock);
+        messageState = state;
+        messageEnd = endMs;
+        if (!state) message[0] = 0;  // anything sent while it played is dropped
+        portEXIT_CRITICAL(&lock);
     }
 
     bool takeShape(uint8_t &kind) {

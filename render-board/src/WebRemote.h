@@ -75,6 +75,11 @@ namespace WebRemote {
     bool takeShape(uint8_t &kind);
     // Breakout: lights the finger moved the paddle since the last call.
     bool takeNudge(float &x, float &y);
+    // Message: the latest message sent from the page (MessageLogic.h checks
+    // it), and what the cube is doing with it: 0 ready, 1 counting 3-2-1,
+    // 2 scrolling, until endMs.
+    bool takeMessage(char *out, size_t room);
+    void publishMessage(uint8_t state, uint32_t endMs);
 
     // Render task: the game now running (0 = none) and whether it waits.
     void publishPlay(int index, bool paused);

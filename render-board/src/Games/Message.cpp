@@ -1,0 +1,212 @@
+#include "Message.h"
+#include "MessageLogic.h"
+#include "CubeCore.h"
+#include "Icons.h"
+#include "Letters.h"
+#include "UARTReceiver.h"
+#if CUBINA_WEB_REMOTE
+#include "WebRemote.h"
+#endif
+
+// Message (owner, 2026-12-20). The cube's own text scroller draws it, so it
+// looks like every other message on the cube; this file only picks the
+// settings, counts 3-2-1 and keeps a background moving between messages.
+namespace {
+    using MessageLogic::Settings;
+
+    // Text colors at full value (rule 19), in the page's order; the
+    // rainbow shimmer comes after them.
+    const CRGB TEXT[MessageLogic::TEXT_COLORS] = {
+        CRGB(255, 255, 255), CRGB(255, 0, 0),   CRGB(255, 110, 0), CRGB(255, 230, 0), CRGB(0, 255, 40),
+        CRGB(0, 220, 255),   CRGB(0, 40, 255),  CRGB(150, 0, 255), CRGB(255, 0, 140)};
+    const char *const TEXT_NAMES[MessageLogic::TEXT_COLORS + 1] = {
+        "white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "rainbow shimmer"};
+
+    // Moving backgrounds from our shader family; the last is Off.
+    const ShaderMode SHADERS[MessageLogic::BACKGROUNDS] = {
+        MODE_LINEAR_FLOW, MODE_NOISE_FIELD, MODE_HIPHOTIC, MODE_DISTORTION_WAVES,
+        MODE_DISTANCE_FIELD, MODE_SCATTER, MODE_SOAP, MODE_SOLID};
+    const char *const SHADER_NAMES[MessageLogic::BACKGROUNDS] = {
+        "Flow", "Clouds", "Hiphotic", "Waves", "Lava lamp", "Glitter", "Soap", "Off"};
+    const TProgmemRGBPalette16 *const PALETTES[MessageLogic::PALETTES] = {
+        &RainbowColors_p, &PartyColors_p, &OceanColors_p, &LavaColors_p,
+        &ForestColors_p, &HeatColors_p, &CloudColors_p};
+    const char *const PALETTE_NAMES[MessageLogic::PALETTES] = {
+        "Rainbow", "Party", "Ocean", "Lava", "Forest", "Heat", "Cloud"};
+
+    // The background is drawn at a quarter, as for every message (the
+    // scroller's usual 75 % dimming); the text always at full.
+    constexpr uint8_t DIM_PERCENT = 75;
+#ifdef HARDWARE_BURNCUBE
+    constexpr uint8_t STEP_MS = 150;  // the big cube's text speed (TestDemo)
+#else
+    constexpr uint8_t STEP_MS = 95;
+#endif
+
+    CRGBPalette16 backgroundPalette(const Settings &s) {
+        return s.background == MessageLogic::BACKGROUNDS - 1 ? CRGBPalette16(CRGB::Black)
+                                                             : CRGBPalette16(*PALETTES[s.palette]);
+    }
+
+    // The sides and the top and bottom, like the scroller between letters.
+    void drawBackground(TextureState &bg) {
+        const uint8_t keep = 255 - DIM_PERCENT * 255 / 100;
+        for (uint8_t i = 0; i < RNDR_X; ++i) {
+            for (uint8_t j = 0; j < RNDR_Y; ++j) {
+                CRGB top = bg.getColor(i, j, RNDR_Z - 1), bottom = bg.getColor(i, j, 0);
+                top.nscale8(keep);
+                bottom.nscale8(keep);
+                setVoxel(i, j, RNDR_Z - 1, top);
+                setVoxel(i, j, 0, bottom);
+            }
+        }
+        for (int p = 0; p < RNDR_PERIMETER; ++p) {
+            uint8_t u, w;
+            getPerimeterCoords(p, u, w);
+            for (uint8_t h = 0; h < 16; ++h) {
+                CRGB c = bg.getColor(u, w, h);
+                c.nscale8(keep);
+                setVoxel(u, w, h, c);
+            }
+        }
+    }
+
+    // A digit 12 lights tall in the middle of each side, read the same way
+    // as the scroller's letters.
+    void drawDigit(char digit, const CRGB &color) {
+        const int side = RNDR_PERIMETER / 4, left = (side - 12) / 2;
+        for (int p = 0; p < RNDR_PERIMETER; ++p) {
+            const int x = side - 1 - p % side - left;  // letters run toward lower p
+            if (x < 0 || x >= 12) continue;
+            uint8_t u, w;
+            getPerimeterCoords(p, u, w);
+            for (int row = 0; row < 12; ++row) {
+                const uint8_t bits = readableFont[digit * 8 + row * 2 / 3];
+                if (bits & (1 << (7 - x * 2 / 3))) setVoxel(u, w, 15 - 2 - row, color);
+            }
+        }
+    }
+
+    void publish(uint8_t state, uint32_t endMs) {
+#if CUBINA_WEB_REMOTE
+        WebRemote::publishMessage(state, endMs);
+#else
+        (void)state; (void)endMs;
+#endif
+    }
+
+    void show(const char *text, const Settings &s, int columns) {
+        const float scale = s.size ? 2.0f : 1.5f;
+        const int passes = MessageLogic::passes(columns, s.size, RNDR_PERIMETER);
+        const uint32_t runMs = uint32_t(passes) * (columns + MessageLogic::letterWidth(s.size)) * STEP_MS;
+        // Every color choice is named on serial (palette rule).
+        Serial.printf("[Message] \"%s\" size %s, text %s, background %s, palette %s, %d passes, about %lu s\n",
+                      text, s.size ? "Full" : "Big", TEXT_NAMES[s.color], SHADER_NAMES[s.background],
+                      s.background == MessageLogic::BACKGROUNDS - 1 ? "none" : PALETTE_NAMES[s.palette],
+                      passes, (unsigned long)(runMs / 1000));
+        const CRGBPalette16 bgPal = backgroundPalette(s);
+        const ShaderMode bgMode = SHADERS[s.background];
+
+        // 3-2-1 over the moving background, so whoever films can start.
+        publish(1, millis() + 3000 + runMs);
+        TextureState bg(bgMode, bgPal, 1.0f);
+        uint32_t last = millis();
+        for (char digit = '3'; digit >= '1'; --digit) {
+            const uint32_t from = millis();
+            while (millis() - from < 1000) {
+                const uint32_t now = millis();
+                bg.advance(now - last);
+                last = now;
+                clearAll();
+                drawBackground(bg);
+                drawDigit(digit, CRGB(255, 255, 255));
+                showCube();
+                delay(10);
+            }
+        }
+        publish(2, millis() + runMs);
+        if (s.color == MessageLogic::RAINBOW) {
+            Letters::scrollTextCycles(text, uint16_t(passes), scale, scale, STEP_MS, CRGBPalette16(RainbowColors_p),
+                                      MODE_LINEAR_FLOW, bgPal, bgMode, false, DIM_PERCENT, false);
+        } else {
+            Letters::scrollTextCycles(text, uint16_t(passes), scale, scale, STEP_MS, TEXT[s.color], bgPal, bgMode,
+                                      false, DIM_PERCENT, false);
+        }
+        publish(0, 0);
+    }
+}
+
+void Message::run() {
+    Serial.println("Starting Message...");
+    Settings last;  // the background keeps moving between messages
+    TextureState bg(SHADERS[last.background], backgroundPalette(last), 1.0f);
+    uint32_t then = millis();
+    publish(0, 0);
+    while (true) {
+        const GamepadState pad = RemoteInputs::gamepad(ROLE_MASTER);
+        if (pad.connected && pad.miscButtons) return;
+#if CUBINA_WEB_REMOTE
+        char in[MessageLogic::MAX_TEXT * 2 + 64], text[200];
+        Settings s;
+        int columns = 0;
+        if (WebRemote::takeMessage(in, sizeof(in))) {
+            if (MessageLogic::compile(in, s, text, sizeof(text), columns)) {
+                show(text, s, columns);
+                last = s;
+                bg = TextureState(SHADERS[last.background], backgroundPalette(last), 1.0f);
+            } else {
+                Serial.println("[Message] refused a message that breaks the page's rules");
+            }
+        }
+#endif
+        const uint32_t now = millis();
+        bg.advance(now - then);
+        then = now;
+        clearAll();
+        drawBackground(bg);
+        showCube();
+        delay(10);
+    }
+}
+
+void Message::renderIcon(TextureState &) {
+    // An H on each side, over a quiet blue band.
+    TextureState bg(MODE_LINEAR_FLOW, CRGBPalette16(OceanColors_p), 1.0f);
+    drawBackground(bg);
+    drawDigit('H', CRGB(255, 230, 0));
+}
+
+// ---- The preview's art: one file straight from flash ----
+// 4 bytes: version 1, picture count, color count, palette count
+// pictures: 256 color codes each, top row first
+// colors: r, g, b for each code
+// font: the 95 printable characters, 8 rows each
+// palettes: 16 r, g, b entries each, in the page's order
+namespace {
+    constexpr size_t HEAD = 4, PICTURES = size_t(NUMBER_OF_ICONS) * ICON_SIZE, COLORS = ICON_COLOR_COUNT * 3,
+                     FONT = 95 * 8, PALETTE_BYTES = MessageLogic::PALETTES * 48;
+
+    uint8_t artByte(size_t i) {
+        if (i < HEAD) {
+            const uint8_t head[HEAD] = {1, NUMBER_OF_ICONS, ICON_COLOR_COUNT, MessageLogic::PALETTES};
+            return head[i];
+        }
+        i -= HEAD;
+        if (i < PICTURES) return pgm_read_byte(&icons[i / ICON_SIZE][i % ICON_SIZE]);
+        i -= PICTURES;
+        if (i < COLORS) return iconColorOf(uint8_t(i / 3)).raw[i % 3];
+        i -= COLORS;
+        if (i < FONT) return readableFont[32 * 8 + i];
+        i -= FONT;
+        const CRGB c = CRGBPalette16(*PALETTES[i / 48])[int(i % 48 / 3)];
+        return c.raw[i % 3];
+    }
+}
+
+size_t Message::artSize() { return HEAD + PICTURES + COLORS + FONT + PALETTE_BYTES; }
+
+size_t Message::art(uint8_t *buffer, size_t room, size_t from) {
+    size_t n = 0;
+    for (; n < room && from + n < artSize(); ++n) buffer[n] = artByte(from + n);
+    return n;
+}

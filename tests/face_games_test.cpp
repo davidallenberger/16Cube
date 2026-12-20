@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include "../render-board/src/Games/CrossingLogic.h"
 #include "../render-board/src/Games/PelletLogic.h"
+#include "../render-board/src/Games/Pellet2x2Logic.h"
 #include "../render-board/src/Games/RubiksTurn.h"
 #include <cstdio>
 #include <cstdlib>
@@ -23,12 +24,12 @@ template <int W> static void testCrossing() {
     for (int level = 1; level <= 12; ++level) {
         Game g;
         g.start(level, 0);
-        CHECK(g.u == W / 2 - 1 && g.z == 0);
+        CHECK(g.u == W / 2 - 1 && g.row == 0);
         bool won = false;
         for (uint32_t t = 1; t < 900000 && !won; t += 16) {
-            const int z = g.z;
+            const int row = g.row;
             Event e = g.tick(t);
-            CHECK(g.z == z && g.u >= 0 && g.u <= W - 2);
+            CHECK(g.row == row && g.u >= 0 && g.u <= W - 2);
             if (e == Event::None && t % 160 < 16) {
                 // Try each hop on a copy and keep the one that lives longest.
                 static const int H[4][2] = {{0, 1}, {0, 0}, {-1, 0}, {1, 0}};
@@ -43,20 +44,19 @@ template <int W> static void testCrossing() {
                     int off = W;
                     for (int i = 0; i < Game::HOME_COUNT; ++i)
                         if (!c.filled[i]) off = std::min(off, std::abs(c.u - Game::homeAt(i)));
-                    const int score = alive * 40 + (k == 0 && g.z < 2 * Game::RIVER_LAST ? 30 : 0) - off;
+                    const int score = alive * 40 + (k == 0 && g.row < Game::RIVER_LAST ? 30 : 0) - off;
                     if (score > bestScore) { bestScore = score; best = k; }
                 }
                 if (best != 1) e = g.hop(H[best][0], H[best][1], t);
             }
-            // Every light under the frog is clear road or log: always true.
-            if (e == Event::None) CHECK(g.judge() == Event::None);
-            // Half in the road and half in the next lane: a car in either loses.
-            if (e == Event::None && g.z % 2) CHECK(Game::kind(g.z / 2) != Game::ROAD || (!g.covered(g.u, g.z / 2) && !g.covered(g.u + 1, g.z / 2)));
+            // Standing on the road next to no car, or wholly on a log: always true.
+            if (e == Event::None && Game::kind(g.row) == Game::ROAD) CHECK(!g.covered(g.u, g.row) && !g.covered(g.u + 1, g.row));
+            if (e == Event::None && Game::kind(g.row) == Game::RIVER) CHECK(g.covered(g.u, g.row) && g.covered(g.u + 1, g.row));
             if (e == Event::Lost) { ++lost; g.home(); }
             if (e == Event::Home) g.home();
             if (e == Event::Won) { won = true; ++wins; }
         }
-        if (!won) std::printf("  level %d not won, stopped on light row %d at %d\n", level, g.z, g.u);
+        if (!won) std::printf("  level %d not won, stopped on row %d at %d\n", level, g.row, g.u);
     }
     CHECK(wins == 12);
     // Running straight up without looking should usually fail.
@@ -247,11 +247,110 @@ static void testTurns() {
     CHECK(RubiksTurn::solved(b));
 }
 
+// Pellet Chase 2x2: the maze has no dead ends outside the house and every
+// cell can be reached; a careful bot clears the board.
+template <int W> static void testPellets2x2() {
+    typedef Pellet2x2Logic<W, 16> Game;
+    typedef typename Game::Event Event;
+    static const int8_t D[4][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    const int C = Game::C, R = Game::R;
+    Game g;
+    g.startLevel(1, 0, 7);
+    int cells = 0;
+    for (int cz = R - 1; cz >= 0; --cz) {
+        for (int cu = 0; cu < C; ++cu) {
+            // Mirrored: the same sides, left and right swapped.
+            const uint8_t a = g.sides(cu, cz), b = g.sides(C - 1 - cu, cz);
+            const uint8_t flip = uint8_t((b & ~(Game::LEFT | Game::RIGHT)) | (b & Game::LEFT ? Game::RIGHT : 0) | (b & Game::RIGHT ? Game::LEFT : 0));
+            CHECK(a == flip);
+            std::putchar(Game::house(cu, cz) ? '=' : g.big(cu, cz) ? 'O' : '.');
+            if (Game::house(cu, cz)) continue;
+            ++cells;
+            int ways = 0;
+            for (const int8_t *d : D) ways += g.free(cu, cz, d[0], d[1]);
+            CHECK(ways >= 2);
+        }
+        std::putchar('\n');
+    }
+    CHECK(g.left == cells - 1);
+    int reached = 0;
+    bool seen[16 * 16] = {};
+    std::queue<int> q;
+    q.push(g.z * C + g.u); seen[g.z * C + g.u] = true;
+    while (!q.empty()) {
+        const int at = q.front(); q.pop(); ++reached;
+        for (const int8_t *d : D) if (g.free(at % C, at / C, d[0], d[1])) {
+            const int n = (at / C + d[1]) * C + (at % C + d[0] + C) % C;
+            if (!seen[n]) { seen[n] = true; q.push(n); }
+        }
+    }
+    CHECK(reached == cells);
+
+    int cleared = 0, livesLost = 0, caught = 0;
+    const int games = 40;
+    for (int seed = 1; seed <= games; ++seed) {
+        g.startLevel(1, 0, seed * 7919);
+        uint32_t t = 0;
+        int lives = 3;
+        bool won = false;
+        while (lives && !won && t < 600000) {
+            // Toward the nearest pellet, never into a cell a chaser is next to.
+            int first[16 * 16], go = -1;
+            for (int &f : first) f = -1;
+            std::queue<int> path;
+            const int from = g.z * C + g.u;
+            first[from] = 4; path.push(from);
+            auto risky = [&](int cu, int cz) {
+                for (const typename Game::Chaser &c : g.chasers) {
+                    if (c.state != Game::OUT || (c.scared && g.scareLeft() > 1200)) continue;
+                    if (abs(c.u - cu) + abs(c.z - cz) <= 1) return true;
+                }
+                return false;
+            };
+            while (!path.empty() && go < 0) {
+                const int at = path.front(); path.pop();
+                for (int k = 0; k < 4; ++k) {
+                    if (!g.free(at % C, at / C, D[k][0], D[k][1])) continue;
+                    const int n = (at / C + D[k][1]) * C + (at % C + D[k][0] + C) % C;
+                    if (first[n] >= 0 || risky(n % C, n / C)) continue;
+                    first[n] = at == from ? k : first[at];
+                    if (g.pellet(n % C, n / C)) { go = first[n]; break; }
+                    path.push(n);
+                }
+            }
+            if (go < 0) {  // nothing safe: step to the free cell farthest from them
+                int best = -1, far = -1;
+                for (int k = 0; k < 4; ++k) {
+                    if (!g.free(g.u, g.z, D[k][0], D[k][1])) continue;
+                    const int nu = (g.u + D[k][0] + C) % C, nz = g.z + D[k][1];
+                    int near = 99;
+                    for (const typename Game::Chaser &c : g.chasers)
+                        if (c.state == Game::OUT && !c.scared) near = std::min(near, abs(c.u - nu) + abs(c.z - nz));
+                    if (near > far) { far = near; best = k; }
+                }
+                go = best;
+            }
+            if (go >= 0) g.turn(D[go][0], D[go][1]);
+            t += 16;
+            const Event e = g.tick(t);
+            if (e == Event::Caught) ++caught;
+            if (e == Event::Lost) { --lives; ++livesLost; g.startLife(t); }
+            if (e == Event::Won) won = true;
+        }
+        cleared += won;
+    }
+    std::printf("Pellet Chase 2x2 %d wide: %d cells; bot cleared %d of %d games, %d lives lost, %d chasers caught\n",
+                W, cells, cleared, games, livesLost, caught);
+    CHECK(cleared >= games * 3 / 4);
+}
+
 int main() {
     testCrossing<16>();
     testCrossing<10>();
     testPellets<16>();
     testPellets<10>();
+    testPellets2x2<16>();
+    testPellets2x2<10>();
     testTurns();
     return failures ? EXIT_FAILURE : 0;
 }

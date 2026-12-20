@@ -1,0 +1,127 @@
+#pragma once
+// The message page's rules (owner, 2026-12-20), without drawing or hardware,
+// so the host test can check them.
+//
+// The page sends   msg:<size>:<color>:<background>:<palette>:<body>
+//   size        0 Big (1.5x font, 12 lights tall), 1 Full (2x, 16 tall)
+//   color       0..TEXT_COLORS-1, or TEXT_COLORS for the rainbow shimmer
+//   background  0..BACKGROUNDS-1 (the last is Off)
+//   palette     0..PALETTES-1
+//   body        ASCII text; a picture is `<turn><number>`, the number from
+//               PICTURES, the turn "" (still), "R" or "L" (clockwise or
+//               counterclockwise), each optionally after "C" (shimmer).
+// Anything else is refused, so the cube never shows Hebrew, the Star of
+// David, or frames picked one by one, whatever is sent.
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+namespace MessageLogic {
+
+struct Picture {
+    const char *name;
+    uint8_t first, count;  // the frames, first .. first + count - 1
+};
+
+// Page order. TouchPadPage.h lists the same names; the host test compares.
+static const Picture PICTURES[] = {
+    {"Pac-Man", 1, 3},      {"Ms. Pac-Man", 4, 3},    {"Pinky", 7, 4},
+    {"Blinky", 11, 4},      {"Inky", 15, 4},          {"Clyde", 33, 4},
+    {"Scared ghost", 19, 2}, {"Heart", 21, 1},        {"Yin-yang", 22, 1},
+    {"Peace", 23, 1},       {"Mushroom", 24, 1},      {"Music notes", 25, 1},
+    {"Heart note", 26, 1},  {"Burning Man", 27, 1},   {"Om", 28, 1},
+    {"Pizza", 30, 1},       {"Smiley", 31, 1},        {"Cocktail", 32, 1},
+    {"Speaker", 37, 4},     {"Acid smiley", 41, 4},   {"Dancer", 45, 4},
+    {"Magic mushroom", 49, 4}, {"Eye", 53, 4},        {"Lightning", 57, 4},
+    {"Lotus", 61, 4},       {"Eighth notes", 65, 4},  {"Playa sun", 69, 4},
+    {"Disco ball", 73, 4},  {"Headphones", 77, 4},    {"Heartbeat", 81, 4},
+    {"Butterfly", 85, 4},   {"Pinwheel", 89, 4},      {"Eggplant", 93, 1},
+    {"Peach", 94, 1},
+};
+constexpr int PICTURE_COUNT = sizeof(PICTURES) / sizeof(PICTURES[0]);
+constexpr int TEXT_COLORS = 9, RAINBOW = TEXT_COLORS;
+constexpr int BACKGROUNDS = 8, PALETTES = 7;
+constexpr int MAX_TEXT = 40, MAX_PICTURES = 6;
+// Two passes of a message this wide take about a minute on the desktop cube.
+constexpr int MAX_COLUMNS = 320;
+
+struct Settings {
+    uint8_t size = 1, color = 0, background = 0, palette = 0;
+};
+
+inline int letterWidth(uint8_t size) { return size ? 16 : 12; }
+
+// Turns a page message into the text the scroller reads, with its settings
+// and its width in columns. False, and nothing written, if anything is off.
+inline bool compile(const char *msg, Settings &s, char *out, size_t room, int &columns) {
+    if (strncmp(msg, "msg:", 4)) return false;
+    unsigned v[4];
+    int used = 0;
+    if (sscanf(msg + 4, "%1u:%1u:%1u:%1u:%n", &v[0], &v[1], &v[2], &v[3], &used) != 4 || !used) return false;
+    if (v[0] > 1 || v[1] > unsigned(RAINBOW) || v[2] >= unsigned(BACKGROUNDS) || v[3] >= unsigned(PALETTES)) return false;
+    Settings got;
+    got.size = uint8_t(v[0]); got.color = uint8_t(v[1]); got.background = uint8_t(v[2]); got.palette = uint8_t(v[3]);
+    const char *p = msg + 4 + used;
+    size_t n = 0;
+    int letters = 0, pictures = 0, width = 0;
+    auto put = [&](const char *t) {
+        const size_t k = strlen(t);
+        if (n + k >= room) return false;
+        memcpy(out + n, t, k);
+        n += k;
+        return true;
+    };
+    while (*p) {
+        const unsigned char c = (unsigned char)*p;
+        if (c != '`') {
+            if (c < 32 || c > 126) return false;
+            if (++letters > MAX_TEXT) return false;
+            const char one[2] = {char(c), 0};
+            if (!put(one)) return false;
+            width += letterWidth(got.size);
+            ++p;
+            continue;
+        }
+        // A picture: `[C][R|L]<number>`
+        ++p;
+        bool shimmer = false;
+        char turn = 0;
+        if (*p == 'C') { shimmer = true; ++p; }
+        if (*p == 'R' || *p == 'L') turn = *p++;
+        if (*p < '0' || *p > '9') return false;
+        int number = 0, digits = 0;
+        while (*p >= '0' && *p <= '9' && digits < 3) number = number * 10 + (*p++ - '0'), ++digits;
+        if (*p++ != '`' || number >= PICTURE_COUNT || ++pictures > MAX_PICTURES) return false;
+        const Picture &pic = PICTURES[number];
+        char t[48];
+        int k = snprintf(t, sizeof(t), "`%s%s", shimmer ? "C" : "", turn == 'R' ? "R" : turn == 'L' ? "L" : "");
+        if (pic.count == 1) {
+            k += snprintf(t + k, sizeof(t) - k, "%u`", unsigned(pic.first));
+        } else {
+            k += snprintf(t + k, sizeof(t) - k, "(");
+            for (int f = 0; f < pic.count; ++f) k += snprintf(t + k, sizeof(t) - k, f ? ".%u" : "%u", unsigned(pic.first + f));
+            snprintf(t + k, sizeof(t) - k, ")`");
+        }
+        if (!put(t)) return false;
+        width += 16;
+    }
+    if (!letters && !pictures) return false;
+    if (width > MAX_COLUMNS) return false;
+    out[n] = 0;
+    s = got;
+    columns = width;
+    return true;
+}
+
+// The scroller adds a letter's width of space after the message and repeats
+// it around the band, counting one pass each time it has moved by that
+// width. Two passes, or enough passes to go around the cube twice when the
+// message is shorter than the band.
+inline int passes(int columns, uint8_t size, int perimeter) {
+    const int padded = columns + (size ? 16 : 12);
+    if (padded >= perimeter) return 2;
+    return (2 * perimeter + padded - 1) / padded;
+}
+
+}  // namespace MessageLogic
