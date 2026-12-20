@@ -233,7 +233,14 @@ void Tetris2d::handleInput(GamepadState pad) {
     unsigned long now = millis();
 
     // Movement (D-Pad or Stick)
-    if (now - lastMoveTime > 150) {
+    // A new press moves at once, so the tablet's slide steps all count;
+    // holding repeats.
+    static int8_t lastSide = 0;
+    const int8_t side = (pad.dpad & CubinaInput::DpadRight || pad.axisX > 200) ? 1 :
+                        (pad.dpad & CubinaInput::DpadLeft || pad.axisX < -200) ? -1 : 0;
+    const bool newPress = side && side != lastSide;
+    lastSide = side;
+    if (newPress || now - lastMoveTime > 150) {
         int8_t dx = 0;
         
         bool rightPressed = pad.dpad & CubinaInput::DpadRight || pad.axisX > 200;

@@ -27,7 +27,7 @@ The audio session **audits the result against the "Done when" lists**.
   `appRegistry[]`, and the game mode highlights a default entry. If you insert
   games, update those constants and check `tests/mode_button_test.cpp`.
   Inserting new games before "Diagnostics" keeps the menu grouped.
-- **Current games:** Tetris 3D/2D, Asteroids 3D, Breakout 3D/2D, Snake 3D/2D,
+- **Current games:** Tetris 3D/2D, Breakout 3D/2D, Snake 3D/2D,
   Rubik's (scrambles itself, then the player solves it), Crossing 2D,
   Pellet Chase 2D.
 
@@ -54,6 +54,9 @@ owner prefers it by far to a separate controller. The second round below
 - **Path:** page -> WebSocket `/pad` -> `TouchPad.h` -> `RemoteInputs::gamepad()`.
   Most games need no changes, and a Bluetooth pad still works beside it. This also
   gives the BurnCube its first game input.
+- **Menu:** picture tiles, one sheet in flash (`web/make_game_icons.py`).
+- **Tetris 2D:** slide left or right, one column per step. Moving never drops
+  the piece; only the Faster and Drop buttons do.
 - **Controls:** horizontal only. Move area on the left, named buttons on the
   right. Snake starts on Swipe, Breakout uses a sliding stick, the rest start
   on Arrows; a button at the top switches Swipe and Arrows. Crossing hops up
@@ -186,8 +189,21 @@ this section is the original brief.
 
 ## G2. Pellet chase (maze-chase adaptation, "dots without walls")
 
-**Basic 2D version built 2026-12-18 as Pellet Chase 2D**: no walls, edges wrap,
-three chasers, four big pellets (rules in `Games/PelletLogic.h`; original code).
+**Built as Pellet Chase 2D; a maze since 2026-12-20** (rules in
+`Games/PelletLogic.h`, original code):
+
+- **Maze:** blue blocks on a lattice with a corridor every third light, mirrored,
+  with side tunnels on two rows and a house in the middle. Everyone keeps to
+  the corridors. Fits 16 and 10 wide; 135 and 87 pellets.
+- **Chasers:** the arcade game's published rules, distances scaled down. Red
+  goes for you, pink for a spot 3 ahead, cyan mirrors red around you, orange
+  turns away within 5. Corners and hunting alternate 7/20/7/20/5/20/5 s.
+- **Scared:** 6 s at level 1, 1 s less each level, at least 2 s. Blue, then
+  blinking blue and white for the last 2 s. Caught ones run home as a pale dot.
+- **Big pellets** cycle through the rainbow.
+- Colors follow the arcade picture at the owner's request, which overrides the
+  "no original colors" rule below for this game.
+
 The rest of this section is the original brief.
 
 - **The owner's design:** no space wasted on walls. **Every voxel is a pellet**,
@@ -283,3 +299,7 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 | 2026-12-18 | Asteroids | Owner: impossible to play, not interested now | Deferred |
 | 2026-12-18 | Bluetooth | Owner leans heavily towards no Bluetooth on either board; web server and Wi-Fi could then move to the control board. A later option, on this branch only: the BurnCube is not set up for it | None yet |
 | 2026-12-18 | Drawing app | Owner: 3D, with a finger, using the cube's shapes and fills; chose guide surfaces plus a depth strip after the review of standard methods | New section "Draw 3D"; first version has sheet, ball, box and plain colors |
+| 2026-12-20 | Tetris 2D | Owner: touching the controller area dropped the piece, unusable | Slide control; Drop is its own button |
+| 2026-12-20 | Asteroids 3D | Owner: remove, will not work on it | Off both menus; source kept |
+| 2026-12-20 | Menu | Owner: use these pictures, text underneath | Picture tiles; Crossing and Draw pictures are our own |
+| 2026-12-20 | Pellet Chase | Owner: blue maze everyone travels along, rainbow big dots, scared color cycle, real behavior per monster | See G2 |

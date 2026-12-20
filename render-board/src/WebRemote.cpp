@@ -42,6 +42,10 @@ static constexpr int kBurn = 0;
 #define CUBINA_REMOTE_MIN_HEAP 60000
 #endif
 
+// web/game_icons.jpg, put in flash by the build (platformio.ini).
+extern const uint8_t gameIconsStart[] asm("_binary_web_game_icons_jpg_start");
+extern const uint8_t gameIconsEnd[] asm("_binary_web_game_icons_jpg_end");
+
 namespace {
     portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -587,6 +591,13 @@ namespace WebRemote {
             logRequest("game pad page", request);
             request->send(200, "text/html", reinterpret_cast<const uint8_t *>(TOUCH_PAD_PAGE),
                           strlen(TOUCH_PAD_PAGE));
+        });
+        // The name changes when the picture does, so pages may keep it.
+        server.on("/icons1.jpg", HTTP_GET, [](AsyncWebServerRequest *request) {
+            AsyncWebServerResponse *r = request->beginResponse(200, "image/jpeg", gameIconsStart,
+                                                               size_t(gameIconsEnd - gameIconsStart));
+            r->addHeader("Cache-Control", "max-age=31536000");
+            request->send(r);
         });
         server.on("/draw", HTTP_GET, [](AsyncWebServerRequest *request) {
             logRequest("drawing page", request);

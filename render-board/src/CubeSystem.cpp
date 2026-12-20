@@ -13,7 +13,6 @@
 #include "Games/Breakout2d.h"
 #include "Games/Snake.h"
 #include "Games/Snake2d.h"
-#include "Games/Asteroids3d.h"
 #include "Games/Crossing2d.h"
 #include "Games/PelletChase2d.h"
 #include "Games/Draw3d.h"
@@ -114,7 +113,6 @@ static const CubeApp appRegistry[] = {
     {"Ambient Art", renderAmbientIcon, TestDemo::runAnimation},
     {"Tetris 3D", Tetris::renderIcon, Tetris::run},
     {"Tetris 2D", Tetris2d::renderIcon, Tetris2d::run},
-    {"Asteroids 3D", Asteroids3d::renderIcon, Asteroids3d::run},
     {"Breakout 3D", Breakout::renderIcon, Breakout::run},
     {"Breakout 2D", Breakout2d::renderIcon, Breakout2d::run},
     {"Snake 3D", Snake::renderIcon, Snake::run},
@@ -128,12 +126,12 @@ static const CubeApp appRegistry[] = {
     {"Depth Occupancy", Depth::renderIcon, Depth::run}
 };
 
-static constexpr int AUDIO_APP = 13;
-static constexpr int DEPTH_APP = 14;
+static constexpr int AUDIO_APP = 12;
+static constexpr int DEPTH_APP = 13;
 // Tetris 3D to Draw 3D: what the touch page offers and what pauses.
 static constexpr int FIRST_GAME = 1;
-static constexpr int LAST_GAME = 11;
-static constexpr int LAST_MENU = 12;  // Diagnostics
+static constexpr int LAST_GAME = 10;
+static constexpr int LAST_MENU = 11;  // Diagnostics
 
 void CubeSystem::setup() {
     // The render board consumes UART input. Bluetooth pairing and acquisition
@@ -372,7 +370,7 @@ void CubeSystem::frameCheckpoint() {
             selectedMenuIndex = DEPTH_APP;
             changeState(SYS_STATE_RUN_APP);
         } else if (c.mode == CubinaWire::Mode::Game) {
-            selectedMenuIndex = 5; // Initially highlight Breakout 2D.
+            selectedMenuIndex = 4; // Initially highlight Breakout 2D.
             changeState(SYS_STATE_MENU);
         } else {
             // First contact (boot, link regained, command-board reboot) that

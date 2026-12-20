@@ -21,8 +21,10 @@ button:disabled{opacity:.35}
 #pick{height:100%;overflow:auto;padding:20px}
 h1{font-size:26px;margin:0 0 6px}
 .sub{color:#9a9aa8;min-height:24px;margin-bottom:14px}
-#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
-#tiles button{min-height:96px;font-size:21px}
+#tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;max-width:1100px}
+#tiles button{padding:8px 8px 10px;font-size:18px;min-width:0}
+/* One sheet of 5 x 2 pictures (web/make_game_icons.py). */
+#tiles i{display:block;width:100%;aspect-ratio:1;border-radius:10px;margin-bottom:8px;background:#15151c url(/icons1.jpg);background-size:500% 200%}
 #again{display:flex;gap:12px;margin-bottom:14px}
 #again button{font-size:20px}
 #resume{background:#1d4d33;border-color:#2f7d54}
@@ -68,18 +70,20 @@ const $=id=>document.getElementById(id),UP=1,DOWN=2,RIGHT=4,LEFT=8,A=16,B=32,X=6
 const GAMES={
  'Snake 2D':{mv:'swipe',b:[]},
  'Snake 3D':{mv:'swipe',b:[['Up',Y],['Down',A]]},
- 'Tetris 2D':{mv:'arrows',b:[['Turn left',B],['Turn right',A]]},
+ // Moving never drops the piece (owner, 2026-12-20): only Faster and Drop do.
+ 'Tetris 2D':{mv:'slide',b:[['Turn left',B],['Turn right',A],['Faster',R1],['Drop',UP]]},
  'Tetris 3D':{mv:'arrows',b:[['Tip',X],['Spin',A],['Tip back',B],['Faster',R1]]},
  'Breakout 2D':{mv:'stick',b:[['Launch',A]]},
  'Breakout 3D':{mv:'stick',b:[['Launch',A]]},
- 'Asteroids 3D':{mv:'arrows',b:[['Shield',Y],['Teleport',A],['Fire',X],['Thrust',B]]},
  'Crossing 2D':{mv:'swipe',tap:UP,hint:'Tap to hop up. Swipe to hop any way.',b:[]},
  'Pellet Chase 2D':{mv:'swipe',b:[]},
  'Rubiks':{mv:'cube',b:[]}
 };
+// Order of the pictures in the sheet.
+const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Crossing 2D','Pellet Chase 2D','Draw 3D'];
 const OTHER={mv:'arrows',b:[['X',X],['Y',Y],['A',A],['B',B]]};
 let ws,st=null,heard=0,openedAt=0,playing=0,launchedAt=0,names=[],cfg=OTHER,mode='swipe',rtt=[],tileKey='';
-let dir=0,sx=0,sy=0,last='',queued=false;const down=new Map(),keys=new Set();
+let slides=0,dir=0,sx=0,sy=0,last='',queued=false;const down=new Map(),keys=new Set();
 const now=()=>Math.round(performance.now());
 function connect(){
  openedAt=now();const w=ws=new WebSocket('ws://'+location.host+'/pad');
@@ -97,7 +101,7 @@ function push(force){
  if(m!=last||force){last=m;send(m)}
 }
 function soon(){if(!queued){queued=true;setTimeout(()=>{queued=false;push()},16)}}
-function letGo(){dir=sx=sy=0;down.clear();keys.clear();moveId=null;$('knob').hidden=true;
+function letGo(){dir=sx=sy=slides=0;down.clear();keys.clear();moveId=null;$('knob').hidden=true;
  document.querySelectorAll('.down').forEach(e=>e.classList.remove('down'));arrows()}
 function nameOf(i){return names[i-st.first]||''}
 function begin(i,launch){
@@ -105,7 +109,7 @@ function begin(i,launch){
  letGo();playing=i;last='';launchedAt=now();if(launch)send('play:'+i);
  const n=nameOf(i);cfg=GAMES[n]||OTHER;$('title').textContent=n;
  const solid=cfg.mv=='cube';$('move').hidden=solid;$('cube').hidden=!solid;if(solid)R.reset();
- mode=solid||cfg.mv=='stick'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
+ mode=solid||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
  const box=$('btns');box.innerHTML='';box.hidden=!cfg.b.length;box.className=cfg.b.length>2?'four':cfg.b.length>1?'two':'one';
  cfg.b.forEach(([label,bit])=>{
   const d=document.createElement('div');d.textContent=label;box.append(d);
@@ -120,8 +124,8 @@ function wide(){const d=document.documentElement;
  if(d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}
 function buzz(){if(navigator.vibrate)navigator.vibrate(12)}
 function showMode(){
- $('mode').hidden=mode=='stick';$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
- $('hint').textContent=mode=='swipe'?cfg.hint||'Swipe anywhere here':mode=='stick'?'Touch and slide':'';
+ $('mode').hidden=mode=='stick'||mode=='slide';document.querySelectorAll('.ar').forEach((e,i)=>e.hidden=mode=='slide'&&i<2);$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
+ $('hint').textContent=mode=='swipe'?cfg.hint||'Swipe anywhere here':mode=='stick'?'Touch and slide':mode=='slide'?'Slide left or right':'';
 }
 function arrows(){[UP,DOWN,RIGHT,LEFT].forEach((b,i)=>document.querySelectorAll('.ar')[i].classList.toggle('on',!!((dir|[...keys].reduce((a,v)=>a|v,0))&b)))}
 // Move area: one finger. Swipe turns follow the finger, so it works without
@@ -134,6 +138,10 @@ function steer(e){
   const c=v=>Math.max(-512,Math.min(512,Math.round(v*512/80)));sx=c(px-ox);sy=c(py-oy);
   $('knob').style.left=px-r.left+'px';$('knob').style.top=py-r.top+'px';soon();return;
  }
+ if(mode=='slide'){  // one step for every 34 px, however fast
+  const n=Math.trunc((px-ox)/34);
+  if(n){ox+=n*34;if(n*slides<0)slides=0;slides=Math.max(-15,Math.min(15,slides+n));buzz()}return;
+ }
  if(mode=='swipe'){if(Math.hypot(px-ox,py-oy)>=22){d=heading(px-ox,py-oy);ox=px;oy=py}}
  else{const dx=px-r.left-r.width/2,dy=py-r.top-r.height/2;d=Math.hypot(dx,dy)<24?0:heading(dx/r.width,dy/r.height)}
  if(d)tapped=false;
@@ -145,7 +153,7 @@ mv.onpointerdown=e=>{e.preventDefault();if(moveId!==null)return;moveId=e.pointer
 mv.onpointermove=e=>{if(e.pointerId===moveId)steer(e)};
 mv.onpointerup=mv.onpointercancel=mv.onlostpointercapture=e=>{if(e.pointerId!==moveId)return;
  if(e.type=='pointerup'&&mode=='swipe'&&cfg.tap&&tapped){dir=cfg.tap;buzz();push()}
- moveId=null;dir=sx=sy=0;$('knob').hidden=true;arrows();push()};
+ moveId=null;if(mode!='slide')dir=0;sx=sy=0;$('knob').hidden=true;arrows();push()};
 // Rubik's: the page shows the same puzzle the cube shows. Flick a sticker and
 // its layer turns that way; drag beside the puzzle to look around it. The
 // turning rule is RubiksTurn.h's; the cube's own stickers have the last word.
@@ -235,7 +243,7 @@ function show(){
  $('again').hidden=quiet||!on||busy;if(on)$('resume').textContent='Resume '+nameOf(on);
  const key=st?st.games+(quiet||busy?1:0):'';
  if(key!=tileKey){tileKey=key;const g=$('tiles');g.innerHTML='';
-  if(st)names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.disabled=!!(quiet||busy);b.onclick=()=>{if(n!='Draw 3D')wide();begin(st.first+i,true)};g.append(b)})}
+  if(st)names.forEach((n,i)=>{const b=document.createElement('button');const k=ICONS.indexOf(n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}b.append(n);b.disabled=!!(quiet||busy);b.onclick=()=>{if(n!='Draw 3D')wide();begin(st.first+i,true)};g.append(b)})}
 }
 $('resume').onclick=()=>{if(st&&st.game){wide();begin(st.game,false)}};
 $('end').onclick=()=>send('exit');
@@ -244,6 +252,8 @@ $('restart').onclick=()=>begin(playing,true);
 $('mode').onclick=()=>{if(mode=='cube'){R.view();return}mode=mode=='swipe'?'arrows':'swipe';localStorage.setItem('move '+$('title').textContent,mode);letGo();push();showMode()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){letGo();if(playing)send('pad:0:0:0')}else push(true)});
 setInterval(()=>push(true),100);
+// Slide steps go out as short presses, spaced so the cube sees each one.
+setInterval(()=>{if(!playing||mode!='slide')return;if(dir)dir=0;else if(slides){const s=Math.sign(slides);slides-=s;dir=s>0?RIGHT:LEFT}else return;arrows();push()},60);
 setInterval(()=>{ping();show();
  // A dead link can look open for a long time: replace it.
  if(ws&&!document.hidden&&now()-Math.max(heard,openedAt)>2500){const w=ws;ws=null;w.onclose=w.onmessage=w.onopen=null;try{w.close()}catch(e){}connect()}

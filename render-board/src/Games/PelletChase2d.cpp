@@ -6,38 +6,53 @@
 namespace {
     typedef PelletLogic<Face2D::W, Face2D::H> Logic;
     constexpr int LIVES = 3;
-    static_assert(Face2D::W * Face2D::H <= int(SHARED_APP_MEMORY_BYTES), "pellets fit the arena");
+    static_assert(Logic::BYTES <= int(SHARED_APP_MEMORY_BYTES), "maze fits the arena");
 
-    const CRGB CHASERS[Logic::CHASERS] = {CRGB(0, 255, 60), CRGB(170, 0, 255), CRGB(0, 90, 255)};
-    const CRGB PELLET(34, 22, 0);
+    // Colors from the arcade picture the owner chose (2026-12-20).
+    const CRGB PLAYER(255, 200, 0);
+    const CRGB CHASERS[Logic::CHASERS] = {CRGB(255, 0, 0), CRGB(255, 70, 150), CRGB(0, 255, 210), CRGB(255, 80, 0)};
+    const CRGB MAZE(0, 0, 80), HOUSE(30, 8, 18), PELLET(52, 30, 14), EYES(110, 110, 130);
+    const CRGB SCARED(50, 60, 255);
 
-    void draw(const Logic &game, uint32_t now, bool player) {
+    void draw(const Logic &game, bool player, const CRGB &maze = MAZE) {
         for (int z = 0; z < Face2D::H; ++z) {
             for (int u = 0; u < Face2D::W; ++u) {
-                const uint8_t cell = game.at(u, z);
-                if (cell == 1) Face2D::dot(u, z, PELLET);
-                else if (cell == 2) Face2D::dot(u, z, CHSV(32, 255, beatsin8(60, 90, 255)));
+                switch (game.at(u, z)) {
+                    case Logic::WALL: Face2D::dot(u, z, maze); break;
+                    case Logic::PELLET: Face2D::dot(u, z, PELLET); break;
+                    case Logic::HOUSE: Face2D::dot(u, z, HOUSE); break;
+                    case Logic::BIG: {
+                        CRGB c;
+                        hsv2rgb_rainbow(CHSV(uint8_t(millis() / 5 + u * 8 + z * 8), 255, 255), c);
+                        const uint8_t peak = max(c.r, max(c.g, c.b));  // full value
+                        c.r = c.r * 255 / peak; c.g = c.g * 255 / peak; c.b = c.b * 255 / peak;
+                        Face2D::dot(u, z, c);
+                        break;
+                    }
+                    default: break;
+                }
             }
         }
         for (int i = 0; i < Logic::CHASERS; ++i) {
             const Logic::Chaser &c = game.chasers[i];
-            if (c.resting) continue;
             CRGB color = CHASERS[i];
-            if (game.timid(c, now)) {
-                // Dim while timid; flickers back in the last 1.5 s.
-                const uint32_t left = game.timidLeft(now);
-                if (left > 1500 || (left / 150) % 2) color.nscale8(70);
+            if (c.state == Logic::EYES) {
+                color = EYES;
+            } else if (c.scared) {
+                // Blue, then blinking blue and white before it wears off.
+                const uint32_t left = game.scareLeft();
+                color = left < Logic::FLASH_MS && (left / 200) % 2 ? CRGB(255, 255, 255) : SCARED;
             }
             Face2D::dot(c.u, c.z, color);
         }
-        if (player) Face2D::dot(game.u, game.z, CRGB::White);
+        if (player) Face2D::dot(game.u, game.z, PLAYER);
     }
 
     // The player blinks once for each life left, then it is your move.
     void showLives(const Logic &game, int lives) {
         for (int i = 0; i < lives * 2; ++i) {
             clearAll();
-            draw(game, millis(), i % 2);
+            draw(game, i % 2);
             showCube();
             delay(170);
         }
@@ -73,11 +88,16 @@ void PelletChase2d::run() {
         const Logic::Event event = game.tick(now);
 
         clearAll();
-        draw(game, now, true);
+        draw(game, true);
         showCube();
 
         if (event == Logic::Event::Won) {
-            showRing(game.u, game.z, CRGB(0, 255, 120));
+            for (int i = 0; i < 8; ++i) {  // the maze flashes
+                clearAll();
+                draw(game, true, i % 2 ? MAZE : CRGB(160, 160, 160));
+                showCube();
+                delay(180);
+            }
             game.startLevel(++level, millis(), random(1, 0x7fffffff));
         } else if (event == Logic::Event::Lost) {
             showRing(game.u, game.z, CRGB::Red);
@@ -95,9 +115,7 @@ void PelletChase2d::run() {
 }
 
 void PelletChase2d::renderIcon(TextureState &) {
-    for (int z = 0; z < Face2D::H; ++z) {
-        for (int u = Face2D::W / 2; u < Face2D::W; ++u) Face2D::dot(u, z, PELLET);
-    }
-    Face2D::dot(Face2D::W / 2 - 1, Face2D::H / 2, CRGB::White);
-    for (int i = 0; i < Logic::CHASERS; ++i) Face2D::dot(1 + i, Face2D::H / 2 - 2 + 2 * i, CHASERS[i]);
+    Logic game(SharedAppMemory);  // no app is running while the menu shows
+    game.startLevel(1, 0, 1);
+    draw(game, true);
 }

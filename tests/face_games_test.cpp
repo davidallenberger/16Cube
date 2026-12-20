@@ -67,73 +67,138 @@ template <int W> static void testCrossing() {
     std::printf("Crossing %d wide: %d of 12 levels won with %d lives lost; running blind wins %d of 200\n", W, wins, lost, blind);
 }
 
-// Go to the nearest pellet by a path that keeps away from the chasers.
+// The maze itself, then whole games by a bot that looks a few steps ahead.
 template <int W> static void testPellets() {
     typedef PelletLogic<W, 16> Game;
     typedef typename Game::Event Event;
-    static uint8_t cells[W * 16];
-    int cleared = 0, caught = 0, livesLost = 0;
+    static uint8_t memory[Game::BYTES];
+    static const int8_t D[4][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    Game g(memory);
+    g.startLevel(1, 0, 7);
+    int reached = 0, open = 0, big = 0;
+    for (int z = 0; z < 16; ++z) {
+        for (int u = 0; u < W; ++u) {
+            const int c = g.at(u, z);
+            if (g.at(W - 1 - u, z) != c && c != Game::EMPTY) CHECK(g.at(W - 1 - u, z) == Game::EMPTY);  // mirrored
+            std::putchar(c == Game::WALL ? '#' : c == Game::HOUSE ? '=' : c == Game::BIG ? 'O' : c == Game::EMPTY ? ' ' : '.');
+            if (c == Game::WALL || c == Game::HOUSE) continue;
+            ++open;
+            big += c == Game::BIG;
+            int ways = 0;
+            for (const int8_t *d : D) ways += g.free(u, z, d[0], d[1]);
+            CHECK(ways >= 2);  // no dead ends
+            // No open squares: never four corridor lights in a block.
+            if (u + 1 < W && z + 1 < 16) {
+                int walls = 0;
+                for (int k = 0; k < 4; ++k) { const int n = g.at(u + k % 2, z + k / 2); walls += n == Game::WALL || n == Game::HOUSE; }
+                CHECK(walls > 0);
+            }
+        }
+        std::putchar('\n');
+    }
+    CHECK(big == 4 && g.left == open - 1);
+    static bool seen[16][W];
+    memset(seen, 0, sizeof(seen));
+    std::queue<int> q;
+    q.push(g.u); seen[0][g.u] = true;
+    while (!q.empty()) {
+        const int u = q.front() % W, z = q.front() / W; q.pop(); ++reached;
+        for (const int8_t *d : D) if (g.free(u, z, d[0], d[1])) {
+            const int nu = (u + d[0] + W) % W, nz = z + d[1];
+            if (!seen[nz][nu]) { seen[nz][nu] = true; q.push(nz * W + nu); }
+        }
+    }
+    CHECK(reached == open);
+
+    // Each chaser's own target while hunting.
+    uint32_t t = 1000;
+    CHECK(g.tick(50000) == Event::None && g.waiting());  // nobody moves before you
+    g.startLevel(1, 0, 7);
+    int tu, tz;
+    g.target(Game::RED, tu, tz); CHECK(tu == W - 1 && tz == 15);
+    g.target(Game::ORANGE, tu, tz); CHECK(tu == 0 && tz == 0);
+    g.turn(1, 0);
+    g.tick(t);
+    while (!g.hunting() && t < 20000) g.tick(t += 16), g.u = W / 2, g.z = 0;
+    CHECK(t > 7900 && t < 8200);
+    g.u = 6; g.z = 6; g.du = 0; g.dz = 1;
+    g.chasers[Game::RED].u = 3; g.chasers[Game::RED].z = 6;
+    g.target(Game::RED, tu, tz); CHECK(tu == 6 && tz == 6);
+    g.target(Game::PINK, tu, tz); CHECK(tu == 6 && tz == 9);
+    g.target(Game::CYAN, tu, tz); CHECK(tu == 9 && tz == 8);
+    g.chasers[Game::ORANGE].u = 6; g.chasers[Game::ORANGE].z = 12;
+    g.target(Game::ORANGE, tu, tz); CHECK(tu == 6 && tz == 6);
+    g.chasers[Game::ORANGE].z = 11;
+    g.target(Game::ORANGE, tu, tz); CHECK(tu == 0 && tz == 0);
+    CHECK(Game::scareTime(1) == 6000 && Game::scareTime(4) == 3000 && Game::scareTime(9) == 2000);
+
+    int cleared = 0, caught = 0, livesLost = 0, games = 40;
     uint32_t longest = 0;
-    for (uint32_t seed = 1; seed <= 40; ++seed) {
-        Game g(cells);
+    for (int seed = 1; seed <= games; ++seed) {
         g.startLevel(1, 0, seed * 7919);
-        CHECK(g.left == W * 16 - 1 && g.waiting());
-        CHECK(g.tick(50000) == Event::None);  // nobody moves before you do
-        uint32_t t = 50000;
+        t = 0;
         int lives = 3;
         bool won = false;
+        uint32_t scaredSince = 0;
         while (lives && !won && t < 900000) {
-            // Breadth first over the wrapping face.
-            static int8_t first[W * 16];
-            memset(first, -1, sizeof(first));
-            static const int8_t D[4][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
-            std::queue<int> q;
-            int go = -1, escape = 0, far = -1;
-            q.push(g.z * W + g.u);
-            first[g.z * W + g.u] = 4;
-            while (!q.empty() && go < 0) {
-                const int at = q.front(); q.pop();
+            // Nearest pellet by a path that stays out of every chaser's reach.
+            static int steps[16 * W], first[16 * W];
+            for (int i = 0; i < 16 * W; ++i) first[i] = -1;
+            std::queue<int> path;
+            const int from = g.z * W + g.u;
+            first[from] = 4; steps[from] = 0; path.push(from);
+            int go = -1, escape = -1, room = -1;
+            while (!path.empty() && go < 0) {
+                const int at = path.front(); path.pop();
                 for (int k = 0; k < 4; ++k) {
-                    const int u = (at % W + D[k][0] + W) % W, z = (at / W + D[k][1] + 16) % 16, n = z * W + u;
+                    if (!g.free(at % W, at / W, D[k][0], D[k][1])) continue;
+                    const int u = (at % W + D[k][0] + W) % W, z = at / W + D[k][1], n = z * W + u;
                     if (first[n] >= 0) continue;
                     int near = 99;
                     for (const typename Game::Chaser &c : g.chasers) {
-                        if (c.resting || g.timid(c, t)) continue;
-                        const int d = abs(Game::delta(c.u, u, W)) + abs(Game::delta(c.z, z, 16));
+                        if (c.state != Game::OUT || (c.scared && g.scareLeft() > 800)) continue;
+                        const int d = abs(c.u - u) + abs(c.z - z);
                         if (d < near) near = d;
                     }
-                    if (first[at] == 4 && near > far) { far = near; escape = k; }
+                    if (at == from && near > room) { room = near; escape = k; }
                     if (near < 3) continue;
-                    first[n] = first[at] == 4 ? int8_t(k) : first[at];
-                    if (g.at(u, z)) { go = first[n]; break; }
-                    q.push(n);
+                    first[n] = at == from ? k : first[at];
+                    steps[n] = steps[at] + 1;
+                    if (g.at(u, z) == Game::PELLET || g.at(u, z) == Game::BIG) { go = first[n]; break; }
+                    path.push(n);
                 }
             }
             if (go < 0) go = escape;
-            g.turn(D[go][0], D[go][1]);
-            t += 16;
-            const Event e = g.tick(t);
+            if (go >= 0) g.turn(D[go][0], D[go][1]);
+            const Event e = g.tick(t += 16);
             int count = 0;
-            for (uint8_t c : cells) count += c != 0;
+            for (int z = 0; z < 16; ++z) for (int u = 0; u < W; ++u) count += g.at(u, z) == Game::PELLET || g.at(u, z) == Game::BIG;
             CHECK(count == g.left);
-            CHECK(g.u >= 0 && g.u < W && g.z >= 0 && g.z < 16);
+            CHECK(g.at(g.u, g.z) != Game::WALL && g.at(g.u, g.z) != Game::HOUSE);
+            bool anyScared = false;
+            for (const typename Game::Chaser &c : g.chasers) {
+                const int under = g.at(c.u, c.z);
+                CHECK(under != Game::WALL && (c.state == Game::OUT || c.state == Game::EYES ? under != Game::HOUSE : under == Game::HOUSE));
+                anyScared |= c.scared;
+            }
+            if (!anyScared) scaredSince = t;
+            CHECK(t - scaredSince <= 6100 || g.scareLeft() > 0);
+            CHECK(g.scareLeft() || !anyScared);
             if (e == Event::Won) { won = true; CHECK(!g.left); }
             if (e == Event::Caught) ++caught;
             if (e == Event::Lost) { --lives; ++livesLost; g.startLife(t); }
         }
         cleared += won;
-        if (won && t - 50000 > longest) longest = t - 50000;
+        if (won && t > longest) longest = t;
     }
-    CHECK(cleared >= 20);  // winnable (this bot reacts perfectly; people do not)
-    // Standing still in one corner loses: the chasers do find you.
-    Game g(cells);
+    CHECK(cleared >= 5 && livesLost > 0 && caught > 0);
+    // Pacing up and down the start row loses: the chasers do find you.
     g.startLevel(1, 0, 5);
-    g.turn(1, 0);
-    uint32_t t = 0;
-    while (t < 60000 && g.tick(t += 16) != Event::Lost) {}
-    CHECK(t < 60000);
-    std::printf("Pellet Chase %d wide: bot cleared %d of 40 games, %d lives lost, %d chasers caught, longest %u s\n",
-                W, cleared, livesLost, caught, unsigned(longest / 1000));
+    t = 0;
+    while (t < 90000 && g.tick(t += 16) != Event::Lost) g.turn((t / 1500) % 2 ? 1 : -1, 0);
+    CHECK(t < 90000);
+    std::printf("Pellet Chase %d wide: %d pellets; bot cleared %d of %d games, %d lives lost, %d chasers caught, longest %u s; pacing caught after %u s\n",
+                W, open - 1, cleared, games, livesLost, caught, unsigned(longest / 1000), unsigned(t / 1000));
 }
 
 struct Cubie { int colors[6]; };
