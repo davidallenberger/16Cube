@@ -2,7 +2,6 @@
 #include "AppMemory.h"
 #include "BpmRenderer.h"
 #include "CubeCore.h"
-#include "ShellFade.h"
 #include "TestDemo.h"
 #include "TextureEngine.h"
 
@@ -271,29 +270,9 @@ public:
 
     // Based on WLED's Tartan (Elliott Kember, modified by Andrew Tuline).
     // The three stripe profiles are evaluated separately, then added in RGB.
-    // fade: the planes run inward and die out; without it the inside is black.
-    static CRGB tartanShell(const CRGB *across, const CRGB *depth, const CRGB *height,
-                            int x, int y, int z, bool fade) {
-        const ShellFade shell(x, y, z, fade ? 5 : 1);
-        if (!shell.light) return CRGB::Black;
-        CRGB a = across[x], b = depth[y], c = height[z];
-        a.nscale8(shell.alongX);
-        b.nscale8(shell.alongY);
-        c.nscale8(shell.alongZ);
-        CRGB color = a + b + c;
-        color.nscale8(shell.light);
-        return color;
-    }
-
-    // TARTAN_HOLLOW (trial, owner 2026-12-18): Tartan's own soft stripes at full
-    // value, drawn on the outer faces only; the interior is black.
-    // TARTAN_FADE (trial, owner 2026-12-18): Hollow, but the planes run inward
-    // and fade out toward the middle.
-    // Motion, drift and hues are the same in all of them.
-    enum TartanStyle { TARTAN_SOLID, TARTAN_HOLLOW, TARTAN_FADE };
-    static void animateTartan(uint32_t durationMs, uint32_t stepMs = 24, TartanStyle style = TARTAN_SOLID) {
+    static void animateTartan(uint32_t durationMs, uint32_t stepMs = 24) {
         constexpr float bandCutoff = 0.35f;
-        const uint8_t peak = style == TARTAN_SOLID ? 144 : 255;
+        constexpr uint8_t peak = 144;
         const CRGBPalette16 palette = RainbowColors_p;
         const uint32_t started = millis();
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
@@ -305,7 +284,7 @@ public:
             const float driftY = 360.0f * oscillate(30000, PI / 2.0f);
             const float driftZ = 360.0f * oscillate(15000, PI);
             const float hueSpread = 5.5f + 2.5f * oscillate(6000, 0.0f);
-            const auto stripe = [&palette, peak, style](int position, int span, float phaseSpan,
+            const auto stripe = [&palette, peak](int position, int span, float phaseSpan,
                                            float drift, float hueOffset, float hueStep) {
                 // Keep fractional stripe positions through the turn. Use
                 // only the part above the cutoff, with soft shoulders.
@@ -314,11 +293,7 @@ public:
                 const float crest = max(0.0f, (wave - bandCutoff) / (1.0f - bandCutoff));
                 const uint8_t brightness = uint8_t(float(peak) * crest * crest * (2.0f - crest));
                 const uint8_t hue = uint8_t(lroundf(hueOffset + position * (16.0f * hueStep) / span));
-                if (style == TARTAN_SOLID) return CRGB(ColorFromPalette(palette, hue, brightness, LINEARBLEND));
-                // Full value (rule 19) at the crest, fading down the shoulders.
-                CRGB color = PaletteUtils::fullValue(ColorFromPalette(palette, hue, 255, LINEARBLEND));
-                color.nscale8(brightness);
-                return color;
+                return CRGB(ColorFromPalette(palette, hue, brightness, LINEARBLEND));
             };
 
             CRGB across[RNDR_X], depth[RNDR_Y], height[RNDR_Z];
@@ -336,9 +311,7 @@ public:
                 for (int y = 0; y < RNDR_Y; ++y) {
                     const CRGB yz = depth[y] + height[z];
                     for (int x = 0; x < RNDR_X; ++x) {
-                        setVoxel(x, y, z, style == TARTAN_HOLLOW || style == TARTAN_FADE
-                                              ? tartanShell(across, depth, height, x, y, z, style == TARTAN_FADE)
-                                              : across[x] + yz);
+                        setVoxel(x, y, z, across[x] + yz);
                     }
                 }
             }

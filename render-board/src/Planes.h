@@ -2,7 +2,6 @@
 #include "AppMemory.h"
 #include "TestDemo.h"
 #include "CubeCore.h"
-#include "ShellFade.h"
 #include "GeometryEngine.h"
 #include "Explosions.h"
 #include "TextureEngine.h"
@@ -12,9 +11,6 @@
 // traverses the same outer-edge arc as a full wall's 90-degree hinge.
 namespace HingeMotion {
     struct Pose {float fold,carry,width;};
-    // No extra thickness (owner, 2026-12-18): a folding wall lying on a layer
-    // lights only that layer; between two layers, they share its light.
-    constexpr float foldThickness=0;
     inline float moveDurationMs(uint32_t delayMs,unsigned arm,unsigned maximumArm) {
         const float normalized=arm?delayMs*float(maximumArm)/arm:delayMs;
         // Preserve the old hinge's nominal pace, including 60Hz LED output.
@@ -28,11 +24,6 @@ namespace HingeMotion {
         return {-float(PI)+float(PI)*(q-2),float(PI)*.5f,newWidth};
     }
 }
-
-// Hinge Dance Crisp and Hinge Dance Smooth (owner, 2026-12-18): the same dance,
-// every wall drawn one way, to compare whole lights with anti-aliasing. The
-// original card mixed them: crisp plain hinges, smooth folds.
-enum class HingeLook {Crisp,Smooth};
 
 class Planes {
 private:
@@ -71,7 +62,7 @@ private:
 
     static bool animateWallAcrossCorner(uint32_t start,uint32_t durationMs,uint32_t speedMs,
                                        uint8_t faceAxis,uint8_t facePosition,uint8_t pinAxis,uint8_t pinPosition,
-                                       TextureState& texture,bool folded,HingeLook look) {
+                                       TextureState& texture,bool folded) {
         const unsigned alongAxis=3-faceAxis-pinAxis;
         const float oldWidth=getDimSize(pinAxis)-1,newWidth=getDimSize(faceAxis)-1;
         const unsigned arm=max(unsigned(oldWidth),unsigned(newWidth));
@@ -80,8 +71,8 @@ private:
         const float total=folded?3.0f:1.0f;
         const uint32_t frameUs=constrain(uint32_t(1000*moveMs/(arm+1)),uint32_t(16667),uint32_t(40000));
         const uint32_t motionStart=millis();uint32_t previous=motionStart;
-        Serial.printf("Hinge Dance %s | %s | move=%.0fms | 180deg half-fold = 90deg full hinge\n",
-                      look==HingeLook::Crisp?"Crisp":"Smooth",folded?"fold -> carry -> unfold":"hinge",moveMs);
+        Serial.printf("Hinge Dance | %s | move=%.0fms | 180deg half-fold = 90deg full hinge\n",
+                      folded?"fold -> carry -> unfold":"hinge",moveMs);
         while(true) {
             if(!TestDemo::routineTimeRemaining(uint32_t(millis()-start),durationMs))return false;
             const uint32_t frameStart=micros(),now=millis();
@@ -90,13 +81,8 @@ private:
             GeometryEngine::PlaneFrame3D panels[2];
             GeometryEngine::foldedWallFrames(faceAxis,facePosition,pinAxis,pinPosition,pose.width,pose.fold,pose.carry,panels);
             texture.advance(uint32_t(now-previous));previous=now;clearAll();
-            if(look==HingeLook::Crisp&&!folded)GeometryEngine::drawHingedWall(faceAxis,facePosition,pinAxis,pinPosition,pose.carry,texture);
-            else if(look==HingeLook::Crisp)drawCrispFold(panels,alongAxis,arm,pose.width,texture);
-            else for(const auto& panel:panels)GeometryEngine::drawPlanePatch(panel,(getDimSize(alongAxis)-1)*.5f,pose.width*.25f,
-                [&](float u,float v){
-                    const auto p=panel.point(u,v);
-                    return texture.getColor(uint8_t(constrain(lroundf(p.x),0L,long(RNDR_X-1))),uint8_t(constrain(lroundf(p.y),0L,long(RNDR_Y-1))),uint8_t(constrain(lroundf(p.z),0L,long(RNDR_Z-1))));
-                },HingeMotion::foldThickness);
+            if(!folded)GeometryEngine::drawHingedWall(faceAxis,facePosition,pinAxis,pinPosition,pose.carry,texture);
+            else drawCrispFold(panels,alongAxis,arm,pose.width,texture);
             showCube();
             if(q>=total)return true;
             const uint32_t elapsed=micros()-frameStart;
@@ -253,9 +239,7 @@ public:
         }
     }
 
-    // fade = Passing Planes Fade (trial, owner 2026-12-18): the sheets are
-    // brightest at the faces and die out toward the middle (ShellFade.h).
-    static void animatePassingPlanes(uint32_t durationMs, uint32_t stepMs = 24, bool fade = false) {
+    static void animatePassingPlanes(uint32_t durationMs, uint32_t stepMs = 24) {
         // The overlap uses a prescribed mixed hue. Additive LED blending
         // alone cannot produce paint-like results such as yellow + blue = green.
         // Match the boot test colors for purple, green, orange and pink.
@@ -322,17 +306,7 @@ public:
             for (int z = 0; z < RNDR_Z; ++z) {
                 for (int x = 0; x < RNDR_X; ++x) {
                     const CRGB color = crossing(across[x], rising[z]);
-                    for (int y = 0; y < RNDR_Y; ++y) {
-                        if (!fade) {
-                            setVoxel(x, y, z, color);
-                            continue;
-                        }
-                        const ShellFade shell(x, y, z);
-                        CRGB faded = shell.alongX == 255 && shell.alongZ == 255 ? color :
-                            crossing(scale8(across[x], shell.alongX), scale8(rising[z], shell.alongZ));
-                        faded.nscale8(shell.light);
-                        setVoxel(x, y, z, faded);
-                    }
+                    for (int y = 0; y < RNDR_Y; ++y) setVoxel(x, y, z, color);
                 }
             }
             showCube();
@@ -403,7 +377,7 @@ public:
         }
     }
    
-    static void animateHingeDance(uint32_t durationMs,uint32_t speedMs,HingeLook look=HingeLook::Crisp) {
+    static void animateHingeDance(uint32_t durationMs,uint32_t speedMs) {
         // One policy per run: ordinary hinges only, or with folds.
         const bool foldingEnabled=random8(2)==0;
 #if CUBINA_WEB_REMOTE
@@ -414,19 +388,20 @@ public:
         const uint32_t start=millis();
         while(TestDemo::routineTimeRemaining(uint32_t(millis()-start),durationMs)) {
             const TexturePlan plan=PaletteUtils::getRandomTexturePlan(false,true);
-            PaletteUtils::logTexture(look==HingeLook::Crisp?"Hinge Dance Crisp":"Hinge Dance Smooth",plan);
+            PaletteUtils::logTexture("Hinge Dance",plan);
             TextureState texture(plan.sMode,plan.palette,1.0f);
             const uint8_t pinAxis=(faceAxis+1+random8(2))%3;
             const uint8_t pinPosition=(random8()&1)?getDimSize(pinAxis)-1:0;
             const bool folded=foldingEnabled && random8(4)==0;
-            if(!animateWallAcrossCorner(start,durationMs,speedMs,faceAxis,facePosition,pinAxis,pinPosition,texture,folded,look))break;
+            if(!animateWallAcrossCorner(start,durationMs,speedMs,faceAxis,facePosition,pinAxis,pinPosition,texture,folded))break;
             faceAxis=pinAxis;facePosition=pinPosition;
         }
     }
 
-    // holdFrames: Splat Quick (trial, owner 2026-12-17) holds 8 frames
-    // after the splat and after the collapse instead of 15.
-    static void animateSplat(uint32_t durationMs, uint32_t speedMs=0, uint8_t holdFrames=15) {    
+    static void animateSplat(uint32_t durationMs, uint32_t speedMs=0) {
+        // Short holds after the splat and after the collapse (was 15; Splat
+        // Quick promoted, owner 2026-12-20).
+        constexpr uint8_t holdFrames = 8;
         uint32_t startTime = millis();
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             TexturePlan plan= PaletteUtils::getRandomTexturePlan(false, true);

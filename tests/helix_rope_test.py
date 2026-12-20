@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What The Helix Smooth: the rope's distance math against a finely sampled curve."""
+"""What The Helix: the rope's distance math against a finely sampled curve."""
 from pathlib import Path
 import subprocess,tempfile
 SRC=Path(__file__).resolve().parents[1]/'render-board/src'
@@ -31,7 +31,7 @@ int main(){
   }
   assert(previousMin>.75f); // A bright light in every layer: the rope never breaks.
  }
- printf("What The Helix Smooth: brightness within %.1f%% of the exact curve, rope unbroken in every layer.\n",100*worst);
+ printf("What The Helix: brightness within %.1f%% of the exact curve, rope unbroken in every layer.\n",100*worst);
  assert(worst<.03f);
 }
 """

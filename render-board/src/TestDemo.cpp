@@ -47,15 +47,24 @@ namespace {
         const float SCALE_RATE = 1.0f;  
     #endif
 
+    // `percent` % of the speed of a card that waits delayMs after each frame:
+    // sending a frame takes about 17 ms on both cubes, so the wait alone must
+    // shrink by more than the percentage.
+    constexpr uint32_t frameDelayAt(uint32_t delayMs, uint32_t percent) {
+        return ((delayMs + 17) * 100 + percent / 2) / percent - 17;
+    }
+
     const uint32_t SPEED_MOTION_STATIC          = (uint32_t)(25 * SCALE_MS); 
     const uint32_t SPEED_MOTION_EXPAND_COLLAPSE = (uint32_t)(50 * SCALE_MS); 
+    const uint32_t SPEED_TETRAHEDRON_EXPAND     = (uint32_t)(40 * SCALE_MS); // 125% (owner, 2026-12-20); tumble unchanged.
     const uint32_t SPEED_MOTION_SPRING          = (uint32_t)(50 * SCALE_MS); 
     const float    SPEED_MOTION_TUMBLING        = (1.0f * SCALE_RATE); 
     const float    SPEED_MOTION_SPINNING        = (2.2f * SCALE_RATE); 
+    const float    SPEED_OCTAHEDRON_SPIN        = (1.375f * SCALE_RATE); // 125% (owner, 2026-12-20; was 1.1)
 
-    const uint32_t SPEED_SCENE_HINGE_DANCE      = (uint32_t)(22 * SCALE_MS);  
+    const uint32_t SPEED_SCENE_HINGE_DANCE      = frameDelayAt(22 * SCALE_MS, 125); // 125% (owner, 2026-12-20)
     const uint32_t SPEED_SCENE_SPLAT            = (uint32_t)(19 * SCALE_MS);  
-    const uint32_t SPEED_SCENE_BOUNCE           = (uint32_t)(37 * SCALE_MS);  
+    const uint32_t SPEED_SCENE_BOUNCE           = frameDelayAt(37 * SCALE_MS, 125); // 125% (owner, 2026-12-20)
     const float    SPEED_SCENE_SADDLE           = (2.33f * SCALE_RATE); 
     const float    SPEED_SCENE_SINE_WAVE        = (0.48f * SCALE_RATE);
     const float    SPEED_SCENE_RAIN             = (0.58f * SCALE_RATE); 
@@ -155,15 +164,9 @@ namespace {
         CONCEPT_SCENE_SPRING_SCULPTURE,
         CONCEPT_SCENE_VAPOR_BURST,
         // Trials and review (owner, 2026-12-17).
-        CONCEPT_SCENE_JULIA_SHELL,
-        CONCEPT_SCENE_SPLAT_QUICK, CONCEPT_SCENE_FLOATING_RINGS_08,
-        CONCEPT_SCENE_TARTAN_HOLLOW, CONCEPT_SCENE_TARTAN_FADE, CONCEPT_SCENE_TARTAN,
-        CONCEPT_SCENE_PASSING_PLANES_FADE,
-        CONCEPT_SCENE_HINGE_DANCE_SMOOTH,
-        CONCEPT_SCENE_SINE_WAVE_SMOOTH,
-        CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER, CONCEPT_SCENE_DNA_SPIRAL_BRIGHTER, CONCEPT_SCENE_BLACKHOLE_SMOOTH,
+        CONCEPT_SCENE_FLOATING_RINGS_08, CONCEPT_SCENE_TARTAN,
+        CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER, CONCEPT_SCENE_BLACKHOLE_SMOOTH,
         CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH, CONCEPT_SCENE_CHUNCHUN_LISS_THICK,
-        CONCEPT_SCENE_WOBBLING_DISH_SMOOTH, CONCEPT_SCENE_HELIX_SMOOTH,
         CONCEPT_COUNT
     };
 
@@ -249,36 +252,24 @@ namespace {
         CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH,
         CONCEPT_SCENE_CHUNCHUN_LISSAJOUS,
         CONCEPT_SCENE_FIBONACCI, // After DNA Spiral in descending playback.
-        CONCEPT_SCENE_DNA_SPIRAL_BRIGHTER, // Descending: right after DNA Spiral (trial).
         CONCEPT_SCENE_DNA_SPIRAL,
-        CONCEPT_SCENE_HELIX_SMOOTH, // Descending: right after What The Helix (trial).
         CONCEPT_SCENE_HELIX,
         CONCEPT_SCENE_VERT_STREAMER,
         // Surfaces
         CONCEPT_SCENE_AURORA,
-        CONCEPT_SCENE_WOBBLING_DISH_SMOOTH, // Descending: right after Wobbling Dish (trial).
         CONCEPT_SCENE_WOBBLING_DISH,
         CONCEPT_SCENE_FRACTAL_CAVERN,
         CONCEPT_SCENE_JULIA,
-        CONCEPT_SCENE_JULIA_SHELL, // Descending: just before Julia (trial; Cavern stays after Julia).
-        CONCEPT_SCENE_SINE_WAVE_SMOOTH, // Descending: right after Sine Wave Crisp, to compare.
-        CONCEPT_SCENE_SINE_WAVE, // Crisp.
+        CONCEPT_SCENE_SINE_WAVE,
         CONCEPT_SCENE_SADDLE,
         // Planes
-        // Descending: Tartan / Passing Planes, then the trials: Passing Planes
-        // Fade, Tartan, Tartan Fade, Tartan Hollow.
-        CONCEPT_SCENE_TARTAN_HOLLOW,
-        CONCEPT_SCENE_TARTAN_FADE,
-        CONCEPT_SCENE_TARTAN,
-        CONCEPT_SCENE_PASSING_PLANES_FADE,
+        CONCEPT_SCENE_TARTAN, // Descending: right after Tartan / Passing Planes.
         CONCEPT_SCENE_TARTAN_OR_PASSING_PLANES,
         CONCEPT_SCENE_PLANE_TRAILS,
         CONCEPT_SCENE_SMASHING_PLANES,
         CONCEPT_SCENE_BOUNCE,
-        CONCEPT_SCENE_SPLAT_QUICK, // Descending: right after Splat (trial).
         CONCEPT_SCENE_SPLAT,
-        CONCEPT_SCENE_HINGE_DANCE_SMOOTH, // Descending: right after Hinge Dance Crisp, to compare.
-        CONCEPT_SCENE_HINGE_DANCE, // Crisp.
+        CONCEPT_SCENE_HINGE_DANCE,
         CONCEPT_SCENE_SHAPE_MORPH, // Descending: immediately after the Shapes group.
         // Shapes
         CONCEPT_SHAPE_HOURGLASS,
@@ -305,24 +296,9 @@ namespace {
         return concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS || concept == CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH ||
                concept == CONCEPT_SCENE_CHUNCHUN_LISS_THICK;
     }
-    constexpr bool sineWaveCard(uint8_t concept) {
-        return concept == CONCEPT_SCENE_SINE_WAVE || concept == CONCEPT_SCENE_SINE_WAVE_SMOOTH;
-    }
-    // Adjacent Crisp and Smooth twins, until the BurnCube decides (owner, 2026-12-18).
-    constexpr bool crispSmoothCard(uint8_t concept) {
-        return concept == CONCEPT_SCENE_HINGE_DANCE || concept == CONCEPT_SCENE_HINGE_DANCE_SMOOTH || sineWaveCard(concept);
-    }
-
     // Watch cards: they stay until Next even when the deck advances by itself.
-    // The Crisp and Smooth twins (owner, 2026-12-18) wait so the owner
-    // remembers to compare them; not in the plain BurnCube build, which has no
-    // Next button and would never leave them.
     constexpr bool cardWaitsForNext(uint8_t concept) {
-        return concept == CONCEPT_SCENE_PALETTE_AUDITION || concept == CONCEPT_SCENE_PALETTE_REVIEW
-#if !defined(HARDWARE_BURNCUBE) || CUBINA_WEB_REMOTE
-            || crispSmoothCard(concept)
-#endif
-            ;
+        return concept == CONCEPT_SCENE_PALETTE_AUDITION || concept == CONCEPT_SCENE_PALETTE_REVIEW;
     }
 
     struct ShapeRule { bool enabled; uint8_t demoBoost; uint16_t allowedMotions; uint8_t allowedRenders; };
@@ -333,24 +309,9 @@ namespace {
         MODE_NOISE_FIELD, MODE_SCATTER, MODE_DISTANCE_FIELD, MODE_HIPHOTIC,
         MODE_DISTORTION_WAVES, MODE_SOAP, MODE_WAVING_CELL};
     constexpr uint8_t boxShaderCount = sizeof(boxShaders) / sizeof(boxShaders[0]);
-    // Both cubes (owner, 2026-12-18): two more Box steps straight after the full
-    // Waving Cell and in its palette, against glare and inner layers showing
-    // through. Hollow: only the six faces, one bulb thick (1,352 of 4,096
-    // bulbs). Dark Valleys: the full volume, its wave's low parts black
-    // (Boxes::animateWavingCellValleys).
-    constexpr uint8_t boxStepCount = boxShaderCount + 2;
-    constexpr bool boxStepHollow(uint8_t step) { return step == boxShaderCount; }
-    constexpr bool boxStepValleys(uint8_t step) { return step == boxShaderCount + 1; }
-    constexpr ShaderMode boxStepShader(uint8_t step) {
-        return step < boxShaderCount ? boxShaders[step] : MODE_WAVING_CELL;
-    }
-    inline const char *boxStepName(uint8_t step) {
-        return boxStepHollow(step) ? "Waving Cell Hollow" : boxStepValleys(step) ? "Waving Cell Dark Valleys" :
-               PaletteUtils::shaderName(boxStepShader(step));
-    }
 
     const ShapeRule SHAPE_RULES[] = {
-        /* BOX         */ { true,  boxStepCount, MASK_STATIC, MASK_SOLID },
+        /* BOX         */ { true,  boxShaderCount, MASK_STATIC, MASK_SOLID },
         /* SPHERE      */ { true,  1, MASK_STATIC | MASK_EXPAND_COLLAPSE, MASK_SOLID  },
         /* OVOID       */ { false, 1, MASK_STATIC | MASK_EXPAND_COLLAPSE | MASK_TUMBLING, MASK_SOLID  },
         /* TETRAHEDRON */ { true, 1, MASK_EXPAND_COLLAPSE | MASK_TUMBLING, MASK_SOLID | MASK_WIREFRAME },
@@ -363,8 +324,8 @@ namespace {
     };
 
     const SceneRule SCENE_RULES[] = {
-        /* Hinge Crisp  */ { true,  1 }, /* Plane Splat  */ { true,  2 }, /* Plane Bounce */ { true,  2 },
-        /* Saddle       */ { true,  1 }, /* Sine Crisp   */ { true,  2 }, /* Rain         */ { true,  1 },
+        /* Hinge Dance  */ { true,  1 }, /* Plane Splat  */ { true,  2 }, /* Plane Bounce */ { true,  2 },
+        /* Saddle       */ { true,  1 }, /* Sine Wave    */ { true,  2 }, /* Rain         */ { true,  1 },
         /* Cyclone      */ { true,  2 }, /* Vert Stream  */ { true,  1 }, /* Tornado      */ { true,  1 },
         /* Hula         */ { true,  1 }, /* Random Fall  */ { true,  1 },
         /* Vert Pipes   */ { true,  1 }, /* Wild Mouse   */ { true,  1 },
@@ -409,23 +370,15 @@ namespace {
         /* Shape Morph */ { true, 1 },
         /* Spring Sculpture */ { false, 1 }, // Retained; owner ended audition.
         /* Vapor Burst / Reform */ { true, 1 },
-        /* Julia Shell */ { true, 1 }, // Trial (owner, 2026-12-17).
-        /* Splat Quick */ { true, 1 }, // Trial (owner, 2026-12-17).
         /* Floating Rings 0.8 */ { true, 1 }, // Trial (owner, 2026-12-17).
-        /* Tartan Hollow */ { true, 1 }, // Trial (owner, 2026-12-18).
-        /* Tartan Fade */ { true, 1 }, // Trial (owner, 2026-12-18).
-        /* Tartan */ { true, 1 }, // Always Tartan, to compare with the trials (owner, 2026-12-18).
-        /* Passing Planes Fade */ { true, 1 }, // Trial (owner, 2026-12-18).
-        /* Hinge Dance Smooth */ { true, 1 }, // Anti-aliased twin of Hinge Dance Crisp (owner, 2026-12-18).
-        /* Sine Wave Smooth */ { true, 1 }, // Anti-aliased twin of Sine Wave Crisp (owner, 2026-12-18).
-        /* Drift Rose Brighter */ { true, 1 }, /* DNA Spiral Brighter */ { true, 1 }, // Trials (owner, 2026-12-18).
+        /* Tartan */ { true, 1 }, // Always Tartan (owner, 2026-12-18).
+        /* Drift Rose Brighter */ { true, 1 }, // Trial (owner, 2026-12-18).
         /* Black Hole Smooth */ { true, 1 }, /* Chunchun L Smooth */ { true, 1 }, /* Chunchun L Thick */ { true, 1 },
-        /* Wobbling Dish Smooth */ { true, 1 }, /* What The Helix Smooth */ { true, 1 }, // Trials (owner, 2026-12-18).
     };
 
     static const char* sceneNames[] = {
         "Box", "Sphere", "Ovoid", "Tetrahedron", "Octahedron", "Merkaba", "Torus", "Cylinder", "Hemispheres", "Opposing Cones",
-        "Hinge Dance Crisp", "Splat", "Bounce", "Saddle", "Sine Wave Crisp", "Rain", "Cyclone", "Vert Streamer", "Tornado", "Hula", 
+        "Hinge Dance", "Splat", "Bounce", "Saddle", "Sine Wave", "Rain", "Cyclone", "Vert Streamer", "Tornado", "Hula", 
         "Random Fall", "Pipes", "Wild Mouse", "Wobbling Dish", "What The Helix",
         "Flying Box", "Moving Boxes", "Rolling Ball", "DNA Spiral", "Drift Rose 3D",
         "Color Twinkles", "Vector Arms", "Chunchun (Serp)", "Chunchun (Liss)", "BPM Volumetric", "Bouncing Balls",
@@ -446,12 +399,9 @@ namespace {
         "Plasma Arms", "Aurora", "Palette Audition", "Current Automated Palette Review", "Fractal Cavern", "Fractal Sculpture",
         "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
         "Box: XOR Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform",
-        "Julia Shell", "Splat Quick", "Floating Rings 0.8",
-        "Tartan Hollow", "Tartan Fade", "Tartan", "Passing Planes Fade",
-        "Hinge Dance Smooth", "Sine Wave Smooth",
-        "Drift Rose Brighter", "DNA Spiral Brighter", "Black Hole Smooth",
-        "Chunchun (Liss) Smooth", "Chunchun (Liss) Thick", "Wobbling Dish Smooth",
-        "What The Helix Smooth"
+        "Floating Rings 0.8", "Tartan",
+        "Drift Rose Brighter", "Black Hole Smooth",
+        "Chunchun (Liss) Smooth", "Chunchun (Liss) Thick"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -500,8 +450,6 @@ namespace {
     size_t paletteAuditionIndex = 0;
 #endif
     uint8_t shuffledBoxStep = 0;
-    uint8_t playingBoxStep = 0;     // The Box step on the cube now.
-    int16_t wavingCellPalette = -1; // The full card's last palette ID, for hollow and dark valleys.
 
     // Only playback state lives here. Rendering, durations and weighted normal
     // deck membership below remain unchanged. Audio has a separate index bag.
@@ -541,27 +489,27 @@ namespace {
         if (concept < NUM_SHAPES) {
             switch (motion) {
                 case MOTION_STATIC: return "SPEED_MOTION_STATIC";
-                case MOTION_EXPAND_COLLAPSE: return "SPEED_MOTION_EXPAND_COLLAPSE";
+                case MOTION_EXPAND_COLLAPSE: return concept == CONCEPT_SHAPE_TETRAHEDRON ?
+                    "SPEED_TETRAHEDRON_EXPAND" : "SPEED_MOTION_EXPAND_COLLAPSE";
                 case MOTION_SPRING: return "SPEED_MOTION_SPRING";
                 case MOTION_TUMBLING: return "SPEED_MOTION_TUMBLING";
                 default: return concept == CONCEPT_SHAPE_OCTAHEDRON ?
-                    "SPEED_MOTION_SPINNING (x0.5 for Octahedron)" : "SPEED_MOTION_SPINNING";
+                    "SPEED_OCTAHEDRON_SPIN" : "SPEED_MOTION_SPINNING";
             }
         }
         switch (concept) {
 #define REMOTE_SPEED(c) case CONCEPT_SCENE_##c: return "SPEED_SCENE_" #c;
-            case CONCEPT_SCENE_HINGE_DANCE_SMOOTH:
             REMOTE_SPEED(HINGE_DANCE) REMOTE_SPEED(SPLAT) REMOTE_SPEED(BOUNCE)
             REMOTE_SPEED(SADDLE) REMOTE_SPEED(RAIN)
-            case CONCEPT_SCENE_SINE_WAVE_SMOOTH: REMOTE_SPEED(SINE_WAVE)
+            REMOTE_SPEED(SINE_WAVE)
             REMOTE_SPEED(CYCLONE) REMOTE_SPEED(VERT_STREAMER) REMOTE_SPEED(TORNADO)
             REMOTE_SPEED(HULA) REMOTE_SPEED(RANDOM_FALL) REMOTE_SPEED(PIPES)
             REMOTE_SPEED(WILD_MOUSE)
-            case CONCEPT_SCENE_WOBBLING_DISH_SMOOTH: REMOTE_SPEED(WOBBLING_DISH)
-            case CONCEPT_SCENE_HELIX_SMOOTH: REMOTE_SPEED(HELIX)
+            REMOTE_SPEED(WOBBLING_DISH)
+            REMOTE_SPEED(HELIX)
             REMOTE_SPEED(FLYING_BOX) REMOTE_SPEED(MOVING_BOXES) REMOTE_SPEED(ROLLING_BALL)
             REMOTE_SPEED(BOUNCING_BALL) REMOTE_SPEED(LAVA_LAMP)
-            case CONCEPT_SCENE_DNA_SPIRAL_BRIGHTER: REMOTE_SPEED(DNA_SPIRAL)
+            REMOTE_SPEED(DNA_SPIRAL)
             case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER: REMOTE_SPEED(DRIFT_ROSE)
             REMOTE_SPEED(COLOR_TWINKLES) REMOTE_SPEED(VECTOR_ARMS)
             REMOTE_SPEED(BPM_CHECKERBOARD) REMOTE_SPEED(PINWHEEL_ARMS)
@@ -587,7 +535,7 @@ namespace {
     void remoteCardName(char *out, size_t size, uint8_t concept, uint8_t motion,
                         RenderMode rMode, ShaderMode shader, const char *sceneName) {
         if (concept == CONCEPT_SHAPE_BOX) {
-            snprintf(out, size, "Box · %s", boxStepName(playingBoxStep));
+            snprintf(out, size, "Box · %s", PaletteUtils::shaderName(shader));
             return;
         }
         if (concept < NUM_SHAPES) {
@@ -599,7 +547,6 @@ namespace {
         switch (concept) {
             case CONCEPT_SCENE_SPLAT: name = "Plane Splat"; break;
             case CONCEPT_SCENE_BOUNCE: name = "Plane Bounce"; break;
-            case CONCEPT_SCENE_SPLAT_QUICK: name = "Plane Splat Quick"; break;
             case CONCEPT_SCENE_FLOATING_RINGS_08: name = "Floating Rings 0.8 (thicker)"; break;
             case CONCEPT_SCENE_VERT_STREAMER: name = "Vertical Streamer"; break;
             case CONCEPT_SCENE_CHUNCHUN_SERP: name = "Chunchun · Serpentine"; break;
@@ -644,7 +591,7 @@ namespace {
     // and the die rolls (filled/wireframe, tetrahedron treatment).
     void remoteShapeVariants(uint8_t concept, uint8_t motion, RenderMode rMode,
                              ShaderMode shader, const CRGBPalette16 &pal) {
-        char list[200] = "";
+        char list[144] = "";
         int selected = -1, count = 0;
         const auto add = [&](const char *name, bool playing) {
             const size_t used = strlen(list);
@@ -653,8 +600,8 @@ namespace {
             ++count;
         };
         if (concept == CONCEPT_SHAPE_BOX) {
-            for (uint8_t i = 0; i < boxStepCount; ++i)
-                add(boxStepName(i), i == playingBoxStep);
+            for (uint8_t i = 0; i < boxShaderCount; ++i)
+                add(PaletteUtils::shaderName(boxShaders[i]), boxShaders[i] == shader);
             WebRemote::publishVariant(0, "Textures", list, selected);
             return;
         }
@@ -702,8 +649,7 @@ namespace {
 
     // Effects that roll one shader and palette themselves (remotePlan).
     bool remoteOwnPlanCard(uint8_t concept) {
-        return concept == CONCEPT_SCENE_WOBBLING_DISH || concept == CONCEPT_SCENE_WOBBLING_DISH_SMOOTH ||
-               concept == CONCEPT_SCENE_HELIX || concept == CONCEPT_SCENE_HELIX_SMOOTH;
+        return concept == CONCEPT_SCENE_WOBBLING_DISH || concept == CONCEPT_SCENE_HELIX;
     }
 
     // Cards that give each object its own look, listed on the page.
@@ -721,15 +667,13 @@ namespace {
 
     // Cards that use one look at a time and roll a new one every move.
     bool remoteOneLookAtATime(uint8_t concept) {
-        return concept == CONCEPT_SCENE_HINGE_DANCE || concept == CONCEPT_SCENE_HINGE_DANCE_SMOOTH ||
-               concept == CONCEPT_SCENE_SPLAT ||
-               concept == CONCEPT_SCENE_SPLAT_QUICK || concept == CONCEPT_SCENE_FLYING_BOX;
+        return concept == CONCEPT_SCENE_HINGE_DANCE || concept == CONCEPT_SCENE_SPLAT ||
+               concept == CONCEPT_SCENE_FLYING_BOX;
     }
 
     // What the page says where the serial log says "Internal". The effect's
     // own report (remoteLogged, remotePlan) then fills in the live ones.
     void remoteDescribe(uint8_t concept, const char *&shader, const char *&color, const char *&detail) {
-        if (crispSmoothCard(concept)) detail = "Compare Crisp and Smooth, then tap Next";
         if (remotePartsLabel(concept)) {
             shader = concept == CONCEPT_SCENE_WILD_MOUSE ? "Linear Flow" : "Each object picks its own";
             color = concept == CONCEPT_SCENE_WILD_MOUSE ? "Each mouse picks its own, listed below" : "Listed below";
@@ -737,8 +681,7 @@ namespace {
         }
         if (remoteOneLookAtATime(concept)) {
             shader = color = "Choosing"; // remoteLogged fills these in at each move.
-            detail = crispSmoothCard(concept) ? "New look every move. Compare Crisp and Smooth, then tap Next"
-                                               : "Picks a new look every move";
+            detail = "Picks a new look every move";
             return;
         }
         if (remotePaletteOnlyCard(concept) && concept != CONCEPT_SCENE_BOUNCING_BALLS) shader = "Fixed: the palette moves with the shape";
@@ -765,7 +708,7 @@ namespace {
 
     // Cards whose Uniform Cycle is always a Rainbow cycle.
     bool remoteRainbowCycle(uint8_t concept) {
-        return concept < NUM_SHAPES || sineWaveCard(concept);
+        return concept < NUM_SHAPES || concept == CONCEPT_SCENE_SINE_WAVE;
     }
 
     // The shaders the deck itself may roll for this card.
@@ -775,18 +718,16 @@ namespace {
         const bool still = concept < NUM_SHAPES && motion == MOTION_STATIC;
         if (box || concept == CONCEPT_SHAPE_SPHERE || concept == CONCEPT_SHAPE_TETRAHEDRON) {
             if (box || still) {
-                static_assert(boxStepCount <= SHADER_MODE_COUNT, "Callers' lists hold SHADER_MODE_COUNT");
-                for (uint8_t i = 0; i < (box ? boxStepCount : boxShaderCount); ++i) out[count++] = boxStepShader(i);
+                for (ShaderMode mode : boxShaders) out[count++] = mode;
                 return count;
             }
         } else if (concept == CONCEPT_SCENE_RAIN || concept == CONCEPT_SCENE_CYCLONE) {
             for (ShaderMode mode : {MODE_SOLID, MODE_UNIFORM_CYCLE, MODE_LINEAR_FLOW, MODE_NOISE_FIELD,
                                     MODE_SCATTER, MODE_DISTORTION_WAVES, MODE_SOAP, MODE_WAVING_CELL}) out[count++] = mode;
             return count;
-        } else if (concept != CONCEPT_SCENE_SADDLE && !sineWaveCard(concept) &&
+        } else if (concept != CONCEPT_SCENE_SADDLE && concept != CONCEPT_SCENE_SINE_WAVE &&
                    concept != CONCEPT_SCENE_ROLLING_BALL && !remoteOwnPlanCard(concept)) return 0;
-        for (uint8_t mode = rMode == RENDER_WIREFRAME || concept == CONCEPT_SCENE_HELIX ||
-                            concept == CONCEPT_SCENE_HELIX_SMOOTH ? MODE_UNIFORM_CYCLE : MODE_SOLID;
+        for (uint8_t mode = rMode == RENDER_WIREFRAME || concept == CONCEPT_SCENE_HELIX ? MODE_UNIFORM_CYCLE : MODE_SOLID;
              mode < SHADER_MODE_COUNT; ++mode) out[count++] = ShaderMode(mode);
         return count;
     }
@@ -806,7 +747,7 @@ namespace {
         ShaderMode modes[SHADER_MODE_COUNT];
         if (remotePaletteOnlyCard(concept)) shader = MODE_LINEAR_FLOW; // Blocks nothing.
         else if (!remoteShaders(concept, MOTION_STATIC, RENDER_SOLID, modes)) return 0;
-        const bool fullPool = concept == CONCEPT_SCENE_SADDLE || sineWaveCard(concept) ||
+        const bool fullPool = concept == CONCEPT_SCENE_SADDLE || concept == CONCEPT_SCENE_SINE_WAVE ||
                               remoteOwnPlanCard(concept);
         if (shader == MODE_HIPHOTIC || (shader == MODE_UNIFORM_CYCLE && remoteRainbowCycle(concept))) return 0;
         if (shader == MODE_WAVING_CELL) { out[0] = 6; out[1] = 11; return 2; }
@@ -900,19 +841,12 @@ namespace {
         PaletteUtils::describePalette(pairs[pair].name);
     }
 
-    // Which of remoteShaders() is playing. Box lists its steps, and the three
-    // Waving Cells share one shader.
-    int remoteShaderIndex(const ShaderMode *shaders, uint8_t count) {
-        if (remoteShown.concept == CONCEPT_SHAPE_BOX) return playingBoxStep;
-        return remoteIndexOf(shaders, count, remoteShown.shader);
-    }
-
     void remotePublishLook() {
         ShaderMode shaders[SHADER_MODE_COUNT];
         int16_t colors[kRemoteMaxColors];
         const uint8_t shaderCount = remoteShaders(remoteShown.concept, remoteShown.motion, remoteShown.rMode, shaders);
         const uint8_t colorCount = remoteColors(remoteShown.concept, remoteShown.shader, colors);
-        WebRemote::publishLook(remoteShaderIndex(shaders, shaderCount), shaderCount,
+        WebRemote::publishLook(remoteIndexOf(shaders, shaderCount, remoteShown.shader), shaderCount,
                                remoteIndexOf(colors, colorCount, remoteShown.color), colorCount);
     }
 
@@ -985,7 +919,7 @@ namespace {
         // These scenes receive materials from the deck. Do not let the broad
         // legacy "IDs after text" rule bypass their centralized palette routing.
         if (concept == CONCEPT_SCENE_BRUSH_XOR ||
-            concept == CONCEPT_SCENE_BRUSH_VORONOI || sineWaveCard(concept) || lissajousCard(concept)) return false;
+            concept == CONCEPT_SCENE_BRUSH_VORONOI || concept == CONCEPT_SCENE_SINE_WAVE || lissajousCard(concept)) return false;
         // Lava Lamp uses the deck's palette selection.
         if (concept == CONCEPT_SCENE_LAVA_LAMP) return false;
         return (concept >= CONCEPT_SCENE_HINGE_DANCE && concept <= CONCEPT_SCENE_BOUNCE) ||
@@ -998,18 +932,19 @@ namespace {
     // --- The Dispatcher ---
     void renderScene(uint8_t concept, ShapeType shape, uint8_t motionIdx, RenderMode rMode, ShaderMode sModeTracker, CRGBPalette16 pal, bool stretch, uint32_t durationMs, bool isTestMode, int currentStep, int totalSteps) {
         MotionType motion = (MotionType)motionIdx;
-        const float spinSpeed = shape == SHAPE_OCTAHEDRON ? SPEED_MOTION_SPINNING * 0.5f : SPEED_MOTION_SPINNING;
+        const float spinSpeed = shape == SHAPE_OCTAHEDRON ? SPEED_OCTAHEDRON_SPIN : SPEED_MOTION_SPINNING;
+        const uint32_t expandMs = shape == SHAPE_TETRAHEDRON ? SPEED_TETRAHEDRON_EXPAND : SPEED_MOTION_EXPAND_COLLAPSE;
 
         if (concept < NUM_SHAPES) {
             if (motion == MOTION_TUMBLING && (shape == SHAPE_OVOID || shape == SHAPE_CYLINDER || shape == SHAPE_TETRAHEDRON)) rMode = RENDER_SOLID;
             if (motion == MOTION_TUMBLING && shape == SHAPE_BOX) { rMode = RENDER_SOLID; stretch = false; }
         }
 
-        bool rockingSineWave = sineWaveCard(concept) && random8(3) == 0;
+        bool rockingSineWave = concept == CONCEPT_SCENE_SINE_WAVE && random8(3) == 0;
         const bool tartanOrPassingPlanes = concept == CONCEPT_SCENE_TARTAN_OR_PASSING_PLANES;
         bool useTartan = tartanOrPassingPlanes && random8(2) == 0;
 #if CUBINA_WEB_REMOTE
-        if (sineWaveCard(concept)) rockingSineWave = remoteRoll(0, 2, rockingSineWave) == 1;
+        if (concept == CONCEPT_SCENE_SINE_WAVE) rockingSineWave = remoteRoll(0, 2, rockingSineWave) == 1;
         if (tartanOrPassingPlanes) useTartan = remoteRoll(0, 2, useTartan ? 0 : 1) == 0;
 #endif
         const char* sceneName = sceneNames[concept];
@@ -1019,7 +954,6 @@ namespace {
         if (tartanOrPassingPlanes) sceneName = useTartan ? "Tartan" : "Passing Planes";
         const bool isSelfManaged = isSelfManagedScene(concept);
         const char* displayShader = isSelfManaged ? "Internal" : PaletteUtils::shaderName(sModeTracker);
-        if (concept == CONCEPT_SHAPE_BOX) displayShader = boxStepName(playingBoxStep);
         const char* displayColor = isSelfManaged ? "Per-object choices follow" : (sModeTracker == MODE_HIPHOTIC ? "N/A" : PaletteUtils::getPaletteNameBuffer());
 #if INCLUDE_WLED_PALETTES
         const auto *paletteAudition = concept == CONCEPT_SCENE_PALETTE_AUDITION
@@ -1079,18 +1013,13 @@ namespace {
             case CONCEPT_SCENE_PS_VOLCANO: displayColor = "Red / Orange Red / Orange / Yellow by age"; break;
             case CONCEPT_SCENE_ATOMIC_ORBITS: displayColor = "Rainbow (ID 11) rings / cycling HSV nucleus"; break;
             case CONCEPT_SCENE_JULIA: displayColor = "Canonical ROYGBIV / 4s hold + 2s transition"; break;
-            case CONCEPT_SCENE_JULIA_SHELL: displayColor = "Canonical ROYGBIV from red / shell bands 6-8"; break;
-            case CONCEPT_SCENE_TARTAN_FADE: displayColor = "Rainbow / soft stripes fading toward the middle"; break;
-            case CONCEPT_SCENE_PASSING_PLANES_FADE: displayColor = "Curated mix recipe follows"; break;
             case CONCEPT_SCENE_TARTAN: displayColor = "Rainbow (ID 11)"; break;
-            case CONCEPT_SCENE_TARTAN_HOLLOW: displayColor = "Rainbow / soft stripes on the faces, black inside"; break;
             case CONCEPT_SCENE_AURORA: displayColor = "Green / Pink / Teal / Violet by altitude"; break;
             case CONCEPT_SCENE_COMETS: displayColor = "Rainbow (ID 11) / fading trails"; break;
             case CONCEPT_SCENE_PLANE_TRAILS: displayColor = "Rainbow (ID 11) / fading lanes"; break;
-            case CONCEPT_SCENE_DNA_SPIRAL_BRIGHTER:
             case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER: displayColor = "Rainbow (ID 11) / full value"; break;
             case CONCEPT_SCENE_BLACKHOLE_SMOOTH: displayColor = "Rainbow Linear Flow, full value / white center"; break;
-            case CONCEPT_SCENE_DNA_SPIRAL: displayColor = "Rainbow (ID 11)"; break;
+            case CONCEPT_SCENE_DNA_SPIRAL: displayColor = "Rainbow (ID 11) / full value"; break;
             case CONCEPT_SCENE_DRIFT_ROSE: displayColor = "Rainbow (ID 11)"; break;
             case CONCEPT_SCENE_VECTOR_ARMS: displayColor = "Rainbow (ID 11)"; break;
             case CONCEPT_SCENE_PLASMA_ARMS: displayColor = "Rainbow (ID 11)"; break;
@@ -1123,7 +1052,7 @@ namespace {
 
         if (concept < NUM_SHAPES) {
             if (motion == MOTION_STATIC) sprintf(speedBuf, "%u ms", SPEED_MOTION_STATIC);
-            else if (motion == MOTION_EXPAND_COLLAPSE) sprintf(speedBuf, "%u ms", SPEED_MOTION_EXPAND_COLLAPSE);
+            else if (motion == MOTION_EXPAND_COLLAPSE) sprintf(speedBuf, "%u ms", expandMs);
             else if (motion == MOTION_SPRING) sprintf(speedBuf, "%u ms", SPEED_MOTION_SPRING);
             else if (motion == MOTION_TUMBLING) sprintf(speedBuf, "%.2f RPS", SPEED_MOTION_TUMBLING);
             else if (motion == MOTION_SPINNING) sprintf(speedBuf, "%.2f RPS", spinSpeed);
@@ -1151,11 +1080,11 @@ namespace {
         }
 #endif
         else {
-            if (concept == CONCEPT_SCENE_HINGE_DANCE || concept == CONCEPT_SCENE_HINGE_DANCE_SMOOTH) sprintf(speedBuf, "%u ms", SPEED_SCENE_HINGE_DANCE);
-            else if (concept == CONCEPT_SCENE_SPLAT || concept == CONCEPT_SCENE_SPLAT_QUICK) sprintf(speedBuf, "%u ms", SPEED_SCENE_SPLAT);
+            if (concept == CONCEPT_SCENE_HINGE_DANCE) sprintf(speedBuf, "%u ms", SPEED_SCENE_HINGE_DANCE);
+            else if (concept == CONCEPT_SCENE_SPLAT) sprintf(speedBuf, "%u ms", SPEED_SCENE_SPLAT);
             else if (concept == CONCEPT_SCENE_BOUNCE) sprintf(speedBuf, "%u ms", SPEED_SCENE_BOUNCE);
             else if (concept == CONCEPT_SCENE_SADDLE) sprintf(speedBuf, "%.2f step", SPEED_SCENE_SADDLE);
-            else if (sineWaveCard(concept)) sprintf(speedBuf, "%.2f phase", SPEED_SCENE_SINE_WAVE);
+            else if (concept == CONCEPT_SCENE_SINE_WAVE) sprintf(speedBuf, "%.2f phase", SPEED_SCENE_SINE_WAVE);
             else if (concept == CONCEPT_SCENE_RAIN) sprintf(speedBuf, "%.2f vel", SPEED_SCENE_RAIN);
             else if (concept == CONCEPT_SCENE_CYCLONE) sprintf(speedBuf, "%.2f RPS", SPEED_SCENE_CYCLONE);
             else if (concept == CONCEPT_SCENE_VERT_STREAMER) sprintf(speedBuf, "%u ms", SPEED_SCENE_VERT_STREAMER);
@@ -1168,14 +1097,14 @@ namespace {
             else if (concept == CONCEPT_SCENE_ATOM_SMASHER) sprintf(speedBuf, "Self-Timed");
             // This speed is stored as an integer. printf's %f requires a
             // double argument; supplying the integer was undefined behavior.
-            else if (concept == CONCEPT_SCENE_WOBBLING_DISH || concept == CONCEPT_SCENE_WOBBLING_DISH_SMOOTH) snprintf(speedBuf, sizeof(speedBuf), "%.2f RPM", static_cast<double>(SPEED_SCENE_WOBBLING_DISH));
-            else if (concept == CONCEPT_SCENE_HELIX || concept == CONCEPT_SCENE_HELIX_SMOOTH) sprintf(speedBuf, "%u ms", SPEED_SCENE_HELIX);
+            else if (concept == CONCEPT_SCENE_WOBBLING_DISH) snprintf(speedBuf, sizeof(speedBuf), "%.2f RPM", static_cast<double>(SPEED_SCENE_WOBBLING_DISH));
+            else if (concept == CONCEPT_SCENE_HELIX) sprintf(speedBuf, "%u ms", SPEED_SCENE_HELIX);
             else if (concept == CONCEPT_SCENE_FLYING_BOX) sprintf(speedBuf, "%u ms", SPEED_SCENE_FLYING_BOX);
             else if (concept == CONCEPT_SCENE_MOVING_BOXES) sprintf(speedBuf, "%u ms", SPEED_SCENE_MOVING_BOXES);
             else if (concept == CONCEPT_SCENE_ROLLING_BALL) sprintf(speedBuf, "%u ms", SPEED_SCENE_ROLLING_BALL);
             else if (concept == CONCEPT_SCENE_BOUNCING_BALL) sprintf(speedBuf, "%u ms", SPEED_SCENE_BOUNCING_BALL);
             else if (concept == CONCEPT_SCENE_LAVA_LAMP) sprintf(speedBuf, "%.2fx", SPEED_SCENE_LAVA_LAMP);
-            else if (concept == CONCEPT_SCENE_DNA_SPIRAL || concept == CONCEPT_SCENE_DNA_SPIRAL_BRIGHTER) sprintf(speedBuf, "%.2fx", SPEED_SCENE_DNA_SPIRAL);
+            else if (concept == CONCEPT_SCENE_DNA_SPIRAL) sprintf(speedBuf, "%.2fx", SPEED_SCENE_DNA_SPIRAL);
             else if (concept == CONCEPT_SCENE_DRIFT_ROSE || concept == CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_DRIFT_ROSE);
             else if (concept == CONCEPT_SCENE_COLOR_TWINKLES) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_COLOR_TWINKLES);
             else if (concept == CONCEPT_SCENE_VECTOR_ARMS) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_VECTOR_ARMS);
@@ -1207,7 +1136,7 @@ namespace {
                 WebRemote::publishVariant(0, "Spins around", axes, remoteEffectRoll(0, 3));
             if (tartanOrPassingPlanes)
                 WebRemote::publishVariant(0, "Version", "Tartan 50%|Passing Planes 50%", useTartan ? 0 : 1);
-            else if (sineWaveCard(concept)) {
+            else if (concept == CONCEPT_SCENE_SINE_WAVE) {
                 WebRemote::publishVariant(0, "Version", "Radial wave 67%|Rocking wave 33%", rockingSineWave ? 1 : 0);
                 if (rockingSineWave) WebRemote::publishVariant(1, "Rocks around", "X 50%|Y 50%", remoteEffectRoll(1, 2));
                 else WebRemote::publishVariant(1, "Waves rise along", axes, remoteEffectRoll(1, 3));
@@ -1216,7 +1145,7 @@ namespace {
                 WebRemote::publishVariant(0, "Mixed together", "Classic 33%|Loose 33%|Layered 33%", -1, false);
             else if (concept == CONCEPT_SCENE_KALEIDOSCOPE)
                 WebRemote::publishVariant(0, "Version", "Hexagon and star 50%|Hexagon and diamond 50%", remoteEffectRoll(0, 2));
-            else if (concept == CONCEPT_SCENE_HINGE_DANCE || concept == CONCEPT_SCENE_HINGE_DANCE_SMOOTH)
+            else if (concept == CONCEPT_SCENE_HINGE_DANCE)
                 (void)remoteEffectRoll(0, 2); // Planes.h publishes it
             else if (concept == CONCEPT_SCENE_LAVA_LAMP)
                 WebRemote::publishVariant(0, "Version", "Classic 50%|Slow 50%", remoteEffectRoll(0, 2));
@@ -1265,13 +1194,8 @@ namespace {
 
         if (concept < NUM_SHAPES) { 
             switch(motion) {
-                case MOTION_STATIC:
-                    if (shape == SHAPE_BOX && boxStepValleys(playingBoxStep)) {
-                        Boxes::animateWavingCellValleys(durationMs, pal, SPEED_MOTION_STATIC);
-                        break;
-                    }
-                    Shapes::animateStatic(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_STATIC, stretch); break;
-                case MOTION_EXPAND_COLLAPSE: Shapes::animateExpandingCollapsing(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_EXPAND_COLLAPSE, stretch); break;
+                case MOTION_STATIC:          Shapes::animateStatic(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_STATIC, stretch); break;
+                case MOTION_EXPAND_COLLAPSE: Shapes::animateExpandingCollapsing(shape, durationMs, rMode, pal, sModeTracker, expandMs, stretch); break;
                 case MOTION_SPRING:          Shapes::animateSpring(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_SPRING, stretch); break;
                 case MOTION_TUMBLING:        Shapes::animateTumbling(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_TUMBLING, stretch); break;
                 case MOTION_SPINNING:        Shapes::animateSpinning(shape, durationMs, spinSpeed, rMode, pal, sModeTracker, stretch); break;
@@ -1282,15 +1206,11 @@ namespace {
             else if (concept == CONCEPT_SCENE_SPLAT)  Planes::animateSplat(durationMs, SPEED_SCENE_SPLAT);
             else Planes::animateBounce(durationMs, SPEED_SCENE_BOUNCE);
         }
-        else if (concept == CONCEPT_SCENE_SADDLE || sineWaveCard(concept)) { 
-            const bool smoothWave = concept == CONCEPT_SCENE_SINE_WAVE_SMOOTH;
+        else if (concept == CONCEPT_SCENE_SADDLE || concept == CONCEPT_SCENE_SINE_WAVE) { 
             if (concept == CONCEPT_SCENE_SADDLE) Surfaces::animateHyperbolicParaboloid(durationMs, SPEED_SCENE_SADDLE, (Orientation)random8(3), pal, sModeTracker, 15);
             else if (rockingSineWave) {
                 // Around X or Y, a coin toss (owner, 2026-12-18; was always X).
-                Surfaces::animateRockingSineWave(durationMs, SPEED_SCENE_SINE_WAVE, pal, sModeTracker, random8(2) == 1,
-                                                 smoothWave ? Surfaces::WaveLook::Smooth : Surfaces::WaveLook::Crisp);
-            } else if (smoothWave) {
-                Surfaces::animateSmoothRadialWave(durationMs, (Orientation)random8(3), pal, sModeTracker, SPEED_SCENE_SINE_WAVE);
+                Surfaces::animateRockingSineWave(durationMs, SPEED_SCENE_SINE_WAVE, pal, sModeTracker, random8(2) == 1);
             } else {
                 #ifndef TARGET_2026_CUBOID
                 Surfaces::animateSineWave(durationMs, (Orientation)random8(3), WAVE_RADIAL, 360, pal, sModeTracker, SPEED_SCENE_SINE_WAVE);
@@ -1382,14 +1302,7 @@ namespace {
 #endif
                     Patterns::animateRain(durationMs, drops, SPEED_SCENE_RAIN, pal, sModeTracker); break;
                 }
-                // Julia Shell (trial): escape count 6+ only, shape changes at half speed.
-                case CONCEPT_SCENE_JULIA_SHELL:
-                    JuliaRenderer::animateJulia(durationMs, 40 * SCALE_MS, true, true, nullptr, nullptr, 0, 0, 6, 0.5f);
-                    break;
-                case CONCEPT_SCENE_TARTAN_FADE:    Patterns::animateTartan(durationMs, 24, Patterns::TARTAN_FADE); break;
-                case CONCEPT_SCENE_PASSING_PLANES_FADE: Planes::animatePassingPlanes(durationMs, 24, true); break;
                 case CONCEPT_SCENE_TARTAN:         Patterns::animateTartan(durationMs); break;
-                case CONCEPT_SCENE_TARTAN_HOLLOW:  Patterns::animateTartan(durationMs, 24, Patterns::TARTAN_HOLLOW); break;
                 case CONCEPT_SCENE_CYCLONE:        Swirls::animateCyclone(durationMs, random8(2, 3), 0.04f, pal, sModeTracker, SPEED_SCENE_CYCLONE); break;
                 case CONCEPT_SCENE_VERT_STREAMER:  Streamers::animateVerticalStreamer(durationMs, SPEED_SCENE_VERT_STREAMER, 0.1875f, pal, sModeTracker); break;
                 case CONCEPT_SCENE_TORNADO:        Swirls::animateTornado(durationMs, 25, pal, SPEED_SCENE_TORNADO); break;
@@ -1398,8 +1311,6 @@ namespace {
                 case CONCEPT_SCENE_SHAPE_MORPH: ShapeMorph::animate(durationMs);break;
                 case CONCEPT_SCENE_FLOATING_RINGS: Streamers::animateFloatingRings(durationMs);break;
                 case CONCEPT_SCENE_FLOATING_RINGS_08: Streamers::animateFloatingRings(durationMs,0.8f);break;
-                case CONCEPT_SCENE_HINGE_DANCE_SMOOTH: Planes::animateHingeDance(durationMs, SPEED_SCENE_HINGE_DANCE, HingeLook::Smooth); break;
-                case CONCEPT_SCENE_SPLAT_QUICK: Planes::animateSplat(durationMs, SPEED_SCENE_SPLAT, 8); break;
                 case CONCEPT_SCENE_HULA:           Streamers::animateHula(durationMs, 20, pal, SPEED_SCENE_HULA); break;
                 case CONCEPT_SCENE_RANDOM_FALL:    Patterns::animateRandomFall(durationMs, SPEED_SCENE_RANDOM_FALL, SPEED_SCENE_RANDOM_FALL * 2.0f); break;
                 case CONCEPT_SCENE_FIREWORKS:      Explosions::animateFireworks(durationMs); break;
@@ -1409,9 +1320,7 @@ namespace {
                     break;
                 case CONCEPT_SCENE_ATOM_SMASHER:   Explosions::animateAtomSmasher(durationMs); break;
                 case CONCEPT_SCENE_WOBBLING_DISH:  Surfaces::animateWobblingDish(durationMs, false, SPEED_SCENE_WOBBLING_DISH); break;
-                case CONCEPT_SCENE_WOBBLING_DISH_SMOOTH: Surfaces::animateWobblingDish(durationMs, false, SPEED_SCENE_WOBBLING_DISH, true); break;
                 case CONCEPT_SCENE_HELIX:          Streamers::animateWhatTheHelix(durationMs, SPEED_SCENE_HELIX); break;
-                case CONCEPT_SCENE_HELIX_SMOOTH:   Streamers::animateWhatTheHelix(durationMs, SPEED_SCENE_HELIX, true); break;
                 case CONCEPT_SCENE_FLYING_BOX:     Boxes::animateFlyingBox(durationMs, SPEED_SCENE_FLYING_BOX); break;
                 case CONCEPT_SCENE_MOVING_BOXES:   Boxes::animateMovingBoxes(durationMs, SPEED_SCENE_MOVING_BOXES); break;
                 case CONCEPT_SCENE_ROLLING_BALL: {
@@ -1425,7 +1334,6 @@ namespace {
                 case CONCEPT_SCENE_BOUNCING_BALL:  Balls::animateBouncingBall(durationMs, SPEED_SCENE_BOUNCING_BALL); break;
                 
                 case CONCEPT_SCENE_DNA_SPIRAL:     Streamers::animateDNASpiral(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL); break;
-                case CONCEPT_SCENE_DNA_SPIRAL_BRIGHTER: Streamers::animateDNASpiral(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL, true); break;
                 case CONCEPT_SCENE_DRIFT_ROSE:     Streamers::animateDriftRose3D(durationMs, RainbowColors_p, SPEED_SCENE_DRIFT_ROSE); break;
                 case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER:
                     Streamers::animateDriftRose3D(durationMs, RainbowColors_p, SPEED_SCENE_DRIFT_ROSE, nullptr, nullptr, 0, true); break;
@@ -1639,7 +1547,7 @@ namespace TestDemo {
         // Keep the palette now showing. One chosen earlier stays remembered
         // through shaders that cannot use it.
         if (card.look.color < 0) card.look.color = remoteShown.color;
-        const int at = next(remoteShaderIndex(shaders, count), count);
+        const int at = next(remoteIndexOf(shaders, count, remoteShown.shader), count);
         // Box's shader is its texture version, so Remix carries on from it.
         if (remoteShown.concept == CONCEPT_SHAPE_BOX) card.boxStep = uint8_t(at);
         else card.look.shader = int8_t(shaders[at]);
@@ -1655,7 +1563,7 @@ namespace TestDemo {
             // Motions and Box textures are deck state, not die rolls.
             memset(remotePicks, -1, sizeof(remotePicks));
             if (concept == CONCEPT_SHAPE_BOX) {
-                if (index < boxStepCount) orderedBoxStep = index;
+                if (index < boxShaderCount) orderedBoxStep = index;
                 remoteLook = kRemoteNoLook;
             } else {
                 uint8_t seen = 0;
@@ -1881,9 +1789,7 @@ namespace TestDemo {
             uint8_t &boxStep = isTestMode ? orderedBoxStep : shuffledBoxStep;
             if (motion == MOTION_STATIC) {
                 if (shape == SHAPE_BOX) { 
-                    playingBoxStep = boxStep;
-                    sModeTracker = boxStepShader(boxStep);
-                    if (boxStepHollow(boxStep)) rMode = RENDER_SHELL;
+                    sModeTracker = boxShaders[boxStep];
 #if !INCLUDE_WLED_PALETTES
                     if (boxStep == 0) {
                         for (int i = 4; i > 0; i--) {
@@ -1931,15 +1837,8 @@ namespace TestDemo {
 #endif
                 }
                 
-                // Hollow and Dark Valleys keep the full card's colors, to compare them.
-                if (playingBoxStep >= boxShaderCount && wavingCellPalette >= 0) {
-                    const bool party = wavingCellPalette == 6;
-                    pal = party ? CRGBPalette16(PartyColors_p) : CRGBPalette16(RainbowColors_p);
-                    PaletteUtils::describePalette(party ? "Party (Neon Mix)" : "Rainbow", party ? 6 : 11);
-                }
-
                 // Increment tracker AFTER assignment is complete
-                boxStep = (boxStep + 1) % boxStepCount;
+                boxStep = (boxStep + 1) % boxShaderCount;
             } 
             else {
                 if (sModeTracker == MODE_UNIFORM_CYCLE) { pal = RainbowColors_p; strcpy(PaletteUtils::getPaletteNameBuffer(), "Rainbow"); }
@@ -1968,7 +1867,7 @@ namespace TestDemo {
                 // Ensure the required "No Solids" scenes are fully protected from random solid rolls
                 bool allowSolid = (concept != CONCEPT_SCENE_HULA && concept != CONCEPT_SCENE_VERT_STREAMER && concept != CONCEPT_SCENE_TORNADO && concept != CONCEPT_SCENE_CHUNCHUN_SERP && !lissajousCard(concept) && concept != CONCEPT_SCENE_BPM_CHECKERBOARD) && (random8(100) < 25);
                 
-                if (concept == CONCEPT_SCENE_SADDLE || sineWaveCard(concept) || concept == CONCEPT_SCENE_ROLLING_BALL) {
+                if (concept == CONCEPT_SCENE_SADDLE || concept == CONCEPT_SCENE_SINE_WAVE || concept == CONCEPT_SCENE_ROLLING_BALL) {
                     if (allowSolid && random8(2) == 0) sModeTracker = MODE_SOLID;
                     else sModeTracker = PaletteUtils::getRandomNonSolidShader();
                 } 
@@ -1985,14 +1884,14 @@ namespace TestDemo {
                     lissajousCard(concept)) {
                     pal = PaletteUtils::getRandomPalette(false, sModeTracker);
                 }
-                else if (sineWaveCard(concept) && sModeTracker == MODE_UNIFORM_CYCLE) {
+                else if (concept == CONCEPT_SCENE_SINE_WAVE && sModeTracker == MODE_UNIFORM_CYCLE) {
                     // Owner, 2026-12-17: Uniform Cycle is a Rainbow cycle. Other palettes'
                     // dark stretches dimmed the whole sheet at once.
                     pal = RainbowColors_p;
                     PaletteUtils::describePalette("Rainbow", 11);
                 }
                 else if (concept == CONCEPT_SCENE_VERT_STREAMER || concept == CONCEPT_SCENE_SADDLE ||
-                         sineWaveCard(concept)) {
+                         concept == CONCEPT_SCENE_SINE_WAVE) {
                     pal = PaletteUtils::getSmartPalette(sModeTracker, true);
                 }
                 else if (sModeTracker == MODE_SOAP || sModeTracker == MODE_WAVING_CELL) {
@@ -2012,13 +1911,7 @@ namespace TestDemo {
         if (!isTestMode) remoteLook = kRemoteNoLook;
         if (remoteOwnPlanCard(concept)) remoteShown = {concept, motion, rMode, sModeTracker, -1}; // remotePlan applies it.
         else remoteApplyLook(concept, motion, rMode, sModeTracker, pal);
-        // Previous must bring these two back in the colors they had.
-        if (isTestMode && shape == SHAPE_BOX && playingBoxStep >= boxShaderCount && remoteCount)
-            remoteHistory[remoteCursor].look.color = remoteShown.color;
 #endif
-        if (concept == CONCEPT_SHAPE_BOX && playingBoxStep == boxShaderCount - 1)
-            wavingCellPalette = PaletteUtils::lastPaletteDescription().id;
-        Detail::animationDurationHeld() = animationHoldUntilNext() || cardWaitsForNext(concept);
         animationSceneActive = true;
         animationSceneOrdered = isTestMode;
 #if CUBINA_WEB_REMOTE

@@ -69,7 +69,7 @@ __HINGE__
 __CLASSIFICATION__
 int main(){
  assert(!isSelfManagedScene(CONCEPT_SCENE_BRUSH_XOR)&&!isSelfManagedScene(CONCEPT_SCENE_BRUSH_VORONOI));
- assert(!isSelfManagedScene(CONCEPT_SCENE_SINE_WAVE)&&!isSelfManagedScene(CONCEPT_SCENE_SINE_WAVE_SMOOTH));
+ assert(!isSelfManagedScene(CONCEPT_SCENE_SINE_WAVE));
  assert(!isSelfManagedScene(CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH)&&!isSelfManagedScene(CONCEPT_SCENE_CHUNCHUN_LISS_THICK));
  assert(isSelfManagedScene(CONCEPT_SCENE_KALEIDOSCOPE));
  assert(isSelfManagedScene(CONCEPT_SCENE_HINGE_DANCE)&&isSelfManagedScene(CONCEPT_SCENE_PS_FIRE));
@@ -129,7 +129,7 @@ int main(){
          for(unsigned axis=0;axis<3;++axis){if(!(coords[axis]>=-.001f&&coords[axis]<=dims[axis]-1+.001f))fprintf(stderr,"fold bounds face=%u pin=%u corner=%u phase=%u tick=%u axis=%u pos=%f\n",face,pin,corner,phase,tick,axis,coords[axis]);assert(coords[axis]>=-.001f&&coords[axis]<=dims[axis]-1+.001f);}
          if(phase==2&&tick==20)assert(fabsf(coords[pin]-pinPosition)<.001f);
        }
-       GeometryEngine::drawPlanePatch(panel,(dims[along]-1)*.5f,width*.25f,[](float,float){return CRGB(255,0,0);},HingeMotion::foldThickness);
+       GeometryEngine::drawPlanePatch(panel,(dims[along]-1)*.5f,width*.25f,[](float,float){return CRGB(255,0,0);},0);
      }
      assert(coverage()>0);++foldFrames;
      // Flat on its wall, before and after the move: that layer only, all full.
@@ -189,9 +189,9 @@ int main(){
    clearAll();GeometryEngine::drawHingedWall(f,fp,p,pp,angle,white);
    assert(memcmp(expected,voxels,sizeof(expected))==0);
  }
- for(unsigned cost:{0U,12U,35U})for(bool folded:{false,true})for(HingeLook look:{HingeLook::Crisp,HingeLook::Smooth})for(uint32_t start:{0U,0xfffffff0U}){
+ for(unsigned cost:{0U,12U,35U})for(bool folded:{false,true})for(uint32_t start:{0U,0xfffffff0U}){
    nowMs=start;renderCostMs=cost;TextureState texture;
-   const bool done=HingeHarness::animateWallAcrossCorner(start,20000,22,0,0,1,0,texture,folded,look);
+   const bool done=HingeHarness::animateWallAcrossCorner(start,20000,22,0,0,1,0,texture,folded);
    assert(done);const float expected=HingeMotion::moveDurationMs(22,max(RNDR_X-1,RNDR_Y-1),15)*(folded?3:1);
    const unsigned elapsed=uint32_t(nowMs-start);
    assert(elapsed>=expected&&elapsed-expected<2*(cost+40));
@@ -201,19 +201,18 @@ int main(){
 }
 '''
 def check_waiting_cards():
-    """The Crisp/Smooth twins wait for Next, but never where Next is missing."""
+    """Only the watch cards wait for Next when the deck advances by itself."""
     source=(ROOT/'render-board/src/TestDemo.cpp').read_text()
-    start=source.index('    constexpr bool sineWaveCard(')
-    function=source[start:source.index('\n    }\n',source.index('constexpr bool cardWaitsForNext('))+7]
-    names=['SPLAT','HINGE_DANCE','HINGE_DANCE_SMOOTH','SINE_WAVE','SINE_WAVE_SMOOTH','PALETTE_AUDITION','PALETTE_REVIEW']
+    start=source.index('    constexpr bool cardWaitsForNext(')
+    function=source[start:source.index('\n    }\n',start)+7]
+    names=['SPLAT','HINGE_DANCE','SINE_WAVE','PALETTE_AUDITION','PALETTE_REVIEW']
     enum='enum{'+','.join('CONCEPT_SCENE_'+n for n in names)+'};'
-    for flags,twins in (([],1),(['-DHARDWARE_BURNCUBE'],0),
-                         (['-DHARDWARE_BURNCUBE','-DCUBINA_WEB_REMOTE=1'],1),(['-DCUBINA_WEB_REMOTE=1'],1)):
+    for flags in ([],['-DHARDWARE_BURNCUBE','-DCUBINA_WEB_REMOTE=1']):
         checks=''.join(f'static_assert(cardWaitsForNext({i})=={want},"{names[i]}");'
-                       for i,want in enumerate([0,twins,twins,twins,twins,1,1]))
+                       for i,want in enumerate([0,0,0,1,1]))
         subprocess.run(['clang++','-std=c++11','-Werror=c++14-extensions','-fsyntax-only',*flags,'-x','c++','-'],
                        input='#include <cstdint>\n'+enum+function+checks,text=True,check=True)
-    print('Hinge Dance and Sine Wave twins wait for Next; the plain BurnCube build advances.')
+    print('Only the palette watch cards wait for Next.')
 
 
 def main():
@@ -232,17 +231,18 @@ def main():
     legacy+='int8_t dir_f=f_pos==0?1:-1,dir_p=pin_pos==0?1:-1;float sin_a=sin(angle),cos_a=cos(angle);'+legacy_loop+'}};'
     code=code.replace('__CLASSIFICATION__',legacy+'\n__CLASSIFICATION__')
     demo=(SRC/'TestDemo.cpp').read_text();order=demo.split('constexpr ConceptType orderedConcepts[] = {')[1].split('};')[0]
-    code=code.replace('__CLASSIFICATION__',function(demo,'enum ConceptType')+';\nconstexpr int TOTAL_CONCEPTS=CONCEPT_COUNT;\n'+function(demo,'constexpr bool lissajousCard(')+'\n'+function(demo,'constexpr bool sineWaveCard(')+'\n'+function(demo,'bool isSelfManagedScene('))
+    code=code.replace('__CLASSIFICATION__',function(demo,'enum ConceptType')+';\nconstexpr int TOTAL_CONCEPTS=CONCEPT_COUNT;\n'+function(demo,'constexpr bool lissajousCard(')+'\n'+function(demo,'bool isSelfManagedScene('))
     ids=re.findall(r'CONCEPT_(?:SHAPE|SCENE)_[A-Z_]+',order)
-    assert len(ids)==len(set(ids))==104
-    for pair in (['BLACKHOLE_SMOOTH','BLACKHOLE'],['DRIFT_ROSE_BRIGHTER','DRIFT_ROSE'],['DNA_SPIRAL_BRIGHTER','DNA_SPIRAL'],
-                 ['CHUNCHUN_LISS_THICK','CHUNCHUN_LISS_SMOOTH','CHUNCHUN_LISSAJOUS'],['WOBBLING_DISH_SMOOTH','WOBBLING_DISH'],['HELIX_SMOOTH','HELIX']): # Trials right after their originals.
+    assert len(ids)==len(set(ids))==94
+    for pair in (['BLACKHOLE_SMOOTH','BLACKHOLE'],['DRIFT_ROSE_BRIGHTER','DRIFT_ROSE'],
+                 ['CHUNCHUN_LISS_THICK','CHUNCHUN_LISS_SMOOTH','CHUNCHUN_LISSAJOUS']): # Trials right after their originals.
         cards=['CONCEPT_SCENE_'+name for name in pair];at=ids.index(cards[0])
         assert ids[at:at+len(cards)]==cards
     boxes=ids.index('CONCEPT_SCENE_MOVING_BOXES')
     assert ids[boxes+1:boxes+4]==['CONCEPT_SCENE_BRUSH_XOR','CONCEPT_SCENE_KALEIDOSCOPE','CONCEPT_SCENE_BRUSH_VORONOI']
-    assert ids[ids.index('CONCEPT_SCENE_SADDLE')-2:][:2]==['CONCEPT_SCENE_SINE_WAVE_SMOOTH','CONCEPT_SCENE_SINE_WAVE']
-    assert ids[ids.index('CONCEPT_SCENE_SPLAT')+1:][:2]==['CONCEPT_SCENE_HINGE_DANCE_SMOOTH','CONCEPT_SCENE_HINGE_DANCE']
+    assert ids[ids.index('CONCEPT_SCENE_SADDLE')-1]=='CONCEPT_SCENE_SINE_WAVE'
+    assert ids[ids.index('CONCEPT_SCENE_SPLAT')+1]=='CONCEPT_SCENE_HINGE_DANCE'
+    assert 'scatter[] = {12, 39, 46};' in textures and 'case MODE_SCATTER: list = scatter;' in textures # Owner, 2026-12-20.
     assert ids[-3:]==['CONCEPT_SCENE_SPRING_SCULPTURE','CONCEPT_SCENE_FRACTAL_SCULPTURE','CONCEPT_SCENE_PALETTE_REVIEW']
     assert ids[ids.index('CONCEPT_SCENE_PS_IMPACT')-1]=='CONCEPT_SCENE_VAPOR_BURST'
     assert '/* Spring Sculpture */ { false, 1 }' in demo

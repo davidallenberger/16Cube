@@ -268,11 +268,10 @@ public:
     // ==========================================
     // WHAT THE HELIX (Continuous Capsule Sweeping)
     // ==========================================
-    // smooth (What The Helix Smooth, trial, owner 2026-12-18): same rope, motion and
-    // hold, drawn as the true curve and softened up and down too. The original
-    // softens only sideways and draws one straight piece per layer, so the fully
-    // wound hold (7 lights sideways per layer) shows stair steps.
-    static void animateWhatTheHelix(uint32_t durationMs, uint32_t speedMs, bool smooth = false) {
+    // Drawn as the true curve and softened up and down too, so the fully wound
+    // hold (7 lights sideways per layer) shows no stair steps (What The Helix
+    // Smooth promoted, owner 2026-12-20).
+    static void animateWhatTheHelix(uint32_t durationMs, uint32_t speedMs) {
         uint32_t startTime = millis();
         uint32_t lastFrameTime = millis();
         
@@ -294,7 +293,7 @@ public:
 #if CUBINA_WEB_REMOTE
         TestDemo::remotePlan(plan);
 #endif
-        PaletteUtils::logTexture(smooth ? "What The Helix Smooth" : "What The Helix", plan);
+        PaletteUtils::logTexture("What The Helix", plan);
         TextureState tex(plan.sMode, plan.palette, 1.0f);
 
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
@@ -335,78 +334,19 @@ public:
             // Rotation Phase: 2.5 full rotations before reversing
             float rotPhase = 5.0f * PI * sin(masterPhase);
             
-            if (smooth) {
-                for (int x = 0; x < RNDR_X; x++) {
-                    for (int y = 0; y < RNDR_Y; y++) {
-                        const float dx = x - RNDR_CX, dy = y - RNDR_CY;
-                        const float r = sqrtf(dx * dx + dy * dy);
-                        if (fabsf(r - radius) >= thickness) continue;
-                        const float angle = atan2f(dy, dx) - rotPhase;
-                        for (int z = 0; z < RNDR_Z; z++) {
-                            const float miss = angle - (z - RNDR_Z / 2.0f) * twistPhase;
-                            const float intensity = min(1.0f, thickness - StreamerGeometry::helixDistance(r, radius, miss, twistPhase));
-                            if (intensity <= 0.0f) continue;
-                            CRGB color = tex.getColor(x, y, z);
-                            color.nscale8(uint8_t(intensity * 255.0f));
-                            setVoxel(x, y, z, color);
-                        }
-                    }
-                }
-            }
-
-            // 3. FLAWLESS VOLUMETRIC RENDERING (Continuous Capsule Sweeping)
-            for (int z = 0; z < RNDR_Z && !smooth; z++) {
-                
-                // Calculate exactly where the helix enters and exits this Z-layer
-                float normZ_top = (float)z - (RNDR_Z / 2.0f) - 0.5f;
-                float normZ_bot = (float)z - (RNDR_Z / 2.0f) + 0.5f;
-                
-                float angleTop = rotPhase + (normZ_top * twistPhase);
-                float angleBot = rotPhase + (normZ_bot * twistPhase);
-                
-                const GeometryEngine::Point3 center{RNDR_CX, RNDR_CY, float(z)};
-                const auto top = GeometryEngine::helixPoint(center, radius, angleTop, -0.5f);
-                const auto bottom = GeometryEngine::helixPoint(center, radius, angleBot, 0.5f);
-                const float cx_top = top.x, cy_top = top.y;
-                const float cx_bot = bottom.x, cy_bot = bottom.y;
-                
-                // Calculate the 2D trajectory segment through this layer
-                float dx_seg = cx_bot - cx_top;
-                float dy_seg = cy_bot - cy_top;
-                float segLengthSq = (dx_seg * dx_seg) + (dy_seg * dy_seg);
-
-                for (int x = 0; x < RNDR_X; x++) {
-                    for (int y = 0; y < RNDR_Y; y++) {
-                        float dist;
-                        
-                        // Find the shortest distance from the voxel to the trajectory line segment
-                        if (segLengthSq < 0.001f) {
-                            float dx = (float)x - cx_top;
-                            float dy = (float)y - cy_top;
-                            dist = sqrtf(dx*dx + dy*dy);
-                        } else {
-                            float t = (((float)x - cx_top) * dx_seg + ((float)y - cy_top) * dy_seg) / segLengthSq;
-                            t = fmaxf(0.0f, fminf(1.0f, t)); // Constrain to the physical segment bounds
-                            
-                            float projX = cx_top + (t * dx_seg);
-                            float projY = cy_top + (t * dy_seg);
-                            
-                            float dx = (float)x - projX;
-                            float dy = (float)y - projY;
-                            dist = sqrtf(dx*dx + dy*dy);
-                        }
-                        
-                        float intensity = constrain(thickness - dist, 0.0f, 1.0f);
-                        
-                        if (intensity > 0.0f) {
-                            CRGB color = tex.getColor(x, y, z);
-                            
-                            // Anti-aliasing scaling
-                            color.nscale8((uint8_t)(intensity * 255.0f)); 
-                            
-                            CRGB existing = getVoxel(x, y, z);
-                            setVoxel(x, y, z, existing + color);
-                        }
+            for (int x = 0; x < RNDR_X; x++) {
+                for (int y = 0; y < RNDR_Y; y++) {
+                    const float dx = x - RNDR_CX, dy = y - RNDR_CY;
+                    const float r = sqrtf(dx * dx + dy * dy);
+                    if (fabsf(r - radius) >= thickness) continue;
+                    const float angle = atan2f(dy, dx) - rotPhase;
+                    for (int z = 0; z < RNDR_Z; z++) {
+                        const float miss = angle - (z - RNDR_Z / 2.0f) * twistPhase;
+                        const float intensity = min(1.0f, thickness - StreamerGeometry::helixDistance(r, radius, miss, twistPhase));
+                        if (intensity <= 0.0f) continue;
+                        CRGB color = tex.getColor(x, y, z);
+                        color.nscale8(uint8_t(intensity * 255.0f));
+                        setVoxel(x, y, z, color);
                     }
                 }
             }
@@ -1090,14 +1030,10 @@ public:
 
     // VOLUMETRIC DNA SPIRAL (SDF Anti-Aliased & Optimized)
     // ==========================================
-    // solidCore (DNA Spiral Brighter, trial, owner 2026-12-18): strands and rungs
-    // are full color inside and fade only at the rim, as What The Helix; the
-    // original fades from the center line, so its brightest light varies 58-99%.
-    static void animateDNASpiral(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float speedMultiplier = 1.0f,
-                                 bool solidCore = false) {
-        const auto level = [solidCore](float distance, float thickness, float core) {
-            return solidCore ? min(1.0f, core - distance) : 1.0f - distance / thickness;
-        };
+    // Strands and rungs are full color inside and fade only at the rim, as What
+    // The Helix (DNA Spiral Brighter promoted, owner 2026-12-20).
+    static void animateDNASpiral(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float speedMultiplier = 1.0f) {
+        const auto level = [](float distance, float core) { return min(1.0f, core - distance); };
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
         
@@ -1133,8 +1069,7 @@ public:
 
                 bool hasRung = (((z + (now / 200)) % 4) != 0);
                 uint8_t hue = (z * 255 / RNDR_Z) + (now / 20);
-                CRGB baseColor = ColorFromPalette(pal, hue, 255, LINEARBLEND);
-                if (solidCore) baseColor = PaletteUtils::fullValue(baseColor);
+                const CRGB baseColor = PaletteUtils::fullValue(ColorFromPalette(pal, hue, 255, LINEARBLEND));
 
                 // Math optimization: Pre-calculate the segment length squared once per Z-layer
                 float l2 = (bx2 - bx1)*(bx2 - bx1) + (by2 - by1)*(by2 - by1);
@@ -1155,10 +1090,10 @@ public:
 
                         // ONLY run sqrtf if the pixel is physically inside the strand's glow radius
                         if (dist1Sq < aaPaddingSq) {
-                            intensity = max(intensity, level(sqrtf(dist1Sq), backboneThickness, backboneThickness));
+                            intensity = max(intensity, level(sqrtf(dist1Sq), backboneThickness));
                         }
                         if (dist2Sq < aaPaddingSq) {
-                            intensity = max(intensity, level(sqrtf(dist2Sq), backboneThickness, backboneThickness));
+                            intensity = max(intensity, level(sqrtf(dist2Sq), backboneThickness));
                         }
 
                         // Rung bounding box & calculation
@@ -1176,7 +1111,7 @@ public:
                                 float distRungSq = (fx - projX)*(fx - projX) + (fy - projY)*(fy - projY);
 
                                 if (distRungSq < rungPaddingSq) {
-                                    float rungIntensity = level(sqrtf(distRungSq), rungThickness, rungThickness + 0.25f);
+                                    float rungIntensity = level(sqrtf(distRungSq), rungThickness + 0.25f);
                                     if (rungIntensity > intensity) intensity = rungIntensity;
                                 }
                             }

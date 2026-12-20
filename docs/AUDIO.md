@@ -149,8 +149,8 @@ Rule numbers are kept stable because code and docs cite them.
     Fibonacci Scaffold when square. Anti-aliased code must not light the
     neighbors of a line that sits exactly on a row.
   - **15e. Large, flat and slow: judge by eye.** The whole sheet steps at
-    once, but anti-aliasing splits it into two dim layers. Hinge Dance on
-    the BurnCube.
+    once, but anti-aliasing splits it into two dim layers. Hinge Dance:
+    crisp won on the BurnCube (owner, 2026-12-20), as did Sine Wave.
   - Particles may be soft (PS GEQ, an A). Use restraint about extra
     simultaneous motion.
 - **Fun and beauty count on their own.** A card can earn an A with no
@@ -401,7 +401,7 @@ the browser, made musical in our own way: the waves lurch on each beat.
 **Success**
 - The waves' clock idles at 0.4x and lurches +3x on each beat (gone in
   0.25 s, ~3 lights of flow per kick); the field turns ~13° per kick.
-- Anti-aliased as Sine Wave Smooth's rocking wave (`drawStrandVoxel`), at
+- Anti-aliased as the former Sine Wave Smooth's rocking wave (`drawStrandVoxel`), at
   Music Sheet's own loudness and colors.
 - Music Sheet was a grade A; this replaced it.
 

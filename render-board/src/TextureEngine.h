@@ -72,10 +72,7 @@ namespace TextureDetail {
         return soapPalettePosition(soapNoise(seed, phase, sx, sy, sz));
     }
 
-    // onRidge (Waving Cell Dark Valleys): true on the high parts of the same
-    // moving wave at 1.5x its spacing, which puts ridges about 4 bulbs and
-    // valleys about 3 apart on 16^3, 57% lit (tests/waving_cell_valleys_test.py).
-    inline uint8_t wavingCellIndex(uint8_t x, uint8_t y, uint8_t z, float elapsedMs, bool *onRidge = nullptr) {
+    inline uint8_t wavingCellIndex(uint8_t x, uint8_t y, uint8_t z, float elapsedMs) {
 #ifdef HARDWARE_BURNCUBE
         const int column = y, depth = x;
         constexpr int depthSize = RNDR_X;
@@ -92,7 +89,6 @@ namespace TextureDetail {
         const uint8_t bend = sin8(uint8_t((((uint32_t(row) << 8) + time) * 9) >> 8));
         const uint8_t anchor = cos8(uint8_t(row * 17 + anchorShift));
         const uint8_t wave = sin8(uint8_t(column * 17 + bend + depthWave));
-        if (onRidge) *onRidge = sin8(uint8_t(((column * 17 + bend + depthWave) * 3) >> 1)) > 98;
         return uint8_t(wave + anchor + (time >> 8));
     }
 }
@@ -214,7 +210,9 @@ public:
     // docs/PALETTE_REVIEW.md), in addition to the dark list. The busier the
     // shader, the more palettes lose legibility, so each list contains the
     // one before it: Distance Field = Noise Field, then Distortion Waves,
-    // then Soap. Linear Flow and the other shaders block nothing. A blocked
+    // then Soap. Scatter has its own list (owner, 2026-12-20, from the BurnCube:
+    // palettes whose dark entries it sprinkles through the cube as dark
+    // lights). Linear Flow and the other shaders block nothing. A blocked
     // palette is never picked at random for that shader, dark permission or
     // not; code that loads a palette directly is not affected.
     static bool paletteBlockedFor(ShaderMode shader, int16_t id) {
@@ -222,6 +220,7 @@ public:
         static const uint8_t distortion[] = {9, 10, 12, 17, 38, 39, 45, 46, 47, 48, 49, 50, 59, 66, 67};
         static const uint8_t soap[] = {9, 10, 12, 17, 28, 29, 32, 38, 39, 40, 42, 44, 45, 46, 47, 48, 49,
                                        50, 51, 52, 55, 59, 61, 66, 67, 69};
+        static const uint8_t scatter[] = {12, 39, 46}; // Rainbow Bands, Autumn, April Night.
         const uint8_t *list = nullptr;
         size_t count = 0;
         switch (shader) {
@@ -229,6 +228,7 @@ public:
             case MODE_NOISE_FIELD: list = distanceOrNoise; count = sizeof(distanceOrNoise); break;
             case MODE_DISTORTION_WAVES: list = distortion; count = sizeof(distortion); break;
             case MODE_SOAP: list = soap; count = sizeof(soap); break;
+            case MODE_SCATTER: list = scatter; count = sizeof(scatter); break;
             default: return false;
         }
         for (size_t i = 0; i < count; ++i)

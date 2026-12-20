@@ -15,8 +15,7 @@ class JuliaRenderer {
                              bool cycleColors = true, bool varyC = true,
                              float (*closureInput)() = nullptr,
                              bool (*keepRunning)() = nullptr,
-                             uint32_t attackMs = 0, uint32_t releaseMs = 0,
-                             uint8_t shellMinIterations = 0, float shapeRate = 1.0f) {
+                             uint32_t attackMs = 0, uint32_t releaseMs = 0) {
         const uint8_t iterationSetting = 18; // WLED slider units; actual limit is half.
         const uint8_t maxIterations = iterationSetting / 2;
         // Canonical ROYGBIV holds, with short saturated hue transitions.
@@ -29,7 +28,7 @@ class JuliaRenderer {
         const float hues[] = {0.0f, 30.117647f, 60.0f, 120.0f, 240.0f, 274.615385f, 282.085308f};
         const float values[] = {255.0f, 255.0f, 255.0f, 255.0f, 255.0f, 130.0f, 211.0f};
         const uint8_t colorCount = sizeof(colors) / sizeof(colors[0]);
-        const float cRate = 2.0f * shapeRate; // Twice the previous parameter-motion rate.
+        const float cRate = 2.0f; // Twice the previous parameter-motion rate.
         const uint32_t colorStepMs = 6000; // Total per color: 4s hold + 2s transition; full cycle 42s.
         const uint32_t colorHoldMs = 4000; // First 4s hold; remaining 2000ms travels through hues.
         // Fixed viewing window: physical Z is the familiar imaginary/vertical
@@ -133,20 +132,19 @@ class JuliaRenderer {
                         if (iteration == maxIterations) {
                             continue;
                         }
-                        // Julia Shell (trial, owner 2026-12-17): light only the
-                        // slow escapers that hug the dark set, a thin skin
-                        // (about 14% lit on average vs 55%). Colors start at
-                        // red for the outermost kept band. 0 = classic Julia.
-                        if (shellMinIterations) {
-                            if (iteration < shellMinIterations) continue;
-                            setVoxel(ix, iy, iz, frameColors[(iteration - shellMinIterations) % colorCount]);
-                            continue;
-                        }
                         // Useful escape counts (2..8) span seven fixed colors.
                         // All bands share the hold/transition timing while
                         // retaining their separation. The cavern is unaffected.
                         const int band = max(0, int(iteration) - 2);
+                        #ifdef HARDWARE_BURNCUBE
+                        // Quarter turn clockwise seen from above (owner,
+                        // 2026-12-20). From above, with the operative side
+                        // (y = 15) nearest you, x runs right and y toward you.
+                        static_assert(RNDR_X == RNDR_Y, "The turn needs a square footprint");
+                        setVoxel(RNDR_Y - 1 - iy, ix, iz, frameColors[band % colorCount]);
+#else
                         setVoxel(ix, iy, iz, frameColors[band % colorCount]);
+#endif
                         // ++lit;
                     }
                 }

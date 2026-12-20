@@ -20,43 +20,33 @@ audition has its own per-palette Next stepping.
 | Disabled | Fractal Sculpture | Surfaces.h / GeometryEngine.h | Disabled after rough-sphere feedback; retained callable for comparison. |
 | Disabled | Palette Audition | TestDemo.cpp / Shapes.h | 49 Linear Flow full-box samples when enabled. |
 | Disabled | Spring Sculpture | SpringSculpture.h / GeometryEngine.h | Original single spring retained; audition ended by owner. Other spring cards removed. |
-| 1 | Box | Shapes.h | Nine-brush full-volume texture rotation. Owner 2026-12-18: two more steps straight after the full Waving Cell, in its palette: Waving Cell Hollow (six faces, one bulb thick, 1,352 of 4,096 bulbs, dark inside), then Waving Cell Dark Valleys (Boxes.h; full volume, the low parts of the same wave black, lit bulbs at full value, 57% lit). |
+| 1 | Box | Shapes.h | Nine-brush full-volume texture rotation. |
 | 2 | Sphere | Shapes.h | Static or expanding sphere with textured coverage; expansion stops at the faces (radius 7.5, owner 2026-12-17). |
-| 3 | Tetrahedron | Shapes.h / GeometryEngine.h | Expansion rolls equally: classic, merkaba-like companions, or alternating four/eight corner fill. Normal solid/wireframe choice; tumbling unchanged. |
-| 4 | Octahedron | Shapes.h | Spinning solid; two contrasting halves are available through shape color hooks. |
+| 3 | Tetrahedron | Shapes.h / GeometryEngine.h | Expansion rolls equally: classic, merkaba-like companions, or alternating four/eight corner fill. Normal solid/wireframe choice; tumbling unchanged. Expansion at 125% on both cubes (owner 2026-12-20). |
+| 4 | Octahedron | Shapes.h | Spinning solid; two contrasting halves are available through shape color hooks. Spin at 125% (owner 2026-12-20). |
 | 5 | Merkaba | Shapes.h | Tumbling interlocking tetrahedra; component contrast schemes. |
 | 6 | Cylinder | Shapes.h | Tumbling body and end caps. |
 | 7 | Hemispheres | Shapes.h | Opposed hemispheres; expansion or tumble. |
 | 8 | Opposing Cones | Shapes.h | Tumbling pinched waist profile (renamed from Hourglass, owner 2026-12-17; code keeps SHAPE_HOURGLASS). |
-| Trial | Passing Planes Fade | Planes.h | Right after Tartan / Passing Planes (2026-12-18): Passing Planes with the same fade toward the middle as Tartan Fade (ShellFade.h). |
-| Trial | Tartan | Patterns.h | After Passing Planes Fade (2026-12-18): the unchanged Tartan on its own card, to compare with the trials; the shared Tartan / Passing Planes card stays. |
-| Trial | Tartan Fade | Patterns.h | After Tartan (2026-12-18): Tartan Hollow, but the planes run inward at half the light per layer (100, 50, 25, 12, 6 %, then black). |
-| Trial | Tartan Hollow | Patterns.h | After Tartan Fade (2026-12-18). Tartan's soft stripes at full value on the six faces only, black inside. Each face shows the two stripe sets that cross it. |
-| Trial | Julia Shell | JuliaRenderer.h | Next to Julia (owner 2026-12-17): only escape counts 6-8, the skin hugging the black set (about 14% lit on average, 9-26%, vs 55%); colors start at red; shape changes at half speed. Disable both if it still reads as a mess. |
-| Trial | Splat Quick | Planes.h | Right after Splat (owner 2026-12-17): same travel, holds of 8 frames after the splat and after the collapse instead of 15 (about 0.45 s instead of 0.83 s on the BurnCube). |
+| Trial | Tartan | Patterns.h | Right after Tartan / Passing Planes (2026-12-18): always Tartan, so identical to that card whenever it rolls Tartan. Made to compare with the Hollow and Fade trials, deleted 2026-12-20. |
 | Trial | Floating Rings 0.8 | Streamers.h | Right after Floating Rings (owner 2026-12-17): tube radius 0.8 bulb instead of 0.525, anti-aliasing kept. Modelled on 16^3: about 273 lit bulbs per ring instead of 189, average lit level 61% instead of 53%, total light 1.7x. Hoop radius 6.55 instead of 6.83. |
 | 9 | Shape Morph | ShapeMorph.h / GeometryEngine.h | Complete: five full-size solids, random next shape without immediate repeats; static gradients/solids crossfade during morphs; grows from nothing; 0.5s holds. |
-| 10 | Hinge Dance Crisp | Planes.h | Every wall on whole lights. 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
-| Compare | Hinge Dance Smooth | Planes.h | Right after Crisp (owner 2026-12-18): the same dance, every wall anti-aliased. The BurnCube decides between them; at desktop speed the owner barely notices the difference. |
-| 11 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. |
-| 12 | Bounce | Planes.h | Axis-oriented planes bounce through the volume. |
+| 10 | Hinge Dance | Planes.h | Every wall on whole lights (Crisp promoted, Smooth deleted, owner 2026-12-20 on the BurnCube). 125% speed. 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
+| 11 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. Holds of 8 frames, not 15 (Splat Quick promoted, owner 2026-12-20). |
+| 12 | Bounce | Planes.h | Axis-oriented planes bounce through the volume. 125% speed (owner 2026-12-20). |
 | 13 | Smashing Planes | Planes.h | Single-voxel-thick sheets travel, split into counter-moving planes, then destroy into particles; no adjacent-layer interpolation. |
 | 14 | Plane Trails | Planes.h | Sparse matrix of heads/trails moving along a randomly selected dimension. |
 | 15 | Tartan / Passing Planes | Patterns.h / Planes.h | 50/50 on entry; Tartan is in Patterns.h, Passing Planes in Planes.h. |
 | 16 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface with axis selection. |
-| 17 | Sine Wave Crisp | Surfaces.h | Every wave on whole lights (the rocking one was anti-aliased until 2026-12-18). One-third rocking variant (around X or Y, a coin toss since 2026-12-18); otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
-| Compare | Sine Wave Smooth | Surfaces.h | Right after Crisp (owner 2026-12-18): the same radial and rocking waves, anti-aliased. Waits for Next like Crisp. The owner expects to delete it, and Hinge Dance Smooth, once the BurnCube confirms Crisp. |
-| 18 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. |
+| 17 | Sine Wave | Surfaces.h | Every wave on whole lights (Crisp promoted, Smooth deleted, owner 2026-12-20). One-third rocking variant (around X or Y, a coin toss since 2026-12-18); otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
+| 18 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. BurnCube: turned 90 degrees clockwise seen from above (owner 2026-12-20; may still be disabled). Julia Shell deleted. |
 | 19 | Fractal Cavern | Surfaces.h / GeometryEngine.h | Moving Mandelbox window; 3× motion/color speed after first audition. |
-| 20 | Wobbling Dish | Surfaces.h | Rotating/wobbling curved dish with selected material. |
-| Trial | Wobbling Dish Smooth | Surfaces.h | Right after Wobbling Dish (owner 2026-12-18): the same two rings and 45 RPM, anti-aliased with a full-color center, so the rings look a little thicker. |
+| 20 | Wobbling Dish | Surfaces.h | Two kissing rings wobbling at 45 RPM, anti-aliased with a full-color center (Smooth promoted, owner 2026-12-20). |
 | 21 | Aurora | Surfaces.h | Two wispy curtains; validate on large cube. |
 | 22 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
-| 23 | What The Helix | Streamers.h | Helical streamer paths with non-solid material. |
-| Trial | What The Helix Smooth | Streamers.h | Right after What The Helix (owner 2026-12-18): same rope, motion and hold, drawn as the true curve and anti-aliased between layers too. The original softens only sideways, so the wound hold shows stair steps. |
-| 24 | DNA Spiral | Streamers.h | Two intertwined strands with fixed rainbow treatment. |
+| 23 | What The Helix | Streamers.h | Helical rope with non-solid material, drawn as the true curve and anti-aliased between layers too (Smooth promoted, owner 2026-12-20). |
+| 24 | DNA Spiral | Streamers.h | Two intertwined strands, full-value Rainbow, full color inside and fading only at the rim (Brighter promoted, owner 2026-12-20). |
 | 25 | Fibonacci Scaffold | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
-| Trial | DNA Spiral Brighter | Streamers.h | Right after DNA Spiral (owner 2026-12-18): strands and rungs full color inside, fading only at the rim; full-value Rainbow. Same size and motion. Simulated: about 2x the light. |
 | 26 | Chunchun (Liss) | Streamers.h | Flock points following the Lissajous-style path. |
 | Trial | Chunchun (Liss) Smooth | Streamers.h | Right after Chunchun (Liss) (owner 2026-12-18): same flock, path and trails, anti-aliased at full brightness; also draws the lights a bird skips between frames. |
 | Trial | Chunchun (Liss) Thick | Streamers.h | Right after Smooth: the same, as balls of radius 1.2 (about 22% lit, against 4% for the original and 12% for Smooth). |
@@ -536,13 +526,8 @@ fields. Physical visual acceptance remains pending.
 
 ### Hinge Dance
 
-Two adjacent cards since 2026-12-18 (owner), to compare crisp with
-anti-aliased motion: **Hinge Dance Crisp**, then **Hinge Dance Smooth**. They
-share everything but how a wall is drawn (`HingeLook`). The single card before
-them mixed the two: crisp ordinary hinges, smooth folds.
-Both wait for Next, even with Hold off (`cardWaitsForNext`, owner 2026-12-18),
-as a reminder to compare them; the phone page says so. The plain `burncube`
-build has no Next button, so there they advance like any other card.
+Every wall is on whole lights at full brightness. The owner compared it with an
+anti-aliased twin on the BurnCube and kept the crisp one (2026-12-20).
 
 One entry-time coin flip selects ordinary-only or folding-enabled for the
 whole invocation. When enabled, each wall transition has a 1/4 chance of a

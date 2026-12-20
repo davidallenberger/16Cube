@@ -100,6 +100,7 @@ permission. Direct palette loads (the former Palette Audition card) are not filt
 | Distance Field, Noise Field | 10, 12, 38, 45, 46, 47, 49, 50, 59, 66, 67 | 35 of 40 |
 | Distortion Waves | the above plus 9, 17, 39, 48 | 32 |
 | Soap | the above plus 28, 29, 32, 40, 42, 44, 51, 52, 55, 61, 69 | 22 |
+| Scatter (owner, 2026-12-20) | 12, 39, 46 | 40 of 40 (all three are dark, so only Box and planes change: 46 of 49) |
 | Linear Flow and the rest | none | 40 |
 
 ## Per-effect policies and diagnostics
