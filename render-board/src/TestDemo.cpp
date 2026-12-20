@@ -96,6 +96,9 @@ namespace {
     const float    SPEED_SCENE_LAVA_LAMP        = (.125f * SCALE_RATE);
 
     const float   SPEED_SCENE_DNA_SPIRAL       = (0.85f * SCALE_RATE); 
+    // 175% of DNA Spiral, colors too (owner, 2026-12-20, from the desktop cube).
+    const float   DNA_SPIRAL_SMOOTH_FACTOR     = 1.75f;
+    const float   SPEED_SCENE_DNA_SPIRAL_SMOOTH = SPEED_SCENE_DNA_SPIRAL * DNA_SPIRAL_SMOOTH_FACTOR;
     const uint8_t SPEED_SCENE_DRIFT_ROSE       = (uint8_t)(200 * SCALE_RATE);
     const uint8_t SPEED_SCENE_PINWHEEL_ARMS    = (uint8_t)(32 * SCALE_RATE);
     const uint8_t SPEED_SCENE_VECTOR_ARMS      = (uint8_t)(132 * SCALE_RATE);
@@ -521,7 +524,7 @@ namespace {
             REMOTE_SPEED(HELIX)
             REMOTE_SPEED(FLYING_BOX) REMOTE_SPEED(MOVING_BOXES) REMOTE_SPEED(ROLLING_BALL)
             REMOTE_SPEED(BOUNCING_BALL) REMOTE_SPEED(LAVA_LAMP)
-            case CONCEPT_SCENE_DNA_SPIRAL_SMOOTH: REMOTE_SPEED(DNA_SPIRAL)
+            REMOTE_SPEED(DNA_SPIRAL) REMOTE_SPEED(DNA_SPIRAL_SMOOTH)
             case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER: REMOTE_SPEED(DRIFT_ROSE)
             REMOTE_SPEED(COLOR_TWINKLES) REMOTE_SPEED(VECTOR_ARMS)
             REMOTE_SPEED(BPM_CHECKERBOARD) REMOTE_SPEED(PINWHEEL_ARMS)
@@ -1116,7 +1119,8 @@ namespace {
             else if (concept == CONCEPT_SCENE_ROLLING_BALL) sprintf(speedBuf, "%u ms", SPEED_SCENE_ROLLING_BALL);
             else if (concept == CONCEPT_SCENE_BOUNCING_BALL) sprintf(speedBuf, "%u ms", SPEED_SCENE_BOUNCING_BALL);
             else if (concept == CONCEPT_SCENE_LAVA_LAMP) sprintf(speedBuf, "%.2fx", SPEED_SCENE_LAVA_LAMP);
-            else if (concept == CONCEPT_SCENE_DNA_SPIRAL || concept == CONCEPT_SCENE_DNA_SPIRAL_SMOOTH) sprintf(speedBuf, "%.2fx", SPEED_SCENE_DNA_SPIRAL);
+            else if (concept == CONCEPT_SCENE_DNA_SPIRAL) sprintf(speedBuf, "%.2fx", SPEED_SCENE_DNA_SPIRAL);
+            else if (concept == CONCEPT_SCENE_DNA_SPIRAL_SMOOTH) sprintf(speedBuf, "%.2fx", SPEED_SCENE_DNA_SPIRAL_SMOOTH);
             else if (concept == CONCEPT_SCENE_DRIFT_ROSE || concept == CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_DRIFT_ROSE);
             else if (concept == CONCEPT_SCENE_COLOR_TWINKLES) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_COLOR_TWINKLES);
             else if (concept == CONCEPT_SCENE_VECTOR_ARMS) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_VECTOR_ARMS);
@@ -1355,7 +1359,7 @@ namespace {
                 case CONCEPT_SCENE_BOUNCING_BALL:  Balls::animateBouncingBall(durationMs, SPEED_SCENE_BOUNCING_BALL); break;
                 
                 case CONCEPT_SCENE_DNA_SPIRAL:     Streamers::animateDNASpiral(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL); break;
-                case CONCEPT_SCENE_DNA_SPIRAL_SMOOTH: Streamers::animateDNASpiralSmooth(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL); break;
+                case CONCEPT_SCENE_DNA_SPIRAL_SMOOTH: Streamers::animateDNASpiralSmooth(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL_SMOOTH, DNA_SPIRAL_SMOOTH_FACTOR); break;
                 case CONCEPT_SCENE_DRIFT_ROSE:     Streamers::animateDriftRose3D(durationMs, RainbowColors_p, SPEED_SCENE_DRIFT_ROSE); break;
                 case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER:
                     Streamers::animateDriftRose3D(durationMs, RainbowColors_p, SPEED_SCENE_DRIFT_ROSE, nullptr, nullptr, 0, true); break;

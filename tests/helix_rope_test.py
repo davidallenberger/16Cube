@@ -33,33 +33,34 @@ int main(){
  }
  printf("What The Helix: brightness within %.1f%% of the exact curve, rope unbroken in every layer.\n",100*worst);
  assert(worst<.03f);
- // DNA Spiral Smooth, one BurnCube frame (33 ms) at a time through many turns.
- // The old card's missing rung switches lights fully on or off in one frame.
- const float twist=2*float(M_PI)/12.8f,step=33*.002f*.425f;
- float jump=0,dimmest=1,outside=0;unsigned least=4096,most=0;
+ // DNA Spiral Smooth, one 20 ms desktop frame at a time through many turns.
+ // The original's missing rung switches lights fully on or off in one frame.
+ const float D=7.5f,twist=2*float(M_PI)/12.8f,step=20*.002f*.85f*1.75f;
+ float jump=0,dimmest=1;double inside=0,outside=0;unsigned least=4096,most=0,columns=256;
  static float before[16][16][16];
- for(int f=0;f<900;++f){
-  const float turn=fmodf(f*step,2*float(M_PI)),climb=fmodf(f*step/twist,4);unsigned lit=0;
-  for(int z=0;z<16;++z)for(int strand=0;strand<2;++strand){
-   const float a=turn+z*twist+strand*float(M_PI);
-   float peak=0; // Rung height 0 is the missing rung: the strand alone.
-   for(int x=lroundf(7.5f+R*sinf(a))-1,i=0;i<9;++i){
-    const float dx=x+i%3-7.5f,dy=lroundf(7.5f+R*cosf(a))-1+i/3-7.5f;
-    if(fabsf(dx)<8&&fabsf(dy)<8)peak=std::max(peak,StreamerGeometry::dnaLevel(sqrtf(dx*dx+dy*dy),R,atan2f(dx,dy)-turn-z*twist,twist,0));
+ for(int f=0;f<600;++f){
+  const float turn=fmodf(f*step,2*float(M_PI)),climb=fmodf(f*step/twist,4);unsigned lit=0,used=0;
+  float peak[16][2]={};
+  for(int x=-3;x<19;++x)for(int y=-3;y<19;++y){
+   const float dx=x-7.5f,dy=y-7.5f,r=sqrtf(dx*dx+dy*dy),place=atan2f(dx,dy),reach=StreamerGeometry::dnaReach(place);
+   const bool in=x>=0&&x<16&&y>=0&&y<16;bool any=false;
+   for(int z=0;z<16;++z){
+    const float miss=place-turn-z*twist;
+    if(r>5){const float strand=StreamerGeometry::dnaLevel(r,D,reach,miss,twist,0); // Height 0: no rung.
+     (in?inside:outside)+=strand;float&p=peak[z][cosf(miss)>0];if(in)p=std::max(p,strand);}
+    if(!in)continue;
+    const float v=StreamerGeometry::dnaLevel(r,D,reach,miss,twist,z+climb);
+    if(f)jump=std::max(jump,fabsf(v-before[x][y][z]));
+    before[x][y][z]=v;if(v>.04f){++lit;any=true;}
    }
-   dimmest=std::min(dimmest,peak);
+   used+=any;
   }
-  for(int x=-2;x<18;++x)for(int y=-2;y<18;++y)for(int z=0;z<16;++z){
-   const float dx=x-7.5f,dy=y-7.5f;
-   const float v=StreamerGeometry::dnaLevel(sqrtf(dx*dx+dy*dy),R,atan2f(dx,dy)-turn-z*twist,twist,z+climb);
-   if(x<0||x>15||y<0||y>15){outside=std::max(outside,v);continue;}
-   if(f)jump=std::max(jump,fabsf(v-before[x][y][z]));
-   before[x][y][z]=v;lit+=v>.04f;
-  }
-  least=std::min(least,lit);most=std::max(most,lit);
+  for(auto&layer:peak)for(float p:layer)dimmest=std::min(dimmest,p);
+  least=std::min(least,lit);most=std::max(most,lit);columns=std::min(columns,used);
  }
- printf("DNA Spiral Smooth: %u..%u lights, strand at least %.0f%% bright in every layer, largest change in one frame %.0f%%, cut off outside %.0f%%.\n",least,most,100*dimmest,100*jump,100*outside);
- assert(dimmest>.6f&&most<900&&jump<.35f&&outside<.01f);
+ const double cut=outside/(inside+outside);
+ printf("DNA Spiral Smooth: %u..%u lights in at least %u of 256 columns, strands at least %.0f%% bright in every layer, %.0f%% cut off by the faces, largest change in one frame %.0f%%.\n",least,most,columns,100*dimmest,100*cut,100*jump);
+ assert(dimmest>.7f&&most<1050&&columns>230&&cut<.05&&jump<.6f);
 }
 """
 with tempfile.TemporaryDirectory(prefix='cubina-helix-') as tmp:

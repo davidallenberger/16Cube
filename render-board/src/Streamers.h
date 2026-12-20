@@ -1031,16 +1031,18 @@ public:
     // VOLUMETRIC DNA SPIRAL (SDF Anti-Aliased & Optimized)
     // ==========================================
     // DNA Spiral Smooth (trial next to DNA Spiral, owner 2026-12-20), against
-    // lights that seem to jump up and down: the strands are one light further in,
-    // so no face cuts them; they are softened up and down too, as What The Helix;
-    // and the missing rung glides with the strands instead of hopping a layer
-    // every 200 ms. Colors and turning speed are DNA Spiral's.
-    static void animateDNASpiralSmooth(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float speedMultiplier = 1.0f) {
+    // lights that seem to jump up and down: the strands are softened up and down
+    // too, as What The Helix, and the missing rung glides with the strands instead
+    // of hopping a layer every 200 ms. The strands are thinner and run on the
+    // outermost lights around a rounded square (dnaReach), so they fill the cube
+    // and the faces cut off only 3% of them (owner, 2026-12-20).
+    static void animateDNASpiralSmooth(uint32_t durationMs, CRGBPalette16 pal, float speedMultiplier, float colorSpeed) {
         const uint32_t startTime = millis();
         uint32_t lastFrame = startTime;
-        const float radius = RNDR_X / 2.0f - 1.5f;
+        const float radius = RNDR_X / 2.0f - 0.5f;
         const float twist = TWO_PI / (RNDR_Z * 0.8f); // Radians per layer.
         float turn = random8() * (TWO_PI / 256.0f);
+        float hue = 0.0f;
         float climb = 0.0f; // Layers the ladder has moved; one missing rung every 4.
 
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
@@ -1050,20 +1052,22 @@ public:
             const float step = deltaMs * 0.002f * speedMultiplier;
             turn = fmodf(turn + step, TWO_PI);
             climb = fmodf(climb + step / twist, 4.0f);
+            hue = fmodf(hue + deltaMs * colorSpeed / 20.0f, 256.0f);
 
             CRGB layerColor[RNDR_Z];
             for (int z = 0; z < RNDR_Z; z++)
-                layerColor[z] = PaletteUtils::fullValue(ColorFromPalette(pal, uint8_t(z * 255 / RNDR_Z + now / 20), 255, LINEARBLEND));
+                layerColor[z] = PaletteUtils::fullValue(ColorFromPalette(pal, uint8_t(z * 255 / RNDR_Z + int(hue)), 255, LINEARBLEND));
 
             clearAll();
             for (int x = 0; x < RNDR_X; x++) {
                 for (int y = 0; y < RNDR_Y; y++) {
                     const float dx = x - RNDR_CX, dy = y - RNDR_CY;
                     const float r = sqrtf(dx * dx + dy * dy);
-                    if (r >= radius + 1.5f) continue;
-                    const float angle = atan2f(dx, dy) - turn;
+                    const float place = atan2f(dx, dy), reach = StreamerGeometry::dnaReach(place);
+                    if (r >= radius * reach + 1.5f) continue;
+                    const float angle = place - turn;
                     for (int z = 0; z < RNDR_Z; z++) {
-                        const uint8_t level = uint8_t(255.0f * StreamerGeometry::dnaLevel(r, radius, angle - z * twist, twist, z + climb));
+                        const uint8_t level = uint8_t(255.0f * StreamerGeometry::dnaLevel(r, radius, reach, angle - z * twist, twist, z + climb));
                         if (level == 0) continue;
                         CRGB color = layerColor[z];
                         color.nscale8(level);

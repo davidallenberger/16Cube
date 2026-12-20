@@ -45,7 +45,7 @@ audition has its own per-palette Next stepping.
 | 22 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
 | 23 | What The Helix | Streamers.h | Helical rope with non-solid material, drawn as the true curve and anti-aliased between layers too (Smooth promoted, owner 2026-12-20). |
 | 24 | DNA Spiral | Streamers.h | Two intertwined strands, full-value Rainbow, full color inside and fading only at the rim (Brighter promoted, owner 2026-12-20). |
-| Trial | DNA Spiral Smooth | Streamers.h | Right after DNA Spiral (owner 2026-12-20): strands one light further in so no face cuts them, softened up and down as What The Helix, and the missing rung glides with the strands instead of hopping a layer every 200 ms. Same colors and turning speed. |
+| Trial | DNA Spiral Smooth | Streamers.h | Right after DNA Spiral (owner 2026-12-20): strands softened up and down as What The Helix, and the missing rung glides with the strands instead of hopping a layer every 200 ms. The strands run on the outermost lights around a rounded square, to fill the corners (about 252 of 256 columns, 3% cut off by the faces). 175% of DNA Spiral's speed, colors too, on both cubes. |
 | 25 | Fibonacci Scaffold | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
 | 26 | Chunchun (Liss) | Streamers.h | Flock points following the Lissajous-style path. |
 | Trial | Chunchun (Liss) Smooth | Streamers.h | Right after Chunchun (Liss) (owner 2026-12-18): same flock, path and trails, anti-aliased at full brightness; also draws the lights a bird skips between frames. |
