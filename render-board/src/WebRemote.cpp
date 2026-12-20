@@ -99,7 +99,9 @@ namespace {
     constexpr uint8_t kShapes = 8;
     uint8_t shapes[kShapes];
     uint8_t shapeHead = 0, shapeCount = 0;
-    constexpr size_t kMaxMessage = 64;  // the longest is a ping
+    constexpr size_t kMaxMessage = 64;
+    // Breakout: how far the finger moved, in lights, not yet taken.
+    float nudgeX = 0, nudgeY = 0;  // the longest is a ping
 
     void copyText(char *dst, size_t size, const char *src) {
         strncpy(dst, src ? src : "", size - 1);
@@ -186,6 +188,17 @@ namespace {
             TouchPad::Sample sample;
             if (!TouchPad::parse(msg, sample)) return;
             portENTER_CRITICAL(&lock); touch.update(id, sample, now); portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "nudge:", 6)) {
+            // nudge:<x>:<y> in hundredths of a light, since the last one.
+            int x = 0, y = 0;
+            if (sscanf(msg + 6, "%d:%d", &x, &y) != 2 || abs(x) > 3200 || abs(y) > 3200) return;
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now)) {
+                nudgeX = constrain(nudgeX + x / 100.0f, -32.0f, 32.0f);
+                nudgeY = constrain(nudgeY + y / 100.0f, -32.0f, 32.0f);
+                playUsed = true;
+            }
+            portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "shape:", 6)) {
             const int kind = atoi(msg + 6);
             if (kind < 0 || kind > 9) return;
@@ -669,6 +682,15 @@ namespace WebRemote {
         turning = false;
         if (!stickers[0]) turnCount = 0;
         portEXIT_CRITICAL(&lock);
+    }
+
+    bool takeNudge(float &x, float &y) {
+        portENTER_CRITICAL(&lock);
+        x = nudgeX;
+        y = nudgeY;
+        nudgeX = nudgeY = 0;
+        portEXIT_CRITICAL(&lock);
+        return x != 0 || y != 0;
     }
 
     bool takeShape(uint8_t &kind) {

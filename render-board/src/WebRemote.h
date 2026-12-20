@@ -73,6 +73,8 @@ namespace WebRemote {
 
     // Shape Fun: the next shape picked on the page (0-9, ShapeType order).
     bool takeShape(uint8_t &kind);
+    // Breakout: lights the finger moved the paddle since the last call.
+    bool takeNudge(float &x, float &y);
 
     // Render task: the game now running (0 = none) and whether it waits.
     void publishPlay(int index, bool paused);

@@ -1,5 +1,8 @@
 #include "Breakout2d.h"
 #include "UARTReceiver.h"
+#if CUBINA_WEB_REMOTE
+#include "WebRemote.h"
+#endif
 
 Breakout2dMode Breakout2d::currentMode = MODE2D_CLASSIC;
 
@@ -154,6 +157,20 @@ void Breakout2d::handleInput(GamepadState pad) {
     if (abs(ax) > 0.2f) paddleX += ax * moveSpeed;
     if (rightPressed) paddleX -= moveSpeed; 
     if (leftPressed)  paddleX += moveSpeed; 
+
+#if CUBINA_WEB_REMOTE
+    // The tablet: the paddle goes as far as the finger did (owner, 2026-12-20).
+    float nx, ny;
+    if (WebRemote::takeNudge(nx, ny)) {
+#ifdef HARDWARE_BURNCUBE
+        const float mx = nx;
+#else
+        const float mx = -nx;
+#endif
+        paddleX += mx;
+        ax = constrain(mx * 3.0f, -1.0f, 1.0f);  // Overdrive steers with it
+    }
+#endif
 
     if (paddleX < 0.0f) paddleX = 0.0f;
     if (paddleX > RNDR_X - PADDLE) paddleX = RNDR_X - PADDLE;

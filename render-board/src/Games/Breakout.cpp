@@ -1,5 +1,8 @@
 #include "Breakout.h"
 #include "UARTReceiver.h"
+#if CUBINA_WEB_REMOTE
+#include "WebRemote.h"
+#endif
 
 // --- STATIC ALLOCATIONS ---
 BreakoutMode Breakout::currentMode = MODE_CLASSIC;
@@ -171,6 +174,24 @@ void Breakout::handleInput(GamepadState pad) {
 
     if (abs(ax) > 0.2f) paddleX += ax * moveSpeed;
     if (abs(ay) > 0.2f) paddleY += ay * moveSpeed;
+
+#if CUBINA_WEB_REMOTE
+    // The tablet: the paddle goes as far as the finger did (owner, 2026-12-20).
+    float nx, ny;
+    if (WebRemote::takeNudge(nx, ny)) {
+        float mx = -nx, my = -ny;
+#ifdef HARDWARE_BURNCUBE
+        const float t = mx;
+        mx = -my;
+        my = t;
+#endif
+        paddleX += mx;
+        paddleY += my;
+        // Overdrive steers the ball with the same motion.
+        ax = constrain(mx * 3.0f, -1.0f, 1.0f);
+        ay = constrain(my * 3.0f, -1.0f, 1.0f);
+    }
+#endif
 
     if (paddleX < 0.0f) paddleX = 0.0f;
     if (paddleX > RNDR_X - PADDLE) paddleX = RNDR_X - PADDLE;

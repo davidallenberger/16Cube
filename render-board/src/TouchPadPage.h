@@ -80,8 +80,10 @@ const GAMES={
  // swipe must be. In 3D a slow slide down brings the piece toward you (deep).
  'Tetris 2D':{mv:'slide',drop:UP,ms:200,b:[['Turn left',B],['Turn right',A]]},
  'Tetris 3D':{mv:'slide',drop:L2|R2,ms:200,deep:true,b:[['Tip',X],['Spin',A],['Tip back',B]]},
- 'Breakout 2D':{mv:'stick',b:[['Launch',A]]},
- 'Breakout 3D':{mv:'stick',b:[['Launch',A]]},
+ // The paddle follows the finger: slow drags are precise, fast swipes go up to
+ // 3x as far, and a flick glides to a stop (owner, 2026-12-20).
+ 'Breakout 2D':{mv:'paddle',b:[['Launch',A]]},
+ 'Breakout 3D':{mv:'paddle',b:[['Launch',A]]},
  // Shape Fun (owner, 2026-12-20): tap a shape, it lands on the cube and fades.
  'Shape Fun':{mv:'shapes',b:[]},
  'Frogger':{mv:'swipe',hint:'Swipe to hop. One hop for each swipe.',b:[]},
@@ -117,7 +119,7 @@ function begin(i,launch){
  letGo();playing=i;last='';launchedAt=now();if(launch)send('play:'+i);
  const n=nameOf(i);cfg=GAMES[n]||OTHER;$('title').textContent=n;
  const solid=cfg.mv=='cube',sh=cfg.mv=='shapes';$('move').hidden=solid||sh;$('shapes').hidden=!sh;if(sh)shapeGrid();$('cube').hidden=!solid;if(solid)R.reset();
- mode=solid||cfg.mv=='shapes'||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
+ mode=solid||cfg.mv=='shapes'||cfg.mv=='paddle'||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
  const box=$('btns');box.innerHTML='';box.hidden=!cfg.b.length;box.className=cfg.mv=='slide'?'col':cfg.b.length>2?'four':cfg.b.length>1?'two':'one';
  cfg.b.forEach(([label,bit])=>{
   const d=document.createElement('div');d.textContent=label;box.append(d);
@@ -132,8 +134,8 @@ function wide(){const d=document.documentElement;
  if(d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}
 function buzz(){if(navigator.vibrate)navigator.vibrate(12)}
 function showMode(){
- $('mode').hidden=mode=='stick'||mode=='slide'||mode=='shapes';document.querySelectorAll('.ar').forEach((e,i)=>e.hidden=mode=='slide'&&!cfg.deep&&i<1);$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
- $('hint').textContent=mode=='swipe'?cfg.hint||'Swipe anywhere here':mode=='stick'?'Touch and slide':mode=='slide'?(cfg.deep?'Slide to move. Flick down to drop.':'Slide to move. Swipe down to drop.'):'';
+ $('mode').hidden=mode=='stick'||mode=='paddle'||mode=='slide'||mode=='shapes';document.querySelectorAll('.ar').forEach((e,i)=>e.hidden=mode=='slide'&&!cfg.deep&&i<1);$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
+ $('hint').textContent=mode=='swipe'?cfg.hint||'Swipe anywhere here':mode=='stick'?'Touch and slide':mode=='paddle'?'Drag to move. Swipe fast to go far.':mode=='slide'?(cfg.deep?'Slide to move. Flick down to drop.':'Slide to move. Swipe down to drop.'):'';
 }
 function arrows(){[UP,DOWN,RIGHT,LEFT].forEach((b,i)=>document.querySelectorAll('.ar')[i].classList.toggle('on',!!((dir|[...keys].reduce((a,v)=>a|v,0))&b)))}
 // Move area: one finger. Swipe turns follow the finger, so it works without
@@ -146,6 +148,7 @@ function steer(e){
   const c=v=>Math.max(-512,Math.min(512,Math.round(v*512/80)));sx=c(px-ox);sy=c(py-oy);
   $('knob').style.left=px-r.left+'px';$('knob').style.top=py-r.top+'px';soon();return;
  }
+ if(mode=='paddle'){paddle(px,py);return}
  if(mode=='slide'){trail.push([now(),px,py]);slide();return}
  if(mode=='swipe'){if(Math.hypot(px-ox,py-oy)>=22){d=heading(px-ox,py-oy);ox=px;oy=py}}
  else{const dx=px-r.left-r.width/2,dy=py-r.top-r.height/2;d=Math.hypot(dx,dy)<24?0:heading(dx/r.width,dy/r.height)}
@@ -187,13 +190,27 @@ const SHAPES=[
 function shapeGrid(){const g=$('shapes');if(g.childElementCount)return;
  SHAPES.forEach(([n,art],i)=>{const d=document.createElement('div');d.innerHTML='<svg viewBox="0 0 100 110">'+art+'</svg>'+n;g.append(d);
   d.onpointerdown=e=>{e.preventDefault();send('shape:'+i);buzz();d.classList.add('down');setTimeout(()=>d.classList.remove('down'),150)}})}
+// Paddle: 50 px of finger is one light; faster than 0.4 px/ms the gain
+// rises, to 3x at 1.6 px/ms. Sent at most every 16 ms. Letting go while
+// moving fast glides on, slowing to a stop in about a third of a second.
+const PX=50;let pv={x:0,y:0,t:0,vx:0,vy:0},owe={x:0,y:0},glide=0,nudging=false;
+function gain(v){return 1+2*Math.max(0,Math.min(1,(v-.4)/1.2))}
+function owed(dx,dy){owe.x+=dx;owe.y+=dy;if(!nudging){nudging=true;setTimeout(sendNudge,16)}}
+function sendNudge(){nudging=false;const x=Math.round(owe.x*100),y=Math.round(owe.y*100);if(!x&&!y)return;
+ owe.x-=x/100;owe.y-=y/100;send('nudge:'+x+':'+y)}
+function paddle(px,py){const t=now(),dt=Math.max(1,t-pv.t),dx=px-pv.x,dy=py-pv.y;
+ if(pv.t){const k=gain(Math.hypot(dx,dy)/dt)/PX;owed(dx*k,dy*k);pv.vx=.6*pv.vx+.4*dx/dt;pv.vy=.6*pv.vy+.4*dy/dt}
+ pv.x=px;pv.y=py;pv.t=t}
+function fling(){clearInterval(glide);const s=Math.hypot(pv.vx,pv.vy);if(s<.8)return;
+ let vx=pv.vx,vy=pv.vy;const k=gain(s)/PX;glide=setInterval(()=>{vx*=.8;vy*=.8;owed(vx*16*k,vy*16*k);if(Math.hypot(vx,vy)<.1)clearInterval(glide)},16)}
 const mv=$('move');
 mv.onpointerdown=e=>{e.preventDefault();if(moveId!==null)return;moveId=e.pointerId;mv.setPointerCapture(moveId);
- ox=e.clientX;oy=e.clientY;tapped=true;trail=[];dropped=false;$('knob').hidden=mode!='stick';steer(e)};
+ ox=e.clientX;oy=e.clientY;tapped=true;trail=[];dropped=false;clearInterval(glide);pv={x:e.clientX,y:e.clientY,t:now(),vx:0,vy:0};$('knob').hidden=mode!='stick';steer(e)};
 mv.onpointermove=e=>{if(e.pointerId===moveId)steer(e)};
 mv.onpointerup=mv.onpointercancel=mv.onlostpointercapture=e=>{if(e.pointerId!==moveId)return;
  if(e.type=='pointerup'&&mode=='swipe'&&cfg.tap&&tapped){dir=cfg.tap;buzz();push()}
  if(mode=='slide'&&cfg.deep&&!dropped){const n=Math.trunc((e.clientY-oy)/34);if(e.type=='pointerup'&&n>0&&Math.abs(e.clientX-ox)<e.clientY-oy)add(n,DOWN,UP)}
+ if(mode=='paddle'&&e.type=='pointerup'&&now()-pv.t<60)fling();
  moveId=null;if(mode!='slide')dir=0;sx=sy=0;$('knob').hidden=true;arrows();push()};
 // Rubik's: the page shows the same puzzle the cube shows. Flick a sticker and
 // its layer turns that way; drag beside the puzzle to look around it. The
