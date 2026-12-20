@@ -189,8 +189,21 @@ void Tetris::play() {
 void Tetris::handleInput(GamepadState pad) {
     unsigned long now = millis();
 
-    // 1. Translation (D-Pad or Left Stick)
-    if (now - lastMoveTime > 150) {
+    // Drop: both triggers together, which is what the tablet's swipe down
+    // sends. The piece locks on this frame.
+    if (pad.l2 && pad.r2 && now - lastInputTime > 300) {
+        while (tryMove(0, 0, -1)) {}
+        lastDropTime = now - 1000;
+        lastInputTime = now;
+        return;
+    }
+
+    // 1. Translation (D-Pad or Left Stick). A new press moves at once, so the
+    // tablet's slide steps all count; holding repeats.
+    static uint8_t lastDpad = 0;
+    const bool newPress = pad.dpad & ~lastDpad;
+    lastDpad = pad.dpad;
+    if (newPress || now - lastMoveTime > 150) {
         int8_t dx = 0, dy = 0;
         
         bool upPressed    = pad.dpad & CubinaInput::DpadUp    || pad.axisY < -200;

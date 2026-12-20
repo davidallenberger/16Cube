@@ -55,8 +55,11 @@ owner prefers it by far to a separate controller. The second round below
   Most games need no changes, and a Bluetooth pad still works beside it. This also
   gives the BurnCube its first game input.
 - **Menu:** picture tiles, one sheet in flash (`web/make_game_icons.py`).
-- **Tetris 2D:** slide left or right, one column per step. Moving never drops
-  the piece; only the Faster and Drop buttons do.
+- **Tetris:** slide to move, one step per 34 px. Swipe down drops the piece,
+  once per touch; nothing else does. In 2D any swipe down of 70 px drops. In
+  3D a slow slide down brings the piece toward you and a quick flick (60 px in
+  0.2 s) drops it. Only the turn
+  buttons remain, in one narrow column.
 - **Controls:** horizontal only. Move area on the left, named buttons on the
   right. Snake starts on Swipe, Breakout uses a sliding stick, the rest start
   on Arrows; a button at the top switches Swipe and Arrows. Crossing hops up
@@ -305,3 +308,4 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 | 2026-12-20 | Menu | Owner: use these pictures, text underneath | Picture tiles; Crossing and Draw pictures are our own |
 | 2026-12-20 | Pellet Chase | Owner: blue maze everyone travels along, rainbow big dots, scared color cycle, real behavior per monster | See G2 |
 | 2026-12-20 | Frogger | Owner: the game is "Frogger", with their frog picture | Crossing 2D renamed on the menus; file names unchanged. Overrides the "no original names" rule for this game |
+| 2026-12-20 | Tetris 2D and 3D | Owner: swipe down in the game area drops; no Faster or Drop buttons; give their space to the game area | Built; Tetris 3D gained a hard drop (both triggers on a gamepad) |

@@ -39,6 +39,7 @@ h1{font-size:26px;margin:0 0 6px}
 #btns{flex:1;display:grid;gap:10px;touch-action:none}
 #btns.one{flex:.22}
 #btns.two{flex:.6}
+#btns.col{flex:.25}
 #btns.two,#btns.four{grid-template-columns:1fr 1fr}
 #btns div{display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;
  background:#23232d;border:1px solid #3a3a48;border-radius:22px;font-size:24px;font-weight:600}
@@ -65,14 +66,15 @@ h1{font-size:26px;margin:0 0 6px}
 <div id="stop" hidden></div>
 <div id="turn">Turn the screen sideways</div>
 <script>
-const $=id=>document.getElementById(id),UP=1,DOWN=2,RIGHT=4,LEFT=8,A=16,B=32,X=64,Y=128,R1=1024;
+const $=id=>document.getElementById(id),UP=1,DOWN=2,RIGHT=4,LEFT=8,A=16,B=32,X=64,Y=128,L2=512,R2=2048;
 // Controls per game. mv: how the move area works (stick games have no choice).
 const GAMES={
  'Snake 2D':{mv:'swipe',b:[]},
  'Snake 3D':{mv:'swipe',b:[['Up',Y],['Down',A]]},
- // Moving never drops the piece (owner, 2026-12-20): only Faster and Drop do.
- 'Tetris 2D':{mv:'slide',b:[['Turn left',B],['Turn right',A],['Faster',R1],['Drop',UP]]},
- 'Tetris 3D':{mv:'arrows',b:[['Tip',X],['Spin',A],['Tip back',B],['Faster',R1]]},
+ // Slide to move, swipe down to drop (owner, 2026-12-20). ms: how quick the
+ // swipe must be. In 3D a slow slide down brings the piece toward you (deep).
+ 'Tetris 2D':{mv:'slide',drop:UP,ms:200,b:[['Turn left',B],['Turn right',A]]},
+ 'Tetris 3D':{mv:'slide',drop:L2|R2,ms:200,deep:true,b:[['Tip',X],['Spin',A],['Tip back',B]]},
  'Breakout 2D':{mv:'stick',b:[['Launch',A]]},
  'Breakout 3D':{mv:'stick',b:[['Launch',A]]},
  'Frogger':{mv:'swipe',tap:UP,hint:'Tap to hop up. Swipe to hop any way.',b:[]},
@@ -83,7 +85,7 @@ const GAMES={
 const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Frogger','Pellet Chase 2D','Draw 3D'];
 const OTHER={mv:'arrows',b:[['X',X],['Y',Y],['A',A],['B',B]]};
 let ws,st=null,heard=0,openedAt=0,playing=0,launchedAt=0,names=[],cfg=OTHER,mode='swipe',rtt=[],tileKey='';
-let slides=0,dir=0,sx=0,sy=0,last='',queued=false;const down=new Map(),keys=new Set();
+let steps=[],trail=[],dropped=false,dir=0,sx=0,sy=0,last='',queued=false;const down=new Map(),keys=new Set();
 const now=()=>Math.round(performance.now());
 function connect(){
  openedAt=now();const w=ws=new WebSocket('ws://'+location.host+'/pad');
@@ -101,7 +103,7 @@ function push(force){
  if(m!=last||force){last=m;send(m)}
 }
 function soon(){if(!queued){queued=true;setTimeout(()=>{queued=false;push()},16)}}
-function letGo(){dir=sx=sy=slides=0;down.clear();keys.clear();moveId=null;$('knob').hidden=true;
+function letGo(){dir=sx=sy=0;steps=[];down.clear();keys.clear();moveId=null;$('knob').hidden=true;
  document.querySelectorAll('.down').forEach(e=>e.classList.remove('down'));arrows()}
 function nameOf(i){return names[i-st.first]||''}
 function begin(i,launch){
@@ -110,7 +112,7 @@ function begin(i,launch){
  const n=nameOf(i);cfg=GAMES[n]||OTHER;$('title').textContent=n;
  const solid=cfg.mv=='cube';$('move').hidden=solid;$('cube').hidden=!solid;if(solid)R.reset();
  mode=solid||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
- const box=$('btns');box.innerHTML='';box.hidden=!cfg.b.length;box.className=cfg.b.length>2?'four':cfg.b.length>1?'two':'one';
+ const box=$('btns');box.innerHTML='';box.hidden=!cfg.b.length;box.className=cfg.mv=='slide'?'col':cfg.b.length>2?'four':cfg.b.length>1?'two':'one';
  cfg.b.forEach(([label,bit])=>{
   const d=document.createElement('div');d.textContent=label;box.append(d);
   d.onpointerdown=e=>{e.preventDefault();d.setPointerCapture(e.pointerId);down.set(e.pointerId,bit);d.classList.add('down');buzz();push()};
@@ -124,8 +126,8 @@ function wide(){const d=document.documentElement;
  if(d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}
 function buzz(){if(navigator.vibrate)navigator.vibrate(12)}
 function showMode(){
- $('mode').hidden=mode=='stick'||mode=='slide';document.querySelectorAll('.ar').forEach((e,i)=>e.hidden=mode=='slide'&&i<2);$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
- $('hint').textContent=mode=='swipe'?cfg.hint||'Swipe anywhere here':mode=='stick'?'Touch and slide':mode=='slide'?'Slide left or right':'';
+ $('mode').hidden=mode=='stick'||mode=='slide';document.querySelectorAll('.ar').forEach((e,i)=>e.hidden=mode=='slide'&&!cfg.deep&&i<1);$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
+ $('hint').textContent=mode=='swipe'?cfg.hint||'Swipe anywhere here':mode=='stick'?'Touch and slide':mode=='slide'?(cfg.deep?'Slide to move. Flick down to drop.':'Slide to move. Swipe down to drop.'):'';
 }
 function arrows(){[UP,DOWN,RIGHT,LEFT].forEach((b,i)=>document.querySelectorAll('.ar')[i].classList.toggle('on',!!((dir|[...keys].reduce((a,v)=>a|v,0))&b)))}
 // Move area: one finger. Swipe turns follow the finger, so it works without
@@ -138,21 +140,38 @@ function steer(e){
   const c=v=>Math.max(-512,Math.min(512,Math.round(v*512/80)));sx=c(px-ox);sy=c(py-oy);
   $('knob').style.left=px-r.left+'px';$('knob').style.top=py-r.top+'px';soon();return;
  }
- if(mode=='slide'){  // one step for every 34 px, however fast
-  const n=Math.trunc((px-ox)/34);
-  if(n){ox+=n*34;if(n*slides<0)slides=0;slides=Math.max(-15,Math.min(15,slides+n));buzz()}return;
- }
+ if(mode=='slide'){trail.push([now(),px,py]);slide();return}
  if(mode=='swipe'){if(Math.hypot(px-ox,py-oy)>=22){d=heading(px-ox,py-oy);ox=px;oy=py}}
  else{const dx=px-r.left-r.width/2,dy=py-r.top-r.height/2;d=Math.hypot(dx,dy)<24?0:heading(dx/r.width,dy/r.height)}
  if(d)tapped=false;
  if(d!=dir){dir=d;if(d)buzz();arrows();push()}
 }
+// Slide: one step for every 34 px, however fast. A swipe down drops, once for
+// each touch, after the steps already made.
+function add(n,plus,minus){const d=n>0?plus:minus,back=n>0?minus:plus;
+ if(steps.includes(back))steps=steps.filter(s=>s!=back);for(let i=Math.abs(n);i&&steps.length<15;i--)steps.push(d);buzz()}
+function slide(){
+ if(moveId===null||dropped||!trail.length)return;
+ const[,x,y]=trail[trail.length-1],t=now();
+ while(trail.length>1&&t-trail[0][0]>cfg.ms)trail.shift();
+ if(trail.length==1)trail[0][0]=t;
+ const dx=x-trail[0][1],dy=y-trail[0][2];
+ // 2D: any swipe down since the last sideways step; 3D: only a quick one.
+ const fall=cfg.deep?dy>=60&&dy>2*Math.abs(dx):y-oy>=70&&y-oy>2*Math.abs(x-ox);
+ if(fall){dropped=true;steps.push(cfg.drop);buzz();return}
+ const nx=Math.trunc((x-ox)/34),ny=Math.trunc((y-oy)/34),side=Math.abs(x-ox)>=Math.abs(y-oy);
+ if(!cfg.deep){if(nx&&Math.abs(x-ox)>=y-oy){ox+=nx*34;oy=Math.min(oy,y);add(nx,RIGHT,LEFT)}if(y<oy)oy=y;return}
+ if(side&&nx){ox+=nx*34;oy=y;add(nx,RIGHT,LEFT)}
+ // Down waits until it is clearly not a flick.
+ else if(!side&&ny&&(ny<0||dy<30)){oy+=ny*34;ox=x;add(ny,DOWN,UP)}
+}
 const mv=$('move');
 mv.onpointerdown=e=>{e.preventDefault();if(moveId!==null)return;moveId=e.pointerId;mv.setPointerCapture(moveId);
- ox=e.clientX;oy=e.clientY;tapped=true;$('knob').hidden=mode!='stick';steer(e)};
+ ox=e.clientX;oy=e.clientY;tapped=true;trail=[];dropped=false;$('knob').hidden=mode!='stick';steer(e)};
 mv.onpointermove=e=>{if(e.pointerId===moveId)steer(e)};
 mv.onpointerup=mv.onpointercancel=mv.onlostpointercapture=e=>{if(e.pointerId!==moveId)return;
  if(e.type=='pointerup'&&mode=='swipe'&&cfg.tap&&tapped){dir=cfg.tap;buzz();push()}
+ if(mode=='slide'&&cfg.deep&&!dropped){const n=Math.trunc((e.clientY-oy)/34);if(e.type=='pointerup'&&n>0&&Math.abs(e.clientX-ox)<e.clientY-oy)add(n,DOWN,UP)}
  moveId=null;if(mode!='slide')dir=0;sx=sy=0;$('knob').hidden=true;arrows();push()};
 // Rubik's: the page shows the same puzzle the cube shows. Flick a sticker and
 // its layer turns that way; drag beside the puzzle to look around it. The
@@ -253,7 +272,7 @@ $('mode').onclick=()=>{if(mode=='cube'){R.view();return}mode=mode=='swipe'?'arro
 document.addEventListener('visibilitychange',()=>{if(document.hidden){letGo();if(playing)send('pad:0:0:0')}else push(true)});
 setInterval(()=>push(true),100);
 // Slide steps go out as short presses, spaced so the cube sees each one.
-setInterval(()=>{if(!playing||mode!='slide')return;if(dir)dir=0;else if(slides){const s=Math.sign(slides);slides-=s;dir=s>0?RIGHT:LEFT}else return;arrows();push()},60);
+setInterval(()=>{if(!playing||mode!='slide')return;slide();if(dir)dir=0;else if(steps.length)dir=steps.shift();else return;arrows();push()},60);
 setInterval(()=>{ping();show();
  // A dead link can look open for a long time: replace it.
  if(ws&&!document.hidden&&now()-Math.max(heard,openedAt)>2500){const w=ws;ws=null;w.onclose=w.onmessage=w.onopen=null;try{w.close()}catch(e){}connect()}
