@@ -23,12 +23,12 @@ template <int W> static void testCrossing() {
     for (int level = 1; level <= 12; ++level) {
         Game g;
         g.start(level, 0);
-        CHECK(g.u == W / 2 - 1 && g.row == 0);
+        CHECK(g.u == W / 2 - 1 && g.z == 0);
         bool won = false;
         for (uint32_t t = 1; t < 900000 && !won; t += 16) {
-            const int row = g.row;
+            const int z = g.z;
             Event e = g.tick(t);
-            CHECK(g.row == row && g.u >= 0 && g.u <= W - 2);
+            CHECK(g.z == z && g.u >= 0 && g.u <= W - 2);
             if (e == Event::None && t % 160 < 16) {
                 // Try each hop on a copy and keep the one that lives longest.
                 static const int H[4][2] = {{0, 1}, {0, 0}, {-1, 0}, {1, 0}};
@@ -43,19 +43,20 @@ template <int W> static void testCrossing() {
                     int off = W;
                     for (int i = 0; i < Game::HOME_COUNT; ++i)
                         if (!c.filled[i]) off = std::min(off, std::abs(c.u - Game::homeAt(i)));
-                    const int score = alive * 40 + (k == 0 && g.row < Game::RIVER_LAST ? 30 : 0) - off;
+                    const int score = alive * 40 + (k == 0 && g.z < 2 * Game::RIVER_LAST ? 30 : 0) - off;
                     if (score > bestScore) { bestScore = score; best = k; }
                 }
                 if (best != 1) e = g.hop(H[best][0], H[best][1], t);
             }
-            // Standing on the road next to no car, or wholly on a log: always true.
-            if (e == Event::None && Game::kind(g.row) == Game::ROAD) CHECK(!g.covered(g.u, g.row) && !g.covered(g.u + 1, g.row));
-            if (e == Event::None && Game::kind(g.row) == Game::RIVER) CHECK(g.covered(g.u, g.row) && g.covered(g.u + 1, g.row));
+            // Every light under the frog is clear road or log: always true.
+            if (e == Event::None) CHECK(g.judge() == Event::None);
+            // Half in the road and half in the next lane: a car in either loses.
+            if (e == Event::None && g.z % 2) CHECK(Game::kind(g.z / 2) != Game::ROAD || (!g.covered(g.u, g.z / 2) && !g.covered(g.u + 1, g.z / 2)));
             if (e == Event::Lost) { ++lost; g.home(); }
             if (e == Event::Home) g.home();
             if (e == Event::Won) { won = true; ++wins; }
         }
-        if (!won) std::printf("  level %d not won, stopped on row %d at %d\n", level, g.row, g.u);
+        if (!won) std::printf("  level %d not won, stopped on light row %d at %d\n", level, g.z, g.u);
     }
     CHECK(wins == 12);
     // Running straight up without looking should usually fail.

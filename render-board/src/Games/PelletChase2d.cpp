@@ -41,9 +41,11 @@ namespace {
             if (c.state == Logic::EYES) {
                 color = EYES;
             } else if (c.scared) {
-                // Blue, then blinking blue and white before it wears off.
+                // Blinks dark blue and white the whole time (owner, 2026-12-20),
+                // three times as fast once it is about to wear off.
                 const uint32_t left = game.scareLeft();
-                color = left < Logic::FLASH_MS && (left / 200) % 2 ? CRGB(255, 255, 255) : SCARED;
+                const uint32_t half = left < Logic::FLASH_MS ? 100 : 300;
+                color = (left / half) % 2 ? CRGB(255, 255, 255) : SCARED;
             }
             Face2D::dot(c.u, c.z, color);
         }

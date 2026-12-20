@@ -9,8 +9,9 @@
 //
 // Across, the game counts single lights: the frog stands on two of them, and
 // traffic and logs creep one light at a time, so a frog riding a log can be
-// half a block off. Hops up and down move one row (two lights); hops across
-// move one light (owner, 2026-12-20).
+// half a block off. Every hop moves one light, up, down or across (owner,
+// 2026-12-20), so the frog can stand half in one lane and half in the next:
+// then both halves must be safe. Touching the homes row is a landing there.
 #include <stdint.h>
 
 template <int W, int H>
@@ -31,8 +32,7 @@ class CrossingLogic {
         return W >= 16 ? WIDE[i] : NARROW[i];
     }
 
-    int u = W / 2 - 1, row = 0;              // the frog's left light, and its row
-    int fromU = u, fromRow = 0;              // before the last hop
+    int u = W / 2 - 1, z = 0;                // the frog's lower left light
     uint32_t hopMs = 0;
     bool filled[HOME_COUNT] = {};
 
@@ -63,7 +63,9 @@ class CrossingLogic {
         for (bool &f : filled) f = false;
         home();
     }
-    void home() { u = fromU = W / 2 - 1; row = fromRow = 0; }
+    void home() { u = W / 2 - 1; z = 0; }
+    // Whether the frog stands on any light of that row.
+    bool touches(int r) const { return z / 2 == r || (z + 1) / 2 == r; }
 
     // A car (road) or a log (river) on this light of that row.
     bool covered(int at, int r) const {
@@ -84,12 +86,13 @@ class CrossingLogic {
     }
 
     Event hop(int du, int dr, uint32_t now) {
-        const int nu = u + du, nr = row + dr;
-        if (nu < 0 || nu > W - 2 || nr < 0 || nr >= ROWS) return Event::None;
-        fromU = u; fromRow = row; hopMs = now;
+        const int nu = u + du, nz = z + dr;
+        if (nu < 0 || nu > W - 2 || nz < 0 || nz > H - 2) return Event::None;
+        hopMs = now;
         u = nu;
-        row = nr;
-        if (row == TOP) {
+        z = nz;
+        if (touches(TOP)) {
+            z = 2 * TOP;
             // Into the nearest home within half a block, if it is empty.
             for (int i = 0; i < HOME_COUNT; ++i) {
                 const int d = u - homeAt(i);
@@ -114,10 +117,9 @@ class CrossingLogic {
             while (uint32_t(now - l.movedMs) >= l.stepMs) {
                 l.movedMs += l.stepMs;
                 l.offset = uint8_t((l.offset + l.dir + W) % W);
-                if (r != row) continue;
+                if (!touches(r)) continue;
                 if (kind(r) == RIVER) {
                     u += l.dir;
-                    fromU += l.dir;
                     if (u < 0 || u > W - 2) {  // carried off the side
                         u = u < 0 ? 0 : W - 2;
                         return Event::Lost;
@@ -141,11 +143,15 @@ class CrossingLogic {
     Lane &lane(int r) { return lanes[r <= ROAD_LAST ? r - ROAD_FIRST : r - RIVER_FIRST + 3]; }
     const Lane &lane(int r) const { return const_cast<CrossingLogic *>(this)->lane(r); }
 
+  public:
     // Any part of the frog on a car, or any part of it off a log, loses.
     Event judge() const {
-        const Kind k = kind(row);
-        if (k == ROAD) return covered(u, row) || covered(u + 1, row) ? Event::Lost : Event::None;
-        if (k == RIVER) return covered(u, row) && covered(u + 1, row) ? Event::None : Event::Lost;
+        for (int y = z; y <= z + 1; ++y) {
+            const int r = y / 2;
+            const Kind k = kind(r);
+            if (k == ROAD && (covered(u, r) || covered(u + 1, r))) return Event::Lost;
+            if (k == RIVER && !(covered(u, r) && covered(u + 1, r))) return Event::Lost;
+        }
         return Event::None;
     }
 };

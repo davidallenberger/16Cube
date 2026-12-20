@@ -6,7 +6,6 @@
 namespace {
     typedef CrossingLogic<Face2D::W, Face2D::H> Logic;
     constexpr int LIVES = 3;
-    constexpr uint32_t HOP_MS = 90;  // in mid-air, half way, like the arcade frog
 
     const CRGB CARS[6] = {CRGB(255, 0, 60), CRGB(255, 170, 0), CRGB(160, 0, 255),
                           CRGB(0, 255, 120), CRGB(255, 60, 0), CRGB(0, 200, 255)};
@@ -46,18 +45,15 @@ namespace {
     }
 
     void drawFrog(const Logic &game) {
-        // Half way through a hop for a moment, then landed.
-        if (uint32_t(millis() - game.hopMs) < HOP_MS)
-            square((game.u + game.fromU) / 2, game.row + game.fromRow, frogColor());
-        else
-            square(game.u, 2 * game.row, frogColor());
+        // Hops are one light, so there is no half way to show (owner, 2026-12-20).
+        square(game.u, game.z, frogColor());
     }
 
     void showLost(const Logic &game, int livesLeft) {
         for (int i = 0; i < 6; ++i) {
             clearAll();
             drawField(game, livesLeft);
-            square(game.u, 2 * game.row, i % 2 ? CRGB::Black : CRGB::Red);
+            square(game.u, game.z, i % 2 ? CRGB::Black : CRGB::Red);
             showCube();
             delay(110);
         }

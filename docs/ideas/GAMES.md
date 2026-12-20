@@ -308,3 +308,5 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 | 2026-12-20 | Breakout 3D | Owner: an AI version that just plays | Third mode, Watch (Y on the page or pad): the paddle heads for where the ball will land, a little off center, and relaunches after 0.9 s |
 | 2026-12-20 | Frogger | Owner: the frog can move a single row/column | Hops across move one light; up and down stay one 2-light row, since lanes are 2 high |
 | 2026-12-20 | Touch menu | Owner: 2D games and Rubik's on top, 3D on the bottom | Six across: Tetris 2D, Breakout 2D, Snake 2D, Frogger, Pellet Chase 2D, Rubik's; then Tetris 3D, Breakout 3D, Snake 3D, Shape Fun. The cube's own menu order is unchanged |
+| 2026-12-20 | Frogger | Owner: one light in all directions | Every hop is one light; the 2x2 frog can stand half in one lane and half in the next, and both halves must be safe; touching the homes row lands there; no mid-hop picture any more |
+| 2026-12-20 | Pellet Chase 2D | Owner: scared chasers oscillate between dark blue and white | Blink every 300 ms while scared, every 100 ms in the last 2 s |
