@@ -110,7 +110,7 @@ checkpoint notes up to this date are in the
 | Full-value colors on the BurnCube | Consider how Cube Division Beat Full Value (palette colors lifted to full value) actually looks on the Burning Man cube before turning it on; the card is off (owner, 2026-12-02). |
 | Dependencies | Pin the command board's Bluepad32 dependency. |
 | Depth / SD / DJ | Hooks exist; adapters return no data. |
-| Games | Touch game pad page `/play` on branch `touch-games`, played on the desktop cube. Second round (fixes, Rubik's by flicking, Frogger, Pellet Chase 2D) and the first Draw 3D app (`/draw`) built ([GAMES.md](ideas/GAMES.md)). |
+| Games | Touch game pad page `/play` on branch `touch-games`, played on the desktop cube. Second round (fixes, Rubik's by flicking, Frogger, Pellet Chase 2D) and Shape Fun (tap a shape, it lands and fades) built; Draw 3D removed 2026-12-20 ([GAMES.md](ideas/GAMES.md)). |
 
 ## Disabled versus deleted
 

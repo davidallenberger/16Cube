@@ -106,33 +106,20 @@ owner prefers it by far to a separate controller. The second round below
 **Before an event:** Wi-Fi password, a PIN for admin, and the BurnCube's left
 and right checked from the stand's side.
 
-## Draw 3D (branch `touch-games`, 2026-12-18)
+## Shape Fun (branch `touch-games`, 2026-12-20)
 
-First version of the drawing app: page `/draw`, or the Draw 3D tile on `/play`.
+Replaces Draw 3D, which the owner found too painful to use ("throw out").
 
-- **Idea:** a finger gives two directions; the guide surface under it gives the
-  third. This is the usual answer in 3D drawing apps.
-- **Guides:** sheet (facing you, flat, sideways: tap Sheet again), ball, box.
-  The cube shows them as faint lines; Hide guide turns them off.
-- **Strip on the left:** moves the sheet, or grows the ball and box. It also
-  works while the other hand draws, so one stroke can travel through the cube.
-- **Also:** 12 full-value colors, erase (takes only the nearest light), undo
-  (60 strokes, Clear included), drag beside the guide to turn the view.
-- **Keeping a drawing:** the page keeps its copy in the browser. If the cube
-  restarts, the link drops or the cube goes back to its show after 3 minutes
-  without a touch, the drawing can be put back.
-- **Code:** `DrawPage.h` (page, all the geometry), `Games/DrawLogic.h`
-  (messages and guide lines, `tests/draw_test.cpp`), `Games/Draw3d.cpp`.
-  One byte per light in the shared arena.
-- **Next:** moving fills, the cube's other shapes as guides and as objects to
-  keep, mirror, spin, saved drawings in the ambient show.
-
-| Check on the cube | Result |
-|---|---|
-| The tablet's "front" edge is the side you face | |
-| Drawing while sliding the strip feels natural from 20 ft | |
-| Guide lines are visible but not distracting | |
-| Delay between finger and light | |
+- The tablet shows our ten shapes (Shapes.h `ShapeType` order) as drawn
+  buttons. Each tap sends `shape:<n>` on `/pad`; the cube queues up to 8.
+- The cube places the shape at a random spot (most of it on the canvas), at
+  40-85 % of the size that fills the canvas, at a random angle, solid or shell
+  (crisp; no thin wires), in a full-value vibrant color or a full-value
+  gradient palette. Each choice is printed on serial.
+- Each shape fades out on a curve over 3 s; up to 12 at once, newest on top.
+- A gamepad: any face button drops a random shape.
+- Code: `Games/ShapeFun.cpp`. Draw 3D's files, the `/draw` page and its
+  canvas messages are gone.
 
 ## G0. Prove the existing games still work on the two-board setup
 
@@ -314,3 +301,4 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 | 2026-12-20 | Frogger | Owner: rainbow frog, a third of the speed, swipe to hop, everything 2x2, arcade hop, empty homes at the top | Rebuilt as 8 rows of 2x2 blocks: start, 3 road lanes, strip, 2 river lanes, homes (4 wide, 3 on the 10-wide face); frog shows half way for 90 ms on each hop; tap no longer hops |
 | 2026-12-20 | Pellet Chase 2D | Owner: white dots, walls as bright blue as possible, player as bright as possible, player and chasers 25 % slower | Walls 0,0,255; dots white (110); player 255,255,0; player 220 ms a step, chasers 287 ms at level 1; scared chasers dark blue to stand apart from the walls |
 | 2026-12-20 | Breakout | Owner: up/down should slide like left/right; paddle cannot move fast | Page already sends up/down the same as left/right; paddle research reported, not built yet |
+| 2026-12-20 | Shape Fun | Owner: drawing too painful, throw it out; tap a shape icon, it lands at a random place, size and color and fades over 3 s | Built; Draw 3D removed; menu picture redrawn (`/icons3.jpg`) |

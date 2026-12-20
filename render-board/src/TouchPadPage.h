@@ -24,7 +24,7 @@ h1{font-size:26px;margin:0 0 6px}
 #tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;max-width:1100px}
 #tiles button{padding:8px 8px 10px;font-size:18px;min-width:0}
 /* One sheet of 5 x 2 pictures (web/make_game_icons.py). */
-#tiles i{display:block;width:100%;aspect-ratio:1;border-radius:10px;margin-bottom:8px;background:#15151c url(/icons2.jpg);background-size:500% 200%}
+#tiles i{display:block;width:100%;aspect-ratio:1;border-radius:10px;margin-bottom:8px;background:#15151c url(/icons3.jpg);background-size:500% 200%}
 #again{display:flex;gap:12px;margin-bottom:14px}
 #again button{font-size:20px}
 #resume{background:#1d4d33;border-color:#2f7d54}
@@ -35,6 +35,11 @@ h1{font-size:26px;margin:0 0 6px}
 #link{color:#9a9aa8;font-size:14px;text-align:right;min-width:96px}
 #zones{flex:1;display:flex;min-height:0;gap:10px;padding:0 10px 10px}
 #move{flex:1;position:relative;touch-action:none;background:#15151c;border:1px solid #2b2b36;border-radius:22px}
+#shapes{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+#shapes div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;touch-action:none;
+ background:#23232d;border:1px solid #3a3a48;border-radius:22px;font-size:18px;font-weight:600}
+#shapes div.down{background:#3b4a8a}
+#shapes svg{width:62%;max-height:64%;fill:none;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
 #cube{flex:1;min-width:0;width:100%;height:100%;touch-action:none}
 #btns{flex:1;display:grid;gap:10px;touch-action:none}
 #btns.one{flex:.22}
@@ -62,7 +67,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div id="zones"><div id="move">
 <div class="ar" style="left:50%;top:12%">▲</div><div class="ar" style="left:50%;top:88%">▼</div>
 <div class="ar" style="left:90%;top:50%">▶</div><div class="ar" style="left:10%;top:50%">◀</div>
-<div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><canvas id="cube" hidden></canvas></div></div>
+<div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><canvas id="cube" hidden></canvas></div></div>
 <div id="stop" hidden></div>
 <div id="turn">Turn the screen sideways</div>
 <script>
@@ -77,12 +82,14 @@ const GAMES={
  'Tetris 3D':{mv:'slide',drop:L2|R2,ms:200,deep:true,b:[['Tip',X],['Spin',A],['Tip back',B]]},
  'Breakout 2D':{mv:'stick',b:[['Launch',A]]},
  'Breakout 3D':{mv:'stick',b:[['Launch',A]]},
+ // Shape Fun (owner, 2026-12-20): tap a shape, it lands on the cube and fades.
+ 'Shape Fun':{mv:'shapes',b:[]},
  'Frogger':{mv:'swipe',hint:'Swipe to hop. One hop for each swipe.',b:[]},
  'Pellet Chase 2D':{mv:'swipe',b:[]},
  'Rubiks':{mv:'cube',b:[]}
 };
 // Order of the pictures in the sheet.
-const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Frogger','Pellet Chase 2D','Draw 3D'];
+const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Frogger','Pellet Chase 2D','Shape Fun'];
 const OTHER={mv:'arrows',b:[['X',X],['Y',Y],['A',A],['B',B]]};
 let ws,st=null,heard=0,openedAt=0,playing=0,launchedAt=0,names=[],cfg=OTHER,mode='swipe',rtt=[],tileKey='';
 let steps=[],trail=[],dropped=false,dir=0,sx=0,sy=0,last='',queued=false;const down=new Map(),keys=new Set();
@@ -107,11 +114,10 @@ function letGo(){dir=sx=sy=0;steps=[];down.clear();keys.clear();moveId=null;$('k
  document.querySelectorAll('.down').forEach(e=>e.classList.remove('down'));arrows()}
 function nameOf(i){return names[i-st.first]||''}
 function begin(i,launch){
- if(nameOf(i)=='Draw 3D'){location.href='/draw';return}
  letGo();playing=i;last='';launchedAt=now();if(launch)send('play:'+i);
  const n=nameOf(i);cfg=GAMES[n]||OTHER;$('title').textContent=n;
- const solid=cfg.mv=='cube';$('move').hidden=solid;$('cube').hidden=!solid;if(solid)R.reset();
- mode=solid||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
+ const solid=cfg.mv=='cube',sh=cfg.mv=='shapes';$('move').hidden=solid||sh;$('shapes').hidden=!sh;if(sh)shapeGrid();$('cube').hidden=!solid;if(solid)R.reset();
+ mode=solid||cfg.mv=='shapes'||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
  const box=$('btns');box.innerHTML='';box.hidden=!cfg.b.length;box.className=cfg.mv=='slide'?'col':cfg.b.length>2?'four':cfg.b.length>1?'two':'one';
  cfg.b.forEach(([label,bit])=>{
   const d=document.createElement('div');d.textContent=label;box.append(d);
@@ -126,7 +132,7 @@ function wide(){const d=document.documentElement;
  if(d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}
 function buzz(){if(navigator.vibrate)navigator.vibrate(12)}
 function showMode(){
- $('mode').hidden=mode=='stick'||mode=='slide';document.querySelectorAll('.ar').forEach((e,i)=>e.hidden=mode=='slide'&&!cfg.deep&&i<1);$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
+ $('mode').hidden=mode=='stick'||mode=='slide'||mode=='shapes';document.querySelectorAll('.ar').forEach((e,i)=>e.hidden=mode=='slide'&&!cfg.deep&&i<1);$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
  $('hint').textContent=mode=='swipe'?cfg.hint||'Swipe anywhere here':mode=='stick'?'Touch and slide':mode=='slide'?(cfg.deep?'Slide to move. Flick down to drop.':'Slide to move. Swipe down to drop.'):'';
 }
 function arrows(){[UP,DOWN,RIGHT,LEFT].forEach((b,i)=>document.querySelectorAll('.ar')[i].classList.toggle('on',!!((dir|[...keys].reduce((a,v)=>a|v,0))&b)))}
@@ -165,6 +171,22 @@ function slide(){
  // Down waits until it is clearly not a flick.
  else if(!side&&ny&&(ny<0||dy<30)){oy+=ny*34;ox=x;add(ny,DOWN,UP)}
 }
+// Shape Fun: our ten shapes, in ShapeType order (Shapes.h). Each tap sends
+// one; the cube picks the place, size and colors.
+const SHAPES=[
+ ['Box','<path d="M20 38 50 22 80 38 80 72 50 88 20 72Z M20 38 50 54 80 38 M50 54V88" stroke="#ff4060"/>'],
+ ['Sphere','<circle cx="50" cy="55" r="32" stroke="#40c0ff"/><ellipse cx="50" cy="55" rx="32" ry="11" stroke="#40c0ff"/>'],
+ ['Ovoid','<ellipse cx="50" cy="55" rx="24" ry="36" stroke="#ffb000"/>'],
+ ['Tetrahedron','<path d="M50 18 84 82 16 82Z M50 18 58 64 84 82 M58 64 16 82" stroke="#40ff80"/>'],
+ ['Octahedron','<path d="M50 14 82 55 50 96 18 55Z M18 55 50 66 82 55" stroke="#c060ff"/>'],
+ ['Merkaba','<path d="M50 16 84 74 16 74Z M50 94 16 36 84 36Z" stroke="#ff60d0"/>'],
+ ['Torus','<ellipse cx="50" cy="55" rx="36" ry="22" stroke="#ff7020"/><ellipse cx="50" cy="55" rx="14" ry="7" stroke="#ff7020"/>'],
+ ['Cylinder','<ellipse cx="50" cy="26" rx="26" ry="9" stroke="#20e0d0"/><path d="M24 26V84 M76 26V84 M24 84A26 9 0 0 0 76 84" stroke="#20e0d0"/>'],
+ ['Hemispheres','<path d="M18 52A32 32 0 0 1 82 52Z M18 58A32 32 0 0 0 82 58Z" stroke="#ffe040"/>'],
+ ['Hourglass','<path d="M20 16H80L50 55 80 94H20L50 55Z" stroke="#80a0ff"/>']];
+function shapeGrid(){const g=$('shapes');if(g.childElementCount)return;
+ SHAPES.forEach(([n,art],i)=>{const d=document.createElement('div');d.innerHTML='<svg viewBox="0 0 100 110">'+art+'</svg>'+n;g.append(d);
+  d.onpointerdown=e=>{e.preventDefault();send('shape:'+i);buzz();d.classList.add('down');setTimeout(()=>d.classList.remove('down'),150)}})}
 const mv=$('move');
 mv.onpointerdown=e=>{e.preventDefault();if(moveId!==null)return;moveId=e.pointerId;mv.setPointerCapture(moveId);
  ox=e.clientX;oy=e.clientY;tapped=true;trail=[];dropped=false;$('knob').hidden=mode!='stick';steer(e)};
@@ -272,7 +294,7 @@ function show(){
  $('again').hidden=quiet||!on||busy;if(on)$('resume').textContent='Resume '+nameOf(on);
  const key=st?st.games+(quiet||busy?1:0):'';
  if(key!=tileKey){tileKey=key;const g=$('tiles');g.innerHTML='';
-  if(st)names.forEach((n,i)=>{const b=document.createElement('button');const k=ICONS.indexOf(n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}b.append(n);b.disabled=!!(quiet||busy);b.onclick=()=>{if(n!='Draw 3D')wide();begin(st.first+i,true)};g.append(b)})}
+  if(st)names.forEach((n,i)=>{const b=document.createElement('button');const k=ICONS.indexOf(n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}b.append(n);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();begin(st.first+i,true)};g.append(b)})}
 }
 $('resume').onclick=()=>{if(st&&st.game){wide();begin(st.game,false)}};
 $('end').onclick=()=>send('exit');
