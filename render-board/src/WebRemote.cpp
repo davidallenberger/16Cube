@@ -191,7 +191,7 @@ namespace {
     }
 
     // /pad messages: pad:<bits>:<x>:<y>, play:<number>, exit, use,
-    // turn:<axis>:<layer>:<0|1>, shape:<0-9>, watch, msg:..., msgstop, and
+    // turn:<axis>:<layer>:<0|1>, shape:<0-9>, watch, msg:..., now:..., msgstop, and
     // ping:<page time>, whose answer carries the state the page shows (so
     // this socket never sends anything the page did not ask for).
     void handlePad(AsyncWebSocketClient *client, const char *msg) {
@@ -221,12 +221,13 @@ namespace {
                 playUsed = true;
             }
             portEXIT_CRITICAL(&lock);
-        } else if (!strncmp(msg, "msg:", 4)) {
+        } else if (!strncmp(msg, "msg:", 4) || !strncmp(msg, "now:", 4)) {
             // Checked again by the cube; only the newest one waits, and it
             // ends the one showing (owner, 2026-12-20).
             portENTER_CRITICAL(&lock);
             if (touch.claim(id, now)) {
                 copyText(message, sizeof(message), msg);
+                messageStop = false;
                 playUsed = true;
             }
             portEXIT_CRITICAL(&lock);
@@ -245,13 +246,13 @@ namespace {
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "msgspeed:", 9)) {
             const int percent = atoi(msg + 9);
-            if (percent < 50 || percent > 200) return;
+            if (percent < 50 || percent > 400) return;
             portENTER_CRITICAL(&lock);
             if (touch.claim(id, now)) { messagePercent = uint16_t(percent); playUsed = true; }
             portEXIT_CRITICAL(&lock);
         } else if (!strcmp(msg, "msgstop")) {
             portENTER_CRITICAL(&lock);
-            if (touch.claim(id, now) && messageState) { messageStop = playUsed = true; message[0] = 0; }
+            if (touch.claim(id, now)) { messageStop = messageState != 0; playUsed = true; message[0] = 0; }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "play:", 5)) {
             const int index = atoi(msg + 5);
@@ -776,9 +777,9 @@ namespace WebRemote {
         return any;
     }
 
-    bool messageWaiting() {
+    bool messageWaiting(bool textOnly) {
         portENTER_CRITICAL(&lock);
-        const bool any = message[0] != 0 || messageStop;
+        const bool any = message[0] != 0 || (messageStop && !textOnly);
         portEXIT_CRITICAL(&lock);
         return any;
     }

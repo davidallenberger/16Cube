@@ -55,6 +55,7 @@ constexpr int MAX_WIRE = 12 + MAX_TEXT * 6, MAX_OUT = MAX_TEXT * 21;
 
 struct Settings {
     uint8_t size = 1, color = 0, background = 0, palette = 0;
+    bool live = false;  // "now:", shown while it is typed, not "msg:", after 3-2-1
 };
 
 inline int letterWidth(uint8_t size) { return size ? 16 : 12; }
@@ -62,12 +63,14 @@ inline int letterWidth(uint8_t size) { return size ? 16 : 12; }
 // Turns a page message into the text the scroller reads, with its settings
 // and its width in columns. False, and nothing written, if anything is off.
 inline bool compile(const char *msg, Settings &s, char *out, size_t room, int &columns) {
-    if (strncmp(msg, "msg:", 4)) return false;
+    const bool live = !strncmp(msg, "now:", 4);
+    if (!live && strncmp(msg, "msg:", 4)) return false;
     unsigned v[4];
     int used = 0;
     if (sscanf(msg + 4, "%1u:%1u:%1u:%1u:%n", &v[0], &v[1], &v[2], &v[3], &used) != 4 || !used) return false;
     if (v[0] > 1 || v[1] > unsigned(RAINBOW) || v[2] >= unsigned(BACKGROUNDS) || v[3] >= unsigned(PALETTES)) return false;
     Settings got;
+    got.live = live;
     got.size = uint8_t(v[0]); got.color = uint8_t(v[1]); got.background = uint8_t(v[2]); got.palette = uint8_t(v[3]);
     const char *p = msg + 4 + used;
     size_t n = 0;
@@ -128,6 +131,15 @@ constexpr int MAX_LEAD = 8;
 inline int leadSpaces(uint8_t size, int perimeter) {
     const int w = letterWidth(size), n = (perimeter + w - 1) / w - 1;
     return n > MAX_LEAD ? MAX_LEAD : n;
+}
+
+// Where the text goes on after an edit while it moves. pos was its place in
+// oldTotal columns; now it has columns of text in total. Letters already on
+// the cube stay put and the last one is always in sight, at the corner where
+// text comes in or farther along; it never jumps back.
+inline int livePosition(int pos, int oldTotal, int columns, int total) {
+    if (oldTotal > 0) pos %= oldTotal;
+    return pos < columns - 1 || pos >= total ? columns - 1 : pos;
 }
 
 }  // namespace MessageLogic

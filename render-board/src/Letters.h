@@ -13,6 +13,15 @@ namespace Letters {
     // message page's speed slider works while the text moves (owner,
     // 2026-12-21). Unset otherwise.
     extern uint16_t (*stepDelay)();
+    // When set, a scroll starts here and leaves here where it got to, so the
+    // text can change on the way without a jump (owner, 2026-12-21: show the
+    // message while it is typed). Unset otherwise.
+    struct Place {
+        int position = 0;
+        uint32_t frame = 0, turn = 0, rainbow = 0, phase = 0;
+        float finePhase = 0;
+    };
+    extern Place *place;
 
     // THE MASTER INTERNAL DIRECTOR
     void scrollTextInternal(const char* text, uint32_t durationMs, uint16_t iterations, 

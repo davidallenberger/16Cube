@@ -4,7 +4,8 @@
 #include "TextureEngine.h"
 
 // Message (owner, 2026-12-20): someone writes a message on the tablet, with
-// pictures, a text color and a moving background; the cube counts 3-2-1 and
+// pictures, a text color and a moving background; it is on the
+// cube as they type (2026-12-21). For filming, the cube counts 3-2-1 and
 // sends it around the cube until they stop
 // it, exit, or nobody has touched the tablet for a minute (owner, 2026-12-21). Rules in MessageLogic.h.
 class Message {

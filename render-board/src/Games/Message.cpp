@@ -102,10 +102,24 @@ namespace {
     }
 
     // The scroller asks this once a step, so the slider moves the end too.
+    // Drawing time counts as part of the step, so 400 % really is.
+    uint32_t steppedMs = 0;
     uint16_t nextStep() {
-        const uint16_t ms = stepMs();
-        if (stepsLeft) firstEndMs = millis() + --stepsLeft * uint32_t(ms);
-        return ms;
+        const uint32_t ms = stepMs(), now = millis(), spent = now - steppedMs;
+        if (stepsLeft) firstEndMs = now + --stepsLeft * ms;
+        const uint16_t wait = spent < ms ? uint16_t(ms - spent) : 1;
+        steppedMs = now + wait;
+        return wait;
+    }
+
+    // The text now going around, for an edit while it moves.
+    Letters::Place place;
+    int placeTotal = 0;
+    uint32_t placeText = 0;
+    uint32_t textKey(const char *t, uint8_t size) {
+        uint32_t h = 2166136261u + size;
+        while (*t) h = (h ^ uint8_t(*t++)) * 16777619u;
+        return h;
     }
 
     // The page's Stop or a newer message ends the one showing.
@@ -134,6 +148,10 @@ namespace {
             isShowing = false;
             Letters::stopWhen = nullptr;
             Letters::stepDelay = nullptr;
+            Letters::place = nullptr;
+#if CUBINA_WEB_REMOTE
+            if (WebRemote::messageWaiting(true)) return;  // the next one is up at once
+#endif
             publish(0, 0);
         }
     };
@@ -142,12 +160,26 @@ namespace {
     void show(char *text, const Settings &s, int columns) {
         const float scale = s.size ? 2.0f : 1.5f;
         const int lead = MessageLogic::leadSpaces(s.size, RNDR_PERIMETER);
-        stepsLeft = uint32_t(columns + (lead + 1) * MessageLogic::letterWidth(s.size));
+        const int total = columns + (lead + 1) * MessageLogic::letterWidth(s.size);
+        const uint32_t key = textKey(text, s.size);
+        if (!s.live) place = Letters::Place();
+        else if (key != placeText || total != placeTotal)
+            place.position = MessageLogic::livePosition(place.position, placeTotal, columns, total);
+        placeText = key;
+        placeTotal = total;
+        stepsLeft = uint32_t(total - place.position);
         const uint32_t runMs = stepsLeft * stepMs();
-        firstEndMs = millis() + 3000 + runMs;
+        firstEndMs = millis() + (s.live ? 0 : 3000) + runMs;
         const Showing guard;
-        // Every color choice is named on serial (palette rule).
-        Serial.printf("[Message] \"%s\" size %s, text %s, background %s, palette %s, until stopped, %lu s around\n",
+        // Every color choice is named on serial (palette rule); while someone
+        // types, only when the look changes.
+        static Settings named;
+        static bool any = false;
+        const bool same = any && s.live && s.size == named.size && s.color == named.color &&
+                          s.background == named.background && s.palette == named.palette;
+        named = s;
+        any = true;
+        if (!same) Serial.printf("[Message] \"%s\" size %s, text %s, background %s, palette %s, until stopped, %lu s around\n",
                       text, s.size ? "Full" : "Big", TEXT_NAMES[s.color], SHADER_NAMES[s.background],
                       s.background == MessageLogic::BACKGROUNDS - 1 ? "none" : PALETTE_NAMES[s.palette],
                       (unsigned long)(runMs / 1000));
@@ -158,10 +190,10 @@ namespace {
         const ShaderMode bgMode = SHADERS[s.background];
 
         // 3-2-1 over the moving background, so whoever films can start.
-        publish(1, millis() + 3000);
+        if (!s.live) publish(1, millis() + 3000);
         TextureState bg(bgMode, bgPal, 1.0f);
         uint32_t last = millis();
-        for (char digit = '3'; digit >= '1'; --digit) {
+        for (char digit = '3'; digit >= '1' && !s.live; --digit) {
             const uint32_t from = millis();
             while (millis() - from < 1000) {
                 if (interrupted()) return;
@@ -178,6 +210,8 @@ namespace {
         publish(2, millis());
         Letters::stopWhen = interrupted;
         Letters::stepDelay = nextStep;
+        Letters::place = &place;
+        steppedMs = millis();
         if (s.color == MessageLogic::RAINBOW) {
             Letters::scrollTextCycles(text, 0, scale, scale, STEP_MS, CRGBPalette16(RainbowColors_p),
                                       MODE_LINEAR_FLOW, bgPal, bgMode, false, DIM_PERCENT, false);
@@ -185,7 +219,6 @@ namespace {
             Letters::scrollTextCycles(text, 0, scale, scale, STEP_MS, TEXT[s.color], bgPal, bgMode,
                                       false, DIM_PERCENT, false);
         }
-        Serial.println("[Message] stopped");
     }
 }
 
@@ -193,6 +226,8 @@ bool Message::showing() { return isShowing; }
 
 void Message::run() {
     Serial.println("Starting Message...");
+    place = Letters::Place();
+    placeTotal = 0;
     Settings last;  // the background keeps moving between messages
     TextureState bg(SHADERS[last.background], backgroundPalette(last), 1.0f);
     uint32_t then = millis();
@@ -208,8 +243,12 @@ void Message::run() {
         if (WebRemote::takeMessage(in, sizeof(in))) {
             if (MessageLogic::compile(in, s, text, MessageLogic::MAX_OUT + 1, columns)) {
                 show(text, s, columns);
+                if (WebRemote::messageWaiting(true)) continue;  // no blank frame between letters
                 last = s;
                 bg = TextureState(SHADERS[last.background], backgroundPalette(last), 1.0f);
+                bg.phase = place.phase;
+                bg.internalPhase = place.finePhase;
+                place.position = placeTotal = 0;
             } else {
                 Serial.println("[Message] refused a message that breaks the page's rules");
             }

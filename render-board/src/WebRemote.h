@@ -83,9 +83,11 @@ namespace WebRemote {
     // it), and what the cube is doing with it: 0 ready, 1 counting 3-2-1
     // until endMs, 2 scrolling.
     constexpr size_t kMaxMessage = 260;  // the longest /pad message
+    // "msg:" counts 3-2-1 first, "now:" goes up at once, while it is typed.
     bool takeMessage(char *out, size_t room);
     // A newer message or the page's Stop is waiting: end the one showing.
-    bool messageWaiting();
+    // textOnly: a newer message, not Stop.
+    bool messageWaiting(bool textOnly = false);
     void publishMessage(uint8_t state, uint32_t endMs);
     // The 15 puzzle and 2048: the next tap or swipe (TileLogic.h, move:N),
     // and the board the page draws ("" = none).

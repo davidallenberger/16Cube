@@ -40,6 +40,7 @@ namespace Letters
 {
     bool (*stopWhen)() = nullptr;
     uint16_t (*stepDelay)() = nullptr;
+    Place *place = nullptr;
 
     void scrollTextInternal(const char *text, uint32_t durationMs, uint16_t iterations,
                             float xScale, float yScale, uint8_t scrollDelayMs,
@@ -162,6 +163,14 @@ namespace Letters
 
         TextureState fgTex(fgMode, fgPal, 1.0f);
         TextureState bgTex(bgMode, bgPal, 1.0f);
+        if (place) {
+            scroll_pos = place->position;
+            currentFrame = place->frame;
+            rotationPhase = place->turn;
+            globalRainbowPhase = place->rainbow;
+            fgTex.phase = bgTex.phase = place->phase;
+            fgTex.internalPhase = bgTex.internalPhase = place->finePhase;
+        }
 
         // 2. THE CONTINUOUS LOOPING ENGINE
         while (true)
@@ -362,6 +371,14 @@ namespace Letters
             showCube();
             delay(stepDelay ? stepDelay() : scrollDelayMs); // Mechanical Tape Scroll Speed
             scroll_pos++;
+            if (place) {
+                place->position = scroll_pos % paddedWidth;
+                place->frame = currentFrame;
+                place->turn = rotationPhase;
+                place->rainbow = globalRainbowPhase;
+                place->phase = bgTex.phase;
+                place->finePhase = bgTex.internalPhase;
+            }
 
             if (scroll_pos > 0 && (scroll_pos % paddedWidth == 0))
             {

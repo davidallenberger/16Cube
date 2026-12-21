@@ -65,6 +65,26 @@ int main() {
     CHECK(!ok((head + std::string(41, 'A')).c_str()));
     // The disco ball is gone (owner, 2026-12-21).
     for (const MessageLogic::Picture &p : MessageLogic::PICTURES) CHECK(!std::strstr(p.name, "Disco"));
+    // While it is typed: "now:" is the same message, shown at once.
+    {
+        MessageLogic::Settings s;
+        char out[MessageLogic::MAX_OUT + 1];
+        int c = 0;
+        CHECK(MessageLogic::compile("now:1:0:0:0:HI", s, out, sizeof(out), c) && s.live && c == 32);
+        CHECK(MessageLogic::compile("msg:1:0:0:0:HI", s, out, sizeof(out), c) && !s.live);
+        // Each letter typed shows at once; the ones before it stay put.
+        using MessageLogic::livePosition;
+        int pos = livePosition(0, 0, 16, 80);
+        CHECK(pos == 15);
+        CHECK(livePosition(pos + 4, 80, 32, 96) == 31);    // fast typing: up to the corner
+        CHECK(livePosition(pos + 30, 80, 32, 96) == 45);   // slow: the new letter joins the text where it is
+        CHECK(livePosition(45, 96, 16, 80) == 45);         // a letter taken away
+        CHECK(livePosition(95, 96, 16, 80) == 15);         // past the end: comes in again
+        for (int p = 0; p < 96; ++p) for (int columns : {16, 28, 44}) {
+            const int q = livePosition(p, 96, columns, columns + 64);
+            CHECK(q >= columns - 1 && q < columns + 64);   // the last letter is on the cube
+        }
+    }
     // Blank columns (one letter is the scroller's own) reach around the cube,
     // so the message goes by once: 60 lights, and 36 on the narrow face.
     for (int perimeter : {60, 36}) for (int size = 0; size < 2; ++size) {
