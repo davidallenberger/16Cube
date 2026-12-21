@@ -21,14 +21,17 @@ desktop). Env
 ```
 
 Join the open Wi-Fi network **Cubina** and open http://192.168.4.1. Most
-phones offer the page as soon as they join. It boots **held**: cards change
-only on Next or Previous. Tap Hold to turn it off and get auto-advance back.
+phones offer the page as soon as they join. It boots with **Auto-play Off**:
+cards change only on Next or Previous. Tap Auto-play to turn it on: the next
+card comes by itself after 35 s on the BurnCube, 10 s on the desktop. (Owner,
+2026-12-21: this button was called Hold; "Held" and "Waiting for Next" were
+confusing. Hold on = Auto-play Off. The code and notes below still say hold.)
 
 Checklist:
 1. Boot wiring test and a Box card look right while the page is open
    (no shifted planes, no stray pixels). Then drag both sliders for a minute
    and watch again.
-2. Next, Previous, Remix and Hold. Next and Previous move one whole card.
+2. Next, Previous, Remix and Auto-play. Next and Previous move one whole card.
 3. Brightness: 100 % shows 64/255; 0 % is dark.
 4. Speed: 25 % and 400 % visibly slow down and speed up a moving card; "100%"
    returns to the tuned look. Buttons jump to 100, 125, 150, 200, 250, 300 and

@@ -85,7 +85,7 @@ the inter-board binary link uses 921600. Never write diagnostic text to Serial2.
 | WLED palette catalog | Render build flag `INCLUDE_WLED_PALETTES=1` | 0 returns to classic picker pools |
 | Color diagnostics | Render build flag `CUBINA_LOG_ANIMATION_COLORS=1` | Selection-time actual materials |
 | Ambient ordering | TestDemo.cpp `animationOrder()` | Descending; alternatives Sequential/Shuffled |
-| Ambient manual hold | TestDemo.h `animationHoldUntilNext()=true` | Keeps selected animation until Next |
+| Ambient manual hold | TestDemo.h `animationHoldUntilNext()=true` | Keeps selected animation until Next; false on the BurnCube and in phone builds, where the page's Auto-play decides |
 | Audio timing/order | TestDemo.h `AudioPlaybackSettings` | Descending, 30000 ms; 0 means hold |
 | Effect gains | Audio.h `Audio::Controls` | Artistic response on render |
 | Source calibration | SignalAcquisition.cpp `ui*` controls | Mic/ADC scaling, gates, smoothing, detector sensitivity |

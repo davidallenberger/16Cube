@@ -239,7 +239,7 @@ h1{font-size:24px;margin:4px 0 2px}
 .row{display:flex;gap:10px;margin:10px 0}
 button{flex:1;font-size:20px;padding:18px 0;border:0;border-radius:12px;background:#24243a;color:#fff}
 button:active{background:#3b3b60}
-#hold.on{background:#b5651d}
+#hold{font-size:17px}#hold.on{background:#3d5afe}
 .card{background:#16161f;border-radius:12px;padding:12px;margin:12px 0}
 label{display:flex;justify-content:space-between;font-size:15px;color:#c8c8d4}
 input[type=range]{width:100%;height:36px}
@@ -263,7 +263,7 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div class="sub" id="detail"></div>
 <div id="vars"></div>
 <div class="big" id="left">—</div>
-<div class="row"><button id="prev">◀ Prev</button><button id="hold">Hold</button><button id="next">Next ▶</button></div>
+<div class="row"><button id="prev">◀ Prev</button><button id="hold">Auto-play</button><button id="next">Next ▶</button></div>
 <div class="row"><button id="remix">Remix</button></div>
 <div class="sub">Remix: next version of this card, new random choices. Or tap a version above.</div>
 <div class="card">
@@ -322,9 +322,10 @@ function show(){
  $('detail').textContent=st.detail;
  const key=JSON.stringify([st.serial,st.variants]);
  if(key!=varKey){varKey=key;showVariants()}
- $('left').textContent=st.holdReq?'Held':st.held?'Waiting for Next':(Math.ceil(st.left/1000)+' s left of '+Math.round(st.dur/1000));
- $('hold').className=st.holdReq?'on':'';
- $('hold').textContent=st.holdReq?'Held':'Hold';
+ $('left').textContent=st.held?'Stays on this card until you press Next':('Next card in '+Math.ceil(st.left/1000)+' s');
+ $('left').className=st.held?'sub':'big';
+ $('hold').className=st.holdReq?'':'on';
+ $('hold').textContent='Auto-play '+(st.holdReq?'Off':'On');
  if(!drag.bri)$('bri').value=st.briPct;
  if(!drag.spd)$('spd').value=st.spd;
  $('briv').textContent=$('bri').value+'%';

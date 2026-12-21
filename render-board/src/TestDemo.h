@@ -31,9 +31,10 @@ namespace TestDemo {
     // Development default: keep each selected animation running until Next.
     // Separate from the command-board Hold button and scoped to animation only.
     // BurnCube (owner, 2026-12-14): no Next button there, so cards advance on
-    // their own.
+    // their own. Phone builds: the page's Auto-play button decides instead
+    // (off at boot, so cards still wait for Next).
     inline bool &animationHoldUntilNext() {
-#ifdef HARDWARE_BURNCUBE
+#if defined(HARDWARE_BURNCUBE) || CUBINA_WEB_REMOTE
         static bool enabled = false;
 #else
         static bool enabled = true;
