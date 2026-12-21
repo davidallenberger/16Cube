@@ -166,8 +166,16 @@ constexpr int PICTURE_COUNT = sizeof(PICTURES) / sizeof(PICTURES[0]);
 
 // Dots: a color for each row. Full value (rule 19).
 static const uint32_t ROW_COLORS[SIDE] = {0xFF0000, 0xFFC800, 0x00FF00, 0x0000FF};
-// 2048: 2, 4, 8 ... 1024, cold to hot. 2048 and up are rainbow.
-static const uint32_t VALUE_COLORS[10] = {0x0000FF, 0x0096FF, 0x00FFC8, 0x00FF00, 0xA0FF00,
-                                          0xFFDC00, 0xFF6E00, 0xFF0000, 0xFF0078, 0xC800FF};
+// 2048 (owner, 2026-12-21): red, orange, yellow, green, blue, indigo, violet,
+// white for 2 to 256. Blue leans to sky and indigo is the LEDs' pure
+// blue, so the two can be told apart. Then patterns: 512 red and blue
+// checks two lights wide (one light each would blur to purple), 1024 rainbow across,
+// 2048 rainbow up and down, 4096 a color that cycles, and past that the
+// cycling color around a white middle.
+constexpr int PLAIN = 8, CHECKS = 9, ACROSS = 10, UPRIGHT = 11, CYCLE = 12;
+static const uint32_t VALUE_COLORS[PLAIN] = {0xFF0000, 0xFF6400, 0xFFDC00, 0x00FF00, 0x0096FF,
+                                             0x1E00FF, 0xAA00FF, 0xFFFFFF};
+// Red, yellow, green, blue: the four lights of a rainbow tile.
+static const uint32_t RAINBOW[SIDE] = {0xFF0000, 0xFFDC00, 0x00FF00, 0x0064FF};
 
 }  // namespace TileLogic

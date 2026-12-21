@@ -63,6 +63,8 @@ h1{font-size:26px;margin:0 0 6px}
  font-weight:800;color:#fff;-webkit-text-stroke:0;text-shadow:0 0 4px #000,0 0 4px #000,0 2px 6px #000;image-rendering:pixelated;background-size:400% 400%}
 #grid .pop>div{animation:pop .2s}
 @keyframes pop{from{transform:scale(.4)}}
+#grid .cycle>div{animation:cycle 2s linear infinite}
+@keyframes cycle{0%,100%{background:#f00}17%{background:#fc0}33%{background:#0f0}50%{background:#0cf}67%{background:#00f}83%{background:#c0f}}
 #grid .dots{position:absolute;right:7%;top:7%;width:20%;height:20%}
 #grid .dots b{position:absolute;width:42%;height:42%;border-radius:50%;background:#0008}
 #grid .dots b.on{background:#fff}
@@ -355,16 +357,16 @@ const R=(()=>{
 // dots and pictures are TileLogic.h's; the host test compares them.
 const Tiles=(()=>{
  const ROWS=['#FF0000','#FFC800','#00FF00','#0000FF'],
-  VALUES=['#0000FF','#0096FF','#00FFC8','#00FF00','#A0FF00','#FFDC00','#FF6E00','#FF0000','#FF0078','#C800FF'],
+  VALUES=['#FF0000','#FF6400','#FFDC00','#00FF00','#0096FF','#1E00FF','#AA00FF','#FFFFFF'],CHECKS='conic-gradient(#00f 25%,#f00 0 50%,#00f 0 75%,#f00 0)',
   PUZZLES=[['Butterfly',85],['Pizza',30],['Peace',23],['Mushroom',49],['Fire',73],['Sun',69],['Lotus',61],['Eye',53]],
-  RAINBOW='linear-gradient(135deg,#f00,#fc0,#0f0,#08f,#c0f)';
+  RAINBOW=['#FF0000','#FFDC00','#00FF00','#0064FF'],BANDS=RAINBOW.map((c,i)=>c+' '+i*25+'% '+(i+1)*25+'%').join(',');
  const grid=$('grid');let shown='',was=[],hold=null,done=false;
  const dots=n=>'<span class="dots">'+[[0,0],[58,58],[58,0],[0,58]].map(([x,y],i)=>'<b'+(i<n?' class="on"':'')+' style="left:'+x+'%;top:'+y+'%"></b>').join('')+'</span>';
- const ink=v=>v<=10?VALUES[v-1]:RAINBOW;
+ const ink=v=>v<=8?VALUES[v-1]:v==9?CHECKS:v==10?'linear-gradient(90deg,'+BANDS+')':v==11?'linear-gradient('+BANDS+')':'#f00';
  // The menu picture.
  function tile(kind){const fifteen=kind=='f',n=fifteen?4:3;let s='';
-  for(let i=0;i<n*n-(fifteen?1:0);i++){const x=i%n*(96/n)+3,y=(i/n|0)*(96/n)+3,w=96/n-2,v=i+1,c=fifteen?ROWS[i>>2]:VALUES[i],t=fifteen?v:2**v;
-   s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+w+'" rx="4" fill="'+c+'"/><text x="'+(x+w/2)+'" y="'+(y+w/2+5)+'" font-family="system-ui" font-size="'+(fifteen?14:15)+'" font-weight="800" text-anchor="middle" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">'+t+'</text>'}
+  for(let i=0;i<n*n-(fifteen?1:0);i++){const x=i%n*(96/n)+3,y=(i/n|0)*(96/n)+3,w=96/n-2,v=i+1,c=fifteen?ROWS[i>>2]:VALUES[i]||'#f00',t=fifteen?v:2**v;
+   s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+w+'" rx="4" fill="'+c+'"/>'+(!fifteen&&v==9?'<path d="M'+(x+w/2)+' '+y+'h'+w/2+'v'+w/2+'h-'+w+'v'+w/2+'h'+w/2+'z" fill="#00f"/>':'')+'<text x="'+(x+w/2)+'" y="'+(y+w/2+5)+'" font-family="system-ui" font-size="'+(fifteen?14:15)+'" font-weight="800" text-anchor="middle" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">'+t+'</text>'}
   return'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#15151c"/>'+s+'</svg>').replace(/'/g,'%27')}
  function open(){shown='';was=[];grid.innerHTML='';$('bnote').textContent='';$('bcount').textContent='';$('bbest').textContent='';
   $('bname').textContent=cfg.kind=='f'?'Moves':'Score';$('looks').hidden=cfg.kind!='f';M.load().then(()=>{shown='';looks(0);sync()}).catch(()=>{})}
@@ -386,7 +388,7 @@ const Tiles=(()=>{
    was[16].hidden=!done;looks(+icon);
    $('bnote').textContent=state==0?'Mixing…':done?'Solved in '+count+' moves! Tap New game to play again.':'Tap a tile in line with the gap.'}
   else{grid.classList.remove('pics');grid.dataset.look='';grid.innerHTML='';
-   cells.forEach((v,c)=>{if(!v)return;const n=2**v,e=make(n+dots((v-1)%4+1),{background:ink(v),fontSize:size*[.5,.5,.44,.34,.28,.24][(''+n).length-1]+'px'});place(e,c);if(was[c]!=v)e.classList.add('pop')});was=cells;
+   cells.forEach((v,c)=>{if(!v)return;const n=2**v,e=make(n,{background:ink(v),fontSize:size*[.5,.5,.44,.34,.28,.24][(''+n).length-1]+'px'});place(e,c);if(v>11)e.classList.add('cycle');if(v==8)Object.assign(e.firstChild.style,{color:'#000',textShadow:'none'});if(was[c]!=v)e.classList.add('pop')});was=cells;
    const best=Math.max(+count,+localStorage.getItem('2048 best')||0);localStorage.setItem('2048 best',best);$('bbest').textContent='Best '+best;
    $('bnote').textContent=done?'No moves left. Tap New game to play again.':Math.max(...cells)>=11?'You made 2048! Keep going.':'Swipe anywhere on the board. Equal tiles join.'}}
  grid.onpointerdown=e=>{e.preventDefault();if(hold)return;grid.setPointerCapture(e.pointerId);const r=grid.getBoundingClientRect();

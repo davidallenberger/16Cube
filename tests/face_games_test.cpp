@@ -362,7 +362,8 @@ static void testMerge() {
         return s + "]";
     };
     CHECK(page.find("ROWS=" + list(ROW_COLORS, SIDE)) != std::string::npos);
-    CHECK(page.find("VALUES=" + list(VALUE_COLORS, 10)) != std::string::npos);
+    CHECK(page.find("VALUES=" + list(VALUE_COLORS, PLAIN)) != std::string::npos);
+    CHECK(page.find("RAINBOW=" + list(RAINBOW, SIDE)) != std::string::npos);
     std::string pictures = "PUZZLES=[";
     for (int i = 0; i < PICTURE_COUNT; ++i)
         pictures += std::string(i ? "," : "") + "['" + PICTURES[i].name + "'," + std::to_string(PICTURES[i].icon) + "]";

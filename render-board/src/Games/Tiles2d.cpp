@@ -143,8 +143,19 @@ namespace {
 
     // ---- 2048 ----
     void mergeTile(int value, int u, int v) {
-        const CRGB c = value <= 10 ? CRGB(VALUE_COLORS[value - 1]) : fullHue(uint8_t(millis() / 8 + (u + v) * 6));
-        dotTile(u, v, c, (value - 1) % 4 + 1);
+        const CRGB cycling = fullHue(uint8_t(millis() / 8));
+        for (int j = 0; j < CH; ++j) for (int i = 0; i < CW; ++i) {
+            // Dark corners keep equal neighbors apart; patterns need the room.
+            const bool endU = i == 0 || i == CW - 1, endV = j == 0 || j == CH - 1;
+            if (endU && endV && value <= PLAIN) continue;
+            CRGB c = cycling;
+            if (value <= PLAIN) c = CRGB(VALUE_COLORS[value - 1]);
+            else if (value == CHECKS) c = (i < CW / 2) == (j < CH / 2) ? CRGB(255, 0, 0) : CRGB(0, 0, 255);
+            else if (value == ACROSS) c = CRGB(RAINBOW[i * SIDE / CW]);
+            else if (value == UPRIGHT) c = CRGB(RAINBOW[j * SIDE / CH]);
+            else if (value > CYCLE && !endU && !endV) c = CRGB::White;
+            light(u + i, v + j, c);
+        }
     }
     void drawMerge(const uint8_t *cell, int skip = -1) {
         for (int c = 0; c < CELLS; ++c) if (cell[c] && c != skip) mergeTile(cell[c], c % SIDE * CW, c / SIDE * CH);
@@ -223,7 +234,7 @@ void Fifteen2d::renderIcon(TextureState &) {
 
 void Merge2d::run() {
     Serial.println("Starting 2048...");
-    Serial.println("[2048] colors blue, sky, teal, green, lime, yellow, orange, red, pink, purple, then rainbow");
+    Serial.println("[2048] colors red, orange, yellow, green, blue, indigo, violet, white, red and blue checks, rainbow across, rainbow up, cycling");
     const OnPage page;
     Merge game;
     const auto fresh = [&] {
@@ -305,6 +316,6 @@ void Merge2d::run() {
 }
 
 void Merge2d::renderIcon(TextureState &) {
-    static const uint8_t SAMPLE[CELLS] = {1, 2, 3, 4, 8, 7, 6, 5, 9, 10, 11, 0, 0, 0, 0, 0};
+    static const uint8_t SAMPLE[CELLS] = {1, 2, 3, 4, 8, 7, 6, 5, 9, 10, 11, 12, 0, 0, 0, 0};
     drawMerge(SAMPLE);
 }

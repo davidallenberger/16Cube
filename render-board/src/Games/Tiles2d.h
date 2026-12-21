@@ -11,7 +11,7 @@ class Fifteen2d {
     static void renderIcon(TextureState &tex);
 };
 
-// 2048: a color for each value, and dots that count up with it.
+// 2048: a color for each value, then rainbow patterns.
 class Merge2d {
   public:
     static void run();

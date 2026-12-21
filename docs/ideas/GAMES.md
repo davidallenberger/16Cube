@@ -125,13 +125,14 @@ Replaces Draw 3D, which the owner found too painful to use ("throw out").
 
 - The 16 x 16 face is a 4 x 4 board of 4 x 4 light tiles, on the front and
   back faces like the other 2D games. Numbers do not fit in a tile, so the
-  cube shows a colored frame around 1 to 4 white dots, and the tablet shows
-  the same board with real numbers.
-- 15 Puzzle, Dots: the color is the row (red, yellow, green, blue), the dots
-  the place in it. Pictures: one of eight message pictures cut into tiles,
+  cube uses colors, and the tablet shows the same board with real numbers.
+- 15 Puzzle, Dots: a colored frame for the row (red, yellow, green, blue)
+  around 1 to 4 white dots for the place in it. Pictures: one of eight message pictures cut into tiles,
   over a dim rainbow so that every tile differs and only the gap is dark.
-- 2048: a color for each value, cold to hot, rainbow from 2048 up; the dots
-  count 1 to 4 and start over (2, 4, 8, 16, then 32 is one dot again).
+- 2048: solid tiles, no dots; the plain colors have dark corners. 2 to 256 are red, orange,
+  yellow, green, blue, indigo, violet, white; 512 is a red and blue checkerboard of 2 x 2 lights, 1024 is a rainbow across,
+  2048 a rainbow up and down, 4096 a cycling color, and past that the cycling
+  color has a white middle.
 - The cube keeps the board and publishes it as text; the page draws only
   that, so the two always agree. Taps and swipes go up as `move:N`.
 - Every puzzle can be solved: it is mixed from the solved board by real moves.
@@ -347,3 +348,5 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 | 2026-12-21 | Message | Owner: keep the message rotating until someone exits or a minute passes with no touch; a speed slider; the lines around the poop's eyes are unnecessary | It goes around until Stop, Exit, a newer message, or a minute without a touch (a longer message always finishes its first time around), even if the tablet sleeps. The slider runs 50-200 % of the usual text speed and works on a message already going around. The dark swirl lines above and below the poop's eyes are gone |
 | 2026-12-21 | 15 Puzzle (new) | Owner: a way to do the classic 15 puzzle without numbers on the cube; do both dots and pictures; the tablet should show the numbers | Built: tap a tile (or one further along) to slide it; row color and dots, or eight pictures; the tablet shows numbers either way |
 | 2026-12-21 | 2048 (new) | Owner: the classic 2048 game if possible | Built: swipe on the tablet; color and dots on the cube, numbers, score and best score on the tablet |
+| 2026-12-21 | 2048 | Owner: drop the dot rounds; ROYGBIV and white, one color for each power of two, then pink, rainbow across, rainbow up and down, color cycle | Done on the cube and the tablet. Blue leans to sky so it does not look like indigo |
+| 2026-12-21 | 2048 | Owner: better than pink, a checkerboard with contrasting colors, red and blue like the opposing cones | 512 is four red and blue quarters, 2 x 2 lights each |
