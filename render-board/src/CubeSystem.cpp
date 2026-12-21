@@ -123,7 +123,7 @@ static const CubeApp appRegistry[] = {
     {"Frogger", Crossing2d::renderIcon, Crossing2d::run},
     {"Pacman", PelletChase2d::renderIcon, PelletChase2d::run},
     {"Shape Fun", ShapeFun::renderIcon, ShapeFun::run},
-    {"Message", Message::renderIcon, Message::run},
+    {"Text Message", Message::renderIcon, Message::run},
     {"15 Puzzle", Fifteen2d::renderIcon, Fifteen2d::run},
     {"2048", Merge2d::renderIcon, Merge2d::run},
     {"Diagnostics", renderDiagIcon, runDiagnostics},

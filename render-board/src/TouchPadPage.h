@@ -84,7 +84,7 @@ h1{font-size:26px;margin:0 0 6px}
 #mrow{grid-column:1/3;position:sticky;top:0;z-index:2;background:#0b0b0f;padding:6px 0;min-width:0;display:flex;gap:10px;align-items:stretch}
 #medit{flex:1;min-width:0;min-height:58px;padding:10px 14px;font-size:26px;line-height:38px;background:#15151c;border:1px solid #3a3a48;border-radius:14px;
  outline:none;-webkit-user-select:text;user-select:text;white-space:nowrap;overflow-x:auto;overflow-y:hidden}
-#medit:empty::before{content:'Type your message';color:#5d5d6c}
+#medit:empty::before{content:'Tap ABC to type, or tap pictures';color:#5d5d6c}
 #medit .pic{display:inline-block;position:relative;vertical-align:middle;margin:0 2px;-webkit-user-select:none;user-select:none}
 .pic img,#mpics img,#mex img{width:32px;height:32px;image-rendering:pixelated;vertical-align:middle;pointer-events:none}
 #medit .pic::after{content:attr(data-b);position:absolute;right:-6px;top:-10px;font-size:13px;line-height:1}
@@ -92,7 +92,8 @@ h1{font-size:26px;margin:0 0 6px}
 #mpics{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px;align-content:start;touch-action:pan-y}
 #mpics div{display:flex;align-items:center;justify-content:center;aspect-ratio:1;background:#1b1b24;border:1px solid #2b2b36;border-radius:12px}
 #mpics img{width:40px;height:40px}
-#mpics div.down{background:#3b4a8a}
+#mpics div.down,#mpics div.abc.on{background:#3b4a8a}
+#mpics div.abc{font-size:20px;font-weight:800;border-color:#7fa0ff}
 #mopts{display:flex;flex-direction:column;gap:6px;font-size:15px;color:#9a9aa8}
 #mopts>div{display:flex;flex-wrap:wrap;gap:6px}
 #mopts button{padding:7px 11px;border-radius:10px;font-size:15px}
@@ -119,7 +120,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div class="ar" style="left:50%;top:12%">▲</div><div class="ar" style="left:50%;top:88%">▼</div>
 <div class="ar" style="left:90%;top:50%">▶</div><div class="ar" style="left:10%;top:50%">◀</div>
 <div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><div id="board" hidden><div id="grid"></div><div id="side"><div><span id="bname"></span><big id="bcount"></big><span id="bbest"></span></div><div id="bnote"></div><div id="looks"></div></div></div><div id="compose" hidden><canvas id="mprev"></canvas>
-<div id="mrow"><div id="medit" contenteditable="true" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><button id="mclear">Clear</button><button id="msend">Start over</button></div>
+<div id="mrow"><div id="medit" contenteditable="true" inputmode="none" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><button id="mclear">Clear</button><button id="msend">Start over</button></div>
 <div id="mpics"></div><div id="mopts"><label for="mspeed">Speed <span id="mpct"></span></label><input type="range" id="mspeed" min="50" max="400" step="10">Text<div id="mink"></div>Size<div id="msize"></div>Background<div id="mbg"></div>Colors<div id="mpal"></div>Try one<div id="mex"></div></div>
 <div id="minfo"></div></div><canvas id="cube" hidden></canvas></div></div>
 <div id="stop" hidden></div><div id="mhold" hidden></div>
@@ -148,14 +149,15 @@ const GAMES={
  'Frogger':{mv:'swipe',hint:'Swipe to hop. One hop for each swipe.',b:[]},
  'Pacman':{mv:'swipe',b:[]},
  'Rubiks':{mv:'cube',b:[]},
- 'Message':{mv:'message',b:[]},
+ 'Text Message':{mv:'message',b:[]},
  '15 Puzzle':{mv:'board',kind:'f',b:[]},
  '2048':{mv:'board',kind:'m',b:[]}
 };
 // Order of the pictures in the sheet.
 const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Frogger','Pacman','Shape Fun'];
-// Menu order: six across, 2D games and Rubik's first.
-const MENU=['Tetris 2D','Breakout 2D','Snake 2D','Frogger','Pacman','Rubiks','15 Puzzle','2048','Tetris 3D','Breakout 3D','Snake 3D','Shape Fun','Message'];
+// Menu order: six across, Message first (owner, 2026-12-21), then the 2D
+// games and Rubik's.
+const MENU=['Text Message','Tetris 2D','Breakout 2D','Snake 2D','Frogger','Pacman','Rubiks','15 Puzzle','2048','Tetris 3D','Breakout 3D','Snake 3D','Shape Fun'];
 const OTHER={mv:'arrows',b:[['X',X],['Y',Y],['A',A],['B',B]]};
 let ws,st=null,heard=0,openedAt=0,playing=0,launchedAt=0,names=[],cfg=OTHER,mode='swipe',rtt=[],tileKey='';
 let steps=[],trail=[],dropped=false,dir=0,sx=0,sy=0,last='',queued=false;const down=new Map(),keys=new Set();
@@ -431,7 +433,7 @@ function show(){
   const rank=n=>{const k=MENU.indexOf(n);return k<0?99:k};
   if(st)names.map((n,i)=>[n,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).forEach(([n,i])=>{const b=document.createElement('button');const k=ICONS.indexOf(n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}
    else if((GAMES[n]||{}).mv=='board'){const p=document.createElement('i');p.style.background='url('+Tiles.tile(GAMES[n].kind)+') center/100%';b.append(p)}
-   else if(n=='Message'&&M.icon()){const p=document.createElement('i');p.style.background='#15151c url('+M.icon()+') center/55% no-repeat';p.style.imageRendering='pixelated';b.append(p)}b.append(n);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();begin(st.first+i,true)};g.append(b)})}
+   else if(n=='Text Message'&&M.icon()){const p=document.createElement('i');p.style.background='#15151c url('+M.icon()+') center/55% no-repeat';p.style.imageRendering='pixelated';b.append(p)}b.append(n);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();begin(st.first+i,true)};g.append(b)})}
 }
 $('resume').onclick=()=>{if(st&&st.game){wide();begin(st.game,false)}};
 $('end').onclick=()=>send('exit');
@@ -500,8 +502,13 @@ const M=(()=>{
   if(!fits(c)){ed.innerHTML=good;ed.querySelectorAll('.pic').forEach(s=>s.firstChild.src=face(s.dataset.i));caretEnd();buzz();note('That is as long as a message can be.');return}
   good=ed.innerHTML;pieces=ps;follow();info();showNow()}
  function caretEnd(){const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);range=r.cloneRange();select(r)}
- // Moving the cursor would open the keyboard: only when it is open already,
- // so that only a tap on the line opens it (owner asked, 2026-12-21).
+ // Only ABC opens the on-screen keyboard (owner, 2026-12-21): with input mode
+ // none, a tap on the line just moves the cursor. The browser takes a new
+ // mode when the line gains focus. A real keyboard works either way.
+ let typing=false;
+ function keyboard(on){const at=range&&range.cloneRange();ed.blur();if(!on)return;
+  typing=true;ed.inputMode='text';ed.focus();if(at&&ed.contains(at.startContainer)){range=at;select(at.cloneRange())}else caretEnd();look()}
+ function look(){$('compose').classList.toggle('typing',typing);const k=$('mabc');if(k)k.classList.toggle('on',typing);fit()}
  function select(r){if(document.activeElement!=ed)return;const s=getSelection();s.removeAllRanges();s.addRange(r)}
  function insert(i,m){cursor();const s=chip(i,m);
   if(range&&ed.contains(range.startContainer)){range.deleteContents();range.insertNode(s);range.setStartAfter(s);range.collapse(true)}
@@ -511,11 +518,14 @@ const M=(()=>{
  function cursor(){const s=getSelection();if(document.activeElement==ed&&s.rangeCount&&ed.contains(s.getRangeAt(0).startContainer))range=s.getRangeAt(0).cloneRange()}
  document.addEventListener('selectionchange',cursor);
  ed.addEventListener('beforeinput',e=>{if(e.inputType=='insertParagraph'||e.inputType=='insertLineBreak'){e.preventDefault();ed.blur()}});
- ed.addEventListener('focus',()=>{$('compose').classList.add('typing');fit()});
- ed.addEventListener('blur',()=>{const s=getSelection();if(s.rangeCount&&ed.contains(s.getRangeAt(0).startContainer))range=s.getRangeAt(0).cloneRange();$('compose').classList.remove('typing');fit()});
+ ed.addEventListener('focus',look);
+ ed.addEventListener('blur',()=>{const s=getSelection();if(s.rangeCount&&ed.contains(s.getRangeAt(0).startContainer))range=s.getRangeAt(0).cloneRange();typing=false;ed.inputMode='none';look()});
  // The keyboard covers the page rather than shrinking it: fit the page into
  // what is still visible.
+ let covered=false;
  function fit(e){const v=window.visualViewport,p=$('pad');if(!v)return;const up=playing&&cfg.mv=='message'&&innerHeight-v.height>80;
+  // Put away by the phone's own button: the next tap must not bring it back.
+  if(covered&&!up&&typing)setTimeout(()=>{if(!covered&&typing)ed.blur()},50);covered=up;
   p.style.height=up?v.height+'px':'';p.style.transform=up?'translateY('+v.offsetTop+'px)':'';
   if(up&&e&&e.type=='resize')$('compose').scrollTop=Math.max($('compose').scrollTop,$('mprev').offsetHeight)}
  if(window.visualViewport){visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit)}
@@ -536,6 +546,8 @@ const M=(()=>{
    ['✕',0,()=>{s.remove();closeMenu();changed()}]])}
  ed.addEventListener('pointerdown',e=>{const s=e.target.closest&&e.target.closest('.pic');if(s){e.preventDefault();chipMenu(s)}});
  function tray(){const t=$('mpics');if(t.childElementCount)return;
+  const k=document.createElement('div');k.id='mabc';k.className='abc';k.textContent='ABC';k.title='Keyboard';t.append(k);
+  k.onpointerdown=e=>e.preventDefault();k.onclick=()=>{buzz();closeMenu();keyboard(!typing)};
   PICS.forEach(([n],i)=>{const d=document.createElement('div');d.title=n;const im=document.createElement('img');im.src=face(i);d.append(im);t.append(d);
    d.onpointerdown=e=>{e.preventDefault();d.classList.add('down');clearTimeout(timer);shown=false;timer=setTimeout(()=>{shown=true;buzz();trayMenu(d,i)},450)};
    d.onpointerup=e=>{d.classList.remove('down');clearTimeout(timer);if(!shown){insert(i,'');buzz()}};
@@ -566,7 +578,7 @@ const M=(()=>{
  let told=0;const tell=()=>{told=now();send('msgspeed:'+set.speed)};
  const speedText=()=>{$('mspeed').value=set.speed;$('mpct').textContent=set.speed+'%'};
  $('mspeed').oninput=()=>{set.speed=+$('mspeed').value;speedText();info();if(now()-told>150)tell()};
- $('mspeed').onchange=()=>{localStorage.setItem('message look',JSON.stringify(set));tell()};
+ $('mspeed').onchange=tell;
  // Writing or choosing counts as using the cube.
  let used=0;const use=()=>{if(now()-used>5000){used=now();send('use')}};
  ['pointerdown','input'].forEach(k=>$('compose').addEventListener(k,use));
@@ -578,7 +590,7 @@ const M=(()=>{
   // The cube lost it (a dropped link, say): put it up again.
   if(up&&!busy&&live()&&st&&st.game==playing&&now()-upAt>2000){up='';flush()}
   $('msend').disabled=!c.cols||!live();
-  $('minfo').textContent=!c.cols?'Type a message, or tap a picture: it shows on the cube as you go. Hold a picture to make it turn or shimmer.':
+  $('minfo').textContent=!c.cols?'Tap ABC to type, or tap a picture: it shows on the cube as you go. Hold a picture to make it turn or shimmer.':
    'On the cube now, '+secs()+' s each time around, until you clear it or a minute after the last touch · '+(c.letters+c.pics)+' of '+MAX_TEXT+' letters and pictures'}
  $('msend').onclick=()=>{if(!pieces.length)return;closeMenu();buzz();ed.blur();
   send(wire('msg'));up=wire('now');upAt=now();pos=0};
@@ -621,9 +633,9 @@ const M=(()=>{
   // Corners of the cube.
   g.fillStyle='#3a3a48';for(let k=1;k<4;k++){const x=ox+(P-k*P/4)*sz;g.fillRect(x-1,oy,2,16*sz)}}
  return{
-  open(){load().then(()=>{tray();if(!good){const s=localStorage.getItem('message look');if(s)try{Object.assign(set,JSON.parse(s))}catch(e){}
-    if(!(set.speed>=50&&set.speed<=400))set.speed=100}
-   speedText();up='';tell();   options();changed();draw()}).catch(()=>note('Could not load the pictures from the cube.'))},
+  open(){load().then(()=>{tray();if(!good){const s=localStorage.getItem('message look');if(s)try{Object.assign(set,JSON.parse(s))}catch(e){}}
+   // Always starts at the usual speed (owner, 2026-12-21).
+   set.speed=100;speedText();up='';tell();   options();changed();draw()}).catch(()=>note('Could not load the pictures from the cube.'))},
   status:info,load,icon:()=>art&&icon(21),pic:id=>art&&icon(id),
   keys:e=>e.target==ed||ed.contains(e.target)};
 })();
