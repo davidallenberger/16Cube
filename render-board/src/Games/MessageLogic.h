@@ -35,16 +35,23 @@ static const Picture PICTURES[] = {
     {"Speaker", 37, 4},     {"Acid smiley", 41, 4},   {"Dancer", 45, 4},
     {"Magic mushroom", 49, 4}, {"Eye", 53, 4},        {"Lightning", 57, 4},
     {"Lotus", 61, 4},       {"Eighth notes", 65, 4},  {"Playa sun", 69, 4},
-    {"Disco ball", 73, 4},  {"Headphones", 77, 4},    {"Heartbeat", 81, 4},
+    {"Headphones", 77, 4},    {"Heartbeat", 81, 4},
     {"Butterfly", 85, 4},   {"Pinwheel", 89, 4},      {"Eggplant", 93, 1},
     {"Peach", 94, 1},
+    {"Fire", 73, 1}, {"Party popper", 74, 1}, {"Poop", 75, 1}, {"Party face", 76, 1},
+    {"Tears of joy", 95, 1}, {"Rolling laugh", 96, 1}, {"Smiling eyes", 97, 1},
+    {"Smiling with hearts", 98, 1}, {"Heart eyes", 99, 1}, {"Blowing a kiss", 100, 1},
+    {"Winking", 101, 1}, {"Star-struck", 102, 1},
 };
 constexpr int PICTURE_COUNT = sizeof(PICTURES) / sizeof(PICTURES[0]);
 constexpr int TEXT_COLORS = 9, RAINBOW = TEXT_COLORS;
 constexpr int BACKGROUNDS = 8, PALETTES = 7;
-constexpr int MAX_TEXT = 40, MAX_PICTURES = 6;
-// Two passes of a message this wide take about a minute on the desktop cube.
-constexpr int MAX_COLUMNS = 320;
+// Letters and pictures together, in any mix (owner, 2026-12-21). Forty at
+// Full size scroll past twice in about two minutes on the desktop cube.
+constexpr int MAX_TEXT = 40;
+// The longest page message ("msg:1:0:0:0:" and 40 of "`CR42`") and the
+// longest text it compiles to (40 of "`CR(100.101.102.103)`").
+constexpr int MAX_WIRE = 12 + MAX_TEXT * 6, MAX_OUT = MAX_TEXT * 21;
 
 struct Settings {
     uint8_t size = 1, color = 0, background = 0, palette = 0;
@@ -64,7 +71,7 @@ inline bool compile(const char *msg, Settings &s, char *out, size_t room, int &c
     got.size = uint8_t(v[0]); got.color = uint8_t(v[1]); got.background = uint8_t(v[2]); got.palette = uint8_t(v[3]);
     const char *p = msg + 4 + used;
     size_t n = 0;
-    int letters = 0, pictures = 0, width = 0;
+    int count = 0, width = 0;
     auto put = [&](const char *t) {
         const size_t k = strlen(t);
         if (n + k >= room) return false;
@@ -76,7 +83,7 @@ inline bool compile(const char *msg, Settings &s, char *out, size_t room, int &c
         const unsigned char c = (unsigned char)*p;
         if (c != '`') {
             if (c < 32 || c > 126) return false;
-            if (++letters > MAX_TEXT) return false;
+            if (++count > MAX_TEXT) return false;
             const char one[2] = {char(c), 0};
             if (!put(one)) return false;
             width += letterWidth(got.size);
@@ -92,7 +99,7 @@ inline bool compile(const char *msg, Settings &s, char *out, size_t room, int &c
         if (*p < '0' || *p > '9') return false;
         int number = 0, digits = 0;
         while (*p >= '0' && *p <= '9' && digits < 3) number = number * 10 + (*p++ - '0'), ++digits;
-        if (*p++ != '`' || number >= PICTURE_COUNT || ++pictures > MAX_PICTURES) return false;
+        if (*p++ != '`' || number >= PICTURE_COUNT || ++count > MAX_TEXT) return false;
         const Picture &pic = PICTURES[number];
         char t[48];
         int k = snprintf(t, sizeof(t), "`%s%s", shimmer ? "C" : "", turn == 'R' ? "R" : turn == 'L' ? "L" : "");
@@ -106,8 +113,7 @@ inline bool compile(const char *msg, Settings &s, char *out, size_t room, int &c
         if (!put(t)) return false;
         width += 16;
     }
-    if (!letters && !pictures) return false;
-    if (width > MAX_COLUMNS) return false;
+    if (!count) return false;
     out[n] = 0;
     s = got;
     columns = width;

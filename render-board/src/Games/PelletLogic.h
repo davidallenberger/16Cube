@@ -1,12 +1,12 @@
 #pragma once
-// Pellet Chase 2D rules, without drawing or hardware, so the host test can
-// play them. A small maze on one face: everyone keeps to its corridors.
+// Pacman rules (files keep the first name, Pellet), without drawing or
+// hardware, so the host test can play them. A small maze on one face:
+// everyone keeps to its corridors.
 //
-// The maze is a lattice: corridors run along every P-th row and column, with
-// blocks P - 1 lights thick between them, and some corridor pieces are filled
-// in to make longer blocks. P = 3 fits both cubes (16 and 10 wide); P = 5
-// (Pellet Chase Dark, owner 2026-12-20) gives blocks four thick, drawn hollow,
-// on the 16-wide face only. Both are mirrored.
+// The mazes are drawn below, one after another for successive levels
+// (owner, 2026-12-21). On the 16-wide face their blocks are at least three
+// lights thick and drawn as outlines, so there is dark space between the
+// lines. The 10-wide face has no room for that and keeps its first maze.
 //
 // The four chasers follow the arcade original's published rules (The Pac-Man
 // Dossier, J. Pittman), with distances scaled to this smaller maze:
@@ -18,7 +18,97 @@
 // that changes, and never turn back otherwise.
 #include <stdint.h>
 
-template <int W, int H, int P = 3>
+// The left half of a maze, top row first; the right half mirrors it.
+// '#' wall, '.' pellet, 'O' big pellet, '=' the chasers' house. The house
+// opens into the row above it (door). The tunnel rows wrap around the sides.
+struct PelletBoard {
+    const char *rows[16];
+    int8_t door, tunnelLow, tunnelHigh;
+};
+template <int W> struct PelletBoards;
+template <> struct PelletBoards<16> {
+    static constexpr int COUNT = 4;
+    static const PelletBoard &get(int i) {
+        static const PelletBoard B[COUNT] = {
+            {{"........",
+              ".#######",
+              ".#######",
+              "O#######",
+              ".#######",
+              "........",
+              ".####.#=",
+              ".####.#=",
+              ".####.#=",
+              ".####.##",
+              "........",
+              ".####.##",
+              "O####.##",
+              ".####.##",
+              ".####.##",
+              "........"}, 10, 5, 10},
+            {{"........",
+              ".####.##",
+              "O####.##",
+              ".####.##",
+              "........",
+              ".####.#=",
+              ".####.#=",
+              ".####.#=",
+              ".####.##",
+              "........",
+              ".###.###",
+              ".###.###",
+              "O###.###",
+              ".###.###",
+              ".###.###",
+              "........"}, 11, 6, 11},
+            {{"........",
+              ".###.###",
+              ".###.###",
+              "O###.###",
+              ".###.###",
+              ".###....",
+              ".###.##=",
+              ".###.##=",
+              ".###.##=",
+              ".###.###",
+              "........",
+              ".#######",
+              "O#######",
+              ".#######",
+              ".#######",
+              "........"}, 10, 5, 13},
+            {{"........",
+              ".#######",
+              ".#######",
+              "O#######",
+              ".....###",
+              "####....",
+              "####.##=",
+              "####.##=",
+              "####.##=",
+              "####.###",
+              "........",
+              ".###.###",
+              "O###.###",
+              ".###.###",
+              ".###.###",
+              "........"}, 10, 5, 11},
+        };
+        return B[i];
+    }
+};
+template <> struct PelletBoards<10> {
+    static constexpr int COUNT = 1;
+    static const PelletBoard &get(int) {
+        static const PelletBoard B = {
+            {".....", ".##.#", ".##.#", "O...#", ".##.#", ".##.#", ".....", "###.=",
+             "###.=", ".....", ".##.#", ".##.#", "O##.#", ".##.#", ".##.#", "....."}, 9, 6, 9};
+        return B;
+    }
+};
+
+template <int W, int H>
 class PelletLogic {
   public:
     enum class Event : uint8_t { None, Lost, Won, Caught };
@@ -30,10 +120,9 @@ class PelletLogic {
     static constexpr uint32_t PLAYER_MS = 220;  // 25 % slower than at first (owner)
     static constexpr uint32_t EYES_MS = 70;
     static constexpr uint32_t FLASH_MS = 2000;  // the last part of the scare
-    static constexpr int TUNNEL_LOW = P == 3 ? 6 : 5, TUNNEL_HIGH = P == 3 ? 9 : 10;  // rows that wrap
-    static constexpr int DOOR = P == 3 ? 9 : 10;  // row just above the house
+    typedef PelletBoards<W> Boards;
     static constexpr int BYTES = 2 * W * H;     // the caller's memory
-    static_assert((P == 3 || P == 5) && (W - 1) % P == 0 && W % 2 == 0 && H == 16, "the maze needs a P-light lattice");
+    static_assert(W % 2 == 0 && H == 16, "the mazes are 16 high and mirrored");
 
     struct Chaser {
         int8_t u, z, du, dz;
@@ -47,7 +136,9 @@ class PelletLogic {
 
     explicit PelletLogic(uint8_t *memory) : cell(memory), home(memory + W * H) {}
     uint8_t at(int cu, int cz) const { return cell[cz * W + cu]; }
-    static bool tunnel(int cz) { return cz == TUNNEL_LOW || cz == TUNNEL_HIGH; }
+    int boardNumber() const { return (level - 1) % Boards::COUNT; }
+    const PelletBoard &board() const { return Boards::get(boardNumber()); }
+    bool tunnel(int cz) const { return cz == board().tunnelLow || cz == board().tunnelHigh; }
 
     void startLevel(int newLevel, uint32_t now, uint32_t seed) {
         level = newLevel;
@@ -64,6 +155,7 @@ class PelletLogic {
         phase = 0;
         phaseMs = PHASES[0];
         lastMs = movedMs = now;
+        const int DOOR = board().door;
         static const uint16_t LEAVE[CHASERS] = {0, 1000, 4000, 8000};
         for (int i = 0; i < CHASERS; ++i) {
             Chaser &c = chasers[i];
@@ -140,7 +232,7 @@ class PelletLogic {
             return;
         }
         tu = u; tz = z;
-        if (i == PINK) { tu += P * du; tz += P * dz; }
+        if (i == PINK) { tu += LEAD * du; tz += LEAD * dz; }
         if (i == CYAN) {
             tu = 2 * (u + du) - chasers[RED].u;
             tz = 2 * (z + dz) - chasers[RED].z;
@@ -161,7 +253,7 @@ class PelletLogic {
     }
 
   private:
-    static constexpr int COLS = (W - 1) / P + 1, ROWS = (H - 1) / P + 1, HALF = COLS / 2;
+    static constexpr int LEAD = W >= 16 ? 5 : 3;  // how far ahead pink aims
     static const uint16_t PHASES[7];  // corners, hunt, corners, ... then hunt
 
     uint8_t *cell, *home;  // home: steps to the house door, for the eyes
@@ -176,31 +268,11 @@ class PelletLogic {
         cz = int8_t(cz + ddz);
     }
 
-    // Filled-in corridor pieces. i counts columns, r rows, from the corner.
-    static bool openUp(int i, int r) {
-        const int a = i < HALF ? i : COLS - 1 - i;
-        if (P == 5) return !(a == 1 && r == 2);          // one long block on top
-        if (a == 0) return r != 2;                       // beside the tunnels
-        return !(HALF == 3 && a == 1 && (r == 0 || r == 3));
-    }
-    static bool openAcross(int i, int r) {
-        if (P == 5) return true;
-        if (i == HALF - 1) return r != 1 && r != 4;      // the middle
-        const int a = i < HALF ? i : COLS - 2 - i;
-        return !(a == 0 && r == 1);
-    }
     void build() {
-        for (int i = 0; i < W * H; ++i) cell[i] = WALL;
-        for (int i = 0; i < COLS; ++i) for (int r = 0; r < ROWS; ++r) {
-            cell[r * P * W + i * P] = PELLET;
-            for (int k = 1; k < P; ++k) {
-                if (r < ROWS - 1 && openUp(i, r)) cell[(r * P + k) * W + i * P] = PELLET;
-                if (i < COLS - 1 && openAcross(i, r)) cell[r * P * W + i * P + k] = PELLET;
-            }
-        }
-        for (int k = 0; k < 2; ++k) {
-            for (int d = 1; d <= (P == 3 ? 2 : 3); ++d) cell[(DOOR - d) * W + W / 2 - k] = HOUSE;
-            cell[3 * W + k * (W - 1)] = cell[12 * W + k * (W - 1)] = BIG;
+        const int DOOR = board().door;
+        for (int cz = 0; cz < H; ++cz) for (int cu = 0; cu < W; ++cu) {
+            const char c = board().rows[H - 1 - cz][cu < W / 2 ? cu : W - 1 - cu];
+            cell[cz * W + cu] = c == '.' ? PELLET : c == 'O' ? BIG : c == '=' ? HOUSE : WALL;
         }
         left = 0;
         for (int i = 0; i < W * H; ++i) left += cell[i] == PELLET || cell[i] == BIG;
@@ -268,14 +340,14 @@ class PelletLogic {
     void step(int i) {
         Chaser &c = chasers[i];
         if (c.state == HOME) {  // straight up and out
-            if (++c.z == DOOR) { c.state = OUT; c.du = int8_t(c.u < W / 2 ? -1 : 1); c.dz = 0; }
+            if (++c.z == board().door) { c.state = OUT; c.du = int8_t(c.u < W / 2 ? -1 : 1); c.dz = 0; }
             return;
         }
         if (c.state == EYES) {
             const uint8_t here = home[c.z * W + c.u];
             if (!here) {
                 c.state = HOME;
-                c.z = DOOR - 1;
+                c.z = int8_t(board().door - 1);
                 c.leaveMs = 1000;
                 return;
             }
@@ -312,5 +384,5 @@ class PelletLogic {
     }
 };
 
-template <int W, int H, int P>
-const uint16_t PelletLogic<W, H, P>::PHASES[7] = {7000, 20000, 7000, 20000, 5000, 20000, 5000};
+template <int W, int H>
+const uint16_t PelletLogic<W, H>::PHASES[7] = {7000, 20000, 7000, 20000, 5000, 20000, 5000};

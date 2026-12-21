@@ -2,6 +2,7 @@
 // it into, and that the page's picture list matches the cube's.
 #include "../render-board/src/Games/MessageLogic.h"
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -11,7 +12,7 @@ static int failures = 0;
 
 static bool ok(const char *msg, std::string *out = nullptr, int *cols = nullptr) {
     MessageLogic::Settings s;
-    char text[200];
+    char text[MessageLogic::MAX_OUT + 1];
     int c = 0;
     const bool good = MessageLogic::compile(msg, s, text, sizeof(text), c);
     if (good && out) *out = text;
@@ -23,17 +24,17 @@ int main() {
     std::string t;
     int cols = 0;
     // What the page sent in the browser test.
-    CHECK(ok("msg:1:0:0:0:`R27` CUBINA `L27``R32``33`", &t, &cols));
-    CHECK(t == "`R(73.74.75.76)` CUBINA `L(73.74.75.76)``R93``94`");
+    CHECK(ok("msg:1:0:0:0:`R27` CUBINA `L27``R31``32`", &t, &cols));
+    CHECK(t == "`R(77.78.79.80)` CUBINA `L(77.78.79.80)``R93``94`");
     CHECK(cols == 16 * 4 + 8 * 16);
     CHECK(ok("msg:0:9:7:6:I `C7` YOU", &t, &cols) && t == "I `C21` YOU" && cols == 6 * 12 + 16);
     CHECK(ok("msg:1:0:0:0:`CL0`", &t) && t == "`CL(1.2.3)`");
     // Refused: Hebrew, raw frame numbers or frame lists, unknown pictures,
     // the Star of David by any route, non-ASCII, bad settings, empty.
     CHECK(!ok("msg:1:0:0:0:`HeM`"));
-    // 29 is the page's Heartbeat, not frame 29 (the Star of David).
-    CHECK(ok("msg:1:0:0:0:`29`", &t) && t == "`(81.82.83.84)`");
-    CHECK(!ok("msg:1:0:0:0:`34`"));
+    // 29 is the page's Butterfly, not frame 29 (the Star of David).
+    CHECK(ok("msg:1:0:0:0:`29`", &t) && t == "`(85.86.87.88)`");
+    CHECK(!ok("msg:1:0:0:0:`45`"));
     CHECK(!ok("msg:1:0:0:0:`(29)`"));
     CHECK(!ok("msg:1:0:0:0:`{29,1}`"));
     CHECK(!ok("msg:1:0:0:0:`B3`"));
@@ -49,13 +50,21 @@ int main() {
     for (int i = 0; i < MessageLogic::PICTURE_COUNT; ++i) {
         const MessageLogic::Picture &p = MessageLogic::PICTURES[i];
         CHECK(!(p.first <= 29 && 29 < p.first + p.count));
-        CHECK(p.first + p.count <= 95);
+        CHECK(p.first + p.count <= 103);
     }
-    // Limits: 40 letters, 6 pictures, 320 columns.
-    CHECK(ok("msg:0:0:0:0:ABCDEFGHIJKLMNOPQRSTUVWXYZ"));
-    CHECK(!ok("msg:1:0:0:0:ABCDEFGHIJKLMNOPQRSTU"));  // 21 x 16 = 336 columns
-    CHECK(ok("msg:1:0:0:0:`1``2``3``4``5``6`"));
-    CHECK(!ok("msg:1:0:0:0:`1``2``3``4``5``6``7`"));
+    // Limit: 40 letters and pictures, in any mix, even the longest ones.
+    const std::string head = "msg:1:0:0:0:", pic = "`CR31`", wide = "`CR30`";
+    std::string all = head, mixed = head;
+    for (int i = 0; i < 40; ++i) { all += wide; mixed += i % 2 ? "A" : pic; }
+    CHECK(int(all.size()) <= MessageLogic::MAX_WIRE);
+    CHECK(ok(all.c_str(), &t, &cols) && cols == 640 && int(t.size()) <= MessageLogic::MAX_OUT);
+    CHECK(ok(mixed.c_str()));
+    CHECK(!ok((all + "A").c_str()));
+    CHECK(!ok((mixed + pic).c_str()));
+    CHECK(ok((head + std::string(40, 'A')).c_str()));
+    CHECK(!ok((head + std::string(41, 'A')).c_str()));
+    // The disco ball is gone (owner, 2026-12-21).
+    for (const MessageLogic::Picture &p : MessageLogic::PICTURES) CHECK(!std::strstr(p.name, "Disco"));
     // Passes: two, or around the cube twice for a short message.
     CHECK(MessageLogic::passes(200, 1, 60) == 2);
     CHECK(MessageLogic::passes(16, 1, 60) == 4);  // 32 columns: 120 / 32 -> 4

@@ -15,7 +15,6 @@
 #include "Games/Snake2d.h"
 #include "Games/Crossing2d.h"
 #include "Games/PelletChase2d.h"
-#include "Games/PelletDark.h"
 #include "Games/ShapeFun.h"
 #include "Games/Message.h"
 #if CUBINA_WEB_REMOTE
@@ -121,8 +120,7 @@ static const CubeApp appRegistry[] = {
     {"Snake 2D", Snake2d::renderIcon, Snake2d::run},
     {"Rubiks", Rubiks::renderIcon, Rubiks::run},
     {"Frogger", Crossing2d::renderIcon, Crossing2d::run},
-    {"Pellet Chase 2D", PelletChase2d::renderIcon, PelletChase2d::run},
-    {"Pellet Chase Dark", PelletDark::renderIcon, PelletDark::run},
+    {"Pacman", PelletChase2d::renderIcon, PelletChase2d::run},
     {"Shape Fun", ShapeFun::renderIcon, ShapeFun::run},
     {"Message", Message::renderIcon, Message::run},
     {"Diagnostics", renderDiagIcon, runDiagnostics},
@@ -130,12 +128,12 @@ static const CubeApp appRegistry[] = {
     {"Depth Occupancy", Depth::renderIcon, Depth::run}
 };
 
-static constexpr int AUDIO_APP = 14;
-static constexpr int DEPTH_APP = 15;
+static constexpr int AUDIO_APP = 13;
+static constexpr int DEPTH_APP = 14;
 // Tetris 3D to Message: what the touch page offers and what pauses.
 static constexpr int FIRST_GAME = 1;
-static constexpr int LAST_GAME = 12;
-static constexpr int LAST_MENU = 13;  // Diagnostics
+static constexpr int LAST_GAME = 11;
+static constexpr int LAST_MENU = 12;  // Diagnostics
 
 void CubeSystem::setup() {
     // The render board consumes UART input. Bluetooth pairing and acquisition

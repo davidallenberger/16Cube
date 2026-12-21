@@ -13,8 +13,10 @@ public:
 private:
     void play();
     // Pure 2D logical representation
-    // The whole face (owner, 2026-12-18; it was a quarter of it).
-    static constexpr int W = RNDR_X;
+    // 12 wide in the middle of a 16-wide face, between two dark blue lines
+    // (owner, 2026-12-21). A narrower face is all board.
+    static constexpr int W = RNDR_X >= 16 ? 12 : RNDR_X;
+    static constexpr int LEFT = (RNDR_X - W) / 2;
     static constexpr int H = RNDR_Z;
     CRGB board[W][H];
     
@@ -42,7 +44,8 @@ private:
     
     void handleInput(GamepadState pad);
     
-    void drawMirrored(int lx, int ly, CRGB color);
+    void drawFace(int fx, int ly, CRGB color);      // fx across the face
+    void drawMirrored(int lx, int ly, CRGB color);  // lx across the board
     void drawBoard();
     void drawPiece();
     

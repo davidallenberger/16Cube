@@ -21,7 +21,7 @@ button:disabled{opacity:.35}
 #pick{height:100%;overflow:auto;padding:20px}
 h1{font-size:26px;margin:0 0 6px}
 .sub{color:#9a9aa8;min-height:24px;margin-bottom:14px}
-#tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;max-width:1100px}
+#tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;max-width:1100px}
 #tiles button{padding:8px 8px 10px;font-size:18px;min-width:0}
 /* One sheet of 5 x 2 pictures (web/make_game_icons.py). */
 #tiles i{display:block;width:100%;aspect-ratio:1;border-radius:10px;margin-bottom:8px;background:#15151c url(/icons3.jpg);background-size:500% 200%}
@@ -55,10 +55,13 @@ h1{font-size:26px;margin:0 0 6px}
 #knob{position:absolute;width:76px;height:76px;margin:-38px;border-radius:50%;background:#3b6cff88;pointer-events:none}
 #stop{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%);background:#5a2323;border-radius:14px;padding:14px 22px;
  text-align:center;pointer-events:none}
-/* Message (owner, 2026-12-20). */
-#compose{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;min-height:0}
+/* Message (owner, 2026-12-20). The whole page scrolls (2026-12-21). */
+#compose{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 330px;align-content:start;gap:10px;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+/* Room to scroll everything above the on-screen keyboard. */
+#compose.typing{padding-bottom:50vh}
 #mprev{grid-column:1/3;width:100%;height:min(190px,24vh);background:#000;border-radius:14px}
-#mrow{grid-column:1/3;min-width:0;display:flex;gap:10px;align-items:stretch}
+/* Stays in sight while the rest scrolls. */
+#mrow{grid-column:1/3;position:sticky;top:0;z-index:2;background:#0b0b0f;padding:6px 0;min-width:0;display:flex;gap:10px;align-items:stretch}
 #medit{flex:1;min-width:0;min-height:58px;padding:10px 14px;font-size:26px;line-height:38px;background:#15151c;border:1px solid #3a3a48;border-radius:14px;
  outline:none;-webkit-user-select:text;user-select:text;white-space:nowrap;overflow-x:auto;overflow-y:hidden}
 #medit:empty::before{content:'Type your message';color:#5d5d6c}
@@ -67,11 +70,11 @@ h1{font-size:26px;margin:0 0 6px}
 #medit .pic::after{content:attr(data-b);position:absolute;right:-6px;top:-10px;font-size:13px;line-height:1}
 #msend{font-size:22px;font-weight:700;background:#1d4d33;border-color:#2f7d54;padding:0 26px}
 #mstop{font-size:22px;font-weight:700;background:#5a1d1d;border-color:#8a2f2f;padding:0 22px;margin-left:8px}
-#mpics{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px;overflow:auto;align-content:start;touch-action:pan-y}
+#mpics{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px;align-content:start;touch-action:pan-y}
 #mpics div{display:flex;align-items:center;justify-content:center;aspect-ratio:1;background:#1b1b24;border:1px solid #2b2b36;border-radius:12px}
 #mpics img{width:40px;height:40px}
 #mpics div.down{background:#3b4a8a}
-#mopts{overflow:auto;display:flex;flex-direction:column;gap:6px;font-size:15px;color:#9a9aa8}
+#mopts{display:flex;flex-direction:column;gap:6px;font-size:15px;color:#9a9aa8}
 #mopts>div{display:flex;flex-wrap:wrap;gap:6px}
 #mopts button{padding:7px 11px;border-radius:10px;font-size:15px}
 #mopts button.on{border-color:#fff;box-shadow:0 0 0 2px #7fa0ff}
@@ -90,13 +93,13 @@ h1{font-size:26px;margin:0 0 6px}
 <div id="again" hidden><button id="resume">Resume</button><button id="end">End game</button></div>
 <div id="tiles"></div></div>
 <div id="pad" hidden>
-<div id="bar"><button id="exit">Exit</button><button id="restart">New game</button><div id="title"></div>
+<div id="bar"><button id="exit">Exit</button><button id="restart">New game</button><button id="watch" hidden>Watch</button><div id="title"></div>
 <button id="mode"></button><div id="link"></div></div>
 <div id="zones"><div id="move">
 <div class="ar" style="left:50%;top:12%">▲</div><div class="ar" style="left:50%;top:88%">▼</div>
 <div class="ar" style="left:90%;top:50%">▶</div><div class="ar" style="left:10%;top:50%">◀</div>
 <div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><div id="compose" hidden><canvas id="mprev"></canvas>
-<div id="mrow"><div id="medit" contenteditable="true" autocapitalize="characters" autocorrect="off" spellcheck="false"></div><button id="msend">Show it</button><button id="mstop" hidden>Stop</button></div>
+<div id="mrow"><div id="medit" contenteditable="true" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><button id="mclear">Clear</button><button id="msend">Show it</button><button id="mstop" hidden>Stop</button></div>
 <div id="mpics"></div><div id="mopts">Text<div id="mink"></div>Size<div id="msize"></div>Background<div id="mbg"></div>Colors<div id="mpal"></div>Try one<div id="mex"></div></div>
 <div id="minfo"></div></div><canvas id="cube" hidden></canvas></div></div>
 <div id="stop" hidden></div><div id="mhold" hidden></div>
@@ -110,7 +113,9 @@ const GAMES={
  // Slide to move, swipe down to drop (owner, 2026-12-20). ms: how quick the
  // swipe must be. In 3D a slow slide down brings the piece toward you (deep).
  'Tetris 2D':{mv:'slide',drop:UP,ms:200,b:[['Turn left',B],['Turn right',A]]},
- 'Tetris 3D':{mv:'slide',drop:L2|R2,ms:200,deep:true,b:[['Tip',X],['Spin',A],['Tip back',B]]},
+ 'Tetris 3D':{mv:'slide',drop:L2|R2,ms:200,deep:true,watch:true,b:[['Tip',X],['Spin',A],['Tip back',B]]},
+ // watch: a Watch button beside New game; the cube plays until you slide or
+ // tap a button (owner, 2026-12-21).
  // The paddle follows the finger: slow drags are precise, fast swipes go up to
  // 3x as far, and a flick glides to a stop (owner, 2026-12-20).
  // At the start Launch plays Classic, Zoom thru the ball that smashes on
@@ -121,15 +126,14 @@ const GAMES={
  // Shape Fun (owner, 2026-12-20): tap a shape, it lands on the cube and fades.
  'Shape Fun':{mv:'shapes',b:[]},
  'Frogger':{mv:'swipe',hint:'Swipe to hop. One hop for each swipe.',b:[]},
- 'Pellet Chase 2D':{mv:'swipe',b:[]},
- 'Pellet Chase Dark':{mv:'swipe',b:[]},
+ 'Pacman':{mv:'swipe',b:[]},
  'Rubiks':{mv:'cube',b:[]},
  'Message':{mv:'message',b:[]}
 };
 // Order of the pictures in the sheet.
-const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Frogger','Pellet Chase 2D','Shape Fun'];
-// Menu order: seven across, so the 2D games and Rubik's fill the top row.
-const MENU=['Tetris 2D','Breakout 2D','Snake 2D','Frogger','Pellet Chase 2D','Pellet Chase Dark','Rubiks','Tetris 3D','Breakout 3D','Snake 3D','Shape Fun','Message'];
+const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Frogger','Pacman','Shape Fun'];
+// Menu order: six across, so the 2D games and Rubik's fill the top row.
+const MENU=['Tetris 2D','Breakout 2D','Snake 2D','Frogger','Pacman','Rubiks','Tetris 3D','Breakout 3D','Snake 3D','Shape Fun','Message'];
 const OTHER={mv:'arrows',b:[['X',X],['Y',Y],['A',A],['B',B]]};
 let ws,st=null,heard=0,openedAt=0,playing=0,launchedAt=0,names=[],cfg=OTHER,mode='swipe',rtt=[],tileKey='';
 let steps=[],trail=[],dropped=false,dir=0,sx=0,sy=0,last='',queued=false;const down=new Map(),keys=new Set();
@@ -156,7 +160,7 @@ function nameOf(i){return names[i-st.first]||''}
 function begin(i,launch){
  letGo();playing=i;last='';launchedAt=now();if(launch)send('play:'+i);
  const n=nameOf(i);cfg=GAMES[n]||OTHER;$('title').textContent=n;
- const solid=cfg.mv=='cube',sh=cfg.mv=='shapes',ms=cfg.mv=='message';$('move').hidden=solid||sh||ms;$('compose').hidden=!ms;$('restart').hidden=ms;if(ms)M.open();$('shapes').hidden=!sh;if(sh)shapeGrid();$('cube').hidden=!solid;if(solid)R.reset();
+ const solid=cfg.mv=='cube',sh=cfg.mv=='shapes',ms=cfg.mv=='message';$('move').hidden=solid||sh||ms;$('compose').hidden=!ms;$('restart').hidden=ms;$('watch').hidden=!cfg.watch;if(ms)M.open();$('shapes').hidden=!sh;if(sh)shapeGrid();$('cube').hidden=!solid;if(solid)R.reset();
  mode=solid||cfg.mv=='shapes'||cfg.mv=='message'||cfg.mv=='paddle'||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
  const box=$('btns');box.innerHTML='';box.hidden=!cfg.b.length;box.className=cfg.mv=='slide'?'col':cfg.mv=='paddle'?'side':cfg.b.length>2?'four':cfg.b.length>1?'two':'one';
  cfg.b.forEach(([label,bit])=>{
@@ -351,12 +355,13 @@ function show(){
  if(key!=tileKey){tileKey=key;const g=$('tiles');g.innerHTML='';
   // 2D games and Rubik's on the top row, 3D on the bottom (owner, 2026-12-20).
   const rank=n=>{const k=MENU.indexOf(n);return k<0?99:k};
-  if(st)names.map((n,i)=>[n,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).forEach(([n,i])=>{const b=document.createElement('button');const k=ICONS.indexOf(n=='Pellet Chase Dark'?'Pellet Chase 2D':n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}
+  if(st)names.map((n,i)=>[n,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).forEach(([n,i])=>{const b=document.createElement('button');const k=ICONS.indexOf(n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}
    else if(n=='Message'&&M.icon()){const p=document.createElement('i');p.style.background='#15151c url('+M.icon()+') center/55% no-repeat';p.style.imageRendering='pixelated';b.append(p)}b.append(n);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();begin(st.first+i,true)};g.append(b)})}
 }
 $('resume').onclick=()=>{if(st&&st.game){wide();begin(st.game,false)}};
 $('end').onclick=()=>send('exit');
 $('exit').onclick=()=>{send('exit');leave()};
+$('watch').onclick=()=>{buzz();letGo();push();send('watch')};
 $('restart').onclick=()=>begin(playing,true);
 $('mode').onclick=()=>{if(mode=='cube'){R.view();return}mode=mode=='swipe'?'arrows':'swipe';localStorage.setItem('move '+$('title').textContent,mode);letGo();push();showMode()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){letGo();if(playing)send('pad:0:0:0')}else push(true)});
@@ -371,24 +376,27 @@ setInterval(()=>{ping();show();
 // a moving background; the cube counts 3-2-1 and scrolls it twice. Hold a
 // picture for its turn and shimmer choices. The preview draws the band of
 // lights around the cube the way the cube's scroller does (Letters.cpp),
-// from the cube's own pictures and font (/art1.bin).
+// from the cube's own pictures and font (/art2.bin).
 const M=(()=>{
- // Same order as MessageLogic.h: name, first frame, frames.
- const PICS=[['Pac-Man',1,3],['Ms. Pac-Man',4,3],['Pinky',7,4],['Blinky',11,4],['Inky',15,4],['Clyde',33,4],
+ // Same order as MessageLogic.h: name, first frame, frames, and the frame
+ // the page shows when it is not the first.
+ const PICS=[['Pac-Man',1,3],['Ms. Pac-Man',4,3,6],['Pinky',7,4],['Blinky',11,4],['Inky',15,4],['Clyde',33,4],
   ['Scared ghost',19,2],['Heart',21,1],['Yin-yang',22,1],['Peace',23,1],['Mushroom',24,1],['Music notes',25,1],
   ['Heart note',26,1],['Burning Man',27,1],['Om',28,1],['Pizza',30,1],['Smiley',31,1],['Cocktail',32,1],
   ['Speaker',37,4],['Acid smiley',41,4],['Dancer',45,4],['Magic mushroom',49,4],['Eye',53,4],['Lightning',57,4],
-  ['Lotus',61,4],['Eighth notes',65,4],['Playa sun',69,4],['Disco ball',73,4],['Headphones',77,4],['Heartbeat',81,4],
-  ['Butterfly',85,4],['Pinwheel',89,4],['Eggplant',93,1],['Peach',94,1]];
+  ['Lotus',61,4],['Eighth notes',65,4],['Playa sun',69,4],['Headphones',77,4],['Heartbeat',81,4],
+  ['Butterfly',85,4],['Pinwheel',89,4],['Eggplant',93,1],['Peach',94,1],
+  ['Fire',73,1],['Party popper',74,1],['Poop',75,1],['Party face',76,1],['Tears of joy',95,1],['Rolling laugh',96,1],
+  ['Smiling eyes',97,1],['Smiling with hearts',98,1],['Heart eyes',99,1],['Blowing a kiss',100,1],['Winking',101,1],['Star-struck',102,1]];
  const INK=[[255,255,255],[255,0,0],[255,110,0],[255,230,0],[0,255,40],[0,220,255],[0,40,255],[150,0,255],[255,0,140]];
  const BGS=['Flow','Clouds','Hiphotic','Waves','Lava lamp','Glitter','Soap','Off'];
  const PALS=['Rainbow','Party','Ocean','Lava','Forest','Heat','Cloud'];
- const MAX_TEXT=40,MAX_PICS=6,MAX_COLS=320;
+ const MAX_TEXT=40; // letters and pictures together (owner, 2026-12-21)
  const EXAMPLES=[['I ',[7,'C'],' YOU'],[[1,''],' CUBINA ',[1,'']],[[0,''],[3,''],[2,''],[4,''],[5,'']],['PEACE ',[9,'C'],' LOVE']];
  const ed=$('medit'),cv=$('mprev'),g=cv.getContext('2d'),hold=$('mhold');
  let art=null,cache={},set={size:1,color:0,bg:0,pal:0},pieces=[],good='',range=null,menu=null,timer=0,shown=false;
  function load(){if(art)return Promise.resolve(art);
-  return fetch('/art1.bin').then(r=>r.arrayBuffer()).then(b=>{const u=new Uint8Array(b),n=u[1],nc=u[2],np=u[3];let o=4;
+  return fetch('/art2.bin').then(r=>r.arrayBuffer()).then(b=>{const u=new Uint8Array(b),n=u[1],nc=u[2],np=u[3];let o=4;
    const pics=u.subarray(o,o+=n*256),cols=[];for(let i=0;i<nc;i++,o+=3)cols.push([u[o],u[o+1],u[o+2]]);
    const font=u.subarray(o,o+=95*8),pals=[];for(let i=0;i<np;i++){const p=[];for(let k=0;k<16;k++,o+=3)p.push([u[o],u[o+1],u[o+2]]);pals.push(p)}
    return art={pics,cols,font,pals}})}
@@ -397,9 +405,10 @@ const M=(()=>{
   const x=c.getContext('2d'),im=x.createImageData(16,16);
   for(let y=0;y<16;y++)for(let i=0;i<16;i++){const k=art.pics[id*256+y*16+(id>=1&&id<=6?15-i:i)];if(k)im.data.set([...art.cols[k],255],(y*16+i)*4)}
   x.putImageData(im,0,0);return cache[id]=c.toDataURL()}
+ const face=i=>icon(PICS[i][3]||PICS[i][1]);
  const BADGE={C:'🌈',R:'⟳',L:'⟲'};
  function chip(i,m){const s=document.createElement('span');s.className='pic';s.contentEditable='false';s.dataset.i=i;
-  const im=document.createElement('img');im.src=icon(PICS[i][1]);im.alt=PICS[i][0];s.append(im);setMode(s,m||'');return s}
+  const im=document.createElement('img');im.src=face(i);im.alt=PICS[i][0];s.append(im);setMode(s,m||'');return s}
  function setMode(s,m){s.dataset.m=m;s.dataset.b=[...m].map(c=>BADGE[c]).join('')}
  function read(){const out=[];(function walk(n){n.childNodes.forEach(c=>{
   if(c.nodeType==3)for(const ch of c.data)out.push(ch);
@@ -410,9 +419,9 @@ const M=(()=>{
  function clean(n){n.childNodes.forEach(c=>{if(c.nodeType==3){const t=[...c.data].map(ch=>FIX[ch]!=null?FIX[ch]:ch.charCodeAt(0)>=32&&ch.charCodeAt(0)<127&&ch!='`'?ch:'').join('');if(t!=c.data)c.data=t}
   else if(!(c.classList&&c.classList.contains('pic')))clean(c)})}
  function count(ps){let letters=0,pics=0,cols=0;const w=set.size?16:12;ps.forEach(p=>{if(typeof p=='string'){letters++;cols+=w}else{pics++;cols+=16}});return{letters,pics,cols}}
- const fits=c=>c.letters<=MAX_TEXT&&c.pics<=MAX_PICS&&c.cols<=MAX_COLS;
+ const fits=c=>c.letters+c.pics<=MAX_TEXT;
  function changed(){clean(ed);const ps=read(),c=count(ps);
-  if(!fits(c)){ed.innerHTML=good;ed.querySelectorAll('.pic').forEach(s=>s.firstChild.src=icon(PICS[s.dataset.i][1]));caretEnd();buzz();note('That is as long as a message can be.');return}
+  if(!fits(c)){ed.innerHTML=good;ed.querySelectorAll('.pic').forEach(s=>s.firstChild.src=face(s.dataset.i));caretEnd();buzz();note('That is as long as a message can be.');return}
   good=ed.innerHTML;pieces=ps;info()}
  function caretEnd(){const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);range=r.cloneRange()}
  function insert(i,m){const s=chip(i,m);
@@ -420,7 +429,15 @@ const M=(()=>{
   else{ed.append(s);range=null}
   if(!range){caretEnd()}changed()}
  document.addEventListener('selectionchange',()=>{const s=getSelection();if(s.rangeCount&&ed.contains(s.getRangeAt(0).startContainer))range=s.getRangeAt(0).cloneRange()});
- ed.addEventListener('beforeinput',e=>{if(e.inputType=='insertParagraph'||e.inputType=='insertLineBreak')e.preventDefault()});
+ ed.addEventListener('beforeinput',e=>{if(e.inputType=='insertParagraph'||e.inputType=='insertLineBreak'){e.preventDefault();ed.blur()}});
+ ed.addEventListener('focus',()=>{$('compose').classList.add('typing');fit()});
+ ed.addEventListener('blur',()=>{$('compose').classList.remove('typing');fit()});
+ // The keyboard covers the page rather than shrinking it: fit the page into
+ // what is still visible.
+ function fit(e){const v=window.visualViewport,p=$('pad');if(!v)return;const up=playing&&cfg.mv=='message'&&innerHeight-v.height>80;
+  p.style.height=up?v.height+'px':'';p.style.transform=up?'translateY('+v.offsetTop+'px)':'';
+  if(up&&e&&e.type=='resize')$('compose').scrollTop=Math.max($('compose').scrollTop,$('mprev').offsetHeight)}
+ if(window.visualViewport){visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit)}
  ed.addEventListener('input',changed);
  ed.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData.getData('text/plain')||'').replace(/\s+/g,' '))});
  // The hold menu: three choices above a picture.
@@ -438,7 +455,7 @@ const M=(()=>{
    ['✕',0,()=>{s.remove();closeMenu();changed()}]])}
  ed.addEventListener('pointerdown',e=>{const s=e.target.closest&&e.target.closest('.pic');if(s){e.preventDefault();chipMenu(s)}});
  function tray(){const t=$('mpics');if(t.childElementCount)return;
-  PICS.forEach(([n,f],i)=>{const d=document.createElement('div');d.title=n;const im=document.createElement('img');im.src=icon(f);d.append(im);t.append(d);
+  PICS.forEach(([n],i)=>{const d=document.createElement('div');d.title=n;const im=document.createElement('img');im.src=face(i);d.append(im);t.append(d);
    d.onpointerdown=e=>{e.preventDefault();d.classList.add('down');clearTimeout(timer);shown=false;timer=setTimeout(()=>{shown=true;buzz();trayMenu(d,i)},450)};
    d.onpointerup=e=>{d.classList.remove('down');clearTimeout(timer);if(!shown){insert(i,'');buzz()}};
    d.onpointerleave=d.onpointercancel=()=>{d.classList.remove('down');clearTimeout(timer)}})}
@@ -451,7 +468,7 @@ const M=(()=>{
   swatch('mbg',BGS,'bg',(d,v)=>d.textContent=v);
   swatch('mpal',PALS,'pal',(d,v,i)=>{d.className='sw wide';d.style.background=grad(art.pals[i]);d.title=v;d.disabled=set.bg==BGS.length-1});
   $('mex').innerHTML='';EXAMPLES.forEach(x=>{const b=document.createElement('button');
-   x.forEach(p=>{if(typeof p=='string')b.append(p);else{const im=document.createElement('img');im.src=icon(PICS[p[0]][1]);b.append(im)}});
+   x.forEach(p=>{if(typeof p=='string')b.append(p);else{const im=document.createElement('img');im.src=face(p[0]);b.append(im)}});
    b.onclick=()=>{ed.innerHTML='';x.forEach(p=>typeof p=='string'?ed.append(p):ed.append(chip(p[0],p[1])));caretEnd();changed()};$('mex').append(b)})}
  const step=()=>st&&st.burn?150:95;
  function secs(){const c=count(pieces),w=set.size?16:12,pad=c.cols+w,per=perim(),n=pad>=per?2:Math.ceil(2*per/pad);return Math.round(n*pad*step()/1000)}
@@ -462,10 +479,11 @@ const M=(()=>{
   $('minfo').textContent=busy==1?'Get ready to film: it starts in '+Math.max(1,Math.ceil((st.left-secs()*1000)/1000))+' s':
    busy==2?'On the cube now: '+Math.ceil(st.left/1000)+' s left':
    !c.cols?'Type a message, or tap a picture. Hold a picture to make it turn or shimmer.':
-   'About '+(secs()+3)+' s on the cube, 3-2-1 first · '+c.letters+' of '+MAX_TEXT+' letters · '+c.pics+' of '+MAX_PICS+' pictures'}
- $('msend').onclick=()=>{if(!pieces.length)return;closeMenu();buzz();
+   'About '+(secs()+3)+' s on the cube, 3-2-1 first · '+(c.letters+c.pics)+' of '+MAX_TEXT+' letters and pictures'}
+ $('msend').onclick=()=>{if(!pieces.length)return;closeMenu();buzz();ed.blur();
   send('msg:'+[set.size,set.color,set.bg,set.pal].join(':')+':'+pieces.map(p=>typeof p=='string'?p:'`'+p.m+p.i+'`').join(''));
   $('msend').disabled=true;note('Sent. Get ready to film!')};
+ $('mclear').onclick=()=>{closeMenu();buzz();ed.innerHTML='';range=null;changed()};
  $('mstop').onclick=()=>{buzz();send('msgstop');note('Stopped.')};
  // ---- Preview ----
  const w0=()=>st?st.w:16,d0=()=>st?st.d:16,perim=()=>2*(w0()+d0())-4;
@@ -506,7 +524,7 @@ const M=(()=>{
  return{
   open(){load().then(()=>{tray();if(!good){const s=localStorage.getItem('message look');if(s)try{Object.assign(set,JSON.parse(s))}catch(e){}}
    options();changed();draw()}).catch(()=>note('Could not load the pictures from the cube.'))},
-  status:info,load,icon:()=>art&&icon(21),
+  status:info,load,icon:()=>art&&face(1),
   keys:e=>e.target==ed||ed.contains(e.target)};
 })();
 M.load().then(()=>tileKey='').catch(()=>{});

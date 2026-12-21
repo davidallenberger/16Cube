@@ -38,7 +38,7 @@ template <int W> static void testCrossing() {
                     Event f = k == 1 ? Event::None : c.hop(H[k][0], H[k][1], t);
                     int alive = 0;
                     if (f == Event::Won || f == Event::Home) alive = 1000;
-                    else if (f == Event::None) while (alive < 25 && c.tick(t + 16 * ++alive) == Event::None) {}
+                    else if (f == Event::None) while (alive < 25 && !c.touched() && c.tick(t + 16 * ++alive) == Event::None) {}
                     // Equal choices: go up, else toward the nearest empty home.
                     int off = W;
                     for (int i = 0; i < Game::HOME_COUNT; ++i)
@@ -48,8 +48,7 @@ template <int W> static void testCrossing() {
                 }
                 if (best != 1) e = g.hop(H[best][0], H[best][1], t);
             }
-            // Standing on the road next to no car, or wholly on a log: always true.
-            if (e == Event::None && Game::kind(g.row) == Game::ROAD) CHECK(!g.covered(g.u, g.row) && !g.covered(g.u + 1, g.row));
+            // Wholly on a log: always true.
             if (e == Event::None && Game::kind(g.row) == Game::RIVER) CHECK(g.covered(g.u, g.row) && g.covered(g.u + 1, g.row));
             if (e == Event::Lost) { ++lost; g.home(); }
             if (e == Event::Home) g.home();
@@ -58,6 +57,23 @@ template <int W> static void testCrossing() {
         if (!won) std::printf("  level %d not won, stopped on row %d at %d\n", level, g.row, g.u);
     }
     CHECK(wins == 12);
+    // A car on the frog: forgiven before the grace is up, not after it.
+    int brushes = 0;
+    for (uint32_t start = 0; start < 20000; start += 160) {
+        Game g;
+        g.start(1, 0);
+        g.tick(start);
+        CHECK(g.hop(0, 1, start) == Event::None);
+        if (!g.touched()) continue;
+        ++brushes;
+        Game off = g;
+        CHECK(off.tick(start + Game::GRACE_MS - 1) == Event::None);
+        CHECK(off.hop(0, -1, start + Game::GRACE_MS - 1) == Event::None && off.tick(start + 5000) == Event::None);
+        // Stay: lost, unless the car has just moved off.
+        const Event e = g.tick(start + Game::GRACE_MS);
+        CHECK(e == Event::Lost || !g.touched());
+    }
+    CHECK(brushes > 0);
     // Running straight up without looking should usually fail.
     int blind = 0;
     for (int start = 0; start < 200; ++start) {
@@ -74,15 +90,17 @@ template <int W> static void testCrossing() {
 }
 
 // The maze itself, then whole games by a bot that looks a few steps ahead.
-template <int W, int P = 3> static void testPellets() {
-    typedef PelletLogic<W, 16, P> Game;
+// One maze at a time; level n plays maze n.
+template <int W> static void testPellets(int level) {
+    typedef PelletLogic<W, 16> Game;
     typedef typename Game::Event Event;
     static uint8_t memory[Game::BYTES];
     static const int8_t D[4][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
     Game g(memory);
-    g.startLevel(1, 0, 7);
+    g.startLevel(level, 0, 7);
+    CHECK(g.boardNumber() == level - 1);
     int reached = 0, open = 0, big = 0;
-    for (int z = 0; z < 16; ++z) {
+    for (int z = 15; z >= 0; --z) {
         for (int u = 0; u < W; ++u) {
             const int c = g.at(u, z);
             if (g.at(W - 1 - u, z) != c && c != Game::EMPTY) CHECK(g.at(W - 1 - u, z) == Game::EMPTY);  // mirrored
@@ -93,6 +111,8 @@ template <int W, int P = 3> static void testPellets() {
             int ways = 0;
             for (const int8_t *d : D) ways += g.free(u, z, d[0], d[1]);
             CHECK(ways >= 2);  // no dead ends
+            // Corridors that leave at one side come back at the other.
+            if (u == 0 && z != 0 && z != 15) CHECK(!g.tunnel(z) || g.free(0, z, -1, 0));
             // No open squares: never four corridor lights in a block.
             if (u + 1 < W && z + 1 < 16) {
                 int walls = 0;
@@ -119,7 +139,7 @@ template <int W, int P = 3> static void testPellets() {
     // Each chaser's own target while hunting.
     uint32_t t = 1000;
     CHECK(g.tick(50000) == Event::None && g.waiting());  // nobody moves before you
-    g.startLevel(1, 0, 7);
+    g.startLevel(level, 0, 7);
     int tu, tz;
     g.target(Game::RED, tu, tz); CHECK(tu == W - 1 && tz == 15);
     g.target(Game::ORANGE, tu, tz); CHECK(tu == 0 && tz == 0);
@@ -130,7 +150,7 @@ template <int W, int P = 3> static void testPellets() {
     g.u = 6; g.z = 6; g.du = 0; g.dz = 1;
     g.chasers[Game::RED].u = 3; g.chasers[Game::RED].z = 6;
     g.target(Game::RED, tu, tz); CHECK(tu == 6 && tz == 6);
-    g.target(Game::PINK, tu, tz); CHECK(tu == 6 && tz == 6 + P);
+    g.target(Game::PINK, tu, tz); CHECK(tu == 6 && tz == 6 + (W >= 16 ? 5 : 3));
     g.target(Game::CYAN, tu, tz); CHECK(tu == 9 && tz == 8);
     g.chasers[Game::ORANGE].u = 6; g.chasers[Game::ORANGE].z = 12;
     g.target(Game::ORANGE, tu, tz); CHECK(tu == 6 && tz == 6);
@@ -141,7 +161,7 @@ template <int W, int P = 3> static void testPellets() {
     int cleared = 0, caught = 0, livesLost = 0, games = 40;
     uint32_t longest = 0;
     for (int seed = 1; seed <= games; ++seed) {
-        g.startLevel(1, 0, seed * 7919);
+        g.startLevel(level, 0, seed * 7919);
         t = 0;
         int lives = 3;
         bool won = false;
@@ -199,12 +219,12 @@ template <int W, int P = 3> static void testPellets() {
     }
     CHECK(cleared >= 5 && livesLost > 0 && caught > 0);
     // Pacing up and down the start row loses: the chasers do find you.
-    g.startLevel(1, 0, 5);
+    g.startLevel(level, 0, 5);
     t = 0;
     while (t < 90000 && g.tick(t += 16) != Event::Lost) g.turn((t / 1500) % 2 ? 1 : -1, 0);
     CHECK(t < 90000);
-    std::printf("Pellet Chase %d wide, %d-light lattice: %d pellets; bot cleared %d of %d games, %d lives lost, %d chasers caught, longest %u s; pacing caught after %u s\n",
-                W, P, open - 1, cleared, games, livesLost, caught, unsigned(longest / 1000), unsigned(t / 1000));
+    std::printf("Pacman %d wide, maze %d: %d pellets; bot cleared %d of %d games, %d lives lost, %d chasers caught, longest %u s; pacing caught after %u s\n",
+                W, level, open - 1, cleared, games, livesLost, caught, unsigned(longest / 1000), unsigned(t / 1000));
 }
 
 struct Cubie { int colors[6]; };
@@ -249,9 +269,8 @@ static void testTurns() {
 int main() {
     testCrossing<16>();
     testCrossing<10>();
-    testPellets<16>();
-    testPellets<10>();
-    testPellets<16, 5>();  // Pellet Chase Dark
+    for (int level = 1; level <= PelletBoards<16>::COUNT; ++level) testPellets<16>(level);
+    testPellets<10>(1);
     testTurns();
     return failures ? EXIT_FAILURE : 0;
 }

@@ -83,8 +83,8 @@ bool Breakout::runSubMenu() {
             for(int dx=0; dx<2; dx++) for(int dy=0; dy<2; dy++) for(int dz=0; dz<2; dz++) setVoxel(bx+dx, by+dy, bz+dz, col);
         };
 
-        if (menuIndex == 0 || menuIndex == 2) { 
-            // --- CLASSIC MODE DIORAMA (Watch: the ball low, the paddle under it) ---
+        if (menuIndex == 0) { 
+            // --- CLASSIC MODE DIORAMA ---
             for (int z = 12; z <= 15; z++) {
                 CRGB col = BRICK_COLORS[z - 12];
                 for (int x = 0; x < RNDR_X; x++) {
@@ -93,10 +93,10 @@ bool Breakout::runSubMenu() {
                     }
                 }
             }
-            drawSubBall(midX - 1, midY - 1, menuIndex == 2 ? 2 : 5, CRGB::White); 
+            drawSubBall(midX - 1, midY - 1, 5, CRGB::White); 
         } 
-        else if (menuIndex == 1) { 
-            // --- BREAKTHRU (OVERDRIVE) DIORAMA ---
+        else { 
+            // --- BREAKTHRU (OVERDRIVE) DIORAMA (Watch: the ball low, on the paddle) ---
             for (int z = 12; z <= 15; z++) {
                 CRGB col = BRICK_COLORS[z - 12];
                 for (int x = 0; x < RNDR_X; x++) {
@@ -118,9 +118,13 @@ bool Breakout::runSubMenu() {
                 }
             }
             // Ball on its way through the hole, with a fading trail.
-            drawSubBall(midX - 1, midY - 1, 9, CRGB::White);
-            drawSubBall(midX - 1, midY - 1, 6, CRGB(90, 90, 90));
-            drawSubBall(midX - 1, midY - 1, 3, CRGB(30, 30, 30));
+            if (menuIndex == 2) {
+                drawSubBall(midX - 1, midY - 1, 1, CRGB::White);
+            } else {
+                drawSubBall(midX - 1, midY - 1, 9, CRGB::White);
+                drawSubBall(midX - 1, midY - 1, 6, CRGB(90, 90, 90));
+                drawSubBall(midX - 1, midY - 1, 3, CRGB(30, 30, 30));
+            }
         }
         showCube(); 
         delay(15);
@@ -333,6 +337,10 @@ void Breakout::updatePhysics() {
             // Smashing through a brick imparts a chaotic wobble to the flight path
             velX += ((random(0, 100) / 1000.0f) - 0.05f);
             velY += ((random(0, 100) / 1000.0f) - 0.05f);
+            if (currentMode == MODE_WATCH) {  // nobody steers, so keep it catchable
+                velX = constrain(velX, -0.4f, 0.4f);
+                velY = constrain(velY, -0.4f, 0.4f);
+            }
         }
         
         if (bricksRemaining <= 0) {
@@ -364,7 +372,7 @@ void Breakout::autoPlay() {
     float tx, ty;
     if (!ballInPlay) {
         if (!restMs) restMs = millis();
-        if (millis() - restMs > 900) {
+        if (millis() - restMs > 300) {
             restMs = 0;
             ballInPlay = true;
             velZ = 0.20f;
@@ -541,9 +549,16 @@ void Breakout::run() {
                 break;
             }
 
-            if (currentMode == MODE_WATCH) autoPlay();
-            else handleInput(activePad);
-            updatePhysics();
+            if (currentMode == MODE_WATCH) {
+#if CUBINA_WEB_REMOTE
+                WebRemote::keepPlaying();  // watching counts as playing
+#endif
+                // Three small steps a frame, so nothing is skipped over.
+                for (int i = 0; i < 3; ++i) { autoPlay(); updatePhysics(); }
+            } else {
+                handleInput(activePad);
+                updatePhysics();
+            }
             drawFrame();
             
             showCube(); 

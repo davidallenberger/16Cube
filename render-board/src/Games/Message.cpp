@@ -90,6 +90,7 @@ namespace {
     // The page's Stop or a newer message ends the one showing.
     bool interrupted() {
 #if CUBINA_WEB_REMOTE
+        WebRemote::keepPlaying();  // a long message is not an idle cube
         return WebRemote::messageWaiting();
 #else
         return false;
@@ -159,7 +160,8 @@ void Message::run() {
         const GamepadState pad = RemoteInputs::gamepad(ROLE_MASTER);
         if (pad.connected && pad.miscButtons) return;
 #if CUBINA_WEB_REMOTE
-        char in[MessageLogic::MAX_TEXT * 2 + 64], text[200];
+        static_assert(MessageLogic::MAX_WIRE <= int(WebRemote::kMaxMessage), "the longest message fits");
+        static char in[MessageLogic::MAX_WIRE + 1], text[MessageLogic::MAX_OUT + 1];
         Settings s;
         int columns = 0;
         if (WebRemote::takeMessage(in, sizeof(in))) {

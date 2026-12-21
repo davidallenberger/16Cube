@@ -52,6 +52,10 @@ void Tetris2d::renderIcon(TextureState& tex) {
 // =========================================================================
 void Tetris2d::drawMirrored(int lx, int ly, CRGB color) {
     if(lx < 0 || lx >= W || ly < 0 || ly >= H) return;
+    drawFace(LEFT + lx, ly, color);
+}
+
+void Tetris2d::drawFace(int lx, int ly, CRGB color) {
     
     #ifdef HARDWARE_BURNCUBE
         // Physical Dig-Octa rig has a front obstruction: Rotate 90 degrees
@@ -66,6 +70,12 @@ void Tetris2d::drawMirrored(int lx, int ly, CRGB color) {
 
 void Tetris2d::drawBoard() {
     clearAll();
+    if (LEFT > 0) {
+        for (int y = 0; y < H; y++) {
+            drawFace(LEFT - 1, y, CRGB(0, 0, 70));  // dark blue borders
+            drawFace(LEFT + W, y, CRGB(0, 0, 70));
+        }
+    }
     for (int x = 0; x < W; x++) {
         for (int y = 0; y < H; y++) {
             if (board[x][y]) {

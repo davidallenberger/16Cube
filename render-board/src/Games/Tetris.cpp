@@ -1,6 +1,21 @@
 #include "TestDemo.h"
 #include "Tetris.h"
 #include "UARTReceiver.h"
+#if CUBINA_WEB_REMOTE
+#include "WebRemote.h"
+
+namespace {
+    // While the cube plays: any button, stick or slide takes the game over.
+    bool takenOver() {
+        WebRemote::keepPlaying();  // watching counts as playing
+        WebRemote::takeWatch();    // already watching
+        const GamepadState p1 = RemoteInputs::gamepad(ROLE_MASTER);
+        const GamepadState p = p1.connected ? p1 : RemoteInputs::gamepad(ROLE_PLAYER_2);
+        return p.connected && (p.dpad || p.a || p.b || p.x || p.y || p.l1 || p.l2 || p.r1 || p.r2 ||
+                               abs(p.axisX) > 200 || abs(p.axisY) > 200);
+    }
+}
+#endif
 
 static const int8_t SHAPES[7][4][3] = {
     {{0, 1, 0}, {1, 1, 0}, {2, 1, 0}, {3, 1, 0}}, // I (ID: 0)
@@ -146,8 +161,24 @@ void Tetris::play() {
     isActive = false;
     bagIndex = 7;
     lastInputTime = millis();
+#if CUBINA_WEB_REMOTE
+    WebRemote::takeWatch();  // one left from an earlier game
+#endif
     
     while (true) {
+#if CUBINA_WEB_REMOTE
+        // The page's Watch: the cube plays until you do (owner, 2026-12-21).
+        if (WebRemote::takeWatch()) {
+            Serial.println("[Tetris 3D] watching");
+            animate(4000000UL, SPEED_FAST, takenOver);
+            Serial.println("[Tetris 3D] your game");
+            isInteractiveMode = true;
+            clearAll();
+            isActive = false;
+            bagIndex = 7;
+            lastInputTime = millis();
+        }
+#endif
         unsigned long now = millis();
 
         if (!isActive) {
@@ -248,7 +279,7 @@ void Tetris::handleInput(GamepadState pad) {
 // ==============================================================================
 // 2. THE AUTONOMOUS AI LOOP
 // ==============================================================================
-void Tetris::animate(uint32_t durationSeconds, SimSpeed speed) {
+void Tetris::animate(uint32_t durationSeconds, SimSpeed speed, bool (*until)()) {
     isInteractiveMode = false;
     unsigned long startTime = millis();
     unsigned long durationMs = durationSeconds * 1000UL;
@@ -266,6 +297,7 @@ void Tetris::animate(uint32_t durationSeconds, SimSpeed speed) {
     uint8_t snagCount = 0; 
 
     while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
+        if (until && until()) return;
         unsigned long now = millis();
 
         if (!isActive) {

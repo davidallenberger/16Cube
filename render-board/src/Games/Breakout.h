@@ -8,7 +8,7 @@
 enum BreakoutMode {
     MODE_CLASSIC,
     MODE_OVERDRIVE, // The combined Steerable + Breakthru mode
-    MODE_WATCH      // Classic, with the cube steering the paddle (owner, 2026-12-20)
+    MODE_WATCH      // Zoom thru at three times the speed, the cube playing (owner, 2026-12-21)
 };
 
 class Breakout {

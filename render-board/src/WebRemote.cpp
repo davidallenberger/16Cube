@@ -101,7 +101,8 @@ namespace {
     uint8_t shapes[kShapes];
     uint8_t shapeHead = 0, shapeCount = 0;
     // The longest: a message from the message page (MessageLogic.h).
-    constexpr size_t kMaxMessage = 160;
+    using WebRemote::kMaxMessage;
+    bool watchAsked = false;
     char message[kMaxMessage + 1] = "";
     uint8_t messageState = 0;
     bool messageStop = false;  // the page's Stop, until the cube is ready again
@@ -184,7 +185,7 @@ namespace {
     }
 
     // /pad messages: pad:<bits>:<x>:<y>, play:<number>, exit, use,
-    // turn:<axis>:<layer>:<0|1>, shape:<0-9>, and
+    // turn:<axis>:<layer>:<0|1>, shape:<0-9>, watch, msg:..., msgstop, and
     // ping:<page time>, whose answer carries the state the page shows (so
     // this socket never sends anything the page did not ask for).
     void handlePad(AsyncWebSocketClient *client, const char *msg) {
@@ -222,6 +223,10 @@ namespace {
                 copyText(message, sizeof(message), msg);
                 playUsed = true;
             }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strcmp(msg, "watch")) {
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now)) watchAsked = playUsed = true;
             portEXIT_CRITICAL(&lock);
         } else if (!strcmp(msg, "msgstop")) {
             portENTER_CRITICAL(&lock);
@@ -606,7 +611,7 @@ namespace WebRemote {
         });
         // The message page's preview art (pictures, font, colors, palettes),
         // read straight from flash.
-        server.on("/art1.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
+        server.on("/art2.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
             AsyncWebServerResponse *r = request->beginResponse(
                 "application/octet-stream", Message::artSize(),
                 [](uint8_t *buffer, size_t room, size_t from) -> size_t { return Message::art(buffer, room, from); });
@@ -721,6 +726,20 @@ namespace WebRemote {
         nudgeX = nudgeY = 0;
         portEXIT_CRITICAL(&lock);
         return x != 0 || y != 0;
+    }
+
+    bool takeWatch() {
+        portENTER_CRITICAL(&lock);
+        const bool any = watchAsked;
+        watchAsked = false;
+        portEXIT_CRITICAL(&lock);
+        return any;
+    }
+
+    void keepPlaying() {
+        portENTER_CRITICAL(&lock);
+        playUsed = true;
+        portEXIT_CRITICAL(&lock);
     }
 
     bool takeMessage(char *out, size_t room) {

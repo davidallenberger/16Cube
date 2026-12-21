@@ -5,13 +5,13 @@
 #include <Arduino.h>
 #include <FastLED.h>
 
-#define NUMBER_OF_ICONS 95
+#define NUMBER_OF_ICONS 103
 #define ICON_SIZE 256 
 
 // The art lives in IconArt.cpp.
 extern const uint8_t icons[NUMBER_OF_ICONS][ICON_SIZE];
 // The color of a picture's color code, 0 to ICON_COLOR_COUNT - 1.
-#define ICON_COLOR_COUNT 44
+#define ICON_COLOR_COUNT 48
 CRGB iconColorOf(uint8_t code);
 
 namespace Icons {

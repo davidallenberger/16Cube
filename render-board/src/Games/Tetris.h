@@ -14,7 +14,8 @@ public:
     };
 
     // The autonomous AI Show
-    void animate(uint32_t durationSeconds, SimSpeed speed = SPEED_NORMAL);
+    // Ends early once `until` returns true (the page's Watch).
+    void animate(uint32_t durationSeconds, SimSpeed speed = SPEED_NORMAL, bool (*until)() = nullptr);
 
     static void run();
     static void renderIcon(TextureState& tex);
