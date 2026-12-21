@@ -55,6 +55,24 @@ h1{font-size:26px;margin:0 0 6px}
 #knob{position:absolute;width:76px;height:76px;margin:-38px;border-radius:50%;background:#3b6cff88;pointer-events:none}
 #stop{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%);background:#5a2323;border-radius:14px;padding:14px 22px;
  text-align:center;pointer-events:none}
+/* 15 puzzle and 2048 (owner, 2026-12-21): the cube's board, with numbers. */
+#board{flex:1;min-width:0;display:flex;justify-content:center;gap:18px}
+#grid{position:relative;height:100%;aspect-ratio:1;max-width:72vw;touch-action:none;background:#000;border:1px solid #3a3a48;border-radius:16px;overflow:hidden}
+#grid .t{position:absolute;width:25%;height:25%;padding:3px;transition:left .13s,top .13s;pointer-events:none}
+#grid .t>div{position:relative;width:100%;height:100%;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;
+ font-weight:800;color:#fff;-webkit-text-stroke:0;text-shadow:0 0 4px #000,0 0 4px #000,0 2px 6px #000;image-rendering:pixelated;background-size:400% 400%}
+#grid .pop>div{animation:pop .2s}
+@keyframes pop{from{transform:scale(.4)}}
+#grid .dots{position:absolute;right:7%;top:7%;width:20%;height:20%}
+#grid .dots b{position:absolute;width:42%;height:42%;border-radius:50%;background:#0008}
+#grid .dots b.on{background:#fff}
+#grid.pics .t>div{align-items:flex-start;justify-content:flex-start;padding:5px 8px}
+#side{width:220px;display:flex;flex-direction:column;gap:12px;font-size:18px;color:#9a9aa8}
+#side big{display:block;font-size:44px;font-weight:700;color:#fff}
+#looks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#looks button{padding:6px;aspect-ratio:1;font-size:15px}
+#looks button.on{border-color:#fff;box-shadow:0 0 0 2px #7fa0ff}
+#looks img{width:100%;image-rendering:pixelated;display:block}
 /* Message (owner, 2026-12-20). The whole page scrolls (2026-12-21). */
 #compose{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 330px;align-content:start;gap:10px;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 /* Room to scroll everything above the on-screen keyboard. */
@@ -99,7 +117,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div id="zones"><div id="move">
 <div class="ar" style="left:50%;top:12%">▲</div><div class="ar" style="left:50%;top:88%">▼</div>
 <div class="ar" style="left:90%;top:50%">▶</div><div class="ar" style="left:10%;top:50%">◀</div>
-<div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><div id="compose" hidden><canvas id="mprev"></canvas>
+<div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><div id="board" hidden><div id="grid"></div><div id="side"><div><span id="bname"></span><big id="bcount"></big><span id="bbest"></span></div><div id="bnote"></div><div id="looks"></div></div></div><div id="compose" hidden><canvas id="mprev"></canvas>
 <div id="mrow"><div id="medit" contenteditable="true" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><button id="mclear">Clear</button><button id="msend">Show it</button><button id="mstop" hidden>Stop</button></div>
 <div id="mpics"></div><div id="mopts"><label for="mspeed">Speed <span id="mpct"></span></label><input type="range" id="mspeed" min="50" max="200" step="10">Text<div id="mink"></div>Size<div id="msize"></div>Background<div id="mbg"></div>Colors<div id="mpal"></div>Try one<div id="mex"></div></div>
 <div id="minfo"></div></div><canvas id="cube" hidden></canvas></div></div>
@@ -129,12 +147,14 @@ const GAMES={
  'Frogger':{mv:'swipe',hint:'Swipe to hop. One hop for each swipe.',b:[]},
  'Pacman':{mv:'swipe',b:[]},
  'Rubiks':{mv:'cube',b:[]},
- 'Message':{mv:'message',b:[]}
+ 'Message':{mv:'message',b:[]},
+ '15 Puzzle':{mv:'board',kind:'f',b:[]},
+ '2048':{mv:'board',kind:'m',b:[]}
 };
 // Order of the pictures in the sheet.
 const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Frogger','Pacman','Shape Fun'];
-// Menu order: six across, so the 2D games and Rubik's fill the top row.
-const MENU=['Tetris 2D','Breakout 2D','Snake 2D','Frogger','Pacman','Rubiks','Tetris 3D','Breakout 3D','Snake 3D','Shape Fun','Message'];
+// Menu order: six across, 2D games and Rubik's first.
+const MENU=['Tetris 2D','Breakout 2D','Snake 2D','Frogger','Pacman','Rubiks','15 Puzzle','2048','Tetris 3D','Breakout 3D','Snake 3D','Shape Fun','Message'];
 const OTHER={mv:'arrows',b:[['X',X],['Y',Y],['A',A],['B',B]]};
 let ws,st=null,heard=0,openedAt=0,playing=0,launchedAt=0,names=[],cfg=OTHER,mode='swipe',rtt=[],tileKey='';
 let steps=[],trail=[],dropped=false,dir=0,sx=0,sy=0,last='',queued=false;const down=new Map(),keys=new Set();
@@ -161,8 +181,8 @@ function nameOf(i){return names[i-st.first]||''}
 function begin(i,launch){
  letGo();playing=i;last='';launchedAt=now();if(launch)send('play:'+i);
  const n=nameOf(i);cfg=GAMES[n]||OTHER;$('title').textContent=n;
- const solid=cfg.mv=='cube',sh=cfg.mv=='shapes',ms=cfg.mv=='message';$('move').hidden=solid||sh||ms;$('compose').hidden=!ms;$('restart').hidden=ms;$('watch').hidden=!cfg.watch;if(ms)M.open();$('shapes').hidden=!sh;if(sh)shapeGrid();$('cube').hidden=!solid;if(solid)R.reset();
- mode=solid||cfg.mv=='shapes'||cfg.mv=='message'||cfg.mv=='paddle'||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
+ const solid=cfg.mv=='cube',sh=cfg.mv=='shapes',ms=cfg.mv=='message',bd=cfg.mv=='board';$('move').hidden=solid||sh||ms||bd;$('board').hidden=!bd;if(bd)Tiles.open();$('compose').hidden=!ms;$('restart').hidden=ms;$('watch').hidden=!cfg.watch;if(ms)M.open();$('shapes').hidden=!sh;if(sh)shapeGrid();$('cube').hidden=!solid;if(solid)R.reset();
+ mode=solid||cfg.mv=='shapes'||cfg.mv=='message'||bd||cfg.mv=='paddle'||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
  const box=$('btns');box.innerHTML='';box.hidden=!cfg.b.length;box.className=cfg.mv=='slide'?'col':cfg.mv=='paddle'?'side':cfg.b.length>2?'four':cfg.b.length>1?'two':'one';
  cfg.b.forEach(([label,bit])=>{
   const d=document.createElement('div');d.textContent=label;box.append(d);
@@ -177,7 +197,7 @@ function wide(){const d=document.documentElement;
  if(d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}
 function buzz(){if(navigator.vibrate)navigator.vibrate(12)}
 function showMode(){
- $('mode').hidden=mode=='message'||mode=='stick'||mode=='paddle'||mode=='slide'||mode=='shapes';document.querySelectorAll('.ar').forEach((e,i)=>e.hidden=mode=='slide'&&!cfg.deep&&i<1);$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
+ $('mode').hidden=mode=='message'||mode=='board'||mode=='stick'||mode=='paddle'||mode=='slide'||mode=='shapes';document.querySelectorAll('.ar').forEach((e,i)=>e.hidden=mode=='slide'&&!cfg.deep&&i<1);$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
  $('hint').textContent=mode=='swipe'?cfg.hint||'Swipe anywhere here':mode=='stick'?'Touch and slide':mode=='paddle'?'Drag to move. Swipe fast to go far.':mode=='slide'?(cfg.deep?'Slide to move. Flick down to drop.':'Slide to move. Swipe down to drop.'):'';
 }
 function arrows(){[UP,DOWN,RIGHT,LEFT].forEach((b,i)=>document.querySelectorAll('.ar')[i].classList.toggle('on',!!((dir|[...keys].reduce((a,v)=>a|v,0))&b)))}
@@ -330,6 +350,55 @@ const R=(()=>{
   // Take the cube's stickers only when they include every turn sent.
   sync(){if(st.game!=playing||st.turns||anim||queue.length||st.t<=sentAt||!st.cube)return;if(!ready()||text()!=st.cube){load(st.cube);draw()}}};
 })();
+// The 15 puzzle and 2048 (owner, 2026-12-21). The cube keeps the board; this
+// draws what it reports, with real numbers, and sends taps and swipes. Colors,
+// dots and pictures are TileLogic.h's; the host test compares them.
+const Tiles=(()=>{
+ const ROWS=['#FF0000','#FFC800','#00FF00','#0000FF'],
+  VALUES=['#0000FF','#0096FF','#00FFC8','#00FF00','#A0FF00','#FFDC00','#FF6E00','#FF0000','#FF0078','#C800FF'],
+  PUZZLES=[['Butterfly',85],['Pizza',30],['Peace',23],['Mushroom',49],['Fire',73],['Sun',69],['Lotus',61],['Eye',53]],
+  RAINBOW='linear-gradient(135deg,#f00,#fc0,#0f0,#08f,#c0f)';
+ const grid=$('grid');let shown='',was=[],hold=null,done=false;
+ const dots=n=>'<span class="dots">'+[[0,0],[58,58],[58,0],[0,58]].map(([x,y],i)=>'<b'+(i<n?' class="on"':'')+' style="left:'+x+'%;top:'+y+'%"></b>').join('')+'</span>';
+ const ink=v=>v<=10?VALUES[v-1]:RAINBOW;
+ // The menu picture.
+ function tile(kind){const fifteen=kind=='f',n=fifteen?4:3;let s='';
+  for(let i=0;i<n*n-(fifteen?1:0);i++){const x=i%n*(96/n)+3,y=(i/n|0)*(96/n)+3,w=96/n-2,v=i+1,c=fifteen?ROWS[i>>2]:VALUES[i],t=fifteen?v:2**v;
+   s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+w+'" rx="4" fill="'+c+'"/><text x="'+(x+w/2)+'" y="'+(y+w/2+5)+'" font-family="system-ui" font-size="'+(fifteen?14:15)+'" font-weight="800" text-anchor="middle" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">'+t+'</text>'}
+  return'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#15151c"/>'+s+'</svg>').replace(/'/g,'%27')}
+ function open(){shown='';was=[];grid.innerHTML='';$('bnote').textContent='';$('bcount').textContent='';$('bbest').textContent='';
+  $('bname').textContent=cfg.kind=='f'?'Moves':'Score';$('looks').hidden=cfg.kind!='f';M.load().then(()=>{shown='';looks(0);sync()}).catch(()=>{})}
+ function looks(icon){const b=$('looks');if(!b.childElementCount||!b.querySelector('img')&&M.pic(85)){b.innerHTML='';
+   [['Dots',0],...PUZZLES].forEach(([n,id],i)=>{const d=document.createElement('button');d.title=n;d.dataset.icon=id;const u=id&&M.pic(id);
+    if(u){const im=document.createElement('img');im.src=u;d.append(im)}else d.textContent=n;d.onclick=()=>{buzz();go(32+i)};b.append(d)})}
+  [...b.children].forEach(d=>d.classList.toggle('on',+d.dataset.icon==icon))}
+ function go(n){send('move:'+n);setTimeout(ping,45);setTimeout(ping,160)}
+ function place(e,c){e.style.left=c%4*25+'%';e.style.top=(c>>2)*25+'%'}
+ function make(html,style){const e=document.createElement('div');e.className='t';e.innerHTML='<div>'+html+'</div>';Object.assign(e.firstChild.style,style);grid.append(e);return e}
+ function sync(){if(!st||st.game!=playing||!st.board||st.board[0]!=cfg.kind||st.board==shown)return;
+  const[kind,icon,text,count,state]=st.board.split(':'),cells=[...text].map(c=>c.charCodeAt(0)-97),size=grid.clientHeight/4;
+  shown=st.board;done=state==2;$('bcount').textContent=count;
+  if(kind=='f'){
+   // One element for each tile, so it glides when it moves.
+   const url=+icon&&M.pic(+icon);if(grid.dataset.look!=icon+!!url||!grid.childElementCount){grid.dataset.look=icon+!!url;grid.innerHTML='';was=[];grid.classList.toggle('pics',!!url);
+    for(let t=1;t<17;t++){const h=t-1,x=h%4,y=h>>2;was[t]=make(url?t:t+dots(x+1),url?{backgroundImage:'url('+url+')',backgroundPosition:x*100/3+'% '+y*100/3+'%',backgroundColor:'hsl('+(x+y)*45+',100%,14%)',fontSize:size*.24+'px'}:{backgroundColor:ROWS[y],fontSize:size*.5+'px'})}}
+   for(let t=1;t<17;t++){const c=t<16?cells.indexOf(t):15;place(was[t],c)}
+   was[16].hidden=!done;looks(+icon);
+   $('bnote').textContent=state==0?'Mixing…':done?'Solved in '+count+' moves! Tap New game to play again.':'Tap a tile in line with the gap.'}
+  else{grid.classList.remove('pics');grid.dataset.look='';grid.innerHTML='';
+   cells.forEach((v,c)=>{if(!v)return;const n=2**v,e=make(n+dots((v-1)%4+1),{background:ink(v),fontSize:size*[.5,.5,.44,.34,.28,.24][(''+n).length-1]+'px'});place(e,c);if(was[c]!=v)e.classList.add('pop')});was=cells;
+   const best=Math.max(+count,+localStorage.getItem('2048 best')||0);localStorage.setItem('2048 best',best);$('bbest').textContent='Best '+best;
+   $('bnote').textContent=done?'No moves left. Tap New game to play again.':Math.max(...cells)>=11?'You made 2048! Keep going.':'Swipe anywhere on the board. Equal tiles join.'}}
+ grid.onpointerdown=e=>{e.preventDefault();if(hold)return;grid.setPointerCapture(e.pointerId);const r=grid.getBoundingClientRect();
+  hold={id:e.pointerId,x:e.clientX,y:e.clientY};if(cfg.kind!='f'||done)return;
+  const k=v=>Math.max(0,Math.min(3,Math.floor(v*4)));buzz();go(k((e.clientY-r.top)/r.height)*4+k((e.clientX-r.left)/r.width))};
+ // 2048: one move for each swipe.
+ grid.onpointermove=e=>{if(!hold||hold.id!=e.pointerId||hold.sent||cfg.kind=='f')return;const dx=e.clientX-hold.x,dy=e.clientY-hold.y;
+  if(Math.hypot(dx,dy)<24)return;hold.sent=true;buzz();go(16+(Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0)))};
+ grid.onpointerup=grid.onpointercancel=grid.onlostpointercapture=e=>{if(hold&&hold.id==e.pointerId)hold=null};
+ addEventListener('resize',()=>{if(playing&&cfg.mv=='board'){shown='';grid.dataset.look='';sync()}});
+ return{open,sync,tile}
+})();
 // Keyboard, for trying it on a computer.
 const KEYS={ArrowUp:UP,ArrowDown:DOWN,ArrowLeft:LEFT,ArrowRight:RIGHT,z:A,x:B,a:X,s:Y};
 onkeydown=e=>{if(M.keys(e))return;const b=KEYS[e.key];if(b&&playing){e.preventDefault();keys.add(b);arrows();push()}};
@@ -346,7 +415,7 @@ function show(){
   const s=[...rtt].sort((a,b)=>a-b);
   $('link').textContent=s.length?s[s.length>>1]+' ms · max '+s[s.length-1]:'';
   const t=quiet?'Connection lost. Game paused.':st&&st.paused&&now()-launchedAt>1500?'Game paused':'';
-  $('stop').hidden=!t;$('stop').textContent=t;if(cfg.mv=='message')M.status();return;
+  $('stop').hidden=!t;$('stop').textContent=t;if(cfg.mv=='message')M.status();if(cfg.mv=='board')Tiles.sync();return;
  }
  $('stop').hidden=true;
  const busy=st&&st.busy,on=st&&st.game;
@@ -357,6 +426,7 @@ function show(){
   // 2D games and Rubik's on the top row, 3D on the bottom (owner, 2026-12-20).
   const rank=n=>{const k=MENU.indexOf(n);return k<0?99:k};
   if(st)names.map((n,i)=>[n,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).forEach(([n,i])=>{const b=document.createElement('button');const k=ICONS.indexOf(n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}
+   else if((GAMES[n]||{}).mv=='board'){const p=document.createElement('i');p.style.background='url('+Tiles.tile(GAMES[n].kind)+') center/100%';b.append(p)}
    else if(n=='Message'&&M.icon()){const p=document.createElement('i');p.style.background='#15151c url('+M.icon()+') center/55% no-repeat';p.style.imageRendering='pixelated';b.append(p)}b.append(n);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();begin(st.first+i,true)};g.append(b)})}
 }
 $('resume').onclick=()=>{if(st&&st.game){wide();begin(st.game,false)}};
@@ -537,7 +607,7 @@ const M=(()=>{
   open(){load().then(()=>{tray();if(!good){const s=localStorage.getItem('message look');if(s)try{Object.assign(set,JSON.parse(s))}catch(e){}
     if(!(set.speed>=50&&set.speed<=200))set.speed=100}
    speedText();   options();changed();draw()}).catch(()=>note('Could not load the pictures from the cube.'))},
-  status:info,load,icon:()=>art&&icon(21),
+  status:info,load,icon:()=>art&&icon(21),pic:id=>art&&icon(id),
   keys:e=>e.target==ed||ed.contains(e.target)};
 })();
 M.load().then(()=>tileKey='').catch(()=>{});

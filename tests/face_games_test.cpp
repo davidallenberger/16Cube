@@ -5,6 +5,10 @@
 #include "../render-board/src/Games/CrossingLogic.h"
 #include "../render-board/src/Games/PelletLogic.h"
 #include "../render-board/src/Games/RubiksTurn.h"
+#include "../render-board/src/Games/TileLogic.h"
+#include <fstream>
+#include <sstream>
+#include <string>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -276,7 +280,103 @@ static void testTurns() {
     CHECK(RubiksTurn::solved(b));
 }
 
+static void testFifteen() {
+    using namespace TileLogic;
+    std::srand(5);
+    for (int round = 0; round < 200; ++round) {
+        Fifteen g;
+        g.reset();
+        CHECK(g.solved());
+        // Undoing every mixing move solves it, so every board can be solved.
+        std::vector<int> gaps;
+        for (int k = 0; k < 120; ++k) { gaps.push_back(g.gap); g.mix(uint32_t(std::rand())); }
+        CHECK(!g.solved() && g.moves == 0);
+        // Not in line with the gap: nothing moves.
+        Dir d;
+        for (int c = 0; c < CELLS; ++c)
+            if (c / SIDE != g.gap / SIDE && c % SIDE != g.gap % SIDE) CHECK(!g.slide(c, d));
+        CHECK(!g.slide(g.gap, d) && !g.slide(-1, d) && !g.slide(CELLS, d));
+        while (!gaps.empty()) { CHECK(g.slide(gaps.back(), d)); gaps.pop_back(); }
+        CHECK(g.solved() && g.moves == 120);
+    }
+    // A tap three cells away moves three tiles, the way they go.
+    Fifteen g;
+    g.reset();
+    Dir d;
+    CHECK(g.slide(12, d) && d == RIGHT && g.gap == 12 && g.cell[13] == 13 && g.cell[15] == 15 && g.moves == 1);
+    CHECK(g.slide(0, d) && d == DOWN && g.gap == 0 && g.cell[4] == 1 && g.cell[12] == 9);
+    CHECK(g.mover(UP) == 4 && g.mover(LEFT) == 1 && g.mover(DOWN) == -1 && g.mover(RIGHT) == -1);
+}
+
+static void testMerge() {
+    using namespace TileLogic;
+    Merge g;
+    uint8_t to[CELLS];
+    const auto row = [&](int a, int b, int c, int d) {
+        g.reset();
+        g.cell[0] = uint8_t(a); g.cell[1] = uint8_t(b); g.cell[2] = uint8_t(c); g.cell[3] = uint8_t(d);
+    };
+    const auto is = [&](int a, int b, int c, int d) {
+        return g.cell[0] == a && g.cell[1] == b && g.cell[2] == c && g.cell[3] == d;
+    };
+    row(1, 1, 1, 1); CHECK(g.slide(LEFT, to) && is(2, 2, 0, 0) && g.score == 8 && to[1] == 0 && to[2] == 1 && to[3] == 1);
+    row(1, 1, 2, 0); CHECK(g.slide(LEFT, to) && is(2, 2, 0, 0));  // no second join in one move
+    row(1, 1, 1, 0); CHECK(g.slide(RIGHT, to) && is(0, 0, 1, 2) && to[0] == 2);
+    row(3, 0, 0, 3); CHECK(g.slide(LEFT, to) && is(4, 0, 0, 0) && g.score == 16);
+    row(1, 2, 3, 4); CHECK(!g.slide(LEFT, to) && !g.slide(UP, to) && g.score == 0);
+    CHECK(g.slide(DOWN, to) && g.cell[12] == 1 && g.cell[15] == 4 && to[0] == 12);
+    std::srand(9);
+    int best = 0;
+    for (int round = 0; round < 200; ++round) {
+        g.reset();
+        g.spawn(uint32_t(std::rand()));
+        g.spawn(uint32_t(std::rand()));
+        const auto sum = [&] { long n = 0; for (uint8_t v : g.cell) if (v) n += 1L << v; return n; };
+        for (int stuck = 0; !g.over() && stuck < 4;) {
+            const long before = sum();
+            const Merge old = g;
+            // Down and left first, the way people play.
+            static const Dir ORDER[4] = {DOWN, LEFT, RIGHT, UP};
+            if (!g.slide(ORDER[stuck], to)) { ++stuck; continue; }
+            CHECK(sum() == before);
+            for (int c = 0; c < CELLS; ++c)
+                if (old.cell[c]) CHECK(g.cell[to[c]] == old.cell[c] || g.cell[to[c]] == old.cell[c] + 1);
+            const int added = g.spawn(uint32_t(std::rand()));
+            CHECK(added >= 0 && (g.cell[added] == 1 || g.cell[added] == 2));
+            stuck = 0;
+        }
+        CHECK(g.over());
+        for (int k = 0; k < 4; ++k) CHECK(!g.slide(Dir(k), to));
+        if (g.best() > best) best = g.best();
+    }
+    std::printf("2048: 200 simple games played to the end, best tile %d\n", 1 << best);
+
+    // The page shows the cube's colors, dots and pictures.
+    std::ifstream file("render-board/src/TouchPadPage.h");
+    std::stringstream text;
+    text << file.rdbuf();
+    const std::string page = text.str();
+    const auto list = [](const uint32_t *c, int n) {
+        std::string s = "[";
+        for (int i = 0; i < n; ++i) { char t[12]; std::snprintf(t, sizeof(t), "%s'#%06X'", i ? "," : "", unsigned(c[i])); s += t; }
+        return s + "]";
+    };
+    CHECK(page.find("ROWS=" + list(ROW_COLORS, SIDE)) != std::string::npos);
+    CHECK(page.find("VALUES=" + list(VALUE_COLORS, 10)) != std::string::npos);
+    std::string pictures = "PUZZLES=[";
+    for (int i = 0; i < PICTURE_COUNT; ++i)
+        pictures += std::string(i ? "," : "") + "['" + PICTURES[i].name + "'," + std::to_string(PICTURES[i].icon) + "]";
+    CHECK(page.find(pictures + "]") != std::string::npos);
+    for (int n = 1; n <= 4; ++n) {
+        int lit = 0;
+        for (int k = 0; k < 4; ++k) lit += dotLit(n, k & 1, k >> 1);
+        CHECK(lit == n);
+    }
+}
+
 int main() {
+    testFifteen();
+    testMerge();
     testCrossing<16>();
     testCrossing<10>();
     for (int level = 1; level <= PelletBoards<16>::COUNT; ++level) testPellets<16>(level);

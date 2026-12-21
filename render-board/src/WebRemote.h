@@ -87,6 +87,11 @@ namespace WebRemote {
     // A newer message or the page's Stop is waiting: end the one showing.
     bool messageWaiting();
     void publishMessage(uint8_t state, uint32_t endMs);
+    // The 15 puzzle and 2048: the next tap or swipe (TileLogic.h, move:N),
+    // and the board the page draws ("" = none).
+    bool takeMove(uint8_t &move);
+    constexpr size_t kMaxBoard = 47;
+    void publishBoard(const char *text);
     // The page's speed slider, in percent of the usual text speed.
     uint16_t messageSpeed();
 

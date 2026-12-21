@@ -121,6 +121,23 @@ Replaces Draw 3D, which the owner found too painful to use ("throw out").
 - Code: `Games/ShapeFun.cpp`. Draw 3D's files, the `/draw` page and its
   canvas messages are gone.
 
+## 15 Puzzle and 2048 (branch `touch-games`, 2026-12-21)
+
+- The 16 x 16 face is a 4 x 4 board of 4 x 4 light tiles, on the front and
+  back faces like the other 2D games. Numbers do not fit in a tile, so the
+  cube shows a colored frame around 1 to 4 white dots, and the tablet shows
+  the same board with real numbers.
+- 15 Puzzle, Dots: the color is the row (red, yellow, green, blue), the dots
+  the place in it. Pictures: one of eight message pictures cut into tiles,
+  over a dim rainbow so that every tile differs and only the gap is dark.
+- 2048: a color for each value, cold to hot, rainbow from 2048 up; the dots
+  count 1 to 4 and start over (2, 4, 8, 16, then 32 is one dot again).
+- The cube keeps the board and publishes it as text; the page draws only
+  that, so the two always agree. Taps and swipes go up as `move:N`.
+- Every puzzle can be solved: it is mixed from the solved board by real moves.
+- Code: `Games/TileLogic.h` (rules, `tests/face_games_test.cpp`),
+  `Games/Tiles2d.cpp` (drawing), `Tiles` in `TouchPadPage.h`.
+
 ## G0. Prove the existing games still work on the two-board setup
 
 Before anything new, run each current game with the owner on the real
@@ -328,3 +345,5 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 | 2026-12-21 | Pacman | Owner: how long does Pacman take to cross the board; slow him a bit, perhaps the ghosts too | Both 25 % slower. Pacman 275 ms a light (was 220): 4.1 s across, was 3.3. Ghosts 359 ms at level 1 (was 287): 5.4 s across, was 4.3; 16 ms quicker each level, never below 291. The ghosts' timers (scared, corners, leaving home) stretch by the same 25 %, so it is the same game, slower. Steps now keep to the clock whatever the frame length |
 | 2026-12-21 | Message | Owner: why are capitals the default? | The box asked the tablet for all capitals; now it types normally, with a capital only at the start of a sentence |
 | 2026-12-21 | Message | Owner: keep the message rotating until someone exits or a minute passes with no touch; a speed slider; the lines around the poop's eyes are unnecessary | It goes around until Stop, Exit, a newer message, or a minute without a touch (a longer message always finishes its first time around), even if the tablet sleeps. The slider runs 50-200 % of the usual text speed and works on a message already going around. The dark swirl lines above and below the poop's eyes are gone |
+| 2026-12-21 | 15 Puzzle (new) | Owner: a way to do the classic 15 puzzle without numbers on the cube; do both dots and pictures; the tablet should show the numbers | Built: tap a tile (or one further along) to slide it; row color and dots, or eight pictures; the tablet shows numbers either way |
+| 2026-12-21 | 2048 (new) | Owner: the classic 2048 game if possible | Built: swipe on the tablet; color and dots on the cube, numbers, score and best score on the tablet |
