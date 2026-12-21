@@ -500,7 +500,11 @@ const M=(()=>{
  const fits=c=>c.letters+c.pics<=MAX_TEXT;
  function changed(){clean(ed);const ps=read(),c=count(ps);
   if(!fits(c)){ed.innerHTML=good;ed.querySelectorAll('.pic').forEach(s=>s.firstChild.src=face(s.dataset.i));caretEnd();buzz();note('That is as long as a message can be.');return}
-  good=ed.innerHTML;pieces=ps;follow();info();showNow()}
+  good=ed.innerHTML;pieces=ps;localStorage.setItem('last message',JSON.stringify(ps));follow();info();showNow()}
+ // The last message stays until someone clears it, also after the page is
+ // loaded again (owner, 2026-12-21).
+ function restore(){if(read().length)return;let ps=[];try{ps=JSON.parse(localStorage.getItem('last message'))||[]}catch(e){}
+  if(Array.isArray(ps))ps.forEach(p=>{if(typeof p=='string')ed.append(p);else if(p&&PICS[p.i])ed.append(chip(p.i,/^C?[LR]?$/.test(p.m)?p.m:''))});ed.normalize()}
  function caretEnd(){const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);range=r.cloneRange();select(r)}
  // Only ABC opens the on-screen keyboard (owner, 2026-12-21): with input mode
  // none, a tap on the line just moves the cursor. The browser takes a new
@@ -553,7 +557,7 @@ const M=(()=>{
    d.onpointerup=e=>{d.classList.remove('down');clearTimeout(timer);if(!shown){insert(i,'');buzz()}};
    d.onpointerleave=d.onpointercancel=()=>{d.classList.remove('down');clearTimeout(timer)}})}
  function swatch(box,list,key,paint){const b=$(box);b.innerHTML='';list.forEach((v,i)=>{const d=document.createElement('button');paint(d,v,i);d.classList.toggle('on',set[key]==i);
-  d.onclick=()=>{set[key]=i;localStorage.setItem('message look',JSON.stringify(set));options();changed()};b.append(d)})}
+  d.onclick=()=>{set[key]=i;options();changed()};b.append(d)})}
  const grad=p=>'linear-gradient(90deg,'+p.map(c=>'rgb('+c+')').join(',')+')';
  function options(){
   swatch('mink',[...INK,'rainbow'],'color',(d,v)=>{d.className='sw';d.style.background=v=='rainbow'?grad(art.pals[0]):'rgb('+v+')';d.title=v=='rainbow'?'Rainbow shimmer':''});
@@ -633,9 +637,11 @@ const M=(()=>{
   // Corners of the cube.
   g.fillStyle='#3a3a48';for(let k=1;k<4;k++){const x=ox+(P-k*P/4)*sz;g.fillRect(x-1,oy,2,16*sz)}}
  return{
-  open(){load().then(()=>{tray();if(!good){const s=localStorage.getItem('message look');if(s)try{Object.assign(set,JSON.parse(s))}catch(e){}}
-   // Always starts at the usual speed (owner, 2026-12-21).
-   set.speed=100;speedText();up='';tell();   options();changed();draw()}).catch(()=>note('Could not load the pictures from the cube.'))},
+  open(){load().then(()=>{tray();
+   // Always starts with the usual look: white, Full, Flow in rainbow, 100 %
+   // (owner, 2026-12-21), not what the last person picked.
+   Object.assign(set,{size:1,color:0,bg:0,pal:0,speed:100});
+   speedText();up='';tell();restore();options();changed();draw()}).catch(()=>note('Could not load the pictures from the cube.'))},
   status:info,load,icon:()=>art&&icon(21),pic:id=>art&&icon(id),
   keys:e=>e.target==ed||ed.contains(e.target)};
 })();
