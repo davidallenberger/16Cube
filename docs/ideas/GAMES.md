@@ -126,7 +126,7 @@ Replaces Draw 3D, which the owner found too painful to use ("throw out").
 - The 16 x 16 face is a 4 x 4 board of 4 x 4 light tiles, on the front and
   back faces like the other 2D games. Numbers do not fit in a tile, so the
   cube uses colors, and the tablet shows the same board with real numbers.
-- 15 Puzzle, Dots: a colored frame for the row (red, yellow, green, blue)
+- 15 Puzzle, Numbers: a colored frame for the row (red, yellow, green, blue)
   around 1 to 4 white dots for the place in it. Pictures: one of eight message pictures cut into tiles,
   over a dim rainbow so that every tile differs and only the gap is dark.
 - 2048: solid tiles, no dots; the plain colors have dark corners. 2 to 256 are red, orange,
@@ -352,3 +352,4 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 | 2026-12-21 | 2048 | Owner: better than pink, a checkerboard with contrasting colors, red and blue like the opposing cones | 512 is four red and blue quarters, 2 x 2 lights each |
 | 2026-12-21 | Message | Owner: why not show it in real time while typing? Speed up to 400 % | It is on the cube as it is typed: a new letter joins the text where it is, nothing jumps back, and changes of color, size or background show at once. Clear takes it down (no Stop button). Film it: 3-2-1 starts it over for a video. Speed runs 50-400 %, and drawing time now counts as part of each step, so the speeds are true |
 | 2026-12-21 | Message | Owner: what makes the phone keyboard pop up? | Only a tap on the text line opens it; tapping pictures or examples used to move the cursor there, which could open it too. Done or Film it closes it |
+| 2026-12-21 | 15 Puzzle | Owner: "dots" is not what people would call it; use an icon or a number | The button shows four small numbered tiles; the choice is called Numbers. The cube still draws row color and dots |

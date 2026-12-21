@@ -11,7 +11,7 @@ namespace {
     constexpr int MIX = 120;               // random moves before a puzzle starts
     constexpr uint32_t GLIDE_MS = 140;     // one move
     const int8_t DU[4] = {0, 1, 0, -1}, DV[4] = {-1, 0, 1, 0};  // Dir, v downward
-    uint8_t look = 0;  // 15 puzzle: 0 dots, else 1 + picture; kept between games
+    uint8_t look = 0;  // 15 puzzle: 0 numbers (dots on the cube), else 1 + picture; kept between games
 
     enum State : uint8_t { BUSY, PLAYING, DONE };
 
@@ -121,7 +121,7 @@ namespace {
 
     // Shows the finished board for a moment, then mixes it in plain sight.
     void mixUp(Fifteen &game) {
-        Serial.printf("[15 Puzzle] %s\n", look ? PICTURES[look - 1].name : "Dots, rows red, yellow, green, blue");
+        Serial.printf("[15 Puzzle] %s\n", look ? PICTURES[look - 1].name : "Numbers, rows red, yellow, green, blue");
         game.reset();
         publish('f', fifteenIcon(), game.cell, 0, BUSY);
         for (const uint32_t from = millis(); millis() - from < 1200;) {

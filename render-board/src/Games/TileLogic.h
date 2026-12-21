@@ -146,7 +146,7 @@ class Merge {
 };
 
 // ---- What the page sends (move:N) ----
-// 0-15 the tile tapped, 16-19 a swipe (Dir), 32 the dots, 33 on a picture.
+// 0-15 the tile tapped, 16-19 a swipe (Dir), 32 the numbers, 33 on a picture.
 constexpr uint8_t SWIPE = 16, LOOK = 32;
 
 // Dots 1 to 4 in the middle 2 x 2 of a tile: top left, bottom right, top

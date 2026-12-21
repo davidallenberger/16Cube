@@ -369,9 +369,12 @@ const Tiles=(()=>{
   return'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#15151c"/>'+s+'</svg>').replace(/'/g,'%27')}
  function open(){shown='';was=[];grid.innerHTML='';$('bnote').textContent='';$('bcount').textContent='';$('bbest').textContent='';
   $('bname').textContent=cfg.kind=='f'?'Moves':'Score';$('looks').hidden=cfg.kind!='f';M.load().then(()=>{shown='';looks(0);sync()}).catch(()=>{})}
- function looks(icon){const b=$('looks');if(!b.childElementCount||!b.querySelector('img')&&M.pic(85)){b.innerHTML='';
-   [['Dots',0],...PUZZLES].forEach(([n,id],i)=>{const d=document.createElement('button');d.title=n;d.dataset.icon=id;const u=id&&M.pic(id);
-    if(u){const im=document.createElement('img');im.src=u;d.append(im)}else d.textContent=n;d.onclick=()=>{buzz();go(32+i)};b.append(d)})}
+ // The numbered puzzle's button: its first tiles (owner, 2026-12-21: not "dots").
+ const NUMBERS='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'+[1,2,5,6].map((n,i)=>{const x=i%2*51,y=(i>>1)*51;
+  return'<rect x="'+x+'" y="'+y+'" width="48" height="48" rx="8" fill="'+ROWS[i>>1]+'"/><text x="'+(x+24)+'" y="'+(y+37)+'" font-family="system-ui" font-size="38" font-weight="800" text-anchor="middle" fill="#fff" stroke="#000" stroke-width="5" paint-order="stroke">'+n+'</text>'}).join('')+'</svg>');
+ function looks(icon){const b=$('looks');if(!b.childElementCount||!b.querySelector('.art')&&M.pic(85)){b.innerHTML='';
+   [['Numbers',0],...PUZZLES].forEach(([n,id],i)=>{const d=document.createElement('button');d.title=n;d.dataset.icon=id;const u=id?M.pic(id):NUMBERS;
+    if(u){const im=document.createElement('img');im.src=u;if(id)im.className='art';d.append(im)}else d.textContent=n;d.onclick=()=>{buzz();go(32+i)};b.append(d)})}
   [...b.children].forEach(d=>d.classList.toggle('on',+d.dataset.icon==icon))}
  function go(n){send('move:'+n);setTimeout(ping,45);setTimeout(ping,160)}
  function place(e,c){e.style.left=c%4*25+'%';e.style.top=(c>>2)*25+'%'}
