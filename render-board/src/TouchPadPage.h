@@ -99,7 +99,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div class="ar" style="left:50%;top:12%">▲</div><div class="ar" style="left:50%;top:88%">▼</div>
 <div class="ar" style="left:90%;top:50%">▶</div><div class="ar" style="left:10%;top:50%">◀</div>
 <div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><div id="compose" hidden><canvas id="mprev"></canvas>
-<div id="mrow"><div id="medit" contenteditable="true" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><button id="mclear">Clear</button><button id="msend">Show it</button><button id="mstop" hidden>Stop</button></div>
+<div id="mrow"><div id="medit" contenteditable="true" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><button id="mclear">Clear</button><button id="msend">Show it</button><button id="mstop" hidden>Stop</button></div>
 <div id="mpics"></div><div id="mopts">Text<div id="mink"></div>Size<div id="msize"></div>Background<div id="mbg"></div>Colors<div id="mpal"></div>Try one<div id="mex"></div></div>
 <div id="minfo"></div></div><canvas id="cube" hidden></canvas></div></div>
 <div id="stop" hidden></div><div id="mhold" hidden></div>
