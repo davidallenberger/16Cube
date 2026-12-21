@@ -38,6 +38,7 @@ static void rotate16x16(uint32_t phase, int &x, int &y)
 
 namespace Letters
 {
+    bool (*stopWhen)() = nullptr;
 
     void scrollTextInternal(const char *text, uint32_t durationMs, uint16_t iterations,
                             float xScale, float yScale, uint8_t scrollDelayMs,
@@ -167,6 +168,7 @@ namespace Letters
             // Evaluate Exit Conditions
             if (durationMs > 0 && (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs))) break;
             if (!TestDemo::playbackHeld() && iterations > 0 && currentIteration >= iterations) break;
+            if (stopWhen && stopWhen()) break;
 
             clearAll();
 

@@ -79,6 +79,8 @@ namespace WebRemote {
     // it), and what the cube is doing with it: 0 ready, 1 counting 3-2-1,
     // 2 scrolling, until endMs.
     bool takeMessage(char *out, size_t room);
+    // A newer message or the page's Stop is waiting: end the one showing.
+    bool messageWaiting();
     void publishMessage(uint8_t state, uint32_t endMs);
 
     // Render task: the game now running (0 = none) and whether it waits.

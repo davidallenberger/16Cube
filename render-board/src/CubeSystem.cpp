@@ -15,7 +15,7 @@
 #include "Games/Snake2d.h"
 #include "Games/Crossing2d.h"
 #include "Games/PelletChase2d.h"
-#include "Games/Pellet2x2.h"
+#include "Games/PelletDark.h"
 #include "Games/ShapeFun.h"
 #include "Games/Message.h"
 #if CUBINA_WEB_REMOTE
@@ -122,7 +122,7 @@ static const CubeApp appRegistry[] = {
     {"Rubiks", Rubiks::renderIcon, Rubiks::run},
     {"Frogger", Crossing2d::renderIcon, Crossing2d::run},
     {"Pellet Chase 2D", PelletChase2d::renderIcon, PelletChase2d::run},
-    {"Pellet Chase 2x2", Pellet2x2::renderIcon, Pellet2x2::run},
+    {"Pellet Chase Dark", PelletDark::renderIcon, PelletDark::run},
     {"Shape Fun", ShapeFun::renderIcon, ShapeFun::run},
     {"Message", Message::renderIcon, Message::run},
     {"Diagnostics", renderDiagIcon, runDiagnostics},

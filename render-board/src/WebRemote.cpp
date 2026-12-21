@@ -104,6 +104,7 @@ namespace {
     constexpr size_t kMaxMessage = 160;
     char message[kMaxMessage + 1] = "";
     uint8_t messageState = 0;
+    bool messageStop = false;  // the page's Stop, until the cube is ready again
     uint32_t messageEnd = 0;
     // Breakout: how far the finger moved, in lights, not yet taken.
     float nudgeX = 0, nudgeY = 0;  // the longest is a ping
@@ -214,12 +215,17 @@ namespace {
             }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "msg:", 4)) {
-            // Checked again by the cube; only the newest one waits.
+            // Checked again by the cube; only the newest one waits, and it
+            // ends the one showing (owner, 2026-12-20).
             portENTER_CRITICAL(&lock);
-            if (touch.claim(id, now) && !messageState) {
+            if (touch.claim(id, now)) {
                 copyText(message, sizeof(message), msg);
                 playUsed = true;
             }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strcmp(msg, "msgstop")) {
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now) && messageState) { messageStop = true; message[0] = 0; }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "play:", 5)) {
             const int index = atoi(msg + 5);
@@ -728,11 +734,18 @@ namespace WebRemote {
         return any;
     }
 
+    bool messageWaiting() {
+        portENTER_CRITICAL(&lock);
+        const bool any = message[0] != 0 || messageStop;
+        portEXIT_CRITICAL(&lock);
+        return any;
+    }
+
     void publishMessage(uint8_t state, uint32_t endMs) {
         portENTER_CRITICAL(&lock);
         messageState = state;
         messageEnd = endMs;
-        if (!state) message[0] = 0;  // anything sent while it played is dropped
+        if (!state) messageStop = false;
         portEXIT_CRITICAL(&lock);
     }
 

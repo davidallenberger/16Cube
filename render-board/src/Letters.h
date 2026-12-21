@@ -6,6 +6,10 @@
 extern const unsigned char readableFont[];
 
 namespace Letters {
+    // When set, a scroll ends early once this returns true: the message
+    // page's Stop or a newer message (owner, 2026-12-20). Unset otherwise.
+    extern bool (*stopWhen)();
+
     // THE MASTER INTERNAL DIRECTOR
     void scrollTextInternal(const char* text, uint32_t durationMs, uint16_t iterations, 
                             float xScale, float yScale, uint8_t scrollDelayMs,

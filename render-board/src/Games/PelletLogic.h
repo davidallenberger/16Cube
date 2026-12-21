@@ -2,9 +2,11 @@
 // Pellet Chase 2D rules, without drawing or hardware, so the host test can
 // play them. A small maze on one face: everyone keeps to its corridors.
 //
-// The maze is a lattice: corridors run along every third row and column, with
-// blocks two lights thick between them, and some corridor pieces are filled in
-// to make longer blocks. It fits both cubes (16 and 10 wide) and is mirrored.
+// The maze is a lattice: corridors run along every P-th row and column, with
+// blocks P - 1 lights thick between them, and some corridor pieces are filled
+// in to make longer blocks. P = 3 fits both cubes (16 and 10 wide); P = 5
+// (Pellet Chase Dark, owner 2026-12-20) gives blocks four thick, drawn hollow,
+// on the 16-wide face only. Both are mirrored.
 //
 // The four chasers follow the arcade original's published rules (The Pac-Man
 // Dossier, J. Pittman), with distances scaled to this smaller maze:
@@ -16,7 +18,7 @@
 // that changes, and never turn back otherwise.
 #include <stdint.h>
 
-template <int W, int H>
+template <int W, int H, int P = 3>
 class PelletLogic {
   public:
     enum class Event : uint8_t { None, Lost, Won, Caught };
@@ -28,10 +30,10 @@ class PelletLogic {
     static constexpr uint32_t PLAYER_MS = 220;  // 25 % slower than at first (owner)
     static constexpr uint32_t EYES_MS = 70;
     static constexpr uint32_t FLASH_MS = 2000;  // the last part of the scare
-    static constexpr int TUNNEL_LOW = 6, TUNNEL_HIGH = 9;  // rows that wrap
-    static constexpr int DOOR = 9;              // row just above the house
+    static constexpr int TUNNEL_LOW = P == 3 ? 6 : 5, TUNNEL_HIGH = P == 3 ? 9 : 10;  // rows that wrap
+    static constexpr int DOOR = P == 3 ? 9 : 10;  // row just above the house
     static constexpr int BYTES = 2 * W * H;     // the caller's memory
-    static_assert(W % 3 == 1 && W % 2 == 0 && H == 16, "the maze needs a 3-light lattice");
+    static_assert((P == 3 || P == 5) && (W - 1) % P == 0 && W % 2 == 0 && H == 16, "the maze needs a P-light lattice");
 
     struct Chaser {
         int8_t u, z, du, dz;
@@ -138,7 +140,7 @@ class PelletLogic {
             return;
         }
         tu = u; tz = z;
-        if (i == PINK) { tu += 3 * du; tz += 3 * dz; }
+        if (i == PINK) { tu += P * du; tz += P * dz; }
         if (i == CYAN) {
             tu = 2 * (u + du) - chasers[RED].u;
             tz = 2 * (z + dz) - chasers[RED].z;
@@ -159,7 +161,7 @@ class PelletLogic {
     }
 
   private:
-    static constexpr int COLS = (W - 1) / 3 + 1, HALF = COLS / 2;
+    static constexpr int COLS = (W - 1) / P + 1, ROWS = (H - 1) / P + 1, HALF = COLS / 2;
     static const uint16_t PHASES[7];  // corners, hunt, corners, ... then hunt
 
     uint8_t *cell, *home;  // home: steps to the house door, for the eyes
@@ -177,25 +179,27 @@ class PelletLogic {
     // Filled-in corridor pieces. i counts columns, r rows, from the corner.
     static bool openUp(int i, int r) {
         const int a = i < HALF ? i : COLS - 1 - i;
+        if (P == 5) return !(a == 1 && r == 2);          // one long block on top
         if (a == 0) return r != 2;                       // beside the tunnels
         return !(HALF == 3 && a == 1 && (r == 0 || r == 3));
     }
     static bool openAcross(int i, int r) {
+        if (P == 5) return true;
         if (i == HALF - 1) return r != 1 && r != 4;      // the middle
         const int a = i < HALF ? i : COLS - 2 - i;
         return !(a == 0 && r == 1);
     }
     void build() {
         for (int i = 0; i < W * H; ++i) cell[i] = WALL;
-        for (int i = 0; i < COLS; ++i) for (int r = 0; r < 6; ++r) {
-            cell[r * 3 * W + i * 3] = PELLET;
-            for (int k = 1; k < 3; ++k) {
-                if (r < 5 && openUp(i, r)) cell[(r * 3 + k) * W + i * 3] = PELLET;
-                if (i < COLS - 1 && openAcross(i, r)) cell[r * 3 * W + i * 3 + k] = PELLET;
+        for (int i = 0; i < COLS; ++i) for (int r = 0; r < ROWS; ++r) {
+            cell[r * P * W + i * P] = PELLET;
+            for (int k = 1; k < P; ++k) {
+                if (r < ROWS - 1 && openUp(i, r)) cell[(r * P + k) * W + i * P] = PELLET;
+                if (i < COLS - 1 && openAcross(i, r)) cell[r * P * W + i * P + k] = PELLET;
             }
         }
         for (int k = 0; k < 2; ++k) {
-            cell[(DOOR - 1) * W + W / 2 - k] = cell[(DOOR - 2) * W + W / 2 - k] = HOUSE;
+            for (int d = 1; d <= (P == 3 ? 2 : 3); ++d) cell[(DOOR - d) * W + W / 2 - k] = HOUSE;
             cell[3 * W + k * (W - 1)] = cell[12 * W + k * (W - 1)] = BIG;
         }
         left = 0;
@@ -308,5 +312,5 @@ class PelletLogic {
     }
 };
 
-template <int W, int H>
-const uint16_t PelletLogic<W, H>::PHASES[7] = {7000, 20000, 7000, 20000, 5000, 20000, 5000};
+template <int W, int H, int P>
+const uint16_t PelletLogic<W, H, P>::PHASES[7] = {7000, 20000, 7000, 20000, 5000, 20000, 5000};

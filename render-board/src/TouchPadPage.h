@@ -66,6 +66,7 @@ h1{font-size:26px;margin:0 0 6px}
 .pic img,#mpics img,#mex img{width:32px;height:32px;image-rendering:pixelated;vertical-align:middle;pointer-events:none}
 #medit .pic::after{content:attr(data-b);position:absolute;right:-6px;top:-10px;font-size:13px;line-height:1}
 #msend{font-size:22px;font-weight:700;background:#1d4d33;border-color:#2f7d54;padding:0 26px}
+#mstop{font-size:22px;font-weight:700;background:#5a1d1d;border-color:#8a2f2f;padding:0 22px;margin-left:8px}
 #mpics{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px;overflow:auto;align-content:start;touch-action:pan-y}
 #mpics div{display:flex;align-items:center;justify-content:center;aspect-ratio:1;background:#1b1b24;border:1px solid #2b2b36;border-radius:12px}
 #mpics img{width:40px;height:40px}
@@ -95,7 +96,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div class="ar" style="left:50%;top:12%">▲</div><div class="ar" style="left:50%;top:88%">▼</div>
 <div class="ar" style="left:90%;top:50%">▶</div><div class="ar" style="left:10%;top:50%">◀</div>
 <div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><div id="compose" hidden><canvas id="mprev"></canvas>
-<div id="mrow"><div id="medit" contenteditable="true" autocapitalize="characters" autocorrect="off" spellcheck="false"></div><button id="msend">Show it</button></div>
+<div id="mrow"><div id="medit" contenteditable="true" autocapitalize="characters" autocorrect="off" spellcheck="false"></div><button id="msend">Show it</button><button id="mstop" hidden>Stop</button></div>
 <div id="mpics"></div><div id="mopts">Text<div id="mink"></div>Size<div id="msize"></div>Background<div id="mbg"></div>Colors<div id="mpal"></div>Try one<div id="mex"></div></div>
 <div id="minfo"></div></div><canvas id="cube" hidden></canvas></div></div>
 <div id="stop" hidden></div><div id="mhold" hidden></div>
@@ -121,14 +122,14 @@ const GAMES={
  'Shape Fun':{mv:'shapes',b:[]},
  'Frogger':{mv:'swipe',hint:'Swipe to hop. One hop for each swipe.',b:[]},
  'Pellet Chase 2D':{mv:'swipe',b:[]},
- 'Pellet Chase 2x2':{mv:'swipe',b:[]},
+ 'Pellet Chase Dark':{mv:'swipe',b:[]},
  'Rubiks':{mv:'cube',b:[]},
  'Message':{mv:'message',b:[]}
 };
 // Order of the pictures in the sheet.
 const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Frogger','Pellet Chase 2D','Shape Fun'];
 // Menu order: seven across, so the 2D games and Rubik's fill the top row.
-const MENU=['Tetris 2D','Breakout 2D','Snake 2D','Frogger','Pellet Chase 2D','Pellet Chase 2x2','Rubiks','Tetris 3D','Breakout 3D','Snake 3D','Shape Fun','Message'];
+const MENU=['Tetris 2D','Breakout 2D','Snake 2D','Frogger','Pellet Chase 2D','Pellet Chase Dark','Rubiks','Tetris 3D','Breakout 3D','Snake 3D','Shape Fun','Message'];
 const OTHER={mv:'arrows',b:[['X',X],['Y',Y],['A',A],['B',B]]};
 let ws,st=null,heard=0,openedAt=0,playing=0,launchedAt=0,names=[],cfg=OTHER,mode='swipe',rtt=[],tileKey='';
 let steps=[],trail=[],dropped=false,dir=0,sx=0,sy=0,last='',queued=false;const down=new Map(),keys=new Set();
@@ -350,7 +351,7 @@ function show(){
  if(key!=tileKey){tileKey=key;const g=$('tiles');g.innerHTML='';
   // 2D games and Rubik's on the top row, 3D on the bottom (owner, 2026-12-20).
   const rank=n=>{const k=MENU.indexOf(n);return k<0?99:k};
-  if(st)names.map((n,i)=>[n,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).forEach(([n,i])=>{const b=document.createElement('button');const k=ICONS.indexOf(n=='Pellet Chase 2x2'?'Pellet Chase 2D':n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}
+  if(st)names.map((n,i)=>[n,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).forEach(([n,i])=>{const b=document.createElement('button');const k=ICONS.indexOf(n=='Pellet Chase Dark'?'Pellet Chase 2D':n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}
    else if(n=='Message'&&M.icon()){const p=document.createElement('i');p.style.background='#15151c url('+M.icon()+') center/55% no-repeat';p.style.imageRendering='pixelated';b.append(p)}b.append(n);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();begin(st.first+i,true)};g.append(b)})}
 }
 $('resume').onclick=()=>{if(st&&st.game){wide();begin(st.game,false)}};
@@ -383,7 +384,7 @@ const M=(()=>{
  const BGS=['Flow','Clouds','Hiphotic','Waves','Lava lamp','Glitter','Soap','Off'];
  const PALS=['Rainbow','Party','Ocean','Lava','Forest','Heat','Cloud'];
  const MAX_TEXT=40,MAX_PICS=6,MAX_COLS=320;
- const EXAMPLES=[['I ',[7,'C'],' YOU'],[[27,'R'],' CUBINA ',[27,'L']],[[0,''],[3,''],[2,''],[4,''],[5,'']],['PEACE ',[9,'C'],' LOVE']];
+ const EXAMPLES=[['I ',[7,'C'],' YOU'],[[1,''],' CUBINA ',[1,'']],[[0,''],[3,''],[2,''],[4,''],[5,'']],['PEACE ',[9,'C'],' LOVE']];
  const ed=$('medit'),cv=$('mprev'),g=cv.getContext('2d'),hold=$('mhold');
  let art=null,cache={},set={size:1,color:0,bg:0,pal:0},pieces=[],good='',range=null,menu=null,timer=0,shown=false;
  function load(){if(art)return Promise.resolve(art);
@@ -456,7 +457,8 @@ const M=(()=>{
  function secs(){const c=count(pieces),w=set.size?16:12,pad=c.cols+w,per=perim(),n=pad>=per?2:Math.ceil(2*per/pad);return Math.round(n*pad*step()/1000)}
  let flash=0;function note(t){$('minfo').textContent=t;flash=now()+2500}
  function info(){if(now()<flash)return;const c=count(pieces),busy=st&&st.msg;
-  $('msend').disabled=!c.cols||!!busy||!live();
+  // While one shows, Show it puts this one up instead; Stop ends it (owner, 2026-12-20).
+  $('msend').disabled=!c.cols||!live();$('msend').textContent=busy?'Show this now':'Show it';$('mstop').hidden=!busy;
   $('minfo').textContent=busy==1?'Get ready to film: it starts in '+Math.max(1,Math.ceil((st.left-secs()*1000)/1000))+' s':
    busy==2?'On the cube now: '+Math.ceil(st.left/1000)+' s left':
    !c.cols?'Type a message, or tap a picture. Hold a picture to make it turn or shimmer.':
@@ -464,6 +466,7 @@ const M=(()=>{
  $('msend').onclick=()=>{if(!pieces.length)return;closeMenu();buzz();
   send('msg:'+[set.size,set.color,set.bg,set.pal].join(':')+':'+pieces.map(p=>typeof p=='string'?p:'`'+p.m+p.i+'`').join(''));
   $('msend').disabled=true;note('Sent. Get ready to film!')};
+ $('mstop').onclick=()=>{buzz();send('msgstop');note('Stopped.')};
  // ---- Preview ----
  const w0=()=>st?st.w:16,d0=()=>st?st.d:16,perim=()=>2*(w0()+d0())-4;
  function around(p){const a=w0()-1,b=d0()-1;return p<a?[p,0]:p<a+b?[a,p-a]:p<2*a+b?[a-(p-a-b),b]:[0,b-(p-2*a-b)]}

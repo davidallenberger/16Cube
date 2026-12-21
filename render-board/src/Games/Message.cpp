@@ -87,6 +87,15 @@ namespace {
         }
     }
 
+    // The page's Stop or a newer message ends the one showing.
+    bool interrupted() {
+#if CUBINA_WEB_REMOTE
+        return WebRemote::messageWaiting();
+#else
+        return false;
+#endif
+    }
+
     void publish(uint8_t state, uint32_t endMs) {
 #if CUBINA_WEB_REMOTE
         WebRemote::publishMessage(state, endMs);
@@ -114,6 +123,7 @@ namespace {
         for (char digit = '3'; digit >= '1'; --digit) {
             const uint32_t from = millis();
             while (millis() - from < 1000) {
+                if (interrupted()) { publish(0, 0); return; }
                 const uint32_t now = millis();
                 bg.advance(now - last);
                 last = now;
@@ -125,6 +135,7 @@ namespace {
             }
         }
         publish(2, millis() + runMs);
+        Letters::stopWhen = interrupted;
         if (s.color == MessageLogic::RAINBOW) {
             Letters::scrollTextCycles(text, uint16_t(passes), scale, scale, STEP_MS, CRGBPalette16(RainbowColors_p),
                                       MODE_LINEAR_FLOW, bgPal, bgMode, false, DIM_PERCENT, false);
@@ -132,6 +143,8 @@ namespace {
             Letters::scrollTextCycles(text, uint16_t(passes), scale, scale, STEP_MS, TEXT[s.color], bgPal, bgMode,
                                       false, DIM_PERCENT, false);
         }
+        Letters::stopWhen = nullptr;
+        if (interrupted()) Serial.println("[Message] stopped early");
         publish(0, 0);
     }
 }
