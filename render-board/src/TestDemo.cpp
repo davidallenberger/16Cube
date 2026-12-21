@@ -1938,6 +1938,7 @@ namespace TestDemo {
         if (remoteOwnPlanCard(concept)) remoteShown = {concept, motion, rMode, sModeTracker, -1}; // remotePlan applies it.
         else remoteApplyLook(concept, motion, rMode, sModeTracker, pal);
 #endif
+        Detail::animationDurationHeld() = animationHoldUntilNext();
         animationSceneActive = true;
         animationSceneOrdered = isTestMode;
 #if CUBINA_WEB_REMOTE

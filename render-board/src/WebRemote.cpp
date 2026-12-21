@@ -252,6 +252,7 @@ input[type=range]{width:100%;height:36px}
 #conn{position:fixed;top:8px;right:10px;font-size:12px;color:#888}
 #conn.bad{color:#f55}
 textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid #333;border-radius:8px;font:12px ui-monospace,Menlo,monospace}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
 .small{flex:0 0 auto;font-size:15px;padding:10px 14px}
 </style></head><body><main>
 <div id="conn">connecting…</div>
@@ -275,7 +276,15 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div class="card">
 <label><span>Speed</span><span id="spdv"></span></label>
 <input type="range" id="spd" min="25" max="400" step="5" value="100">
-<div class="row"><button class="small" id="s100">100%</button></div>
+<div class="grid">
+<button class="small" id="s100">100%</button>
+<button class="small" id="s125">125%</button>
+<button class="small" id="s150">150%</button>
+<button class="small" id="s200">200%</button>
+<button class="small" id="s250">250%</button>
+<button class="small" id="s300">300%</button>
+<button class="small" id="s400">400%</button>
+</div>
 <div class="sub" id="native"></div>
 <div class="mono" id="tune"></div>
 </div>
@@ -360,7 +369,7 @@ $('remix').onclick=()=>send('remix');
 ['s','c'].forEach((k,c)=>[0,1].forEach(on=>{$(k+on).onclick=()=>send('look:'+c+':'+on+':'+st.step)}));
 $('hold').onclick=()=>send('hold:'+(st.holdReq?0:1));
 [50,100].forEach(p=>{$('b'+p).onclick=()=>{$('bri').value=p;$('briv').textContent=p+'%';send('bri:'+p)}});
-$('s100').onclick=()=>{$('spd').value=100;send('spd:100')};
+[100,125,150,200,250,300,400].forEach(p=>{$('s'+p).onclick=()=>{st.spd=p;show();send('spd:'+p)}});
 function loadSaved(){$('saved').value=localStorage.getItem('cubinaSpeeds')||''}
 function cardLabel(){
  const picks=(st.variants||[]).filter(v=>v.sel>=0).map(v=>v.options.split('|')[v.sel].replace(/ \d+%$/,'')).filter(p=>!st.name.includes(p));

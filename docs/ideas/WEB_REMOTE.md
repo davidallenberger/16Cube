@@ -31,7 +31,8 @@ Checklist:
 2. Next, Previous, Remix and Hold. Next and Previous move one whole card.
 3. Brightness: 100 % shows 64/255; 0 % is dark.
 4. Speed: 25 % and 400 % visibly slow down and speed up a moving card; "100%"
-   returns to the tuned look.
+   returns to the tuned look. Buttons jump to 100, 125, 150, 200, 250, 300 and
+   400 % (owner, 2026-12-21).
 5. The heap line at the bottom stays steady over a few minutes.
 
 Back to normal at any time:
