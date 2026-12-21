@@ -119,7 +119,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div class="ar" style="left:50%;top:12%">▲</div><div class="ar" style="left:50%;top:88%">▼</div>
 <div class="ar" style="left:90%;top:50%">▶</div><div class="ar" style="left:10%;top:50%">◀</div>
 <div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><div id="board" hidden><div id="grid"></div><div id="side"><div><span id="bname"></span><big id="bcount"></big><span id="bbest"></span></div><div id="bnote"></div><div id="looks"></div></div></div><div id="compose" hidden><canvas id="mprev"></canvas>
-<div id="mrow"><div id="medit" contenteditable="true" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><button id="mclear">Clear</button><button id="msend">Film it: 3-2-1</button></div>
+<div id="mrow"><div id="medit" contenteditable="true" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><button id="mclear">Clear</button><button id="msend">Start over</button></div>
 <div id="mpics"></div><div id="mopts"><label for="mspeed">Speed <span id="mpct"></span></label><input type="range" id="mspeed" min="50" max="400" step="10">Text<div id="mink"></div>Size<div id="msize"></div>Background<div id="mbg"></div>Colors<div id="mpal"></div>Try one<div id="mex"></div></div>
 <div id="minfo"></div></div><canvas id="cube" hidden></canvas></div></div>
 <div id="stop" hidden></div><div id="mhold" hidden></div>
@@ -448,8 +448,8 @@ setInterval(()=>{ping();show();
  if(ws&&!document.hidden&&now()-Math.max(heard,openedAt)>2500){const w=ws;ws=null;w.onclose=w.onmessage=w.onopen=null;try{w.close()}catch(e){}connect()}
 },250);
 // Message (owner, 2026-12-20): type a message, add pictures, pick colors and
-// a moving background; it is on the cube while they type, and Film it starts it
-// over after 3-2-1. Hold a
+// a moving background; it is on the cube while they type, and Start over sends
+// it back to its beginning. Hold a
 // picture for its turn and shimmer choices. The preview draws the band of
 // lights around the cube the way the cube's scroller does (Letters.cpp),
 // from the cube's own pictures and font (/art4.bin).
@@ -577,13 +577,11 @@ const M=(()=>{
  function info(){if(now()<flash)return;const c=count(pieces),busy=st&&st.msg;
   // The cube lost it (a dropped link, say): put it up again.
   if(up&&!busy&&live()&&st&&st.game==playing&&now()-upAt>2000){up='';flush()}
-  $('msend').disabled=!c.cols||!live()||busy==1;
-  $('minfo').textContent=busy==1?'Get ready to film: it starts in '+Math.max(1,Math.ceil(st.left/1000))+' s':
-   !c.cols?'Type a message, or tap a picture: it shows on the cube as you go. Hold a picture to make it turn or shimmer.':
+  $('msend').disabled=!c.cols||!live();
+  $('minfo').textContent=!c.cols?'Type a message, or tap a picture: it shows on the cube as you go. Hold a picture to make it turn or shimmer.':
    'On the cube now, '+secs()+' s each time around, until you clear it or a minute after the last touch · '+(c.letters+c.pics)+' of '+MAX_TEXT+' letters and pictures'}
- // Starts over from the beginning, after a count.
  $('msend').onclick=()=>{if(!pieces.length)return;closeMenu();buzz();ed.blur();
-  send(wire('msg'));up=wire('now');upAt=now();pos=0;$('msend').disabled=true;note('Get ready to film!')};
+  send(wire('msg'));up=wire('now');upAt=now();pos=0};
  $('mclear').onclick=()=>{closeMenu();buzz();ed.innerHTML='';range=null;changed()};
  // ---- Preview ----
  const w0=()=>st?st.w:16,d0=()=>st?st.d:16,perim=()=>2*(w0()+d0())-4;

@@ -11,7 +11,7 @@
 
 // Message (owner, 2026-12-20). The cube's own text scroller draws it, so it
 // looks like every other message on the cube; this file only picks the
-// settings, counts 3-2-1 and keeps a background moving between messages.
+// settings and keeps a background moving between messages.
 namespace {
     using MessageLogic::Settings;
 
@@ -133,11 +133,11 @@ namespace {
 #endif
     }
 
-    void publish(uint8_t state, uint32_t endMs) {
+    void publish(bool up) {
 #if CUBINA_WEB_REMOTE
-        WebRemote::publishMessage(state, endMs);
+        WebRemote::publishMessage(up);
 #else
-        (void)state; (void)endMs;
+        (void)up;
 #endif
     }
 
@@ -152,7 +152,7 @@ namespace {
 #if CUBINA_WEB_REMOTE
             if (WebRemote::messageWaiting(true)) return;  // the next one is up at once
 #endif
-            publish(0, 0);
+            publish(false);
         }
     };
 
@@ -169,7 +169,7 @@ namespace {
         placeTotal = total;
         stepsLeft = uint32_t(total - place.position);
         const uint32_t runMs = stepsLeft * stepMs();
-        firstEndMs = millis() + (s.live ? 0 : 3000) + runMs;
+        firstEndMs = millis() + runMs;
         const Showing guard;
         // Every color choice is named on serial (palette rule); while someone
         // types, only when the look changes.
@@ -189,25 +189,7 @@ namespace {
         const CRGBPalette16 bgPal = backgroundPalette(s);
         const ShaderMode bgMode = SHADERS[s.background];
 
-        // 3-2-1 over the moving background, so whoever films can start.
-        if (!s.live) publish(1, millis() + 3000);
-        TextureState bg(bgMode, bgPal, 1.0f);
-        uint32_t last = millis();
-        for (char digit = '3'; digit >= '1' && !s.live; --digit) {
-            const uint32_t from = millis();
-            while (millis() - from < 1000) {
-                if (interrupted()) return;
-                const uint32_t now = millis();
-                bg.advance(now - last);
-                last = now;
-                clearAll();
-                drawBackground(bg);
-                drawDigit(digit, CRGB(255, 255, 255));
-                showCube();
-                delay(10);
-            }
-        }
-        publish(2, millis());
+        publish(true);
         Letters::stopWhen = interrupted;
         Letters::stepDelay = nextStep;
         Letters::place = &place;
@@ -231,7 +213,7 @@ void Message::run() {
     Settings last;  // the background keeps moving between messages
     TextureState bg(SHADERS[last.background], backgroundPalette(last), 1.0f);
     uint32_t then = millis();
-    publish(0, 0);
+    publish(false);
     while (true) {
         const GamepadState pad = RemoteInputs::gamepad(ROLE_MASTER);
         if (pad.connected && pad.miscButtons) return;

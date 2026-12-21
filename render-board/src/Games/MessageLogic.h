@@ -55,7 +55,7 @@ constexpr int MAX_WIRE = 12 + MAX_TEXT * 6, MAX_OUT = MAX_TEXT * 21;
 
 struct Settings {
     uint8_t size = 1, color = 0, background = 0, palette = 0;
-    bool live = false;  // "now:", shown while it is typed, not "msg:", after 3-2-1
+    bool live = false;  // "now:", goes on from where it is, not "msg:", from the start
 };
 
 inline int letterWidth(uint8_t size) { return size ? 16 : 12; }

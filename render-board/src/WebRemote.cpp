@@ -104,9 +104,8 @@ namespace {
     using WebRemote::kMaxMessage;
     bool watchAsked = false;
     char message[kMaxMessage + 1] = "";
-    uint8_t messageState = 0;
+    bool messageUp = false;
     bool messageStop = false;  // the page's Stop, until the cube is ready again
-    uint32_t messageEnd = 0;
     // The 15 puzzle and 2048: taps and swipes waiting, and the board.
     constexpr uint8_t kMoves = 8;
     uint8_t moves[kMoves];
@@ -252,7 +251,7 @@ namespace {
             portEXIT_CRITICAL(&lock);
         } else if (!strcmp(msg, "msgstop")) {
             portENTER_CRITICAL(&lock);
-            if (touch.claim(id, now)) { messageStop = messageState != 0; playUsed = true; message[0] = 0; }
+            if (touch.claim(id, now)) { messageStop = messageUp; playUsed = true; message[0] = 0; }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "play:", 5)) {
             const int index = atoi(msg + 5);
@@ -281,8 +280,7 @@ namespace {
             const int index = playIndex, first = firstGame, games = gameCount;
             const bool paused = playPaused;
             const int waiting = turnCount + turning;
-            const int msgState = messageState;
-            const long msgLeft = messageState ? long(messageEnd - now) : 0;
+            const bool msgUp = messageUp;
             char cube[55];
             memcpy(cube, stickers, sizeof(cube));
             char tiles[WebRemote::kMaxBoard + 1];
@@ -292,9 +290,9 @@ namespace {
             int n = snprintf(buf, sizeof(buf),
                 "{\"t\":%lu,\"game\":%d,\"paused\":%d,\"mine\":%d,\"busy\":%d,\"first\":%d,"
                 "\"burn\":%d,\"turns\":%d,\"cube\":\"%s\","
-                "\"w\":%d,\"d\":%d,\"h\":%d,\"msg\":%d,\"left\":%ld,\"board\":\"%s\",\"games\":\"",
+                "\"w\":%d,\"d\":%d,\"h\":%d,\"msg\":%d,\"board\":\"%s\",\"games\":\"",
                 stamp, index, paused, mine, busy, first, kBurn, waiting, cube,
-                RNDR_X, RNDR_Y, RNDR_Z, msgState, msgLeft > 0 ? msgLeft : 0L, tiles);
+                RNDR_X, RNDR_Y, RNDR_Z, msgUp, tiles);
             // Names are set once at boot and never contain quotes.
             for (int i = 0; i < games && n < int(sizeof(buf)) - 40; ++i) {
                 n += snprintf(buf + n, sizeof(buf) - n, "%s%.24s", i ? "|" : "", gameNames[i]);
@@ -810,11 +808,10 @@ namespace WebRemote {
         return percent;
     }
 
-    void publishMessage(uint8_t state, uint32_t endMs) {
+    void publishMessage(bool up) {
         portENTER_CRITICAL(&lock);
-        messageState = state;
-        messageEnd = endMs;
-        if (!state) messageStop = false;
+        messageUp = up;
+        if (!up) messageStop = false;
         portEXIT_CRITICAL(&lock);
     }
 
