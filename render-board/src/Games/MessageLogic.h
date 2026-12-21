@@ -120,9 +120,9 @@ inline bool compile(const char *msg, Settings &s, char *out, size_t room, int &c
     return true;
 }
 
-// The message goes by once (owner, 2026-12-21): it comes in at one corner,
-// travels around the cube and leaves, so each side sees all of it, in order,
-// one time. The scroller leaves one letter's width of space after the text;
+// The message goes around until stopped (owner, 2026-12-21). It comes in at
+// one corner and leaves before it comes in again, so each side sees all of
+// it, in order, each time. The scroller leaves one letter's width of space after the text;
 // this many spaces more keep the end from showing beside the beginning.
 constexpr int MAX_LEAD = 8;
 inline int leadSpaces(uint8_t size, int perimeter) {

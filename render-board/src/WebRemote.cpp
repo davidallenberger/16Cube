@@ -107,6 +107,7 @@ namespace {
     uint8_t messageState = 0;
     bool messageStop = false;  // the page's Stop, until the cube is ready again
     uint32_t messageEnd = 0;
+    uint16_t messagePercent = 100;  // the page's speed slider
     // Breakout: how far the finger moved, in lights, not yet taken.
     float nudgeX = 0, nudgeY = 0;  // the longest is a ping
 
@@ -228,9 +229,15 @@ namespace {
             portENTER_CRITICAL(&lock);
             if (touch.claim(id, now)) watchAsked = playUsed = true;
             portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "msgspeed:", 9)) {
+            const int percent = atoi(msg + 9);
+            if (percent < 50 || percent > 200) return;
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now)) { messagePercent = uint16_t(percent); playUsed = true; }
+            portEXIT_CRITICAL(&lock);
         } else if (!strcmp(msg, "msgstop")) {
             portENTER_CRITICAL(&lock);
-            if (touch.claim(id, now) && messageState) { messageStop = true; message[0] = 0; }
+            if (touch.claim(id, now) && messageState) { messageStop = playUsed = true; message[0] = 0; }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "play:", 5)) {
             const int index = atoi(msg + 5);
@@ -611,7 +618,7 @@ namespace WebRemote {
         });
         // The message page's preview art (pictures, font, colors, palettes),
         // read straight from flash.
-        server.on("/art3.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
+        server.on("/art4.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
             AsyncWebServerResponse *r = request->beginResponse(
                 "application/octet-stream", Message::artSize(),
                 [](uint8_t *buffer, size_t room, size_t from) -> size_t { return Message::art(buffer, room, from); });
@@ -758,6 +765,13 @@ namespace WebRemote {
         const bool any = message[0] != 0 || messageStop;
         portEXIT_CRITICAL(&lock);
         return any;
+    }
+
+    uint16_t messageSpeed() {
+        portENTER_CRITICAL(&lock);
+        const uint16_t percent = messagePercent;
+        portEXIT_CRITICAL(&lock);
+        return percent;
     }
 
     void publishMessage(uint8_t state, uint32_t endMs) {

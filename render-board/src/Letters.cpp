@@ -39,6 +39,7 @@ static void rotate16x16(uint32_t phase, int &x, int &y)
 namespace Letters
 {
     bool (*stopWhen)() = nullptr;
+    uint16_t (*stepDelay)() = nullptr;
 
     void scrollTextInternal(const char *text, uint32_t durationMs, uint16_t iterations,
                             float xScale, float yScale, uint8_t scrollDelayMs,
@@ -359,7 +360,7 @@ namespace Letters
             }
 
             showCube();
-            delay(scrollDelayMs); // Mechanical Tape Scroll Speed
+            delay(stepDelay ? stepDelay() : scrollDelayMs); // Mechanical Tape Scroll Speed
             scroll_pos++;
 
             if (scroll_pos > 0 && (scroll_pos % paddedWidth == 0))

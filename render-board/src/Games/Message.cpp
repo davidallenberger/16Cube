@@ -1,4 +1,5 @@
 #include "Message.h"
+#include "../TouchPad.h"
 #include "MessageLogic.h"
 #include "CubeCore.h"
 #include "Icons.h"
@@ -87,10 +88,31 @@ namespace {
         }
     }
 
+    bool isShowing = false;
+    uint32_t firstEndMs = 0;  // when the first time around ends
+    uint32_t stepsLeft = 0;   // in the first time around
+
+    // One step of the text at the page's speed.
+    uint16_t stepMs() {
+#if CUBINA_WEB_REMOTE
+        return uint16_t(STEP_MS * 100 / WebRemote::messageSpeed());
+#else
+        return STEP_MS;
+#endif
+    }
+
+    // The scroller asks this once a step, so the slider moves the end too.
+    uint16_t nextStep() {
+        const uint16_t ms = stepMs();
+        if (stepsLeft) firstEndMs = millis() + --stepsLeft * uint32_t(ms);
+        return ms;
+    }
+
     // The page's Stop or a newer message ends the one showing.
     bool interrupted() {
 #if CUBINA_WEB_REMOTE
-        WebRemote::keepPlaying();  // a long message is not an idle cube
+        // The idle minute never cuts off a long message's first time around.
+        if (stepsLeft && int32_t(firstEndMs - millis()) > int32_t(PlaySession::SHOW_MS)) WebRemote::keepPlaying();
         return WebRemote::messageWaiting();
 #else
         return false;
@@ -105,13 +127,27 @@ namespace {
 #endif
     }
 
+    // Tidies up however the message ends: leaving the app throws AppExit.
+    struct Showing {
+        Showing() { isShowing = true; }
+        ~Showing() {
+            isShowing = false;
+            Letters::stopWhen = nullptr;
+            Letters::stepDelay = nullptr;
+            publish(0, 0);
+        }
+    };
+
     // text has room for MAX_LEAD more letters.
     void show(char *text, const Settings &s, int columns) {
         const float scale = s.size ? 2.0f : 1.5f;
         const int lead = MessageLogic::leadSpaces(s.size, RNDR_PERIMETER);
-        const uint32_t runMs = uint32_t(columns + (lead + 1) * MessageLogic::letterWidth(s.size)) * STEP_MS;
+        stepsLeft = uint32_t(columns + (lead + 1) * MessageLogic::letterWidth(s.size));
+        const uint32_t runMs = stepsLeft * stepMs();
+        firstEndMs = millis() + 3000 + runMs;
+        const Showing guard;
         // Every color choice is named on serial (palette rule).
-        Serial.printf("[Message] \"%s\" size %s, text %s, background %s, palette %s, once, about %lu s\n",
+        Serial.printf("[Message] \"%s\" size %s, text %s, background %s, palette %s, until stopped, %lu s around\n",
                       text, s.size ? "Full" : "Big", TEXT_NAMES[s.color], SHADER_NAMES[s.background],
                       s.background == MessageLogic::BACKGROUNDS - 1 ? "none" : PALETTE_NAMES[s.palette],
                       (unsigned long)(runMs / 1000));
@@ -122,13 +158,13 @@ namespace {
         const ShaderMode bgMode = SHADERS[s.background];
 
         // 3-2-1 over the moving background, so whoever films can start.
-        publish(1, millis() + 3000 + runMs);
+        publish(1, millis() + 3000);
         TextureState bg(bgMode, bgPal, 1.0f);
         uint32_t last = millis();
         for (char digit = '3'; digit >= '1'; --digit) {
             const uint32_t from = millis();
             while (millis() - from < 1000) {
-                if (interrupted()) { publish(0, 0); return; }
+                if (interrupted()) return;
                 const uint32_t now = millis();
                 bg.advance(now - last);
                 last = now;
@@ -139,20 +175,21 @@ namespace {
                 delay(10);
             }
         }
-        publish(2, millis() + runMs);
+        publish(2, millis());
         Letters::stopWhen = interrupted;
+        Letters::stepDelay = nextStep;
         if (s.color == MessageLogic::RAINBOW) {
-            Letters::scrollTextCycles(text, 1, scale, scale, STEP_MS, CRGBPalette16(RainbowColors_p),
+            Letters::scrollTextCycles(text, 0, scale, scale, STEP_MS, CRGBPalette16(RainbowColors_p),
                                       MODE_LINEAR_FLOW, bgPal, bgMode, false, DIM_PERCENT, false);
         } else {
-            Letters::scrollTextCycles(text, 1, scale, scale, STEP_MS, TEXT[s.color], bgPal, bgMode,
+            Letters::scrollTextCycles(text, 0, scale, scale, STEP_MS, TEXT[s.color], bgPal, bgMode,
                                       false, DIM_PERCENT, false);
         }
-        Letters::stopWhen = nullptr;
-        if (interrupted()) Serial.println("[Message] stopped early");
-        publish(0, 0);
+        Serial.println("[Message] stopped");
     }
 }
+
+bool Message::showing() { return isShowing; }
 
 void Message::run() {
     Serial.println("Starting Message...");

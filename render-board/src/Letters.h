@@ -9,6 +9,10 @@ namespace Letters {
     // When set, a scroll ends early once this returns true: the message
     // page's Stop or a newer message (owner, 2026-12-20). Unset otherwise.
     extern bool (*stopWhen)();
+    // When set, the milliseconds before each step, asked every step, so the
+    // message page's speed slider works while the text moves (owner,
+    // 2026-12-21). Unset otherwise.
+    extern uint16_t (*stepDelay)();
 
     // THE MASTER INTERNAL DIRECTOR
     void scrollTextInternal(const char* text, uint32_t durationMs, uint16_t iterations, 

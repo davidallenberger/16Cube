@@ -80,13 +80,15 @@ namespace WebRemote {
     // The cube is playing or showing something for someone: not idle.
     void keepPlaying();
     // Message: the latest message sent from the page (MessageLogic.h checks
-    // it), and what the cube is doing with it: 0 ready, 1 counting 3-2-1,
-    // 2 scrolling, until endMs.
+    // it), and what the cube is doing with it: 0 ready, 1 counting 3-2-1
+    // until endMs, 2 scrolling.
     constexpr size_t kMaxMessage = 260;  // the longest /pad message
     bool takeMessage(char *out, size_t room);
     // A newer message or the page's Stop is waiting: end the one showing.
     bool messageWaiting();
     void publishMessage(uint8_t state, uint32_t endMs);
+    // The page's speed slider, in percent of the usual text speed.
+    uint16_t messageSpeed();
 
     // Render task: the game now running (0 = none) and whether it waits.
     void publishPlay(int index, bool paused);

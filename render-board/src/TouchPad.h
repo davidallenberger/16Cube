@@ -129,6 +129,9 @@ class PlaySession {
     // Games started from the page return to the show by themselves.
     static constexpr uint32_t IDLE_MS = 180000;  // connected, nobody touching
     static constexpr uint32_t LOST_MS = 60000;   // no pad at all
+    // A message going around the cube (owner, 2026-12-21): it keeps going,
+    // tablet or not, until a minute passes with nobody touching.
+    static constexpr uint32_t SHOW_MS = 60000;
 
     void start(uint32_t now, bool startedFromPage) {
         fromPage = startedFromPage;
@@ -136,11 +139,17 @@ class PlaySession {
         usedMs = seenMs = now;
     }
 
-    Step update(uint32_t now, bool connected, bool inUse) {
+    Step update(uint32_t now, bool connected, bool inUse, bool showing = false) {
         if (connected) {
             hadPad = true;
             seenMs = now;
-            if (inUse) usedMs = now;
+        }
+        if (inUse) usedMs = now;
+        if (showing) {
+            seenMs = now;
+            return fromPage && uint32_t(now - usedMs) > SHOW_MS ? Step::Quit : Step::Run;
+        }
+        if (connected) {
             return fromPage && uint32_t(now - usedMs) > IDLE_MS ? Step::Quit : Step::Run;
         }
         if (fromPage && uint32_t(now - seenMs) > LOST_MS) return Step::Quit;

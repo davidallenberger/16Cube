@@ -219,7 +219,7 @@ void CubeSystem::touchCheckpoint(RemoteInputs::Control &c) {
         const GamepadState p1 = RemoteInputs::gamepad(ROLE_MASTER);
         const GamepadState p2 = RemoteInputs::gamepad(ROLE_PLAYER_2);
         const PlaySession::Step step = playSession.update(
-            millis(), p1.connected || p2.connected, play.used || padInUse(p1) || padInUse(p2));
+            millis(), p1.connected || p2.connected, play.used || padInUse(p1) || padInUse(p2), Message::showing());
         if (step == PlaySession::Step::Quit) {
             Serial.println("Game ended: nobody playing");
             go(0, false);

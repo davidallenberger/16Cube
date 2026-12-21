@@ -106,6 +106,15 @@ static void testSession() {
     p.start(0, true);
     CHECK(p.update(PlaySession::IDLE_MS - 5, true, true) == Step::Run);
     CHECK(p.update(PlaySession::IDLE_MS + 5, true, false) == Step::Run);
+    // A message going around: a minute without a touch, tablet or not.
+    p.start(0, true);
+    CHECK(p.update(100, true, true, true) == Step::Run);
+    CHECK(p.update(30000, false, false, true) == Step::Run);
+    CHECK(p.update(100 + PlaySession::SHOW_MS, false, false, true) == Step::Run);
+    CHECK(p.update(101 + PlaySession::SHOW_MS, false, false, true) == Step::Quit);
+    CHECK(p.update(90000, true, true, true) == Step::Run);
+    CHECK(p.update(90000 + PlaySession::SHOW_MS, true, false, true) == Step::Run);
+    CHECK(p.update(90001 + PlaySession::SHOW_MS, true, false, true) == Step::Quit);
     // From the Bluetooth menu: pauses, never quits.
     p.start(0, false);
     CHECK(p.update(10, true, true) == Step::Run);

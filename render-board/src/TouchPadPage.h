@@ -80,6 +80,7 @@ h1{font-size:26px;margin:0 0 6px}
 #mopts button.on{border-color:#fff;box-shadow:0 0 0 2px #7fa0ff}
 #mopts .sw{width:34px;height:34px;padding:0}
 #mopts .sw.wide{width:64px}
+#mspeed{width:100%;height:34px;margin:0;accent-color:#3b6cff}
 #mex button{display:flex;align-items:center;gap:2px}
 #minfo{grid-column:1/3;color:#9a9aa8;font-size:15px;min-height:20px}
 #mhold{position:fixed;display:flex;gap:6px;padding:6px;background:#23232d;border:1px solid #5a5a70;border-radius:14px;z-index:5;box-shadow:0 6px 20px #000a}
@@ -100,7 +101,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div class="ar" style="left:90%;top:50%">▶</div><div class="ar" style="left:10%;top:50%">◀</div>
 <div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><div id="compose" hidden><canvas id="mprev"></canvas>
 <div id="mrow"><div id="medit" contenteditable="true" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><button id="mclear">Clear</button><button id="msend">Show it</button><button id="mstop" hidden>Stop</button></div>
-<div id="mpics"></div><div id="mopts">Text<div id="mink"></div>Size<div id="msize"></div>Background<div id="mbg"></div>Colors<div id="mpal"></div>Try one<div id="mex"></div></div>
+<div id="mpics"></div><div id="mopts"><label for="mspeed">Speed <span id="mpct"></span></label><input type="range" id="mspeed" min="50" max="200" step="10">Text<div id="mink"></div>Size<div id="msize"></div>Background<div id="mbg"></div>Colors<div id="mpal"></div>Try one<div id="mex"></div></div>
 <div id="minfo"></div></div><canvas id="cube" hidden></canvas></div></div>
 <div id="stop" hidden></div><div id="mhold" hidden></div>
 <div id="turn">Turn the screen sideways</div>
@@ -373,10 +374,10 @@ setInterval(()=>{ping();show();
  if(ws&&!document.hidden&&now()-Math.max(heard,openedAt)>2500){const w=ws;ws=null;w.onclose=w.onmessage=w.onopen=null;try{w.close()}catch(e){}connect()}
 },250);
 // Message (owner, 2026-12-20): type a message, add pictures, pick colors and
-// a moving background; the cube counts 3-2-1 and scrolls it once. Hold a
+// a moving background; the cube counts 3-2-1 and scrolls it until stopped. Hold a
 // picture for its turn and shimmer choices. The preview draws the band of
 // lights around the cube the way the cube's scroller does (Letters.cpp),
-// from the cube's own pictures and font (/art3.bin).
+// from the cube's own pictures and font (/art4.bin).
 const M=(()=>{
  // Same order as MessageLogic.h: name, first frame, frames, and the frame
  // the page shows when it is not the first.
@@ -394,9 +395,9 @@ const M=(()=>{
  const MAX_TEXT=40; // letters and pictures together (owner, 2026-12-21)
  const EXAMPLES=[['I ',[7,'C'],' YOU'],[[1,''],' CUBINA ',[1,'']],[[0,''],[3,''],[2,''],[4,''],[5,'']],['PEACE ',[9,'C'],' LOVE']];
  const ed=$('medit'),cv=$('mprev'),g=cv.getContext('2d'),hold=$('mhold');
- let art=null,cache={},set={size:1,color:0,bg:0,pal:0},pieces=[],good='',range=null,menu=null,timer=0,shown=false;
+ let art=null,cache={},set={size:1,color:0,bg:0,pal:0,speed:100},pieces=[],good='',range=null,menu=null,timer=0,shown=false;
  function load(){if(art)return Promise.resolve(art);
-  return fetch('/art3.bin').then(r=>r.arrayBuffer()).then(b=>{const u=new Uint8Array(b),n=u[1],nc=u[2],np=u[3];let o=4;
+  return fetch('/art4.bin').then(r=>r.arrayBuffer()).then(b=>{const u=new Uint8Array(b),n=u[1],nc=u[2],np=u[3];let o=4;
    const pics=u.subarray(o,o+=n*256),cols=[];for(let i=0;i<nc;i++,o+=3)cols.push([u[o],u[o+1],u[o+2]]);
    const font=u.subarray(o,o+=95*8),pals=[];for(let i=0;i<np;i++){const p=[];for(let k=0;k<16;k++,o+=3)p.push([u[o],u[o+1],u[o+2]]);pals.push(p)}
    return art={pics,cols,font,pals}})}
@@ -470,20 +471,28 @@ const M=(()=>{
   $('mex').innerHTML='';EXAMPLES.forEach(x=>{const b=document.createElement('button');
    x.forEach(p=>{if(typeof p=='string')b.append(p);else{const im=document.createElement('img');im.src=face(p[0]);b.append(im)}});
    b.onclick=()=>{ed.innerHTML='';x.forEach(p=>typeof p=='string'?ed.append(p):ed.append(chip(p[0],p[1])));caretEnd();changed()};$('mex').append(b)})}
- const step=()=>st&&st.burn?150:95;
- // Blank columns after the message: all the way around, so it goes by once.
+ const step=()=>(st&&st.burn?150:95)*100/set.speed;
+ // The slider also changes a message already going around (owner, 2026-12-21).
+ let told=0;const tell=()=>{told=now();send('msgspeed:'+set.speed)};
+ const speedText=()=>{$('mspeed').value=set.speed;$('mpct').textContent=set.speed+'%'};
+ $('mspeed').oninput=()=>{set.speed=+$('mspeed').value;speedText();info();if(now()-told>150)tell()};
+ $('mspeed').onchange=()=>{localStorage.setItem('message look',JSON.stringify(set));tell()};
+ // Writing or choosing counts as using the cube.
+ let used=0;const use=()=>{if(now()-used>5000){used=now();send('use')}};
+ ['pointerdown','input'].forEach(k=>$('compose').addEventListener(k,use));
+ // Blank columns after the message: all the way around, so it leaves before it comes in again.
  const gap=()=>{const w=set.size?16:12;return Math.max(1,Math.ceil(perim()/w))*w};
  function secs(){return Math.round((count(pieces).cols+gap())*step()/1000)}
  let flash=0;function note(t){$('minfo').textContent=t;flash=now()+2500}
  function info(){if(now()<flash)return;const c=count(pieces),busy=st&&st.msg;
   // While one shows, Show it puts this one up instead; Stop ends it (owner, 2026-12-20).
   $('msend').disabled=!c.cols||!live();$('msend').textContent=busy?'Show this now':'Show it';$('mstop').hidden=!busy;
-  $('minfo').textContent=busy==1?'Get ready to film: it starts in '+Math.max(1,Math.ceil((st.left-secs()*1000)/1000))+' s':
-   busy==2?'On the cube now: '+Math.ceil(st.left/1000)+' s left':
+  $('minfo').textContent=busy==1?'Get ready to film: it starts in '+Math.max(1,Math.ceil(st.left/1000))+' s':
+   busy==2?'Going around the cube until you tap Stop, or a minute after the last touch.':
    !c.cols?'Type a message, or tap a picture. Hold a picture to make it turn or shimmer.':
-   'About '+(secs()+3)+' s on the cube, 3-2-1 first · '+(c.letters+c.pics)+' of '+MAX_TEXT+' letters and pictures'}
+   '3-2-1, then '+secs()+' s each time around, until you tap Stop · '+(c.letters+c.pics)+' of '+MAX_TEXT+' letters and pictures'}
  $('msend').onclick=()=>{if(!pieces.length)return;closeMenu();buzz();ed.blur();
-  send('msg:'+[set.size,set.color,set.bg,set.pal].join(':')+':'+pieces.map(p=>typeof p=='string'?p:'`'+p.m+p.i+'`').join(''));
+  tell();send('msg:'+[set.size,set.color,set.bg,set.pal].join(':')+':'+pieces.map(p=>typeof p=='string'?p:'`'+p.m+p.i+'`').join(''));
   $('msend').disabled=true;note('Sent. Get ready to film!')};
  $('mclear').onclick=()=>{closeMenu();buzz();ed.innerHTML='';range=null;changed()};
  $('mstop').onclick=()=>{buzz();send('msgstop');note('Stopped.')};
@@ -503,13 +512,14 @@ const M=(()=>{
    case 6:v=128+90*S(u*.25+S(h*.3+t)*2)+60*S(w*.3-t*.7);break;
    default:return[0,0,0]}
   return pal(set.pal,v).map(c=>c*64/255)}
+ let pos=0,was=0;
  function draw(){if(cv.hidden||!art)return;requestAnimationFrame(draw);
   const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;if(cv.width!=Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
   const P=perim(),sz=Math.min(cv.width/P,cv.height/16),ox=(cv.width-sz*P)/2,oy=(cv.height-sz*16)/2,ms=performance.now(),t=ms/1000;
   const W=set.size?16:12,sc=set.size?2:1.5,H=Math.round(8*sc),off=(16-H)/2;
   const list=[];let tot=0;pieces.forEach(p=>{if(typeof p=='string'){list.push({c:p.charCodeAt(0),x:tot,w:W});tot+=W}else{const[,f,n]=PICS[p.i];list.push({f,n,m:p.m,x:tot,w:16});tot+=16}});
-  const pad=tot+gap(),s=Math.floor(ms/step()),anim=Math.floor(ms/120),rb=Math.floor(ms/30)*8;
-  g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);
+  const pad=tot+gap(),s=Math.floor(pos+=Math.min(200,ms-was)/step()),anim=Math.floor(ms/120),rb=Math.floor(ms/30)*8;
+  was=ms;g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);
   for(let p=0;p<P;p++){const[u,w]=around(p),mc=tot?((s-p)%pad+pad)%pad:-1;let it=null;
    if(mc>=0&&mc<tot)for(const q of list)if(mc>=q.x&&mc<q.x+q.w){it=q;break}
    for(let h=0;h<16;h++){let c=back(u,w,h,t);const vh=15-h;
@@ -524,8 +534,9 @@ const M=(()=>{
   // Corners of the cube.
   g.fillStyle='#3a3a48';for(let k=1;k<4;k++){const x=ox+(P-k*P/4)*sz;g.fillRect(x-1,oy,2,16*sz)}}
  return{
-  open(){load().then(()=>{tray();if(!good){const s=localStorage.getItem('message look');if(s)try{Object.assign(set,JSON.parse(s))}catch(e){}}
-   options();changed();draw()}).catch(()=>note('Could not load the pictures from the cube.'))},
+  open(){load().then(()=>{tray();if(!good){const s=localStorage.getItem('message look');if(s)try{Object.assign(set,JSON.parse(s))}catch(e){}
+    if(!(set.speed>=50&&set.speed<=200))set.speed=100}
+   speedText();   options();changed();draw()}).catch(()=>note('Could not load the pictures from the cube.'))},
   status:info,load,icon:()=>art&&icon(21),
   keys:e=>e.target==ed||ed.contains(e.target)};
 })();
