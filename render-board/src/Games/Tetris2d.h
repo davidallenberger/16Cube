@@ -13,8 +13,8 @@ public:
 private:
     void play();
     // Pure 2D logical representation
-    // 12 wide in the middle of a 16-wide face, between two dark blue lines
-    // (owner, 2026-12-21). A narrower face is all board.
+    // 12 wide in the middle of a 16-wide face, between dark blue bars two
+    // lights wide (owner, 2026-12-21). A narrower face is all board.
     static constexpr int W = RNDR_X >= 16 ? 12 : RNDR_X;
     static constexpr int LEFT = (RNDR_X - W) / 2;
     static constexpr int H = RNDR_Z;

@@ -11,7 +11,7 @@
 // The art lives in IconArt.cpp.
 extern const uint8_t icons[NUMBER_OF_ICONS][ICON_SIZE];
 // The color of a picture's color code, 0 to ICON_COLOR_COUNT - 1.
-#define ICON_COLOR_COUNT 48
+#define ICON_COLOR_COUNT 49
 CRGB iconColorOf(uint8_t code);
 
 namespace Icons {

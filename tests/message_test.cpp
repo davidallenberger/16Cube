@@ -65,9 +65,13 @@ int main() {
     CHECK(!ok((head + std::string(41, 'A')).c_str()));
     // The disco ball is gone (owner, 2026-12-21).
     for (const MessageLogic::Picture &p : MessageLogic::PICTURES) CHECK(!std::strstr(p.name, "Disco"));
-    // Passes: two, or around the cube twice for a short message.
-    CHECK(MessageLogic::passes(200, 1, 60) == 2);
-    CHECK(MessageLogic::passes(16, 1, 60) == 4);  // 32 columns: 120 / 32 -> 4
+    // Blank columns (one letter is the scroller's own) reach around the cube,
+    // so the message goes by once: 60 lights, and 36 on the narrow face.
+    for (int perimeter : {60, 36}) for (int size = 0; size < 2; ++size) {
+        const int lead = MessageLogic::leadSpaces(uint8_t(size), perimeter);
+        CHECK(lead >= 0 && lead <= MessageLogic::MAX_LEAD);
+        CHECK((lead + 1) * MessageLogic::letterWidth(uint8_t(size)) >= perimeter);
+    }
     // The page's picture list is the cube's.
     std::ifstream f("render-board/src/TouchPadPage.h");
     std::stringstream ss;

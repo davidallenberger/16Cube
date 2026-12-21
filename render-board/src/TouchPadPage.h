@@ -373,14 +373,14 @@ setInterval(()=>{ping();show();
  if(ws&&!document.hidden&&now()-Math.max(heard,openedAt)>2500){const w=ws;ws=null;w.onclose=w.onmessage=w.onopen=null;try{w.close()}catch(e){}connect()}
 },250);
 // Message (owner, 2026-12-20): type a message, add pictures, pick colors and
-// a moving background; the cube counts 3-2-1 and scrolls it twice. Hold a
+// a moving background; the cube counts 3-2-1 and scrolls it once. Hold a
 // picture for its turn and shimmer choices. The preview draws the band of
 // lights around the cube the way the cube's scroller does (Letters.cpp),
-// from the cube's own pictures and font (/art2.bin).
+// from the cube's own pictures and font (/art3.bin).
 const M=(()=>{
  // Same order as MessageLogic.h: name, first frame, frames, and the frame
  // the page shows when it is not the first.
- const PICS=[['Pac-Man',1,3],['Ms. Pac-Man',4,3,6],['Pinky',7,4],['Blinky',11,4],['Inky',15,4],['Clyde',33,4],
+ const PICS=[['Pac-Man',1,3,2],['Ms. Pac-Man',4,3,5],['Pinky',7,4],['Blinky',11,4],['Inky',15,4],['Clyde',33,4],
   ['Scared ghost',19,2],['Heart',21,1],['Yin-yang',22,1],['Peace',23,1],['Mushroom',24,1],['Music notes',25,1],
   ['Heart note',26,1],['Burning Man',27,1],['Om',28,1],['Pizza',30,1],['Smiley',31,1],['Cocktail',32,1],
   ['Speaker',37,4],['Acid smiley',41,4],['Dancer',45,4],['Magic mushroom',49,4],['Eye',53,4],['Lightning',57,4],
@@ -396,7 +396,7 @@ const M=(()=>{
  const ed=$('medit'),cv=$('mprev'),g=cv.getContext('2d'),hold=$('mhold');
  let art=null,cache={},set={size:1,color:0,bg:0,pal:0},pieces=[],good='',range=null,menu=null,timer=0,shown=false;
  function load(){if(art)return Promise.resolve(art);
-  return fetch('/art2.bin').then(r=>r.arrayBuffer()).then(b=>{const u=new Uint8Array(b),n=u[1],nc=u[2],np=u[3];let o=4;
+  return fetch('/art3.bin').then(r=>r.arrayBuffer()).then(b=>{const u=new Uint8Array(b),n=u[1],nc=u[2],np=u[3];let o=4;
    const pics=u.subarray(o,o+=n*256),cols=[];for(let i=0;i<nc;i++,o+=3)cols.push([u[o],u[o+1],u[o+2]]);
    const font=u.subarray(o,o+=95*8),pals=[];for(let i=0;i<np;i++){const p=[];for(let k=0;k<16;k++,o+=3)p.push([u[o],u[o+1],u[o+2]]);pals.push(p)}
    return art={pics,cols,font,pals}})}
@@ -471,7 +471,9 @@ const M=(()=>{
    x.forEach(p=>{if(typeof p=='string')b.append(p);else{const im=document.createElement('img');im.src=face(p[0]);b.append(im)}});
    b.onclick=()=>{ed.innerHTML='';x.forEach(p=>typeof p=='string'?ed.append(p):ed.append(chip(p[0],p[1])));caretEnd();changed()};$('mex').append(b)})}
  const step=()=>st&&st.burn?150:95;
- function secs(){const c=count(pieces),w=set.size?16:12,pad=c.cols+w,per=perim(),n=pad>=per?2:Math.ceil(2*per/pad);return Math.round(n*pad*step()/1000)}
+ // Blank columns after the message: all the way around, so it goes by once.
+ const gap=()=>{const w=set.size?16:12;return Math.max(1,Math.ceil(perim()/w))*w};
+ function secs(){return Math.round((count(pieces).cols+gap())*step()/1000)}
  let flash=0;function note(t){$('minfo').textContent=t;flash=now()+2500}
  function info(){if(now()<flash)return;const c=count(pieces),busy=st&&st.msg;
   // While one shows, Show it puts this one up instead; Stop ends it (owner, 2026-12-20).
@@ -506,7 +508,7 @@ const M=(()=>{
   const P=perim(),sz=Math.min(cv.width/P,cv.height/16),ox=(cv.width-sz*P)/2,oy=(cv.height-sz*16)/2,ms=performance.now(),t=ms/1000;
   const W=set.size?16:12,sc=set.size?2:1.5,H=Math.round(8*sc),off=(16-H)/2;
   const list=[];let tot=0;pieces.forEach(p=>{if(typeof p=='string'){list.push({c:p.charCodeAt(0),x:tot,w:W});tot+=W}else{const[,f,n]=PICS[p.i];list.push({f,n,m:p.m,x:tot,w:16});tot+=16}});
-  const pad=tot+W,s=Math.floor(ms/step()),anim=Math.floor(ms/120),rb=Math.floor(ms/30)*8;
+  const pad=tot+gap(),s=Math.floor(ms/step()),anim=Math.floor(ms/120),rb=Math.floor(ms/30)*8;
   g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);
   for(let p=0;p<P;p++){const[u,w]=around(p),mc=tot?((s-p)%pad+pad)%pad:-1;let it=null;
    if(mc>=0&&mc<tot)for(const q of list)if(mc>=q.x&&mc<q.x+q.w){it=q;break}
@@ -524,7 +526,7 @@ const M=(()=>{
  return{
   open(){load().then(()=>{tray();if(!good){const s=localStorage.getItem('message look');if(s)try{Object.assign(set,JSON.parse(s))}catch(e){}}
    options();changed();draw()}).catch(()=>note('Could not load the pictures from the cube.'))},
-  status:info,load,icon:()=>art&&face(1),
+  status:info,load,icon:()=>art&&icon(21),
   keys:e=>e.target==ed||ed.contains(e.target)};
 })();
 M.load().then(()=>tileKey='').catch(()=>{});

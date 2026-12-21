@@ -611,7 +611,7 @@ namespace WebRemote {
         });
         // The message page's preview art (pictures, font, colors, palettes),
         // read straight from flash.
-        server.on("/art2.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
+        server.on("/art3.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
             AsyncWebServerResponse *r = request->beginResponse(
                 "application/octet-stream", Message::artSize(),
                 [](uint8_t *buffer, size_t room, size_t from) -> size_t { return Message::art(buffer, room, from); });

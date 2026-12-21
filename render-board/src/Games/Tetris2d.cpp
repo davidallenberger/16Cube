@@ -72,8 +72,10 @@ void Tetris2d::drawBoard() {
     clearAll();
     if (LEFT > 0) {
         for (int y = 0; y < H; y++) {
-            drawFace(LEFT - 1, y, CRGB(0, 0, 70));  // dark blue borders
-            drawFace(LEFT + W, y, CRGB(0, 0, 70));
+            for (int x = 0; x < LEFT; x++) {  // dark blue borders
+                drawFace(x, y, CRGB(0, 0, 70));
+                drawFace(LEFT + W + x, y, CRGB(0, 0, 70));
+            }
         }
     }
     for (int x = 0; x < W; x++) {

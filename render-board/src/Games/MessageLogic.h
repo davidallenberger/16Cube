@@ -47,7 +47,7 @@ constexpr int PICTURE_COUNT = sizeof(PICTURES) / sizeof(PICTURES[0]);
 constexpr int TEXT_COLORS = 9, RAINBOW = TEXT_COLORS;
 constexpr int BACKGROUNDS = 8, PALETTES = 7;
 // Letters and pictures together, in any mix (owner, 2026-12-21). Forty at
-// Full size scroll past twice in about two minutes on the desktop cube.
+// Full size go by in about a minute on the desktop cube.
 constexpr int MAX_TEXT = 40;
 // The longest page message ("msg:1:0:0:0:" and 40 of "`CR42`") and the
 // longest text it compiles to (40 of "`CR(100.101.102.103)`").
@@ -120,14 +120,14 @@ inline bool compile(const char *msg, Settings &s, char *out, size_t room, int &c
     return true;
 }
 
-// The scroller adds a letter's width of space after the message and repeats
-// it around the band, counting one pass each time it has moved by that
-// width. Two passes, or enough passes to go around the cube twice when the
-// message is shorter than the band.
-inline int passes(int columns, uint8_t size, int perimeter) {
-    const int padded = columns + (size ? 16 : 12);
-    if (padded >= perimeter) return 2;
-    return (2 * perimeter + padded - 1) / padded;
+// The message goes by once (owner, 2026-12-21): it comes in at one corner,
+// travels around the cube and leaves, so each side sees all of it, in order,
+// one time. The scroller leaves one letter's width of space after the text;
+// this many spaces more keep the end from showing beside the beginning.
+constexpr int MAX_LEAD = 8;
+inline int leadSpaces(uint8_t size, int perimeter) {
+    const int w = letterWidth(size), n = (perimeter + w - 1) / w - 1;
+    return n > MAX_LEAD ? MAX_LEAD : n;
 }
 
 }  // namespace MessageLogic

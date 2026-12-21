@@ -105,15 +105,19 @@ namespace {
 #endif
     }
 
-    void show(const char *text, const Settings &s, int columns) {
+    // text has room for MAX_LEAD more letters.
+    void show(char *text, const Settings &s, int columns) {
         const float scale = s.size ? 2.0f : 1.5f;
-        const int passes = MessageLogic::passes(columns, s.size, RNDR_PERIMETER);
-        const uint32_t runMs = uint32_t(passes) * (columns + MessageLogic::letterWidth(s.size)) * STEP_MS;
+        const int lead = MessageLogic::leadSpaces(s.size, RNDR_PERIMETER);
+        const uint32_t runMs = uint32_t(columns + (lead + 1) * MessageLogic::letterWidth(s.size)) * STEP_MS;
         // Every color choice is named on serial (palette rule).
-        Serial.printf("[Message] \"%s\" size %s, text %s, background %s, palette %s, %d passes, about %lu s\n",
+        Serial.printf("[Message] \"%s\" size %s, text %s, background %s, palette %s, once, about %lu s\n",
                       text, s.size ? "Full" : "Big", TEXT_NAMES[s.color], SHADER_NAMES[s.background],
                       s.background == MessageLogic::BACKGROUNDS - 1 ? "none" : PALETTE_NAMES[s.palette],
-                      passes, (unsigned long)(runMs / 1000));
+                      (unsigned long)(runMs / 1000));
+        const size_t end = strlen(text);
+        memset(text + end, ' ', lead);
+        text[end + lead] = 0;
         const CRGBPalette16 bgPal = backgroundPalette(s);
         const ShaderMode bgMode = SHADERS[s.background];
 
@@ -138,10 +142,10 @@ namespace {
         publish(2, millis() + runMs);
         Letters::stopWhen = interrupted;
         if (s.color == MessageLogic::RAINBOW) {
-            Letters::scrollTextCycles(text, uint16_t(passes), scale, scale, STEP_MS, CRGBPalette16(RainbowColors_p),
+            Letters::scrollTextCycles(text, 1, scale, scale, STEP_MS, CRGBPalette16(RainbowColors_p),
                                       MODE_LINEAR_FLOW, bgPal, bgMode, false, DIM_PERCENT, false);
         } else {
-            Letters::scrollTextCycles(text, uint16_t(passes), scale, scale, STEP_MS, TEXT[s.color], bgPal, bgMode,
+            Letters::scrollTextCycles(text, 1, scale, scale, STEP_MS, TEXT[s.color], bgPal, bgMode,
                                       false, DIM_PERCENT, false);
         }
         Letters::stopWhen = nullptr;
@@ -161,11 +165,11 @@ void Message::run() {
         if (pad.connected && pad.miscButtons) return;
 #if CUBINA_WEB_REMOTE
         static_assert(MessageLogic::MAX_WIRE <= int(WebRemote::kMaxMessage), "the longest message fits");
-        static char in[MessageLogic::MAX_WIRE + 1], text[MessageLogic::MAX_OUT + 1];
+        static char in[MessageLogic::MAX_WIRE + 1], text[MessageLogic::MAX_OUT + MessageLogic::MAX_LEAD + 1];
         Settings s;
         int columns = 0;
         if (WebRemote::takeMessage(in, sizeof(in))) {
-            if (MessageLogic::compile(in, s, text, sizeof(text), columns)) {
+            if (MessageLogic::compile(in, s, text, MessageLogic::MAX_OUT + 1, columns)) {
                 show(text, s, columns);
                 last = s;
                 bg = TextureState(SHADERS[last.background], backgroundPalette(last), 1.0f);
