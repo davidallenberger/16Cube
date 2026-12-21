@@ -146,7 +146,7 @@ template <int W> static void testPellets(int level) {
     g.turn(1, 0);
     g.tick(t);
     while (!g.hunting() && t < 20000) g.tick(t += 16), g.u = W / 2, g.z = 0;
-    CHECK(t > 7900 && t < 8200);
+    CHECK(t > 9650 && t < 9950);
     g.u = 6; g.z = 6; g.du = 0; g.dz = 1;
     g.chasers[Game::RED].u = 3; g.chasers[Game::RED].z = 6;
     g.target(Game::RED, tu, tz); CHECK(tu == 6 && tz == 6);
@@ -156,7 +156,17 @@ template <int W> static void testPellets(int level) {
     g.target(Game::ORANGE, tu, tz); CHECK(tu == 6 && tz == 6);
     g.chasers[Game::ORANGE].z = 11;
     g.target(Game::ORANGE, tu, tz); CHECK(tu == 0 && tz == 0);
-    CHECK(Game::scareTime(1) == 6000 && Game::scareTime(4) == 3000 && Game::scareTime(9) == 2000);
+    CHECK(Game::scareTime(1) == 7500 && Game::scareTime(4) == 3750 && Game::scareTime(9) == 2500);
+
+    // Across the face on time, whatever the frame length.
+    for (uint32_t frame : {5u, 16u, 37u}) {
+        g.startLevel(level, 0, 7);
+        g.turn(-1, 0);
+        uint32_t at = 0, from = 0;
+        while (g.u != 0 && at < 20000) { g.tick(at += frame); if (g.waiting() || !from) from = at; }
+        const uint32_t due = uint32_t(W / 2) * Game::PLAYER_MS;
+        CHECK(at - from + frame >= due && at - from <= due + 2 * frame);
+    }
 
     int cleared = 0, caught = 0, livesLost = 0, games = 40;
     uint32_t longest = 0;
@@ -208,7 +218,7 @@ template <int W> static void testPellets(int level) {
                 anyScared |= c.scared;
             }
             if (!anyScared) scaredSince = t;
-            CHECK(t - scaredSince <= 6100 || g.scareLeft() > 0);
+            CHECK(t - scaredSince <= 7600 || g.scareLeft() > 0);
             CHECK(g.scareLeft() || !anyScared);
             if (e == Event::Won) { won = true; CHECK(!g.left); }
             if (e == Event::Caught) ++caught;

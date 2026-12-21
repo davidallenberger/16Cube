@@ -117,8 +117,11 @@ class PelletLogic {
     enum State : uint8_t { HOME, OUT, EYES };  // EYES: caught, on the way home
 
     static constexpr int CHASERS = 4;
-    static constexpr uint32_t PLAYER_MS = 220;  // 25 % slower than at first (owner)
-    static constexpr uint32_t EYES_MS = 70;
+    // Time per light, so crossing the 16-wide face (15 steps) takes 4.1 s,
+    // about what the arcade's level 1 takes while eating (owner, 2026-12-21:
+    // slower; it was 220, 3.3 s).
+    static constexpr uint32_t PLAYER_MS = 275;
+    static constexpr uint32_t EYES_MS = 88;
     static constexpr uint32_t FLASH_MS = 2000;  // the last part of the scare
     typedef PelletBoards<W> Boards;
     static constexpr int BYTES = 2 * W * H;     // the caller's memory
@@ -156,7 +159,7 @@ class PelletLogic {
         phaseMs = PHASES[0];
         lastMs = movedMs = now;
         const int DOOR = board().door;
-        static const uint16_t LEAVE[CHASERS] = {0, 1000, 4000, 8000};
+        static const uint16_t LEAVE[CHASERS] = {0, 1250, 5000, 10000};
         for (int i = 0; i < CHASERS; ++i) {
             Chaser &c = chasers[i];
             c = Chaser();
@@ -174,13 +177,13 @@ class PelletLogic {
     bool waiting() const { return !du && !dz; }
     uint32_t scareLeft() const { return scareMs; }
     bool hunting() const { return phase % 2; }
-    static uint32_t scareTime(int level) { return level < 5 ? uint32_t(7 - level) * 1000 : 2000; }
+    static uint32_t scareTime(int level) { return level < 5 ? uint32_t(7 - level) * 1250 : 2500; }
 
-    // 287 ms a step at level 1, 13 less each level, never as fast as you
-    // (25 % slower than at first, owner 2026-12-20).
+    // 359 ms a step at level 1 (5.4 s across), 16 less each level, never as
+    // fast as you. Slowed with the player (owner, 2026-12-21).
     uint32_t chaserMs(int i) const {
-        const int ms = 300 - 13 * level;
-        const uint32_t step = ms < 233 ? 233 : ms;
+        const int ms = 375 - 16 * level;
+        const uint32_t step = ms < 291 ? 291 : ms;
         // Red hurries when few pellets are left.
         return i == RED && left * 5 < total ? step * 9 / 10 : step;
     }
@@ -199,7 +202,7 @@ class PelletLogic {
         if (uint32_t(now - movedMs) >= PLAYER_MS) {
             if (free(u, z, wantU, wantZ)) { du = wantU; dz = wantZ; }
             if (free(u, z, du, dz)) {
-                movedMs = now;
+                movedMs = stepped(movedMs, PLAYER_MS, now);
                 go(u, z, du, dz);
                 eat(now);
                 const Event e = meet();
@@ -215,7 +218,7 @@ class PelletLogic {
             if (c.state == EYES) ms = EYES_MS;
             else if (c.scared) ms = ms * 8 / 5;
             if (uint32_t(now - c.movedMs) < ms) continue;
-            c.movedMs = now;
+            c.movedMs = stepped(c.movedMs, ms, now);
             step(i);
             const Event e = meet();
             if (e == Event::Lost) return e;
@@ -253,6 +256,11 @@ class PelletLogic {
     }
 
   private:
+    // When a step counts as taken: on schedule, however long the frames are;
+    // from now after a wait (at a wall, say), so nobody rushes to catch up.
+    static uint32_t stepped(uint32_t moved, uint32_t ms, uint32_t now) {
+        return uint32_t(now - moved) < 2 * ms ? moved + ms : now;
+    }
     static constexpr int LEAD = W >= 16 ? 5 : 3;  // how far ahead pink aims
     static const uint16_t PHASES[7];  // corners, hunt, corners, ... then hunt
 
@@ -348,7 +356,7 @@ class PelletLogic {
             if (!here) {
                 c.state = HOME;
                 c.z = int8_t(board().door - 1);
-                c.leaveMs = 1000;
+                c.leaveMs = 1250;
                 return;
             }
             for (int k = 0; k < 4; ++k) {
@@ -385,4 +393,4 @@ class PelletLogic {
 };
 
 template <int W, int H>
-const uint16_t PelletLogic<W, H>::PHASES[7] = {7000, 20000, 7000, 20000, 5000, 20000, 5000};
+const uint16_t PelletLogic<W, H>::PHASES[7] = {8750, 25000, 8750, 25000, 6250, 25000, 6250};
