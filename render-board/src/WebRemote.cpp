@@ -7,12 +7,17 @@
 #undef micros
 #undef delay
 
+#include "TouchPad.h"
+#include "TouchPadPage.h"
+#include "Games/Message.h"
+#include "CubeCore.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
 #include <esp_heap_caps.h>
+#include <new>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -25,14 +30,20 @@
 // Which cube the page's amp estimate is for (estimateRemotePower).
 #ifdef HARDWARE_BURNCUBE
 #define CUBINA_SUPPLY_TEXT "BurnCube, 24 V"
+static constexpr int kBurn = 1;  // which side of the cube players face
 #else
 #define CUBINA_SUPPLY_TEXT "desktop cube, 5 V"
+static constexpr int kBurn = 0;
 #endif
 // Below this much free heap after Wi-Fi starts, the remote turns itself off
 // and the cube keeps playing without it.
 #ifndef CUBINA_REMOTE_MIN_HEAP
 #define CUBINA_REMOTE_MIN_HEAP 60000
 #endif
+
+// web/game_icons.jpg, put in flash by the build (platformio.ini).
+extern const uint8_t gameIconsStart[] asm("_binary_web_game_icons_jpg_start");
+extern const uint8_t gameIconsEnd[] asm("_binary_web_game_icons_jpg_end");
 
 namespace {
     portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
@@ -69,6 +80,40 @@ namespace {
     DNSServer dns;
     AsyncWebServer server(80);
     AsyncWebSocket ws("/ws");
+    AsyncWebSocket padWs("/pad");
+
+    // ---- Touch games (all under lock) ----
+    TouchPad touch;
+    int playRequest = -1;         // the latest tap wins
+    int playIndex = 0;
+    bool playPaused = false;
+    const char *gameNames[WebRemote::kMaxGames] = {};
+    uint8_t gameCount = 0;
+    int firstGame = 1;
+    bool playUsed = false;
+    constexpr uint8_t kTurns = 12;
+    WebRemote::Turn turns[kTurns];
+    uint8_t turnHead = 0, turnCount = 0;
+    bool turning = false;         // taken by the game, stickers not yet sent
+    char stickers[55] = "";
+    // Shape Fun: shapes picked on the page, waiting for the cube.
+    constexpr uint8_t kShapes = 8;
+    uint8_t shapes[kShapes];
+    uint8_t shapeHead = 0, shapeCount = 0;
+    // The longest: a message from the message page (MessageLogic.h).
+    using WebRemote::kMaxMessage;
+    bool watchAsked = false;
+    char message[kMaxMessage + 1] = "";
+    bool messageUp = false;
+    bool messageStop = false;  // the page's Stop, until the cube is ready again
+    // The 15 puzzle and 2048: taps and swipes waiting, and the board.
+    constexpr uint8_t kMoves = 8;
+    uint8_t moves[kMoves];
+    uint8_t moveHead = 0, moveCount = 0;
+    char board[WebRemote::kMaxBoard + 1] = "";
+    uint16_t messagePercent = 100;  // the page's speed slider
+    // Breakout: how far the finger moved, in lights, not yet taken.
+    float nudgeX = 0, nudgeY = 0;  // the longest is a ping
 
     void copyText(char *dst, size_t size, const char *src) {
         strncpy(dst, src ? src : "", size - 1);
@@ -144,6 +189,138 @@ namespace {
         handleCommand(msg);
     }
 
+    // /pad messages: pad:<bits>:<x>:<y>, play:<number>, exit, use,
+    // turn:<axis>:<layer>:<0|1>, shape:<0-9>, watch, msg:..., now:..., msgstop, and
+    // ping:<page time>, whose answer carries the state the page shows (so
+    // this socket never sends anything the page did not ask for).
+    void handlePad(AsyncWebSocketClient *client, const char *msg) {
+        const uint32_t now = millis();
+        const uint32_t id = client->id();
+        if (!strncmp(msg, "pad:", 4)) {
+            TouchPad::Sample sample;
+            if (!TouchPad::parse(msg, sample)) return;
+            portENTER_CRITICAL(&lock); touch.update(id, sample, now); portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "nudge:", 6)) {
+            // nudge:<x>:<y> in hundredths of a light, since the last one.
+            int x = 0, y = 0;
+            if (sscanf(msg + 6, "%d:%d", &x, &y) != 2 || abs(x) > 3200 || abs(y) > 3200) return;
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now)) {
+                nudgeX = constrain(nudgeX + x / 100.0f, -32.0f, 32.0f);
+                nudgeY = constrain(nudgeY + y / 100.0f, -32.0f, 32.0f);
+                playUsed = true;
+            }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "shape:", 6)) {
+            const int kind = atoi(msg + 6);
+            if (kind < 0 || kind > 9) return;
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now) && shapeCount < kShapes) {
+                shapes[(shapeHead + shapeCount++) % kShapes] = uint8_t(kind);
+                playUsed = true;
+            }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "msg:", 4) || !strncmp(msg, "now:", 4)) {
+            // Checked again by the cube; only the newest one waits, and it
+            // ends the one showing (owner, 2026-12-20).
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now)) {
+                copyText(message, sizeof(message), msg);
+                messageStop = false;
+                playUsed = true;
+            }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strcmp(msg, "watch")) {
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now)) watchAsked = playUsed = true;
+            portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "move:", 5)) {
+            const int move = atoi(msg + 5);
+            if (move < 0 || move > 63) return;
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now) && board[0] && moveCount < kMoves) {
+                moves[(moveHead + moveCount++) % kMoves] = uint8_t(move);
+                playUsed = true;
+            }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "msgspeed:", 9)) {
+            const int percent = atoi(msg + 9);
+            if (percent < 50 || percent > 400) return;
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now)) { messagePercent = uint16_t(percent); playUsed = true; }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strcmp(msg, "msgstop")) {
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now)) { messageStop = messageUp; playUsed = true; message[0] = 0; }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "play:", 5)) {
+            const int index = atoi(msg + 5);
+            portENTER_CRITICAL(&lock);
+            if (index >= firstGame && index < firstGame + gameCount && touch.claim(id, now)) playRequest = index;
+            portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "turn:", 5)) {
+            unsigned axis = 9, layer = 9, dir = 9;
+            if (sscanf(msg + 5, "%1u:%1u:%1u", &axis, &layer, &dir) != 3 || axis > 2 || layer > 3 || dir > 1) return;  // layer 3: the whole cube
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now) && stickers[0] && turnCount < kTurns) {
+                turns[(turnHead + turnCount++) % kTurns] = {uint8_t(axis), uint8_t(layer), int8_t(dir ? 1 : -1)};
+                playUsed = true;
+            }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strcmp(msg, "use")) {
+            portENTER_CRITICAL(&lock); playUsed |= touch.ownedBy(id, now); portEXIT_CRITICAL(&lock);
+        } else if (!strcmp(msg, "exit")) {
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now)) { touch.release(); playRequest = 0; }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "ping:", 5)) {
+            const unsigned long stamp = strtoul(msg + 5, nullptr, 10);
+            portENTER_CRITICAL(&lock);
+            const bool mine = touch.ownedBy(id, now), busy = touch.owned(now) && !mine;
+            const int index = playIndex, first = firstGame, games = gameCount;
+            const bool paused = playPaused;
+            const int waiting = turnCount + turning;
+            const bool msgUp = messageUp;
+            char cube[55];
+            memcpy(cube, stickers, sizeof(cube));
+            char tiles[WebRemote::kMaxBoard + 1];
+            memcpy(tiles, board, sizeof(tiles));
+            portEXIT_CRITICAL(&lock);
+            char buf[640];
+            int n = snprintf(buf, sizeof(buf),
+                "{\"t\":%lu,\"game\":%d,\"paused\":%d,\"mine\":%d,\"busy\":%d,\"first\":%d,"
+                "\"burn\":%d,\"turns\":%d,\"cube\":\"%s\","
+                "\"w\":%d,\"d\":%d,\"h\":%d,\"msg\":%d,\"board\":\"%s\",\"games\":\"",
+                stamp, index, paused, mine, busy, first, kBurn, waiting, cube,
+                RNDR_X, RNDR_Y, RNDR_Z, msgUp, tiles);
+            // Names are set once at boot and never contain quotes.
+            for (int i = 0; i < games && n < int(sizeof(buf)) - 40; ++i) {
+                n += snprintf(buf + n, sizeof(buf) - n, "%s%.24s", i ? "|" : "", gameNames[i]);
+            }
+            n += snprintf(buf + n, sizeof(buf) - n, "\"}");
+            client->text(buf, size_t(n));
+        }
+    }
+
+    void onPadEvent(AsyncWebSocket *, AsyncWebSocketClient *client, AwsEventType type,
+                    void *arg, uint8_t *data, size_t len) {
+        if (type == WS_EVT_CONNECT) {
+            client->client()->setNoDelay(true);
+            Serial.printf("WebRemote: game pad %u opened\n", unsigned(client->id()));
+        } else if (type == WS_EVT_DISCONNECT) {
+            portENTER_CRITICAL(&lock); touch.drop(client->id()); portEXIT_CRITICAL(&lock);
+            Serial.printf("WebRemote: game pad %u closed\n", unsigned(client->id()));
+        }
+        if (type != WS_EVT_DATA) return;
+        const AwsFrameInfo *info = static_cast<AwsFrameInfo *>(arg);
+        if (!info->final || info->index != 0 || info->len != len ||
+            info->opcode != WS_TEXT || len > kMaxMessage) return;
+        char msg[kMaxMessage + 1];
+        memcpy(msg, data, len);
+        msg[len] = 0;
+        handlePad(client, msg);
+    }
+
     // JSON string body with quotes and backslashes escaped.
     size_t putString(char *out, size_t room, const char *s) {
         size_t n = 0;
@@ -207,6 +384,22 @@ namespace {
         return n < size ? n : size - 1;
     }
 
+    // Out of memory must not restart the cube (2026-12-18: a page's unsent
+    // data used up the heap, one status message could not be allocated, and
+    // the board rebooted in the middle of a game; crash record decoded).
+    // Wi-Fi frees its buffers within moments, so C++ allocations wait for
+    // that, up to 2 s, before giving up as they did before.
+    void waitForMemory() {
+        static uint32_t since = 0, last = 0;
+        const uint32_t now = millis();
+        if (!since || uint32_t(now - last) > 500) since = now;
+        last = now;
+        if (uint32_t(now - since) > 2000) throw std::bad_alloc();
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    // Below this, status messages are skipped: they are only for show.
+    constexpr uint32_t kStatusHeap = 40000;
+
     // Core 0: captive DNS, status four times a second, socket cleanup.
     void statusTask(void *) {
         static char buf[2048];
@@ -217,10 +410,19 @@ namespace {
             if (uint32_t(now - lastSend) >= 250) {
                 lastSend = now;
                 ws.cleanupClients(3);
-                if (ws.count()) {
+                padWs.cleanupClients(3);
+                if (ws.count() && ESP.getFreeHeap() >= kStatusHeap && ws.availableForWriteAll()) {
                     const size_t n = buildStatus(buf, sizeof(buf));
                     ws.textAll(buf, n);
                 }
+            }
+            // With a page open: memory and links, for finding a slow leak.
+            static uint32_t lastLog = 0;
+            if ((ws.count() || padWs.count()) && uint32_t(now - lastLog) >= 5000) {
+                lastLog = now;
+                Serial.printf("WebRemote: heap=%u min=%u control=%u pads=%u\n",
+                              unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
+                              unsigned(ws.count()), unsigned(padWs.count()));
             }
             vTaskDelay(pdMS_TO_TICKS(10));
         }
@@ -421,9 +623,33 @@ namespace WebRemote {
             else if (event == ARDUINO_EVENT_WIFI_AP_STADISCONNECTED) Serial.println("WebRemote: phone left Wi-Fi");
             else if (event == ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED) Serial.println("WebRemote: phone got an address");
         });
+        std::set_new_handler(waitForMemory);
         dns.start(53, "*", WiFi.softAPIP());
         ws.onEvent(onWsEvent);
         server.addHandler(&ws);
+        padWs.onEvent(onPadEvent);
+        server.addHandler(&padWs);
+        server.on("/play", HTTP_GET, [](AsyncWebServerRequest *request) {
+            logRequest("game pad page", request);
+            request->send(200, "text/html", reinterpret_cast<const uint8_t *>(TOUCH_PAD_PAGE),
+                          strlen(TOUCH_PAD_PAGE));
+        });
+        // The name changes when the picture does, so pages may keep it.
+        server.on("/icons3.jpg", HTTP_GET, [](AsyncWebServerRequest *request) {
+            AsyncWebServerResponse *r = request->beginResponse(200, "image/jpeg", gameIconsStart,
+                                                               size_t(gameIconsEnd - gameIconsStart));
+            r->addHeader("Cache-Control", "max-age=31536000");
+            request->send(r);
+        });
+        // The message page's preview art (pictures, font, colors, palettes),
+        // read straight from flash.
+        server.on("/art4.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
+            AsyncWebServerResponse *r = request->beginResponse(
+                "application/octet-stream", Message::artSize(),
+                [](uint8_t *buffer, size_t room, size_t from) -> size_t { return Message::art(buffer, room, from); });
+            r->addHeader("Cache-Control", "max-age=31536000");
+            request->send(r);
+        });
         server.on("/", HTTP_GET, sendPage);
         // Phones test for internet when they join and leave a network that
         // fails (Android after a few seconds). Answer each check the way
@@ -481,6 +707,141 @@ namespace WebRemote {
         c.speedPercent = reqSpeed;
         portEXIT_CRITICAL(&lock);
         return c;
+    }
+
+    void setGames(int firstIndex, const char *const *names, uint8_t count) {
+        portENTER_CRITICAL(&lock);
+        firstGame = firstIndex;
+        gameCount = count < kMaxGames ? count : kMaxGames;
+        for (uint8_t i = 0; i < gameCount; ++i) gameNames[i] = names[i];
+        portEXIT_CRITICAL(&lock);
+    }
+
+    Play takePlay() {
+        Play p;
+        const uint32_t now = millis();
+        portENTER_CRITICAL(&lock);
+        p.request = playRequest;
+        playRequest = -1;
+        p.pad = touch.takeFrame(now);
+        p.used = playUsed;
+        playUsed = false;
+        portEXIT_CRITICAL(&lock);
+        return p;
+    }
+
+    bool takeTurn(Turn &turn) {
+        portENTER_CRITICAL(&lock);
+        const bool any = turnCount > 0;
+        if (any) {
+            turn = turns[turnHead];
+            turnHead = (turnHead + 1) % kTurns;
+            --turnCount;
+            turning = true;
+        }
+        portEXIT_CRITICAL(&lock);
+        return any;
+    }
+
+    void publishStickers(const char *s) {
+        portENTER_CRITICAL(&lock);
+        copyText(stickers, sizeof(stickers), s);
+        turning = false;
+        if (!stickers[0]) turnCount = 0;
+        portEXIT_CRITICAL(&lock);
+    }
+
+    bool takeNudge(float &x, float &y) {
+        portENTER_CRITICAL(&lock);
+        x = nudgeX;
+        y = nudgeY;
+        nudgeX = nudgeY = 0;
+        portEXIT_CRITICAL(&lock);
+        return x != 0 || y != 0;
+    }
+
+    bool takeWatch() {
+        portENTER_CRITICAL(&lock);
+        const bool any = watchAsked;
+        watchAsked = false;
+        portEXIT_CRITICAL(&lock);
+        return any;
+    }
+
+    void keepPlaying() {
+        portENTER_CRITICAL(&lock);
+        playUsed = true;
+        portEXIT_CRITICAL(&lock);
+    }
+
+    bool takeMessage(char *out, size_t room) {
+        portENTER_CRITICAL(&lock);
+        const bool any = message[0] != 0;
+        if (any) {
+            copyText(out, room, message);
+            message[0] = 0;
+        }
+        portEXIT_CRITICAL(&lock);
+        return any;
+    }
+
+    bool messageWaiting(bool textOnly) {
+        portENTER_CRITICAL(&lock);
+        const bool any = message[0] != 0 || (messageStop && !textOnly);
+        portEXIT_CRITICAL(&lock);
+        return any;
+    }
+
+    bool takeMove(uint8_t &move) {
+        portENTER_CRITICAL(&lock);
+        const bool any = moveCount > 0;
+        if (any) {
+            move = moves[moveHead];
+            moveHead = (moveHead + 1) % kMoves;
+            --moveCount;
+        }
+        portEXIT_CRITICAL(&lock);
+        return any;
+    }
+
+    void publishBoard(const char *text) {
+        portENTER_CRITICAL(&lock);
+        copyText(board, sizeof(board), text);
+        if (!board[0]) moveCount = 0;
+        portEXIT_CRITICAL(&lock);
+    }
+
+    uint16_t messageSpeed() {
+        portENTER_CRITICAL(&lock);
+        const uint16_t percent = messagePercent;
+        portEXIT_CRITICAL(&lock);
+        return percent;
+    }
+
+    void publishMessage(bool up) {
+        portENTER_CRITICAL(&lock);
+        messageUp = up;
+        if (!up) messageStop = false;
+        portEXIT_CRITICAL(&lock);
+    }
+
+    bool takeShape(uint8_t &kind) {
+        portENTER_CRITICAL(&lock);
+        const bool any = shapeCount > 0;
+        if (any) {
+            kind = shapes[shapeHead];
+            shapeHead = (shapeHead + 1) % kShapes;
+            --shapeCount;
+        }
+        portEXIT_CRITICAL(&lock);
+        return any;
+    }
+
+    void publishPlay(int index, bool paused) {
+        portENTER_CRITICAL(&lock);
+        playIndex = index;
+        playPaused = paused;
+        portEXIT_CRITICAL(&lock);
     }
 
     void cardStarted(uint32_t wallStartMs, uint32_t durationMs) {

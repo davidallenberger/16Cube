@@ -1,5 +1,8 @@
 #include "Breakout.h"
 #include "UARTReceiver.h"
+#if CUBINA_WEB_REMOTE
+#include "WebRemote.h"
+#endif
 
 // --- STATIC ALLOCATIONS ---
 BreakoutMode Breakout::currentMode = MODE_CLASSIC;
@@ -12,8 +15,8 @@ BreakoutMode Breakout::currentMode = MODE_CLASSIC;
 int Breakout::bricksRemaining = 0;
 bool Breakout::ballInPlay = false;
 
-float Breakout::paddleX = RNDR_CX - 1.5f;
-float Breakout::paddleY = 2.5f;
+float Breakout::paddleX = (RNDR_X - Breakout::PADDLE) / 2.0f;
+float Breakout::paddleY = (RNDR_Y - Breakout::PADDLE) / 2.0f;
 
 float Breakout::ballX = 0.0f;
 float Breakout::ballY = 0.0f;
@@ -36,7 +39,7 @@ const CRGB BRICK_COLORS[4] = {
 // =========================================================================
 bool Breakout::runSubMenu() {
     int menuIndex = 0;
-    const int TOTAL_MODES = 2;
+    const int TOTAL_MODES = 3;
     uint32_t lastInputTime = millis();
 
     while (true) {
@@ -54,8 +57,13 @@ bool Breakout::runSubMenu() {
                 lastInputTime = millis();
             }
 
+            // A and B take the shown mode; X is Zoom thru and Y is Watch, so
+            // the tablet can pick without the arrows (owner, 2026-12-20).
             if (activePad.a || activePad.b || activePad.x || activePad.y) {
-                currentMode = static_cast<BreakoutMode>(menuIndex);
+                currentMode = activePad.x ? MODE_OVERDRIVE : activePad.y ? MODE_WATCH
+                                          : static_cast<BreakoutMode>(menuIndex);
+                Serial.printf("[Breakout] mode %s\n", currentMode == MODE_CLASSIC ? "Classic"
+                              : currentMode == MODE_OVERDRIVE ? "Zoom thru" : "Watch");
                 return true; 
             }
             if (activePad.miscButtons) return false; 
@@ -63,10 +71,11 @@ bool Breakout::runSubMenu() {
 
         clearAll();
         
-        // Preview: 3x3x1 Green Paddle
-        for(int px = 0; px < 3; px++) {
-            for(int py = 0; py < 3; py++) {
-                setVoxel(2 + px, 2 + py, 0, CRGB::Green);
+        // Previews fill the whole cube, like the game itself.
+        const int midX = RNDR_X / 2, midY = RNDR_Y / 2;
+        for(int px = 0; px < PADDLE; px++) {
+            for(int py = 0; py < PADDLE; py++) {
+                setVoxel(midX - PADDLE / 2 + px, midY - PADDLE / 2 + py, 0, CRGB::Green);
             }
         }
 
@@ -84,16 +93,18 @@ bool Breakout::runSubMenu() {
                     }
                 }
             }
-            drawSubBall(4, 4, 5, CRGB::White); 
+            drawSubBall(midX - 1, midY - 1, 5, CRGB::White); 
         } 
-        else if (menuIndex == 1) { 
-            // --- BREAKTHRU (OVERDRIVE) DIORAMA ---
+        else { 
+            // --- BREAKTHRU (OVERDRIVE) DIORAMA (Watch: the ball low, on the paddle) ---
             for (int z = 12; z <= 15; z++) {
                 CRGB col = BRICK_COLORS[z - 12];
                 for (int x = 0; x < RNDR_X; x++) {
                     for (int y = 0; y < RNDR_Y; y++) {
-                        float cx = 3.5f, cy = 3.5f;
-                        float dSq = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+                        // Thresholds are for an 8-wide hole pattern.
+                        const float sx = 8.0f / RNDR_X, sy = 8.0f / RNDR_Y;
+                        const float ox = (x - (RNDR_X - 1) / 2.0f) * sx, oy = (y - (RNDR_Y - 1) / 2.0f) * sy;
+                        float dSq = ox * ox + oy * oy;
                         float threshold = 0.0f;
                         if (z == 12) threshold = 8.0f; 
                         else if (z == 13) threshold = 5.0f; 
@@ -106,13 +117,14 @@ bool Breakout::runSubMenu() {
                     }
                 }
             }
-            setVoxel(2, 2, 0, CRGB::Green); setVoxel(4, 2, 0, CRGB::Green);
-            setVoxel(2, 4, 0, CRGB::Green); setVoxel(4, 4, 0, CRGB::Green);
-            drawSubBall(3, 3, 9, CRGB::White);        
-            setVoxel(3, 3, 3, CRGB(100, 100, 100)); setVoxel(3, 4, 3, CRGB(100, 100, 100));
-            setVoxel(4, 3, 3, CRGB(100, 100, 100)); setVoxel(4, 4, 3, CRGB(100, 100, 100));
-            setVoxel(2, 2, 1, CRGB(30, 30, 30)); setVoxel(2, 3, 1, CRGB(30, 30, 30));
-            setVoxel(3, 2, 1, CRGB(30, 30, 30)); setVoxel(3, 3, 1, CRGB(30, 30, 30));
+            // Ball on its way through the hole, with a fading trail.
+            if (menuIndex == 2) {
+                drawSubBall(midX - 1, midY - 1, 1, CRGB::White);
+            } else {
+                drawSubBall(midX - 1, midY - 1, 9, CRGB::White);
+                drawSubBall(midX - 1, midY - 1, 6, CRGB(90, 90, 90));
+                drawSubBall(midX - 1, midY - 1, 3, CRGB(30, 30, 30));
+            }
         }
         showCube(); 
         delay(15);
@@ -147,8 +159,8 @@ void Breakout::resetLevel() {
 
 void Breakout::resetBall() {
     ballInPlay = false;
-    ballX = paddleX + 0.5f; // Centers the 2x2 ball directly over the 3x3 paddle
-    ballY = paddleY + 0.5f;
+    ballX = paddleX + PADDLE / 2.0f - 1.0f; // Centers the 2x2 ball over the paddle
+    ballY = paddleY + PADDLE / 2.0f - 1.0f;
     ballZ = 1.0f; // Rests exactly on top of the 1-high paddle (Z=0)
     velX = 0.0f;
     velY = 0.0f;
@@ -172,10 +184,28 @@ void Breakout::handleInput(GamepadState pad) {
     if (abs(ax) > 0.2f) paddleX += ax * moveSpeed;
     if (abs(ay) > 0.2f) paddleY += ay * moveSpeed;
 
+#if CUBINA_WEB_REMOTE
+    // The tablet: the paddle goes as far as the finger did (owner, 2026-12-20).
+    float nx, ny;
+    if (WebRemote::takeNudge(nx, ny)) {
+        float mx = -nx, my = -ny;
+#ifdef HARDWARE_BURNCUBE
+        const float t = mx;
+        mx = -my;
+        my = t;
+#endif
+        paddleX += mx;
+        paddleY += my;
+        // Overdrive steers the ball with the same motion.
+        ax = constrain(mx * 3.0f, -1.0f, 1.0f);
+        ay = constrain(my * 3.0f, -1.0f, 1.0f);
+    }
+#endif
+
     if (paddleX < 0.0f) paddleX = 0.0f;
-    if (paddleX > RNDR_X - 3.0f) paddleX = RNDR_X - 3.0f;
+    if (paddleX > RNDR_X - PADDLE) paddleX = RNDR_X - PADDLE;
     if (paddleY < 0.0f) paddleY = 0.0f;
-    if (paddleY > RNDR_Y - 3.0f) paddleY = RNDR_Y - 3.0f;
+    if (paddleY > RNDR_Y - PADDLE) paddleY = RNDR_Y - PADDLE;
 
     if (ballInPlay && currentMode == MODE_OVERDRIVE) {
         if (velZ > 0.0f) {
@@ -204,8 +234,8 @@ void Breakout::handleInput(GamepadState pad) {
 
 void Breakout::updatePhysics() {
     if (!ballInPlay) {
-        ballX = paddleX + 0.5f;
-        ballY = paddleY + 0.5f;
+        ballX = paddleX + PADDLE / 2.0f - 1.0f;
+        ballY = paddleY + PADDLE / 2.0f - 1.0f;
         return;
     }
 
@@ -247,15 +277,15 @@ void Breakout::updatePhysics() {
     if (ballZ < 1.0f && velZ < 0.0f) {
         // THE FIX: Tightened the hitbox so the ball must visibly overlap the paddle.
         // No more magical edge-case bounces when the paddle "really isn't there".
-        if (ballX + 1.5f >= paddleX && ballX + 0.5f <= paddleX + 3.0f &&
-            ballY + 1.5f >= paddleY && ballY + 0.5f <= paddleY + 3.0f) {
+        if (ballX + 1.5f >= paddleX && ballX + 0.5f <= paddleX + PADDLE &&
+            ballY + 1.5f >= paddleY && ballY + 0.5f <= paddleY + PADDLE) {
             
             ballZ = 1.0f;
             velZ = -velZ; 
 
             // THE FIX: Apply hit-offset momentum AND randomness to BOTH modes!
-            float hitOffsetX = (ballX + 1.0f) - (paddleX + 1.5f); 
-            float hitOffsetY = (ballY + 1.0f) - (paddleY + 1.5f); 
+            float hitOffsetX = (ballX + 1.0f) - (paddleX + PADDLE / 2.0f); 
+            float hitOffsetY = (ballY + 1.0f) - (paddleY + PADDLE / 2.0f); 
             
             velX += hitOffsetX * 0.08f + ((random(0, 100) / 1000.0f) - 0.05f);
             velY += hitOffsetY * 0.08f + ((random(0, 100) / 1000.0f) - 0.05f);
@@ -307,6 +337,10 @@ void Breakout::updatePhysics() {
             // Smashing through a brick imparts a chaotic wobble to the flight path
             velX += ((random(0, 100) / 1000.0f) - 0.05f);
             velY += ((random(0, 100) / 1000.0f) - 0.05f);
+            if (currentMode == MODE_WATCH) {  // nobody steers, so keep it catchable
+                velX = constrain(velX, -0.4f, 0.4f);
+                velY = constrain(velY, -0.4f, 0.4f);
+            }
         }
         
         if (bricksRemaining <= 0) {
@@ -319,6 +353,58 @@ void Breakout::updatePhysics() {
 }
 
 // =========================================================================
+//                          WATCH: THE CUBE PLAYS
+// =========================================================================
+// Where a ball will be after this many frames, bouncing off the walls.
+float Breakout::landing(float pos, float vel, float frames, float span) {
+    float p = fmodf(pos + vel * frames, 2.0f * span);
+    if (p < 0.0f) p += 2.0f * span;
+    return p > span ? 2.0f * span - p : p;
+}
+
+// The paddle heads for where the ball will come down, at most a little faster
+// than a gamepad can push it, and meets it a little off center so the angles
+// keep changing. It launches a new ball after a short wait.
+void Breakout::autoPlay() {
+    static uint32_t restMs = 0;
+    static float aimX = 0.0f, aimY = 0.0f;
+    static bool falling = false;
+    float tx, ty;
+    if (!ballInPlay) {
+        if (!restMs) restMs = millis();
+        if (millis() - restMs > 300) {
+            restMs = 0;
+            ballInPlay = true;
+            velZ = 0.20f;
+            velX = (random(0, 100) / 1000.0f) - 0.05f;
+            velY = (random(0, 100) / 1000.0f) - 0.05f;
+        }
+        return;
+    }
+    if (velZ < 0.0f) {
+        if (!falling) {  // a new aim for each fall
+            falling = true;
+            aimX = random(-120, 121) / 100.0f;
+            aimY = random(-120, 121) / 100.0f;
+        }
+        const float frames = (ballZ - 1.0f) / -velZ;
+        tx = landing(ballX, velX, frames, RNDR_X - 2.0f) + 1.0f - PADDLE / 2.0f + aimX;
+        ty = landing(ballY, velY, frames, RNDR_Y - 2.0f) + 1.0f - PADDLE / 2.0f + aimY;
+    } else {
+        falling = false;
+        tx = ballX + 1.0f - PADDLE / 2.0f;  // follow lazily on the way up
+        ty = ballY + 1.0f - PADDLE / 2.0f;
+    }
+    const float step = 0.5f;
+    paddleX += constrain(tx - paddleX, -step, step);
+    paddleY += constrain(ty - paddleY, -step, step);
+    if (paddleX < 0.0f) paddleX = 0.0f;
+    if (paddleX > RNDR_X - PADDLE) paddleX = RNDR_X - PADDLE;
+    if (paddleY < 0.0f) paddleY = 0.0f;
+    if (paddleY > RNDR_Y - PADDLE) paddleY = RNDR_Y - PADDLE;
+}
+
+// =========================================================================
 //                          THE WIN REWARD
 // =========================================================================
 void Breakout::playWinAnimation() {
@@ -328,8 +414,11 @@ void Breakout::playWinAnimation() {
         CRGB color; 
     };
     
+    // In the shared arena: 4.2 KB on the stack left almost nothing spare.
+    // The bricks there are all gone, and resetLevel() rebuilds them after.
     const int NUM_PARTICLES = 150;
-    Particle particles[NUM_PARTICLES];
+    static_assert(sizeof(Particle) * 150 <= SHARED_APP_MEMORY_BYTES, "win particles fit the arena");
+    Particle *const particles = reinterpret_cast<Particle *>(SharedAppMemory);
 
     for (int i = 0; i < NUM_PARTICLES; i++) {
         particles[i].x = (random8() / 255.0f) * RNDR_X;
@@ -423,11 +512,11 @@ void Breakout::drawFrame() {
         }
     }
 
-    // 3. Draw 3x3x1 Green Paddle 
+    // 3. Draw the Green Paddle 
     int pX = (int)paddleX;
     int pY = (int)paddleY;
-    for(int px = 0; px < 3; px++) {
-        for(int py = 0; py < 3; py++) {
+    for(int px = 0; px < PADDLE; px++) {
+        for(int py = 0; py < PADDLE; py++) {
             setVoxel(pX + px, pY + py, 0, CRGB::Green);
         }
     }
@@ -460,8 +549,16 @@ void Breakout::run() {
                 break;
             }
 
-            handleInput(activePad);
-            updatePhysics();
+            if (currentMode == MODE_WATCH) {
+#if CUBINA_WEB_REMOTE
+                WebRemote::keepPlaying();  // watching counts as playing
+#endif
+                // Three small steps a frame, so nothing is skipped over.
+                for (int i = 0; i < 3; ++i) { autoPlay(); updatePhysics(); }
+            } else {
+                handleInput(activePad);
+                updatePhysics();
+            }
             drawFrame();
             
             showCube(); 
@@ -471,16 +568,17 @@ void Breakout::run() {
 }
 
 void Breakout::renderIcon(TextureState& tex) {
-    for(int px = 0; px < 3; px++) {
-        for(int py = 0; py < 3; py++) {
-            setVoxel(2 + px, 2 + py, 0, CRGB::Green);
+    const int midX = RNDR_X / 2, midY = RNDR_Y / 2;
+    for(int px = 0; px < PADDLE; px++) {
+        for(int py = 0; py < PADDLE; py++) {
+            setVoxel(midX - PADDLE / 2 + px, midY - PADDLE / 2 + py, 0, CRGB::Green);
         }
     }
     
     for(int dx=0; dx<2; dx++) {
         for(int dy=0; dy<2; dy++) {
             for(int dz=0; dz<2; dz++) {
-                setVoxel(3 + dx, 3 + dy, 4 + dz, CRGB::White);
+                setVoxel(midX - 1 + dx, midY - 1 + dy, 4 + dz, CRGB::White);
             }
         }
     }

@@ -3,6 +3,9 @@
 #include "CubeCore.h"
 #include "GamepadState.h"
 #include "TextureEngine.h"
+#if CUBINA_WEB_REMOTE
+#include "UARTReceiver.h"
+#endif
 
 enum class AppExit { Home, ModeChanged };
 extern bool teleportArmed;
@@ -35,6 +38,10 @@ class CubeSystem {
     static void handleMenu ();
     static void handleApp ();
     static void drawNumberOnFaces (uint8_t num, TextureState &tex);
+#if CUBINA_WEB_REMOTE
+    static bool gameRunning ();
+    static void touchCheckpoint (RemoteInputs::Control &c);
+#endif
 
   public:
     static void handlePairingSandbox ();

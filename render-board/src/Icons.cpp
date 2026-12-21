@@ -118,22 +118,7 @@ static CRGB getPerceptualRainbowColor(uint32_t phase) {
   return CHSV(phase, 255, 255); 
 }
 
-static CRGB getColorFromPaletteCode(uint8_t iconByte) {
-  switch (iconByte) {
-    case 1:  return CRGB::Red;          case 2:  return CRGB::Orange;
-    case 3:  return CRGB::Yellow;       case 4:  return CRGB::Green;
-    case 5:  return CRGB::Blue;         case 6:  return CRGB::Purple;
-    case 7:  return CRGB::White;        case 8:  return CRGB::DarkGreen;
-    case 9:  return CRGB::LimeGreen;    case 10: return CRGB::LightBlue;
-    case 11: return CRGB::RoyalBlue;    case 12: return CRGB::White;
-    case 13: return CRGB::OrangeRed;    case 14: return CRGB::DarkRed;
-    case 15: return CRGB::Pink;         case 16: return CRGB::LightPink;
-    case 17: return CRGB::LightSlateGrey;case 18: return CRGB::MediumTurquoise;
-    case 19: return CRGB::Tan;          case 20: return 0x966919; 
-    case 21: return 0x800020;           case 22: return CRGB::Gold;
-    default: return CRGB::Black;
-  }
-}
+static CRGB getColorFromPaletteCode(uint8_t iconByte) { return iconColorOf(iconByte); }
 
 namespace Icons {
 

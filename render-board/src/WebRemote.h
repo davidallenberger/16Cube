@@ -10,6 +10,7 @@
 //     the deck, FastLED and the LED arrays.
 
 #include <stdint.h>
+#include "GamepadState.h"
 
 #if CUBINA_WEB_REMOTE
 namespace WebRemote {
@@ -52,6 +53,52 @@ namespace WebRemote {
     void publishMaterial(const char *shader, const char *color);
     // Render task: the version shown on a tappable line, or -1.
     int shownVariant(uint8_t line);
+    // ---- Touch games: page /play, WebSocket /pad (TouchPad.h) ----
+    // setup(): the app registry's games, named for the page's tiles. The
+    // strings must be permanent. Numbers are registry positions.
+    constexpr uint8_t kMaxGames = 16;
+    void setGames(int firstIndex, const char *const *names, uint8_t count);
+    struct Play {
+        int request;        // -1 none, 0 leave the game, else start this one
+        GamepadState pad;   // this frame's touch pad (not connected = none)
+        bool used;          // a layer was flicked or the view turned
+    };
+    // Render task, once per frame.
+    Play takePlay();
+    // Rubik's on the page. Layers flicked wait here until the cube has turned
+    // them; the stickers (54 letters, RubiksTurn.h) tell the page the truth.
+    struct Turn { uint8_t axis, layer; int8_t dir; };
+    bool takeTurn(Turn &turn);
+    void publishStickers(const char *stickers);  // "" = not ready, drops turns
+
+    // Shape Fun: the next shape picked on the page (0-9, ShapeType order).
+    bool takeShape(uint8_t &kind);
+    // Breakout: lights the finger moved the paddle since the last call.
+    bool takeNudge(float &x, float &y);
+    // Tetris 3D: the page's Watch was tapped since the last call.
+    bool takeWatch();
+    // The cube is playing or showing something for someone: not idle.
+    void keepPlaying();
+    // Message: the latest message sent from the page (MessageLogic.h checks
+    // it), and whether one is up.
+    constexpr size_t kMaxMessage = 260;  // the longest /pad message
+    // "msg:" starts from the beginning, "now:" goes on where it is, while it is typed.
+    bool takeMessage(char *out, size_t room);
+    // A newer message or the page's Stop is waiting: end the one showing.
+    // textOnly: a newer message, not Stop.
+    bool messageWaiting(bool textOnly = false);
+    void publishMessage(bool up);
+    // The 15 puzzle and 2048: the next tap or swipe (TileLogic.h, move:N),
+    // and the board the page draws ("" = none).
+    bool takeMove(uint8_t &move);
+    constexpr size_t kMaxBoard = 47;
+    void publishBoard(const char *text);
+    // The page's speed slider, in percent of the usual text speed.
+    uint16_t messageSpeed();
+
+    // Render task: the game now running (0 = none) and whether it waits.
+    void publishPlay(int index, bool paused);
+
     // Render task, about four times a second.
     void publishFrame(uint8_t ceiling, uint8_t setBrightness, uint8_t appliedBrightness,
                       float litAmps, float darkAmps, bool held, bool ambient);

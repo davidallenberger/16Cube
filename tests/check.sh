@@ -51,7 +51,7 @@ stage "$command_src" "$command_include" "$work/command" \
     BluetoothManager.cpp BluetoothManager.h SourceAdapters.cpp SourceAdapters.h ModeButton.h
 stage "$render_src" "$render_include" "$work/render" \
     CubeCore.cpp CubeCore.h CubeSystem.cpp CubeSystem.h \
-    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h AudioFrame.h AudioFrameClock.h PhraseSteps.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h JuliaRenderer.h BpmRenderer.h
+    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h TouchPad.h AudioFrame.h AudioFrameClock.h PhraseSteps.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h JuliaRenderer.h BpmRenderer.h
 # Stub Drift Rose for the host audio checks. The firmware build compiles
 # the actual Streamers effects.
 cat > "$work/render/Streamers.h" <<'EOF'
@@ -131,6 +131,21 @@ ASAN_OPTIONS=detect_leaks=0 "$work/burncube_half_test"
 "$CXX" -std=c++17 -Wall -Wextra -fsanitize=address,undefined -g tests/remote_limits_test.cpp \
     -o "$work/remote_limits_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/remote_limits_test"
+
+# Touch game pad (page /play): short taps, release when the page goes quiet,
+# one player at a time, pausing, and the path into RemoteInputs::gamepad().
+"$CXX" "${common[@]}" -UCUBINA_ENABLE_UART_RECEIVER -DCUBINA_ENABLE_UART_RECEIVER=0 \
+    -DCUBINA_WEB_REMOTE=1 -I "$work/render" -fsanitize=address,undefined -g \
+    tests/touch_pad_test.cpp -o "$work/touch_pad_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/touch_pad_test"
+
+# Crossing 2D and Pellet Chase 2D played by bots; Rubik's layer turns.
+"$CXX" -std=c++11 -Wall -Wextra -fsanitize=address,undefined -g -O1 tests/face_games_test.cpp \
+    -o "$work/face_games_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/face_games_test"
+"$CXX" -std=c++11 -Wall -Wextra -fsanitize=address,undefined -g -O1 tests/message_test.cpp \
+    -o "$work/message_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/message_test"
 
 # Exercise the real physical LED arrays/mapping, rather than setVoxel stubs.
 # Check both supported canvases using only a temporary header copy; the real

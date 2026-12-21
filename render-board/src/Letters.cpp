@@ -18,27 +18,11 @@ struct RenderItem
     bool rainbow;
     bool rotate;
     int width;
+    bool backward;  // turns counterclockwise (`L`, owner 2026-12-20)
 };
 
-static CRGB getIconColor(uint8_t iconByte)
-{
-    switch (iconByte)
-    {
-    case 1:  return CRGB::Red;          case 2:  return CRGB::Orange;
-    case 3:  return CRGB::Yellow;       case 4:  return CRGB::Green;
-    case 5:  return CRGB::Blue;         case 6:  return CRGB::Purple;
-    case 7:  return CRGB::White;        case 8:  return CRGB::DarkGreen;
-    case 9:  return CRGB::LimeGreen;    case 10: return CRGB::LightBlue;
-    case 11: return CRGB::RoyalBlue;    case 12: return CRGB::White;
-    case 13: return CRGB::OrangeRed;    case 14: return CRGB::DarkRed;
-    case 15: return CRGB::Pink;         case 16: return CRGB::LightPink;
-    case 17: return CRGB::LightSlateGrey;case 18: return CRGB::MediumTurquoise;
-    case 19: return CRGB::Tan;          case 20: return 0x966919;
-    case 21: return 0x800020;           case 22: return CRGB::Gold;
-    default: return CRGB::Black;
-    }
-}
-
+// Every picture color, including the hat and fruit additions (IconArt.cpp).
+static CRGB getIconColor(uint8_t iconByte) { return iconColorOf(iconByte); }
 static void rotate16x16(uint32_t phase, int &x, int &y)
 {
     const float cx = 7.5, cy = 7.5;
@@ -54,6 +38,10 @@ static void rotate16x16(uint32_t phase, int &x, int &y)
 
 namespace Letters
 {
+    bool (*stopWhen)() = nullptr;
+    uint16_t (*stepDelay)() = nullptr;
+    Place *place = nullptr;
+
     void scrollTextInternal(const char *text, uint32_t durationMs, uint16_t iterations,
                             float xScale, float yScale, uint8_t scrollDelayMs,
                             ShaderMode fgMode, CRGBPalette16 fgPal,
@@ -95,7 +83,7 @@ namespace Letters
                         if (hIndex != -1) {
                             int charWidth = Hebrew::hebrewWidths[hIndex];
                             // Pad the physical character width with 2 pixels of kerning
-                            items.push_back({false, true, hChar, {}, false, false, charWidth + 2});
+                            items.push_back({false, true, hChar, {}, false, false, charWidth + 2, false});
                             totalWidth += (charWidth + 2);
                         }
                     }
@@ -104,6 +92,7 @@ namespace Letters
 
                 bool rainbow = false;
                 bool rotate = false;
+                bool backward = false;
                 int s_ptr = 0;
 
                 while (s_ptr < iconStr.length())
@@ -111,6 +100,7 @@ namespace Letters
                     if (iconStr[s_ptr] == 'C') rainbow = true;
                     else if (iconStr[s_ptr] == 'R') rotate = true;
                     else if (iconStr[s_ptr] == 'B') { rainbow = true; rotate = true; }
+                    else if (iconStr[s_ptr] == 'L') { rotate = true; backward = true; }
                     else break;
                     s_ptr++;
                 }
@@ -143,13 +133,13 @@ namespace Letters
 
                 if (!frames.empty())
                 {
-                    items.push_back({true, false, 0, frames, rainbow, rotate, 16});
+                    items.push_back({true, false, 0, frames, rainbow, rotate, 16, backward});
                     totalWidth += 16;
                 }
             }
             else
             {
-                items.push_back({false, false, text[ptr], {}, false, false, scaledTextWidth});
+                items.push_back({false, false, text[ptr], {}, false, false, scaledTextWidth, false});
                 totalWidth += scaledTextWidth;
                 ptr++;
             }
@@ -173,6 +163,14 @@ namespace Letters
 
         TextureState fgTex(fgMode, fgPal, 1.0f);
         TextureState bgTex(bgMode, bgPal, 1.0f);
+        if (place) {
+            scroll_pos = place->position;
+            currentFrame = place->frame;
+            rotationPhase = place->turn;
+            globalRainbowPhase = place->rainbow;
+            fgTex.phase = bgTex.phase = place->phase;
+            fgTex.internalPhase = bgTex.internalPhase = place->finePhase;
+        }
 
         // 2. THE CONTINUOUS LOOPING ENGINE
         while (true)
@@ -180,6 +178,7 @@ namespace Letters
             // Evaluate Exit Conditions
             if (durationMs > 0 && (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs))) break;
             if (!TestDemo::playbackHeld() && iterations > 0 && currentIteration >= iterations) break;
+            if (stopWhen && stopWhen()) break;
 
             clearAll();
 
@@ -318,7 +317,7 @@ namespace Letters
                             if (iconId >= 1 && iconId <= 6)
                                 icon_x = 15 - icon_x; // Retain standard Pacman kludge
                             if (current_item->rotate)
-                                rotate16x16(rotationPhase, icon_x, icon_y);
+                                rotate16x16(current_item->backward ? 16 - rotationPhase % 16 : rotationPhase, icon_x, icon_y);
 
                             uint8_t iconByte = pgm_read_byte(&icons[iconId][icon_y * 16 + icon_x]);
 
@@ -370,8 +369,16 @@ namespace Letters
             }
 
             showCube();
-            delay(scrollDelayMs); // Mechanical Tape Scroll Speed
+            delay(stepDelay ? stepDelay() : scrollDelayMs); // Mechanical Tape Scroll Speed
             scroll_pos++;
+            if (place) {
+                place->position = scroll_pos % paddedWidth;
+                place->frame = currentFrame;
+                place->turn = rotationPhase;
+                place->rainbow = globalRainbowPhase;
+                place->phase = bgTex.phase;
+                place->finePhase = bgTex.internalPhase;
+            }
 
             if (scroll_pos > 0 && (scroll_pos % paddedWidth == 0))
             {

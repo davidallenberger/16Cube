@@ -102,7 +102,7 @@ int main(){
         assert(exit == AppExit::ModeChanged);
     }
     assert(destroyed);
-    assert(!teleportArmed);assert(CubeSystem::selectedMenuIndex==10);
+    assert(!teleportArmed);assert(CubeSystem::selectedMenuIndex==AUDIO_APP);
     CubeSystem::frameCheckpoint();assert(CubeSystem::currentState==SYS_STATE_RUN_APP);
     p={};p.session=1;p.modeRevision=2;p.sequence=4;p.mode=Mode::Game;p.flags=SOURCE_READY;
     p.type=Type::Gamepads;p.length=GAMEPAD_BYTES;GamepadState g;g.connected=true;
@@ -112,7 +112,7 @@ int main(){
     RemoteInputs::beginFrame();assert(!RemoteInputs::gamepad(ROLE_MASTER).a);
     // New authoritative depth demand bypasses menu; occupancy clears on switch.
     p={};p.mode=Mode::Depth;p.session=1;p.modeRevision=3;p.sequence=5;accept(p);
-    CubeSystem::frameCheckpoint();assert(CubeSystem::selectedMenuIndex==11);
+    CubeSystem::frameCheckpoint();assert(CubeSystem::selectedMenuIndex==DEPTH_APP);
     assert(RemoteInputs::audio().volumeRaw == 0);
     p.flags=SOURCE_READY;p.type=Type::Depth;p.length=DEPTH_BYTES;p.sequence=6;
     setVoxelBit(p.payload,15,15,15);accept(p);uint8_t bits[512];assert(RemoteInputs::depth(bits)&&voxel(bits,15,15,15));

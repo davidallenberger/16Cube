@@ -48,6 +48,10 @@ namespace SceneClock {
 
     uint16_t speedPercent() { return currentPercent; }
 
+    void excludePause(uint32_t wallMs) {
+        sceneAnchorUs -= int64_t(wallMs) * 1000 * currentPercent / 100;
+    }
+
     void syncToWall() {
         sceneAnchorUs = 0;
         wallAnchorUs = 0;

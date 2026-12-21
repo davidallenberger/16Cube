@@ -26,9 +26,9 @@ void Tetris2d::renderIcon(TextureState& tex) {
     for(int x = 0; x < RNDR_X; x++) {
         if (x % 2 == 0) {
             setVoxel(x, 0, 0, baseColor); 
-            setVoxel(x, 7, 0, baseColor); 
+            setVoxel(x, RNDR_Y - 1, 0, baseColor); 
             setVoxel(0, x, 0, baseColor); 
-            setVoxel(7, x, 0, baseColor); 
+            setVoxel(RNDR_X - 1, x, 0, baseColor); 
         }
     }
     int zDrop = 8 + (beatsin8(30, 0, 2)); 
@@ -41,38 +41,45 @@ void Tetris2d::renderIcon(TextureState& tex) {
             setVoxel(fX, fY + 1, zDrop, CRGB::Purple); setVoxel(fX, fY, zDrop - 1, CRGB::Purple);
         }
     };
-    drawFlatT(3, 0, true);  
-    drawFlatT(4, 7, true);  
-    drawFlatT(0, 4, false); 
-    drawFlatT(7, 3, false); 
+    drawFlatT(RNDR_X / 2 - 1, 0, true);  
+    drawFlatT(RNDR_X / 2, RNDR_Y - 1, true);  
+    drawFlatT(0, RNDR_Y / 2, false); 
+    drawFlatT(RNDR_X - 1, RNDR_Y / 2 - 1, false); 
 }
 
 // =========================================================================
 //                  THE MULTI-SURFACE PROJECTION ENGINE
 // =========================================================================
 void Tetris2d::drawMirrored(int lx, int ly, CRGB color) {
-    if(lx < 0 || lx >= 8 || ly < 0 || ly >= 16) return;
+    if(lx < 0 || lx >= W || ly < 0 || ly >= H) return;
+    drawFace(LEFT + lx, ly, color);
+}
+
+void Tetris2d::drawFace(int lx, int ly, CRGB color) {
     
     #ifdef HARDWARE_BURNCUBE
-        int physicalZ = ly; 
         // Physical Dig-Octa rig has a front obstruction: Rotate 90 degrees
-        setVoxel(0, lx, physicalZ, color);
-        setVoxel(7, 7 - lx, physicalZ, color);
+        setVoxel(0, lx, ly, color);
+        setVoxel(RNDR_X - 1, (RNDR_Y - 1) - lx, ly, color);
     #else
-        int physicalZ = ly; 
-        #ifndef TARGET_2026_CUBOID
-        if (physicalZ > 15) return;
-        #endif
         // Standard unobstructed hardware mapping (Front and Back Faces)
-        setVoxel(lx, 0, physicalZ, color);
-        setVoxel(7 - lx, 7, physicalZ, color);
+        setVoxel(lx, 0, ly, color);
+        setVoxel((RNDR_X - 1) - lx, RNDR_Y - 1, ly, color);
     #endif
 }
 
 void Tetris2d::drawBoard() {
     clearAll();
-    for (int x = 0; x < 8; x++) {
-        for (int y = 0; y < 16; y++) {
+    if (LEFT > 0) {
+        for (int y = 0; y < H; y++) {
+            for (int x = 0; x < LEFT; x++) {  // dark blue borders
+                drawFace(x, y, CRGB(0, 0, 70));
+                drawFace(LEFT + W + x, y, CRGB(0, 0, 70));
+            }
+        }
+    }
+    for (int x = 0; x < W; x++) {
+        for (int y = 0; y < H; y++) {
             if (board[x][y]) {
                 drawMirrored(x, y, board[x][y]);
             }
@@ -126,8 +133,8 @@ void Tetris2d::spawnPiece() {
         }
     }
     
-    pieceX = 2; // Roughly centered in an 8-wide grid
-    pieceY = 16; 
+    pieceX = W / 2 - 2; // Centered
+    pieceY = H; 
     
     if (checkCollision(pieceX, pieceY, activeMatrix)) {
         animateGameOver();
@@ -141,8 +148,8 @@ bool Tetris2d::checkCollision(int8_t testX, int8_t testY, int8_t matrix[4][4]) {
                 int px = testX + c;
                 int py = testY - r;
                 
-                if (px < 0 || px >= 8 || py < 0) return true; // Walls & Floor
-                if (py < 16 && board[px][py]) return true;    // Locked blocks
+                if (px < 0 || px >= W || py < 0) return true; // Walls & Floor
+                if (py < H && board[px][py]) return true;    // Locked blocks
             }
         }
     }
@@ -184,7 +191,7 @@ void Tetris2d::lockPiece() {
         for (int c = 0; c < 4; c++) {
             if (activeMatrix[r][c]) {
                 int py = pieceY - r;
-                if (py >= 0 && py < 16) board[pieceX + c][py] = pieceColor;
+                if (py >= 0 && py < H) board[pieceX + c][py] = pieceColor;
             }
         }
     }
@@ -193,22 +200,22 @@ void Tetris2d::lockPiece() {
 }
 
 void Tetris2d::checkLines() {
-    for (int y = 0; y < 16; y++) {
+    for (int y = 0; y < H; y++) {
         bool full = true;
-        for (int x = 0; x < 8; x++) {
+        for (int x = 0; x < W; x++) {
             if (!board[x][y]) { full = false; break; }
         }
         
         if (full) {
             animateClearLine(y);
             // Shift everything down
-            for (int shiftY = y; shiftY < 15; shiftY++) {
-                for (int x = 0; x < 8; x++) {
+            for (int shiftY = y; shiftY < H - 1; shiftY++) {
+                for (int x = 0; x < W; x++) {
                     board[x][shiftY] = board[x][shiftY + 1];
                 }
             }
             // Clear top line
-            for (int x = 0; x < 8; x++) board[x][15] = CRGB::Black;
+            for (int x = 0; x < W; x++) board[x][H - 1] = CRGB::Black;
             y--; // Re-check this height
         }
     }
@@ -216,16 +223,16 @@ void Tetris2d::checkLines() {
 
 void Tetris2d::animateClearLine(uint8_t line) {
     for(int flash = 0; flash < 3; flash++) {
-        for(int x = 0; x < 8; x++) drawMirrored(x, line, CRGB::White);
+        for(int x = 0; x < W; x++) drawMirrored(x, line, CRGB::White);
         showCube(); delay(50);
-        for(int x = 0; x < 8; x++) drawMirrored(x, line, CRGB::Black);
+        for(int x = 0; x < W; x++) drawMirrored(x, line, CRGB::Black);
         showCube(); delay(50);
     }
 }
 
 void Tetris2d::animateGameOver() {
-    for (int y = 0; y < 16; y++) {
-        for (int x = 0; x < 8; x++) {
+    for (int y = 0; y < H; y++) {
+        for (int x = 0; x < W; x++) {
             if (board[x][y]) drawMirrored(x, y, CRGB::Red);
         }
         showCube(); delay(20);
@@ -238,7 +245,14 @@ void Tetris2d::handleInput(GamepadState pad) {
     unsigned long now = millis();
 
     // Movement (D-Pad or Stick)
-    if (now - lastMoveTime > 150) {
+    // A new press moves at once, so the tablet's slide steps all count;
+    // holding repeats.
+    static int8_t lastSide = 0;
+    const int8_t side = (pad.dpad & CubinaInput::DpadRight || pad.axisX > 200) ? 1 :
+                        (pad.dpad & CubinaInput::DpadLeft || pad.axisX < -200) ? -1 : 0;
+    const bool newPress = side && side != lastSide;
+    lastSide = side;
+    if (newPress || now - lastMoveTime > 150) {
         int8_t dx = 0;
         
         bool rightPressed = pad.dpad & CubinaInput::DpadRight || pad.axisX > 200;
