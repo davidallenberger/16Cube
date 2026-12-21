@@ -72,7 +72,7 @@ owner prefers it by far to a separate controller. The second round below
   the control page found no memory (crash record decoded). Now unsent messages
   are capped, status is skipped when memory is low, and the cube waits up to
   2 s for memory. While a page is open, serial prints `WebRemote: heap=...`
-  every 5 s. `main` still has the old behavior.
+  every 5 s.
 - **One player at a time:** another device sees "Someone else is playing".
 - **Lost pad:** after 0.5 s of silence all buttons release and the game pauses
   with its last frame lit. Bluetooth pads pause too, in the remote builds.
