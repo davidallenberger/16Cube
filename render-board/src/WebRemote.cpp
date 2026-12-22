@@ -9,6 +9,9 @@
 
 #include "TouchPad.h"
 #include "TouchPadPage.h"
+#include "PageNames.h"
+#include "ShowMode.h"
+#include "TestDemo.h"
 #include "Games/Message.h"
 #include "CubeCore.h"
 #include <Arduino.h>
@@ -53,7 +56,8 @@ namespace {
     struct Request { WebRemote::Action action; uint8_t line, index; uint32_t serial; };
     Request queue[kQueue];
     uint8_t queueHead = 0, queueCount = 0;
-    bool reqHold = true;          // owner 2026-12-17: manual advance at boot
+    ShowMode show;                // random play at power-on (owner, 2026-12-21)
+    bool jumpAtRandom = false;    // random play took over: start a new card
     uint8_t reqBrightness = 100;
     uint16_t reqSpeed = 100;
 
@@ -67,6 +71,7 @@ namespace {
         char detail[72] = "";
         struct Variant { char label[20] = ""; char options[200] = ""; int8_t selected = -1; bool tappable = false; };
         Variant variants[WebRemote::kVariantLines];
+        char strip[WebRemote::kMaxStrip + 1] = "";
         int8_t shaderPos = -1, shaderCount = 0, colorPos = -1, colorCount = 0;
         int16_t step = 0, total = 0;
         uint32_t cardStartMs = 0, cardDurationMs = 0;
@@ -79,7 +84,8 @@ namespace {
     bool running = false;
     DNSServer dns;
     AsyncWebServer server(80);
-    AsyncWebSocket ws("/ws");
+    AsyncWebSocket ws("/ws");      // the owner's page
+    AsyncWebSocket guestWs("/show"); // the guest page's Animations
     AsyncWebSocket padWs("/pad");
 
     // ---- Touch games (all under lock) ----
@@ -90,7 +96,7 @@ namespace {
     const char *gameNames[WebRemote::kMaxGames] = {};
     uint8_t gameCount = 0;
     int firstGame = 1;
-    bool playUsed = false;
+    bool playUsed = false, playWatching = false;
     constexpr uint8_t kTurns = 12;
     WebRemote::Turn turns[kTurns];
     uint8_t turnHead = 0, turnCount = 0;
@@ -129,10 +135,35 @@ namespace {
         portEXIT_CRITICAL(&lock);
     }
 
-    // Commands are short text: next, prev, remix, hold:0|1, bri:0..100,
-    // spd:25..400. Every value is clamped here AND again where it is used.
-    void handleCommand(const char *msg) {
-        if (!strcmp(msg, "next")) push(WebRemote::Action::Next);
+    // Back to random play; now = with a new animation at once. Under lock.
+    void startShow(bool now) {
+        show.show();
+        reqSpeed = 100;
+        jumpAtRandom = now;
+    }
+
+    // Commands are short text: next, prev, remix, go:<card>, random,
+    // hold:0|1, spd:25..400, use; only the owner's page: manage, guest,
+    // bri:0..100. Every value is clamped here AND again where it is used.
+    void handleCommand(const char *msg, bool owner) {
+        const uint32_t now = millis();
+        if (!owner && !strcmp(msg, "use")) {
+            // Looking around the list: not idle, but the cube plays on.
+            portENTER_CRITICAL(&lock); show.guestActive(now); portEXIT_CRITICAL(&lock);
+            return;
+        }
+        portENTER_CRITICAL(&lock);
+        if (!owner) show.guest(now);
+        else if (!strcmp(msg, "guest")) startShow(true);
+        else show.manage(now);
+        portEXIT_CRITICAL(&lock);
+        if (!strncmp(msg, "go:", 3)) {
+            const int card = atoi(msg + 3);
+            portENTER_CRITICAL(&lock); const int total = status.total; portEXIT_CRITICAL(&lock);
+            if (card >= 1 && card <= total) push(WebRemote::Action::Go, 0, 0, uint32_t(card));
+        }
+        else if (!strcmp(msg, "random")) push(WebRemote::Action::Random);
+        else if (!strcmp(msg, "next")) push(WebRemote::Action::Next);
         else if (!strcmp(msg, "prev")) push(WebRemote::Action::Previous);
         else if (!strcmp(msg, "remix")) push(WebRemote::Action::Remix);
         else if (!strncmp(msg, "pick:", 5)) {
@@ -163,8 +194,8 @@ namespace {
             if (offered) push(WebRemote::Action::Look, uint8_t(color), uint8_t(on), uint32_t(step));
         }
         else if (!strncmp(msg, "hold:", 5)) {
-            portENTER_CRITICAL(&lock); reqHold = msg[5] == '1'; portEXIT_CRITICAL(&lock);
-        } else if (!strncmp(msg, "bri:", 4)) {
+            portENTER_CRITICAL(&lock); show.setHold(msg[5] == '1'); portEXIT_CRITICAL(&lock);
+        } else if (owner && !strncmp(msg, "bri:", 4)) {
             const long v = constrain(atol(msg + 4), 0L, 100L);
             portENTER_CRITICAL(&lock); reqBrightness = uint8_t(v); portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "spd:", 4)) {
@@ -173,11 +204,12 @@ namespace {
         }
     }
 
-    void onWsEvent(AsyncWebSocket *, AsyncWebSocketClient *, AwsEventType type,
+    // Both pages with animation controls: /ws (owner) and /show (guest).
+    void onWsEvent(AsyncWebSocket *socket, AsyncWebSocketClient *, AwsEventType type,
                    void *arg, uint8_t *data, size_t len) {
         if (type == WS_EVT_CONNECT || type == WS_EVT_DISCONNECT) {
-            Serial.printf("WebRemote: live link %s (%u open)\n",
-                          type == WS_EVT_CONNECT ? "opened" : "closed", unsigned(ws.count()));
+            Serial.printf("WebRemote: %s link %s (%u open)\n", socket == &ws ? "owner" : "guest",
+                          type == WS_EVT_CONNECT ? "opened" : "closed", unsigned(socket->count()));
         }
         if (type != WS_EVT_DATA) return;
         const AwsFrameInfo *info = static_cast<AwsFrameInfo *>(arg);
@@ -186,7 +218,7 @@ namespace {
         char msg[32];
         memcpy(msg, data, len);
         msg[len] = 0;
-        handleCommand(msg);
+        handleCommand(msg, socket == &ws);
     }
 
     // /pad messages: pad:<bits>:<x>:<y>, play:<number>, exit, use,
@@ -256,7 +288,7 @@ namespace {
         } else if (!strncmp(msg, "play:", 5)) {
             const int index = atoi(msg + 5);
             portENTER_CRITICAL(&lock);
-            if (index >= firstGame && index < firstGame + gameCount && touch.claim(id, now)) playRequest = index;
+            if (index >= firstGame && index < firstGame + gameCount && touch.claim(id, now)) { playRequest = index; show.guest(now); }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "turn:", 5)) {
             unsigned axis = 9, layer = 9, dir = 9;
@@ -271,7 +303,7 @@ namespace {
             portENTER_CRITICAL(&lock); playUsed |= touch.ownedBy(id, now); portEXIT_CRITICAL(&lock);
         } else if (!strcmp(msg, "exit")) {
             portENTER_CRITICAL(&lock);
-            if (touch.claim(id, now)) { touch.release(); playRequest = 0; }
+            if (touch.claim(id, now)) { touch.release(); playRequest = 0; startShow(false); }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "ping:", 5)) {
             const unsigned long stamp = strtoul(msg + 5, nullptr, 10);
@@ -336,9 +368,9 @@ namespace {
 
     size_t buildStatus(char *buf, size_t size) {
         Status s;
-        bool hold; uint8_t bri; uint16_t spd;
+        bool hold; uint8_t bri; uint16_t spd; ShowMode::Mode mode;
         portENTER_CRITICAL(&lock);
-        s = status; hold = reqHold; bri = reqBrightness; spd = reqSpeed;
+        s = status; hold = show.held(); mode = show.mode(); bri = reqBrightness; spd = reqSpeed;
         portEXIT_CRITICAL(&lock);
 
         const uint32_t now = millis();
@@ -369,13 +401,13 @@ namespace {
         n += snprintf(buf + n, size - n,
             "\"sp\":%d,\"sn\":%d,\"cp\":%d,\"cn\":%d,"
             "\"step\":%d,\"total\":%d,\"left\":%ld,\"dur\":%lu,\"serial\":%lu,"
-            "\"held\":%d,\"holdReq\":%d,\"ambient\":%d,"
+            "\"held\":%d,\"holdReq\":%d,\"ambient\":%d,\"mode\":%d,\"strip\":\"%s\","
             "\"ceil\":%u,\"briSet\":%u,\"briApplied\":%u,\"briPct\":%u,"
             "\"supply\":\"" CUBINA_SUPPLY_TEXT "\",\"lit\":%.1f,\"dark\":%.1f,\"spd\":%u,"
             "\"heap\":%u,\"heapMin\":%u,\"heapBlock\":%u,\"clients\":%u}",
             s.shaderPos, s.shaderCount, s.colorPos, s.colorCount,
             s.step, s.total, long(leftMs), (unsigned long)s.cardDurationMs,
-            (unsigned long)s.cardSerial, s.held, hold, s.ambient,
+            (unsigned long)s.cardSerial, s.held, hold, s.ambient, int(mode), s.strip,
             s.ceiling, s.setBrightness, s.appliedBrightness, bri,
             s.litAmps, s.darkAmps, spd,
             unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
@@ -411,14 +443,16 @@ namespace {
                 lastSend = now;
                 ws.cleanupClients(3);
                 padWs.cleanupClients(3);
-                if (ws.count() && ESP.getFreeHeap() >= kStatusHeap && ws.availableForWriteAll()) {
+                guestWs.cleanupClients(3);
+                if ((ws.count() || guestWs.count()) && ESP.getFreeHeap() >= kStatusHeap) {
                     const size_t n = buildStatus(buf, sizeof(buf));
-                    ws.textAll(buf, n);
+                    if (ws.count() && ws.availableForWriteAll()) ws.textAll(buf, n);
+                    if (guestWs.count() && guestWs.availableForWriteAll()) guestWs.textAll(buf, n);
                 }
             }
             // With a page open: memory and links, for finding a slow leak.
             static uint32_t lastLog = 0;
-            if ((ws.count() || padWs.count()) && uint32_t(now - lastLog) >= 5000) {
+            if ((ws.count() || padWs.count() || guestWs.count()) && uint32_t(now - lastLog) >= 5000) {
                 lastLog = now;
                 Serial.printf("WebRemote: heap=%u min=%u control=%u pads=%u\n",
                               unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
@@ -451,6 +485,11 @@ input[type=range]{width:100%;height:36px}
 #vars div{font-size:15px;color:#85859a;margin:5px 0}#vars b{color:#fff}
 #vars button{flex:none;font-size:15px;padding:9px 12px;margin:4px 6px 2px 0;border-radius:9px;color:#b8b8c8}
 #vars button.on{background:#3d5afe;color:#fff;font-weight:700}
+.top{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 8px}
+#list{margin:8px 0}#list h2{font-size:14px;color:#9a9aa8;margin:14px 0 4px}
+#list button{display:block;width:100%;text-align:left;font-size:17px;padding:11px 14px;margin:4px 0;border-radius:9px}
+#list b{display:inline-block;width:34px;color:#9a9aa8;font-weight:400}#list button.on{background:#3d5afe}#list button.on b{color:#fff}
+[hidden]{display:none!important}
 #conn{position:fixed;top:8px;right:10px;font-size:12px;color:#888}
 #conn.bad{color:#f55}
 textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid #333;border-radius:8px;font:12px ui-monospace,Menlo,monospace}
@@ -458,6 +497,9 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 .small{flex:0 0 auto;font-size:15px;padding:10px 14px}
 </style></head><body><main>
 <div id="conn">connecting…</div>
+<div class="top"><button class="small" id="all">All animations</button><button class="small" id="cont" hidden></button><button class="small" id="guest">Back to guest mode</button></div>
+<div class="sub" id="mode"></div>
+<div id="list" hidden></div>
 <h1 id="name">—</h1>
 <div class="sub" id="step"></div>
 <div class="look"><button id="s0">◀</button><span id="shader"></span><button id="s1">▶</button></div>
@@ -467,7 +509,7 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div class="big" id="left">—</div>
 <div class="row"><button id="prev">◀ Prev</button><button id="hold">Auto-play</button><button id="next">Next ▶</button></div>
 <div class="row"><button id="remix">Remix</button></div>
-<div class="sub">Remix: next version of this card, new random choices. Or tap a version above.</div>
+<div class="sub">Remix: next version of this animation, new random choices. Or tap a version above.</div>
 <div class="card">
 <label><span>Brightness</span><span id="briv"></span></label>
 <input type="range" id="bri" min="0" max="100" value="100">
@@ -492,17 +534,17 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 </div>
 <div class="row"><button id="save">Save brightness + speed</button></div>
 <div class="card">
-<label><span>Saved card settings</span><span></span></label>
+<label><span>Saved animation settings</span><span></span></label>
 <textarea id="saved" readonly></textarea>
 <div class="row"><button class="small" id="copy">Copy</button><button class="small" id="clear">Clear</button></div>
 </div>
 <div class="sub" id="heap"></div>
-</main><script>
-let varKey='',ws,st={},lastSend=0;const drag={bri:0,spd:0};
+</main><script src="/names.js"></script><script>
+let opened=false,cards=null,seenStep=0,varKey='',ws,st={},lastSend=0;const drag={bri:0,spd:0};
 const $=id=>document.getElementById(id);
 function connect(){
  ws=new WebSocket('ws://'+location.host+'/ws');
- ws.onopen=()=>{$('conn').textContent='live';$('conn').className=''};
+ ws.onopen=()=>{if(!opened){opened=true;send('manage')}$('conn').textContent='live';$('conn').className=''};
  ws.onclose=()=>{$('conn').textContent='reconnecting…';$('conn').className='bad';setTimeout(connect,1000)};
  ws.onmessage=e=>{st=JSON.parse(e.data);show()};
 }
@@ -517,14 +559,16 @@ function scaled(s,p){
  return null;
 }
 function show(){
- $('name').textContent=st.name;
- $('step').textContent=st.ambient?('Step '+st.step+' / '+st.total):'Not on the ambient deck';
- look('s','shader','Shader: '+st.shader,st.sp,st.sn);
+ $('name').textContent=paint(st.name);
+ $('step').textContent=st.ambient?('Animation '+st.step+' / '+st.total):'Not playing animations';
+ $('mode').textContent=st.mode==2?'':'Guest mode: '+(st.mode?'someone is using the guest page.':'random play.')+' Tap anything to take over.';
+ review();
+ look('s','shader','Paintbrush: '+paint(st.shader,st.color),st.sp,st.sn);
  look('c','color','Color: '+st.color,st.cp,st.cn);
  $('detail').textContent=st.detail;
  const key=JSON.stringify([st.serial,st.variants]);
  if(key!=varKey){varKey=key;showVariants()}
- $('left').textContent=st.held?'Stays on this card until you press Next':('Next card in '+Math.ceil(st.left/1000)+' s');
+ $('left').textContent=st.held?'Stays on this one until you press Next':('Next one in '+Math.ceil(st.left/1000)+' s');
  $('left').className=st.held?'sub':'big';
  $('hold').className=st.holdReq?'':'on';
  $('hold').textContent='Auto-play '+(st.holdReq?'Off':'On');
@@ -551,6 +595,7 @@ function showVariants(){
  for(const v of st.variants||[]){
   const d=document.createElement('div');d.append(v.label+': ');
   v.options.split('|').forEach((o,i)=>{
+   if(v.label=='Textures'||/ \+ /.test(o))o=paint(o);
    if(v.tap){
     const b=document.createElement('button');b.textContent=o;b.className=i==v.sel?'on':'';
     b.onclick=()=>send('pick:'+v.line+':'+i+':'+serial);d.append(b);return;
@@ -567,6 +612,24 @@ function slider(id,cmd){
  el.addEventListener('change',()=>{send(cmd+el.value);setTimeout(()=>drag[id]=0,600)});
 }
 slider('bri','bri:');slider('spd','spd:');
+// Every animation by number, in the order Next follows. The page remembers
+// the last one looked at, for going on with a review another day.
+fetch('/cards.json').then(r=>r.json()).then(c=>{cards=c;const box=$('list');let g='';
+ c.forEach(([group,name],i)=>{if(group!=g){g=group;const h=document.createElement('h2');h.textContent=g;box.append(h)}
+  const b=document.createElement('button'),n=document.createElement('b');n.textContent=i+1;b.append(n,name);b.onclick=()=>{go(i+1);$('list').hidden=true;scrollTo(0,0)};box.append(b)});show()});
+function go(n){send('go:'+n)}
+const lastCard=()=>localStorage.getItem('cubinaLast')||'';
+function review(){
+ if(!cards||!st.ambient)return;
+ const at=cards[st.step-1],n=cards.findIndex(c=>c[1]==lastCard())+1;
+ // Only once something was chosen here: opening the page is not a review.
+ if(st.mode==2){if(seenStep&&seenStep!=st.step&&at)localStorage.setItem('cubinaLast',at[1]);seenStep=st.step}else seenStep=0;
+ $('cont').hidden=!n||n==st.step;$('cont').textContent='Continue from '+n+' · '+(n?cards[n-1][1]:'');$('cont').onclick=()=>go(n);
+ if(!$('list').hidden)[...$('list').querySelectorAll('button')].forEach((b,i)=>b.className=i+1==st.step?'on':'');
+}
+$('all').onclick=()=>{const l=$('list');l.hidden=!l.hidden;if(!l.hidden){review();const b=l.querySelector('.on');if(b)b.scrollIntoView({block:'center'})}};
+$('guest').onclick=()=>{send('guest');setTimeout(()=>location.href='/',300)};
+{let t=0;addEventListener('pointerdown',()=>{if(Date.now()-t>10000){t=Date.now();send('use')}})}
 $('next').onclick=()=>send('next');$('prev').onclick=()=>send('prev');
 $('remix').onclick=()=>send('remix');
 ['s','c'].forEach((k,c)=>[0,1].forEach(on=>{$(k+on).onclick=()=>send('look:'+c+':'+on+':'+st.step)}));
@@ -584,7 +647,7 @@ $('save').onclick=()=>{
  addSaved(cardLabel()+' | brightness '+b+'% = '+n+'/'+st.ceil+' | speed '+p+'% | '+(st.speedConst||'no constant')+' | '+(sc?sc.now+' -> '+sc.at:(st.speed||'N/A')));
 };
 $('copy').onclick=()=>{const t=$('saved');t.removeAttribute('readonly');t.select();document.execCommand('copy');t.setAttribute('readonly','')};
-$('clear').onclick=()=>{if(confirm('Clear saved card settings?')){localStorage.removeItem('cubinaSpeeds');loadSaved()}};
+$('clear').onclick=()=>{if(confirm('Clear saved animation settings?')){localStorage.removeItem('cubinaSpeeds');loadSaved()}};
 loadSaved();connect();
 </script></body></html>)HTML";
 
@@ -593,6 +656,35 @@ loadSaved();connect();
         Serial.printf("WebRemote: %s %s http://%s%s from %s\n", what, request->methodToString(),
                       request->host().c_str(), request->url().c_str(),
                       request->client()->remoteIP().toString().c_str());
+    }
+
+    // The list of animations: [[group, name, sentence], ...] in viewing order.
+    // Written a card at a time, so it needs no memory of its own.
+    void sendCards(AsyncWebServerRequest *request) {
+        struct { int step = 0; char line[200]; size_t length = 0, sent = 0; bool done = false; } at;
+        request->send(request->beginChunkedResponse("application/json",
+            [at](uint8_t *out, size_t room, size_t) mutable -> size_t {
+                size_t n = 0;
+                while (n < room) {
+                    if (at.sent == at.length) {
+                        if (at.done) break;
+                        const char *group, *name, *text;
+                        at.sent = 0;
+                        if (TestDemo::remoteCardText(++at.step, group, name, text)) {
+                            at.length = size_t(snprintf(at.line, sizeof(at.line), "%s[\"%s\",\"%s\",\"%s\"]",
+                                                        at.step == 1 ? "[" : ",", group, name, text));
+                        } else {
+                            at.length = size_t(snprintf(at.line, sizeof(at.line), "]"));
+                            at.done = true;
+                        }
+                    }
+                    const size_t take = min(room - n, at.length - at.sent);
+                    memcpy(out + n, at.line + at.sent, take);
+                    n += take;
+                    at.sent += take;
+                }
+                return n;
+            }));
     }
 
     void sendPage(AsyncWebServerRequest *request) {
@@ -627,13 +719,22 @@ namespace WebRemote {
         dns.start(53, "*", WiFi.softAPIP());
         ws.onEvent(onWsEvent);
         server.addHandler(&ws);
+        guestWs.onEvent(onWsEvent);
+        server.addHandler(&guestWs);
         padWs.onEvent(onPadEvent);
         server.addHandler(&padWs);
-        server.on("/play", HTTP_GET, [](AsyncWebServerRequest *request) {
-            logRequest("game pad page", request);
-            request->send(200, "text/html", reinterpret_cast<const uint8_t *>(TOUCH_PAD_PAGE),
-                          strlen(TOUCH_PAD_PAGE));
+        // The guest page is what anyone finds; /play is its older address.
+        for (const char *path : {"/", "/play"}) {
+            server.on(path, HTTP_GET, [](AsyncWebServerRequest *request) {
+                logRequest("guest page", request);
+                request->send(200, "text/html", reinterpret_cast<const uint8_t *>(TOUCH_PAD_PAGE),
+                              strlen(TOUCH_PAD_PAGE));
+            });
+        }
+        server.on("/names.js", HTTP_GET, [](AsyncWebServerRequest *request) {
+            request->send(200, "text/javascript", reinterpret_cast<const uint8_t *>(PAGE_NAMES_JS), strlen(PAGE_NAMES_JS));
         });
+        server.on("/cards.json", HTTP_GET, sendCards);
         // The name changes when the picture does, so pages may keep it.
         server.on("/icons3.jpg", HTTP_GET, [](AsyncWebServerRequest *request) {
             AsyncWebServerResponse *r = request->beginResponse(200, "image/jpeg", gameIconsStart,
@@ -650,7 +751,7 @@ namespace WebRemote {
             r->addHeader("Cache-Control", "max-age=31536000");
             request->send(r);
         });
-        server.on("/", HTTP_GET, sendPage);
+        server.on("/admin", HTTP_GET, sendPage);
         // Phones test for internet when they join and leave a network that
         // fails (Android after a few seconds). Answer each check the way
         // the real service does, so the phone stays on Cubina.
@@ -671,7 +772,7 @@ namespace WebRemote {
             request->send(204);  // no icon; do not resend the page
         });
         probe("/ncsi.txt", 200, "text/plain", "Microsoft NCSI");
-        // Any other address goes to the page.
+        // Any other address goes to the guest page.
         server.onNotFound([](AsyncWebServerRequest *request) {
             logRequest("redirect", request);
             request->redirect("http://" + WiFi.softAPIP().toString() + "/");
@@ -679,7 +780,7 @@ namespace WebRemote {
         server.begin();
         xTaskCreatePinnedToCore(statusTask, "WebRemote", 4096, nullptr, 1, nullptr, 0);
         running = true;
-        Serial.printf("WebRemote: \"%s\" open, channel %d, http://%s  heap %u\n",
+        Serial.printf("WebRemote: \"%s\" open, channel %d, http://%s (owner: /admin)  heap %u\n",
                       CUBINA_WIFI_SSID, CUBINA_WIFI_CHANNEL,
                       WiFi.softAPIP().toString().c_str(), unsigned(ESP.getFreeHeap()));
     }
@@ -689,7 +790,15 @@ namespace WebRemote {
         portENTER_CRITICAL(&lock);
         c.action = Action::None;
         c.pickLine = c.pickIndex = 0;
-        if (takeAction && queueCount) {
+        c.card = 0;
+        if (show.update(millis())) {
+            startShow(true);
+            queueCount = 0;
+        }
+        if (takeAction && jumpAtRandom) {
+            c.action = Action::Random;
+            jumpAtRandom = false;
+        } else if (takeAction && queueCount) {
             const Request &r = queue[queueHead];
             // A tap meant for a card that has since changed is dropped.
             const bool stale = r.action == Action::Pick ? r.serial != status.cardSerial :
@@ -698,11 +807,14 @@ namespace WebRemote {
                 c.action = r.action;
                 c.pickLine = r.line;
                 c.pickIndex = r.index;
+                c.card = uint16_t(r.serial);
             }
             queueHead = (queueHead + 1) % kQueue;
             --queueCount;
         }
-        c.hold = reqHold;
+        c.hold = show.held();
+        c.show = show.mode() == ShowMode::Mode::Show;
+        c.shuffle = show.mode() != ShowMode::Mode::Manage;
         c.brightnessPercent = reqBrightness;
         c.speedPercent = reqSpeed;
         portEXIT_CRITICAL(&lock);
@@ -726,6 +838,8 @@ namespace WebRemote {
         p.pad = touch.takeFrame(now);
         p.used = playUsed;
         playUsed = false;
+        p.watching = playWatching;
+        playWatching = false;
         portEXIT_CRITICAL(&lock);
         return p;
     }
@@ -771,6 +885,18 @@ namespace WebRemote {
     void keepPlaying() {
         portENTER_CRITICAL(&lock);
         playUsed = true;
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void keepWatching() {
+        portENTER_CRITICAL(&lock);
+        playWatching = true;
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void gameLeft() {
+        portENTER_CRITICAL(&lock);
+        if (show.mode() == ShowMode::Mode::Guest) startShow(false);
         portEXIT_CRITICAL(&lock);
     }
 
@@ -841,6 +967,7 @@ namespace WebRemote {
         portENTER_CRITICAL(&lock);
         playIndex = index;
         playPaused = paused;
+        if (index) show.guestActive(millis());  // PlaySession watches games
         portEXIT_CRITICAL(&lock);
     }
 
@@ -873,6 +1000,9 @@ namespace WebRemote {
         memcpy(status.speedConstant, s.speedConstant, sizeof(s.speedConstant));
         memcpy(status.detail, s.detail, sizeof(s.detail));
         for (auto &v : status.variants) v.options[0] = 0;
+        // Each new animation starts at its own speed, except for the owner.
+        if (status.step != step && show.mode() != ShowMode::Mode::Manage) reqSpeed = 100;
+        status.strip[0] = 0;
         status.shaderCount = status.colorCount = 0;
         status.step = int16_t(step);
         status.total = int16_t(total);
@@ -897,6 +1027,12 @@ namespace WebRemote {
         status.shaderCount = int8_t(shaderCount);
         status.colorPos = int8_t(color);
         status.colorCount = int8_t(colorCount);
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void publishStrip(const char *hex) {
+        portENTER_CRITICAL(&lock);
+        copyText(status.strip, sizeof(status.strip), hex);
         portEXIT_CRITICAL(&lock);
     }
 

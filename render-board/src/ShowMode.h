@@ -1,0 +1,80 @@
+#pragma once
+// Who runs the ambient deck in the phone builds (owner, 2026-12-21;
+// docs/ideas/WEB_REMOTE.md). Pure logic, tested by tests/touch_pad_test.cpp.
+// WebRemote.cpp owns the one ShowMode, under its lock. Real milliseconds.
+//
+//   Show    random play: every animation once, in a new order each time.
+//           The cube starts here at power-on.
+//   Guest   someone tapped something on the guest page. The cube stays on
+//           their animation; a minute without a touch returns to Show.
+//   Manage  the owner's page (/admin) is in use. The cube stays put and
+//           follows deck order. Half an hour held without a touch returns to
+//           Show, in case it was forgotten; with Auto-play on it goes on.
+#include <stdint.h>
+
+class ShowMode {
+  public:
+    enum class Mode : uint8_t { Show, Guest, Manage };
+    static constexpr uint32_t GUEST_MS = 60000;
+    static constexpr uint32_t MANAGE_MS = 1800000;
+
+    Mode mode() const { return now; }
+    bool held() const { return now != Mode::Show && hold; }
+
+    void show() { now = Mode::Show; hold = false; }
+    void guest(uint32_t ms) { enter(Mode::Guest, ms); }
+    void manage(uint32_t ms) { enter(Mode::Manage, ms); }
+    void setHold(bool on) { hold = on; }
+    // A guest is looking or playing a game: not idle, but nothing changes.
+    void guestActive(uint32_t ms) { if (now == Mode::Guest) usedMs = ms; }
+
+    // True once, when nobody has touched it for too long.
+    bool update(uint32_t ms) {
+        const bool idle = now == Mode::Guest ? uint32_t(ms - usedMs) > GUEST_MS :
+                          now == Mode::Manage && hold && uint32_t(ms - usedMs) > MANAGE_MS;
+        if (idle) show();
+        return idle;
+    }
+
+  private:
+    void enter(Mode next, uint32_t ms) {
+        if (now != next) hold = true;
+        now = next;
+        usedMs = ms;
+    }
+    Mode now = Mode::Show;
+    bool hold = false;
+    uint32_t usedMs = 0;
+};
+
+// Random play: every card once, in a new order each time around, and never
+// the one now playing (a guest may have just picked it).
+class ShuffleDeal {
+  public:
+    static constexpr uint8_t MAX = 128;
+    // count cards, 0..count-1; current = the one playing, 255 for none.
+    template <typename Random>
+    uint8_t next(uint8_t count, uint8_t current, Random random) {
+        if (count > MAX) count = MAX;
+        if (count < 2) return 0;
+        if (count != size) size = dealt = count;  // the first time
+        if (dealt < size && order[dealt] == current) ++dealt;  // just seen
+        if (dealt >= size) {
+            for (uint8_t i = 0; i < size; ++i) order[i] = i;
+            for (uint8_t i = size; i > 1; --i) swap(i - 1, uint8_t(random() % i));
+            dealt = 0;
+            // Later in this round instead of right away.
+            if (order[0] == current) swap(0, uint8_t(1 + random() % (size - 1)));
+        }
+        return order[dealt++];
+    }
+
+  private:
+    void swap(uint8_t a, uint8_t b) {
+        const uint8_t t = order[a];
+        order[a] = order[b];
+        order[b] = t;
+    }
+    uint8_t order[MAX];
+    uint8_t size = 0, dealt = 0;
+};

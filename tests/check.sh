@@ -51,7 +51,7 @@ stage "$command_src" "$command_include" "$work/command" \
     BluetoothManager.cpp BluetoothManager.h SourceAdapters.cpp SourceAdapters.h ModeButton.h
 stage "$render_src" "$render_include" "$work/render" \
     CubeCore.cpp CubeCore.h CubeSystem.cpp CubeSystem.h \
-    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h TouchPad.h AudioFrame.h AudioFrameClock.h PhraseSteps.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h JuliaRenderer.h BpmRenderer.h
+    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h TouchPad.h ShowMode.h AudioFrame.h AudioFrameClock.h PhraseSteps.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h JuliaRenderer.h BpmRenderer.h
 # Stub Drift Rose for the host audio checks. The firmware build compiles
 # the actual Streamers effects.
 cat > "$work/render/Streamers.h" <<'EOF'
@@ -241,6 +241,9 @@ ASAN_OPTIONS=detect_leaks=0 "$work/audio_deck_test"
     -I "$work/render" -fsanitize=address,undefined -g \
     tests/receiver_disabled_test.cpp -o "$work/receiver_disabled_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/receiver_disabled_test"
+
+# The phone pages' list: every enabled animation once, in deck order by group.
+python3 tests/card_index_test.py
 
 # The production Julia body and ordered selector run on both canvas sizes.
 python3 tests/julia_test.py

@@ -7,7 +7,7 @@
 namespace {
     // While the cube plays: any button, stick or slide takes the game over.
     bool takenOver() {
-        WebRemote::keepPlaying();  // watching counts as playing
+        WebRemote::keepWatching();
         WebRemote::takeWatch();    // already watching
         const GamepadState p1 = RemoteInputs::gamepad(ROLE_MASTER);
         const GamepadState p = p1.connected ? p1 : RemoteInputs::gamepad(ROLE_PLAYER_2);

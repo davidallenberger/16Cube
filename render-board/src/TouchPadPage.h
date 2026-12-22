@@ -1,5 +1,6 @@
 #pragma once
-// The touch game pad page, served at http://192.168.4.1/play (WebRemote.cpp).
+// The guest page, served at http://192.168.4.1 (WebRemote.cpp): the menu, the
+// touch game pad and Animations.
 // It asks the cube for its state four times a second and sends the pad on
 // every change, plus every 100 ms while a game is on screen (TouchPad.h).
 #if CUBINA_WEB_REMOTE
@@ -8,7 +9,7 @@
 static const char TOUCH_PAD_PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Cubina games</title>
+<title>Cubina</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
@@ -106,13 +107,66 @@ h1{font-size:26px;margin:0 0 6px}
 #mhold{position:fixed;display:flex;gap:6px;padding:6px;background:#23232d;border:1px solid #5a5a70;border-radius:14px;z-index:5;box-shadow:0 6px 20px #000a}
 #mhold button{font-size:18px;padding:10px 14px}
 #mhold button.on{background:#3b6cff}
+/* The first app, four tiles in size (owner, 2026-12-21). */
+#tiles .hero{grid-column:span 2;grid-row:span 2;display:flex;flex-direction:column;font-size:28px;font-weight:700;border-color:#7a4cff}
+#tiles .hero i{flex:1;aspect-ratio:auto;min-height:0;background:#000 center/contain no-repeat}
+#tiles .hero small{font-size:16px;font-weight:400;color:#9a9aa8}
+#home{display:inline-block;padding:0 40px 0 0;touch-action:none}
+/* Animations: the list, and the page for one. */
+#anim{height:100%;display:flex;flex-direction:column}
+#abar{display:flex;align-items:center;gap:10px;padding:10px 14px}
+#abar img{width:40px;height:40px}
+#anow{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#9a9aa8}
+#anow b{color:#e8e8ee}
+#aidx{flex:1;min-height:0;display:flex;gap:12px;padding:0 14px 0}
+#agr{width:190px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-bottom:14px}
+#agr button{padding:9px 12px;text-align:left;font-size:17px;border-radius:10px;flex:none}
+#agr button.on{background:#3b4a8a}
+#alist{flex:1;min-width:0;overflow-y:auto;position:relative;-webkit-overflow-scrolling:touch;padding-bottom:14px}
+#alist h2{font-size:18px;margin:12px 0 8px;color:#9a9aa8}
+#alist h2:first-child{margin-top:0}
+#alist .g{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+#alist .g button{padding:8px 6px 10px;font-size:16px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:6px;overflow-wrap:anywhere}
+#alist .g button.on{border-color:#fff;box-shadow:0 0 0 2px #7fa0ff}
+#alist .g svg,#apic svg{width:100%;height:58px;border-radius:9px;background:#000;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#acard{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px;align-content:start;padding:4px 14px 20px}
+#acard h2{font-size:30px;margin:0 0 6px}
+#atext{font-size:20px;color:#c8c8d4;margin-bottom:14px}
+#apic svg{height:120px;margin-bottom:14px;stroke-width:1}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.r2 button{font-size:21px;padding:17px 8px}
+#aauto.on{background:#3b4a8a}
+#aleft{color:#9a9aa8;font-size:16px}
+.opt{background:#15151c;border:1px solid #2b2b36;border-radius:14px;padding:10px 14px;margin-bottom:10px}
+.opt>span{display:block;color:#9a9aa8;font-size:15px;margin-bottom:6px}
+.arw{display:flex;align-items:center;gap:12px}
+.arw button{flex:0 0 64px;font-size:22px;padding:12px 0}
+.arw>div{flex:1;min-width:0;text-align:center;font-size:21px}
+.arw small{display:block;color:#9a9aa8;font-size:14px}
+#astrip{display:flex;height:16px;border-radius:5px;overflow:hidden;margin-top:6px}
+#astrip i{flex:1}
+.vs{display:flex;flex-wrap:wrap;gap:8px}
+.vs button{font-size:18px;padding:11px 15px}
+.vs button.on{background:#3b4a8a;border-color:#7fa0ff}
+#aspd{width:100%;height:40px;margin:0;accent-color:#3b6cff}
 #turn{display:none;position:fixed;inset:0;background:#0b0b0f;font-size:26px;align-items:center;justify-content:center;text-align:center}
 /* Horizontal only (owner, 2026-12-18). */
 @media (orientation:portrait){#turn{display:flex}}
 </style></head><body>
-<div id="pick"><h1>Pick a game</h1><div class="sub" id="state">Connecting…</div>
+<div id="pick"><h1 id="home">Cubina</h1><div class="sub" id="state">Connecting…</div>
 <div id="again" hidden><button id="resume">Resume</button><button id="end">End game</button></div>
 <div id="tiles"></div></div>
+<div id="anim" hidden>
+<div id="abar"><button id="amenu">‹ Menu</button><button id="aall">All animations</button><img id="astar" alt=""><div id="anow"></div><button id="arnd">Surprise me</button></div>
+<div id="aidx"><div id="agr"></div><div id="alist"></div></div>
+<div id="acard" hidden><div><h2 id="aname"></h2><div id="atext"></div><div id="apic"></div>
+<div class="r2"><button id="aprev">◀ Previous</button><button id="anext">Next ▶</button><button id="aremix">Remix</button><button id="aauto"></button></div><div id="aleft"></div></div>
+<div><div class="opt" id="apaint"><span>Paintbrush</span><div class="arw"><button id="ap0">◀</button><div id="apn"></div><button id="ap1">▶</button></div></div>
+<div class="opt" id="acolor"><span>Colors</span><div class="arw"><button id="ac0">◀</button><div><div id="acn"></div><div id="astrip"></div></div><button id="ac1">▶</button></div></div>
+<div class="opt" id="afix"><span>Paint and colors</span>This one always wears its own.</div>
+<div id="avars"></div>
+<div class="opt"><span>Speed <b id="aspdv"></b></span><input type="range" id="aspd" min="25" max="400" step="5" value="100"></div></div></div>
+</div>
 <div id="pad" hidden>
 <div id="bar"><button id="exit">Exit</button><button id="restart">New game</button><button id="watch" hidden>Watch</button><div id="title"></div>
 <button id="mode"></button><div id="link"></div></div>
@@ -125,7 +179,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div id="minfo"></div></div><canvas id="cube" hidden></canvas></div></div>
 <div id="stop" hidden></div><div id="mhold" hidden></div>
 <div id="turn">Turn the screen sideways</div>
-<script>
+<script src="/names.js"></script><script>
 const $=id=>document.getElementById(id),UP=1,DOWN=2,RIGHT=4,LEFT=8,A=16,B=32,X=64,Y=128,L2=512,R2=2048;
 // Controls per game. mv: how the move area works (stick games have no choice).
 const GAMES={
@@ -425,10 +479,12 @@ function show(){
  }
  $('stop').hidden=true;
  const busy=st&&st.busy,on=st&&st.game;
- $('state').textContent=quiet||!st?'Connecting…':busy?'Someone else is playing'+(on?' '+nameOf(on):'')+'.':on?nameOf(on)+(st.paused?' is paused.':' is running.'):'The cube switches to your game at once.';
+ $('state').textContent=quiet||!st?'Connecting…':busy?'Someone else is playing'+(on?' '+nameOf(on):'')+'.':on?nameOf(on)+(st.paused?' is paused.':' is running.'):'Pick something. The cube switches at once.';
  $('again').hidden=quiet||!on||busy;if(on)$('resume').textContent='Resume '+nameOf(on);
- const key=st?st.games+(quiet||busy?1:0):'';
+ const key=st?st.games+(quiet||busy?1:0)+An.count():'';
  if(key!=tileKey){tileKey=key;const g=$('tiles');g.innerHTML='';
+  if(st){const b=document.createElement('button'),p=document.createElement('i'),c=document.createElement('small');b.className='hero';p.style.backgroundImage='url("'+STAR+'")';
+   c.textContent=An.count()?An.count()+' to explore':'';b.append(p,'Animations',c);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();An.start()};g.append(b)}
   // 2D games and Rubik's on the top row, 3D on the bottom (owner, 2026-12-20).
   const rank=n=>{const k=MENU.indexOf(n);return k<0?99:k};
   if(st)names.map((n,i)=>[n,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).forEach(([n,i])=>{const b=document.createElement('button');const k=ICONS.indexOf(n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}
@@ -646,6 +702,89 @@ const M=(()=>{
   keys:e=>e.target==ed||ed.contains(e.target)};
 })();
 M.load().then(()=>tileKey='').catch(()=>{});
+// Animations (owner, 2026-12-21): the list opens first; a tap plays that one on
+// the cube and opens its page. It has its own link, /show, which cannot
+// change the brightness (WebRemote.cpp). Left alone for a minute, the cube
+// goes back to random play by itself and this page back to the menu.
+const STAR=(()=>{
+ const p=(r,k)=>{const a=k*Math.PI/6-Math.PI/2;return(50+r*Math.cos(a)).toFixed(1)+','+(50+r*Math.sin(a)).toFixed(1)};
+ let s='';const at=[0,1,2,3,4,5];
+ s+='<polygon points="'+at.map(k=>p(41,2*k)).join(' ')+'" fill="#3d0a6e" stroke="#b13cff" stroke-width="1.2"/>';
+ s+=at.map(k=>'<circle cx="'+p(41,2*k).replace(',','" cy="')+'" r="8.5" fill="url(#o)" stroke="#d58cff" stroke-width=".8"/>').join('');
+ for(let k=0;k<12;k++){const r=[33,19.05];s+='<polygon points="50,50 '+p(r[k%2],k)+' '+p(r[(k+1)%2],k+1)+'" fill="hsl('+k*30+',100%,52%)" stroke="hsl('+k*30+',100%,52%)" stroke-width=".4"/>'}
+ for(const o of[0,2])s+='<polygon points="'+[0,4,8].map(k=>p(33,k+o)).join(' ')+'" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width=".9"/>';
+ return'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><radialGradient id="o"><stop offset="0" stop-color="#e06bff"/><stop offset="1" stop-color="#7a12d6"/></radialGradient><rect width="100" height="100" rx="12"/>'+s+'</svg>')})();
+const An=(()=>{
+ // One drawing for each group until there are pictures: hue, path (24 x 24).
+ const ART={'Shapes':[265,'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9'],'Planes':[210,'M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4'],
+  'Surfaces':[185,'M2 14c3-8 6-8 10 0s7 8 10 0M2 9c3-8 6-8 10 0s7 8 10 0'],'Streamers':[150,'M7 2c0 7 10 7 10 13 0 3-2 5-3 7M17 2c0 7-10 7-10 13 0 3 2 5 3 7M9 6h6M8 16h8'],
+  'Swirls':[290,'M12 12c0-2 3-2 3 1s-5 4-7 1 0-9 5-9 8 5 7 10-7 7-11 6'],'Explosions':[25,'M12 8V2M12 22v-6M8 12H2M22 12h-6M9 9L5 5M19 19l-4-4M15 9l4-4M5 19l4-4'],
+  'Boxes':[320,'M3 3h11v11H3zM10 10h11v11H10z'],'Balls':[0,'M8 3a5 5 0 1 0 .01 0M17 13a4 4 0 1 0 .01 0'],'Patterns':[120,'M5 4v3M12 3v5M19 5v3M8 11v4M16 12v4M5 18v3M12 18v3M19 19v2'],
+  'Flows':[15,'M12 2c1 5 6 7 6 13a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 4 4 1-3 1-6 0-10z'],'Showpieces':[45,'M12 2l3 7 7 .6-5.400 4.700 1.700 7.200L12 17.500 5.700 21.500l1.700-7.200L2 9.600 9 9z'],
+  'Words and icons':[60,'M4 19L10 4l6 15M6 14h8M19 9v10M17 11h4']};
+ const art=g=>{const a=ART[g]||[200,'M4 4h16v16H4z'];return'<svg viewBox="-12 0 48 24" stroke="hsl('+a[0]+',95%,62%)"><path d="'+a[1]+'"/></svg>'};
+ let w=null,s=null,cards=null,open=false,seen=0,used=0,told=0,last=0,drag=0,varKey='',spy=0;
+ const say=m=>{used=now();if(w&&w.readyState==1)w.send(m)};
+ function link(){if(!open||w)return;const x=w=new WebSocket('ws://'+location.host+'/show');seen=now();
+  x.onmessage=e=>{if(x!=w)return;seen=now();s=JSON.parse(e.data);draw()};
+  x.onclose=()=>{if(x==w){w=null;setTimeout(link,500)}}}
+ function load(){if(cards)return;fetch('/cards.json').then(r=>r.json()).then(c=>{cards=c;list();draw()}).catch(()=>setTimeout(load,1500))}
+ function list(){
+  const box=$('alist'),gr=$('agr');box.textContent=gr.textContent='';let g='',grid;
+  cards.forEach(([group,name],i)=>{
+   if(group!=g){g=group;const h=document.createElement('h2'),b=document.createElement('button');h.textContent=b.textContent=g;h.dataset.g=g;box.append(h);
+    b.onclick=()=>{box.scrollTop=h.offsetTop;mark()};gr.append(b);grid=document.createElement('div');grid.className='g';box.append(grid)}
+   const b=document.createElement('button');b.innerHTML=art(group);b.append(name);b.dataset.n=i+1;b.onclick=()=>{buzz();say('go:'+(i+1));last=i+1;spy=now();card(true)};grid.append(b)});
+  mark()}
+ // The group at the top of the list lights up on the left.
+ function mark(){const box=$('alist'),h=[...box.querySelectorAll('h2')],at=box.scrollTop+box.clientHeight/4;let g=h[0];for(const x of h)if(x.offsetTop<=at)g=x;
+  if(g)[...$('agr').children].forEach(b=>b.classList.toggle('on',b.textContent==g.dataset.g))}
+ $('alist').addEventListener('scroll',()=>{used=now();mark()},{passive:true});
+ function card(on){$('acard').hidden=!on;$('aidx').hidden=on;$('aall').hidden=!on;if(on)$('acard').scrollTop=0;else mark();varKey='';draw()}
+ function draw(){
+  if(!open)return;
+  const quiet=!w||now()-seen>1500,n=s&&s.ambient?spy&&now()-spy<1200?last:s.step:0;if(!quiet&&now()-spy>1200)last=n;
+  const c=cards&&cards[n-1],name=c?c[1]:s?s.name:'';
+  $('anow').innerHTML='';if(quiet||!s)$('anow').textContent='Connecting…';else if(n){$('anow').append(s.mode?'Now playing: ':'Random play: ');const b=document.createElement('b');b.textContent=name;$('anow').append(b)}
+  $('alist').querySelectorAll('.g button').forEach(b=>b.classList.toggle('on',b.dataset.n==n));
+  if($('acard').hidden||!s)return;
+  if($('aname').textContent!=name){$('aname').textContent=name;$('atext').textContent=c?c[2]:'';$('apic').innerHTML=c?art(c[0]):''}
+  const auto=!s.holdReq;$('aauto').textContent='Auto-play '+(auto?'On':'Off');$('aauto').className=auto?'on':'';
+  $('aleft').textContent=auto?'Next one in '+Math.ceil(s.left/1000)+' s':'Stays on this one until you choose another.';
+  const p=s.sn>1,k=s.cn>1;$('apaint').hidden=!p;$('acolor').hidden=!k;$('afix').hidden=p||k;
+  if(p)pos('apn',paint(s.shader,s.color),s.sp,s.sn);
+  if(k){pos('acn',s.color.replace(/^Solid /,'').replace(/ \(ID \d+\)/,''),s.cp,s.cn);if($('astrip').dataset.c!=s.strip){$('astrip').dataset.c=s.strip;$('astrip').innerHTML=(s.strip.match(/.{6}/g)||[]).map(h=>'<i style="background:#'+h+'"></i>').join('')}}
+  if(!drag)$('aspd').value=s.spd;$('aspdv').textContent=$('aspd').value+'%';
+  const key=JSON.stringify([s.serial,s.variants]);if(key!=varKey){varKey=key;versions()}}
+ function pos(id,text,at,n){$(id).textContent=text;const x=document.createElement('small');x.textContent=at>=0?at+1+' of '+n:n+' to try';$(id).append(x)}
+ // The card's own choices: direction, version, motion... Box's textures are
+ // the Paintbrush arrows.
+ function versions(){const box=$('avars'),serial=s.serial;box.textContent='';
+  for(const v of s.variants){if(!v.tap||v.label=='Textures')continue;
+   const d=document.createElement('div'),t=document.createElement('span'),r=document.createElement('div');d.className='opt';t.textContent=v.label;r.className='vs';d.append(t,r);
+   v.options.split('|').forEach((o,i)=>{const b=document.createElement('button');b.textContent=o.replace(/ \d+%$/,'');b.className=i==v.sel?'on':'';b.onclick=()=>{buzz();say('pick:'+v.line+':'+i+':'+serial)};r.append(b)});box.append(d)}}
+ $('aprev').onclick=()=>say('prev');$('anext').onclick=()=>say('next');$('aremix').onclick=()=>say('remix');
+ $('arnd').onclick=()=>{buzz();say('random');card(true)};
+ $('aauto').onclick=()=>say('hold:'+(s&&s.holdReq?0:1));
+ $('aall').onclick=()=>{used=now();card(false);const b=$('alist').querySelector('.g .on');if(b&&(b.offsetTop<$('alist').scrollTop||b.offsetTop>$('alist').scrollTop+$('alist').clientHeight-60))b.scrollIntoView({block:'center'})};
+ $('amenu').onclick=()=>close();
+ [['ap',0],['ac',1]].forEach(([id,c])=>[0,1].forEach(on=>$(id+on).onclick=()=>{if(s)say('look:'+c+':'+on+':'+s.step)}));
+ let sent=0;$('aspd').oninput=()=>{drag=1;const t=now();if(t-sent>120){sent=t;say('spd:'+$('aspd').value)}$('aspdv').textContent=$('aspd').value+'%'};
+ $('aspd').onchange=()=>{say('spd:'+$('aspd').value);setTimeout(()=>drag=0,600)};
+ $('anim').addEventListener('pointerdown',()=>used=now(),true);
+ function close(){if(!open)return;open=false;const x=w;w=null;if(x)x.close();$('anim').hidden=true;$('pick').hidden=false;show()}
+ setInterval(()=>{if(!open)return;
+  if(now()-used>60000){close();return}
+  // Looking through the list counts as using the cube.
+  if(used>told&&now()-told>5000&&w&&w.readyState==1){told=now();w.send('use')}
+  if(w&&!document.hidden&&now()-seen>3000){const x=w;w=null;x.onclose=x.onmessage=null;try{x.close()}catch(e){}link()}draw()},500);
+ $('astar').src=STAR;const ic=document.createElement('link');ic.rel='icon';ic.href=STAR;document.head.append(ic);
+ return{count:()=>cards?cards.length:0,load,
+  start(){if(st&&st.game)send('exit');open=true;used=now();s=null;$('pick').hidden=true;$('anim').hidden=false;card(false);load();link()}}
+})();
+// The owner's page: hold the name for three seconds (owner, 2026-12-21).
+{let t=0;const h=$('home'),stop=()=>clearTimeout(t);h.onpointerdown=()=>{stop();t=setTimeout(()=>{buzz();location.href='/admin'},3000)};h.onpointerup=h.onpointercancel=h.onpointerleave=stop}
+An.load();
 connect();
 </script></body></html>)HTML";
 #endif

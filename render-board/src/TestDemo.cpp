@@ -25,6 +25,7 @@
 #include "Streamers.h"
 #if CUBINA_WEB_REMOTE
 #include "WebRemote.h"
+#include "ShowMode.h"
 #endif
 
 // =========================================================================================
@@ -640,6 +641,7 @@ namespace {
     // Streamer's four streams included) or have a fixed design get no arrows.
     struct RemoteShown { uint8_t concept, motion; RenderMode rMode; ShaderMode shader; int16_t color; };
     RemoteShown remoteShown = {0, 0, RENDER_SOLID, MODE_SOLID, -1};
+    CRGBPalette16 remoteStrip;  // the colors now playing, for the page
     constexpr uint8_t kRemoteMaxColors = 64;
 
     const struct { const char *name; CRGB color; } kRemoteSolids[] = {
@@ -836,6 +838,7 @@ namespace {
         }
         if (shader == MODE_UNIFORM_CYCLE && remoteRainbowCycle(concept)) color = 11;
         remoteShown = {concept, motion, rMode, shader, color};
+        remoteStrip = pal;
     }
 
     // Just before a two-color shape draws: GeometryEngine's own pair roll is
@@ -847,6 +850,7 @@ namespace {
         if (pal[0] == CRGB(CRGB::White)) {
             remoteShown.color = kRemotePair + count;
             PaletteUtils::describePalette("Red / Green / Blue / Dark Violet");
+            remoteStrip = CRGBPalette16(CRGB(CRGB::Red), CRGB(CRGB::Green), CRGB(CRGB::Blue), CRGB(CRGB::DarkViolet));
             return;
         }
         const int want = remoteLook.color - kRemotePair;
@@ -854,6 +858,7 @@ namespace {
         const uint8_t pair = remotePeekRoll(count);
         remoteShown.color = kRemotePair + pair;
         PaletteUtils::describePalette(pairs[pair].name);
+        for (uint8_t i = 0; i < 16; ++i) remoteStrip[i] = i < 8 ? pairs[pair].c1 : pairs[pair].c2;
     }
 
     void remotePublishLook() {
@@ -863,6 +868,11 @@ namespace {
         const uint8_t colorCount = remoteColors(remoteShown.concept, remoteShown.shader, colors);
         WebRemote::publishLook(remoteIndexOf(shaders, shaderCount, remoteShown.shader), shaderCount,
                                remoteIndexOf(colors, colorCount, remoteShown.color), colorCount);
+        if (!colorCount) return;
+        char hex[WebRemote::kMaxStrip + 1];
+        for (uint8_t i = 0; i < 16; ++i)
+            snprintf(hex + i * 6, 7, "%02X%02X%02X", remoteStrip[i].r, remoteStrip[i].g, remoteStrip[i].b);
+        WebRemote::publishStrip(hex);
     }
 
     bool remoteCardEnabled(int index) {
@@ -877,6 +887,36 @@ namespace {
             if (remoteCardEnabled(index)) break;
         }
         return index;
+    }
+
+#include "CardText.h"
+
+    // Place in the viewing order (1 = first shown) to deck index; -1 if none.
+    int remoteIndexOfStep(int step) {
+        const bool down = TestDemo::animationOrder() == TestDemo::PlaybackOrder::Descending;
+        for (int i = 0; i < TOTAL_CONCEPTS; ++i) {
+            const int index = down ? TOTAL_CONCEPTS - 1 - i : i;
+            if (remoteCardEnabled(index) && --step == 0) return index;
+        }
+        return -1;
+    }
+
+    // Random play (ShowMode.h deals; the list holds deck indexes).
+    int remoteShuffledIndex() {
+        static uint8_t cards[TOTAL_CONCEPTS];
+        static ShuffleDeal deal;
+        uint8_t count = 0;
+        for (int i = 0; i < TOTAL_CONCEPTS; ++i) if (remoteCardEnabled(i)) cards[count++] = uint8_t(i);
+        uint8_t current = 255;
+        for (uint8_t i = 0; i < count; ++i) if (cards[i] == seqIndex) current = i;
+        return cards[deal.next(count, current, esp_random)];
+    }
+
+    // A card chosen outright: it follows the current one in the history.
+    void remoteJump(int index) {
+        if (remoteCount) remoteCount = remoteCursor + 1;
+        seqIndex = index;
+        remoteStart = RemoteStart::NewCard;
     }
 
     // Called as an ordered card starts, before it consumes any state.
@@ -1508,6 +1548,29 @@ namespace TestDemo {
         }
     }
 
+    void remoteGoTo(int step) {
+        const int index = remoteIndexOfStep(step);
+        if (index >= 0) remoteJump(index);
+    }
+
+    void remoteGoRandom() { remoteJump(remoteShuffledIndex()); }
+
+    bool remoteCardText(int step, const char *&group, const char *&name, const char *&text) {
+        const int index = remoteIndexOfStep(step);
+        if (index < 0) return false;
+        const uint8_t concept = orderedConcepts[index];
+        group = "More";
+        name = sceneNames[concept];
+        text = "";
+        for (const CardText &card : kCardText) {
+            if (card.concept != concept) continue;
+            group = card.group;
+            name = card.name;
+            text = card.text;
+        }
+        return true;
+    }
+
     void remotePlan(TexturePlan &plan) {
         remoteApplyLook(remoteShown.concept, remoteShown.motion, remoteShown.rMode, plan.sMode, plan.palette);
         plan.color = PaletteUtils::lastPaletteDescription();
@@ -1665,6 +1728,9 @@ namespace TestDemo {
 
         if (isTestMode) {
             const int direction = animationOrder() == PlaybackOrder::Descending ? -1 : 1;
+#if CUBINA_WEB_REMOTE
+            if (seqIndex < 0 && remoteShuffle()) seqIndex = remoteShuffledIndex();
+#endif
             // Signed cursor wraps in either direction and skips disabled cards.
             // Shape motion exhaustion still happens before moving to a card.
             for (int checked = 0; checked < TOTAL_CONCEPTS; ++checked) {
@@ -1938,7 +2004,7 @@ namespace TestDemo {
         if (remoteOwnPlanCard(concept)) remoteShown = {concept, motion, rMode, sModeTracker, -1}; // remotePlan applies it.
         else remoteApplyLook(concept, motion, rMode, sModeTracker, pal);
 #endif
-        Detail::animationDurationHeld() = animationHoldUntilNext();
+        Detail::animationDurationHeld() = animationHoldUntilNext() || cardWaitsForNext(concept);
         animationSceneActive = true;
         animationSceneOrdered = isTestMode;
 #if CUBINA_WEB_REMOTE
@@ -1963,7 +2029,8 @@ namespace TestDemo {
 
 #if CUBINA_WEB_REMOTE
         if (isTestMode) {
-            remoteNextCard(animationOrder() == PlaybackOrder::Descending ? -1 : 1);
+            if (remoteShuffle()) remoteGoRandom();
+            else remoteNextCard(animationOrder() == PlaybackOrder::Descending ? -1 : 1);
             return;
         }
 #endif

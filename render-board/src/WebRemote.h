@@ -1,8 +1,9 @@
 #pragma once
 // Phone web remote (CUBINA_WEB_REMOTE=1 only). docs/ideas/WEB_REMOTE.md.
 //
-// The render board's radio runs an open access point "Cubina" and one page
-// at http://192.168.4.1 that talks over a WebSocket. Threads:
+// The render board's radio runs an open access point "Cubina". The guest
+// page (games and animations, TouchPadPage.h) is at http://192.168.4.1, the
+// owner's page at http://192.168.4.1/admin. Threads:
 //   - Wi-Fi, the web server and the status sender run on core 0. They only
 //     write the request mailbox and read the status snapshot below.
 //   - The render task (core 1) takes requests once per frame at
@@ -18,13 +19,16 @@ namespace WebRemote {
     // flash, which must not happen while LED frames are going out.
     void begin();
 
-    enum class Action : uint8_t { None, Next, Previous, Remix, Pick, Look };
+    enum class Action : uint8_t { None, Next, Previous, Remix, Pick, Look, Go, Random };
 
     struct Controls {
         Action action;              // at most one per frame
         uint8_t pickLine, pickIndex; // Pick: the version tapped (publishVariant)
                                      // Look: 0 shader / 1 color; 0 back / 1 on
-        bool hold;                  // page Hold latch (on at boot)
+        uint16_t card;              // Go: place in the viewing order, from 1
+        bool hold;                  // the page's Auto-play is off
+        bool show;                  // random play: nobody is using a page
+        bool shuffle;               // cards that time out are followed at random
         uint8_t brightnessPercent;  // 0..100 of the build's ceiling
         uint16_t speedPercent;      // 25..400, 100 = tuned speed
     };
@@ -48,6 +52,10 @@ namespace WebRemote {
     // color now playing sit in the lists the arrows step through (-1 = not
     // one of them). The page shows arrows for a list of two or more.
     void publishLook(int shader, int shaderCount, int color, int colorCount);
+    // Render task, with publishLook: the colors themselves, "RRGGBB" each, for
+    // the strip beside the color's name ("" = none).
+    constexpr size_t kMaxStrip = 96;
+    void publishStrip(const char *hex);
     // Render task: replace the shader and color lines, for effects that pick
     // their own after the card is published.
     void publishMaterial(const char *shader, const char *color);
@@ -62,9 +70,12 @@ namespace WebRemote {
         int request;        // -1 none, 0 leave the game, else start this one
         GamepadState pad;   // this frame's touch pad (not connected = none)
         bool used;          // a layer was flicked or the view turned
+        bool watching;      // the cube is playing by itself (Watch)
     };
     // Render task, once per frame.
     Play takePlay();
+    // The game ended by itself, nobody playing: back to random play.
+    void gameLeft();
     // Rubik's on the page. Layers flicked wait here until the cube has turned
     // them; the stickers (54 letters, RubiksTurn.h) tell the page the truth.
     struct Turn { uint8_t axis, layer; int8_t dir; };
@@ -79,6 +90,8 @@ namespace WebRemote {
     bool takeWatch();
     // The cube is playing or showing something for someone: not idle.
     void keepPlaying();
+    // Every frame of a Watch: more time before the show returns.
+    void keepWatching();
     // Message: the latest message sent from the page (MessageLogic.h checks
     // it), and whether one is up.
     constexpr size_t kMaxMessage = 260;  // the longest /pad message

@@ -551,7 +551,7 @@ void Breakout::run() {
 
             if (currentMode == MODE_WATCH) {
 #if CUBINA_WEB_REMOTE
-                WebRemote::keepPlaying();  // watching counts as playing
+                WebRemote::keepWatching();
 #endif
                 // Three small steps a frame, so nothing is skipped over.
                 for (int i = 0; i < 3; ++i) { autoPlay(); updatePhysics(); }

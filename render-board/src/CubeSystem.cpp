@@ -222,9 +222,10 @@ void CubeSystem::touchCheckpoint(RemoteInputs::Control &c) {
         const GamepadState p1 = RemoteInputs::gamepad(ROLE_MASTER);
         const GamepadState p2 = RemoteInputs::gamepad(ROLE_PLAYER_2);
         const PlaySession::Step step = playSession.update(
-            millis(), p1.connected || p2.connected, play.used || padInUse(p1) || padInUse(p2), Message::showing());
+            millis(), p1.connected || p2.connected, play.used || padInUse(p1) || padInUse(p2), Message::showing(), play.watching);
         if (step == PlaySession::Step::Quit) {
             Serial.println("Game ended: nobody playing");
+            WebRemote::gameLeft();
             go(0, false);
         }
         WebRemote::publishPlay(selectedMenuIndex, step == PlaySession::Step::Pause);
@@ -285,7 +286,9 @@ void CubeSystem::frameCheckpoint() {
     else if (gameRunning()) SceneClock::setSpeedPercent(100);
     else SceneClock::syncToWall();
     applyRemoteBrightnessPercent(web.brightnessPercent);  // clamped to BRIGHTNESS
-    const bool hold = playlist && ((c.linked && c.playbackHeld) || web.hold);
+    // Audio routines keep waiting for Next while nobody uses a page.
+    const bool hold = playlist && ((c.linked && c.playbackHeld) || web.hold || (web.show && !ambient));
+    TestDemo::remoteShuffle() = web.shuffle;
 #else
     const bool hold = c.linked && c.playbackHeld && currentState == SYS_STATE_RUN_APP &&
                       (selectedMenuIndex == 0 || selectedMenuIndex == AUDIO_APP);
@@ -306,11 +309,16 @@ void CubeSystem::frameCheckpoint() {
         WebRemote::publishFrame(ceiling, set, applied, lit, dark,
                                 hold || TestDemo::Detail::animationDurationHeld(), ambient);
     }
+    // An animation picked from a page's list also ends a game or audio.
+    const bool jump = web.action == WebRemote::Action::Go;
     if (web.action != WebRemote::Action::None && currentState == SYS_STATE_RUN_APP) {
-        if (selectedMenuIndex == 0) {
+        if (selectedMenuIndex == 0 || jump) {
+            selectedMenuIndex = 0;
             // Same escape as a command-board Animation press: move the deck
             // cursor, then unwind the running card within this frame.
-            if (web.action == WebRemote::Action::Pick) TestDemo::remotePickVersion(web.pickLine, web.pickIndex);
+            if (jump) TestDemo::remoteGoTo(web.card);
+            else if (web.action == WebRemote::Action::Random) TestDemo::remoteGoRandom();
+            else if (web.action == WebRemote::Action::Pick) TestDemo::remotePickVersion(web.pickLine, web.pickIndex);
             else if (web.action == WebRemote::Action::Look) TestDemo::remoteStepLook(web.pickLine == 1, web.pickIndex ? 1 : -1);
             else TestDemo::remoteStep(web.action == WebRemote::Action::Next ? TestDemo::RemoteStep::Next :
                                  web.action == WebRemote::Action::Previous ? TestDemo::RemoteStep::Previous :
@@ -512,7 +520,9 @@ void CubeSystem::handleApp() {
     teleportArmed = true;
     try {
 #if CUBINA_WEB_REMOTE
-        playSession.start(millis(), startedFromPage);
+        const auto run = appRegistry[selectedMenuIndex].run;
+        const bool puzzle = run == Rubiks::run || run == Fifteen2d::run || run == Merge2d::run;
+        playSession.start(millis(), startedFromPage, puzzle ? PlaySession::THINK_MS : PlaySession::IDLE_MS);
         startedFromPage = false;
 #endif
         Serial.printf("Launching %s\n", appRegistry[selectedMenuIndex].name);

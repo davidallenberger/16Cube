@@ -127,19 +127,24 @@ class PlaySession {
   public:
     enum class Step : uint8_t { Run, Pause, Quit };
     // Games started from the page return to the show by themselves.
-    static constexpr uint32_t IDLE_MS = 180000;  // connected, nobody touching
+    static constexpr uint32_t IDLE_MS = 60000;   // connected, nobody touching
+    // Puzzles need thinking time (Rubik's, 15 Puzzle, 2048), and a game the
+    // cube plays by itself (Watch) is worth a look (owner, 2026-12-21).
+    static constexpr uint32_t THINK_MS = 180000;
     static constexpr uint32_t LOST_MS = 60000;   // no pad at all
     // A message going around the cube (owner, 2026-12-21): it keeps going,
     // tablet or not, until a minute passes with nobody touching.
     static constexpr uint32_t SHOW_MS = 60000;
 
-    void start(uint32_t now, bool startedFromPage) {
+    void start(uint32_t now, bool startedFromPage, uint32_t idle = IDLE_MS) {
+        idleMs = idle;
         fromPage = startedFromPage;
         hadPad = false;
         usedMs = seenMs = now;
     }
 
-    Step update(uint32_t now, bool connected, bool inUse, bool showing = false) {
+    Step update(uint32_t now, bool connected, bool inUse, bool showing = false,
+                bool watching = false) {
         if (connected) {
             hadPad = true;
             seenMs = now;
@@ -150,7 +155,7 @@ class PlaySession {
             return fromPage && uint32_t(now - usedMs) > SHOW_MS ? Step::Quit : Step::Run;
         }
         if (connected) {
-            return fromPage && uint32_t(now - usedMs) > IDLE_MS ? Step::Quit : Step::Run;
+            return fromPage && uint32_t(now - usedMs) > (watching ? THINK_MS : idleMs) ? Step::Quit : Step::Run;
         }
         if (fromPage && uint32_t(now - seenMs) > LOST_MS) return Step::Quit;
         // A game that never had a pad (Rubik's scramble, say) just runs.
@@ -159,5 +164,5 @@ class PlaySession {
 
   private:
     bool fromPage = false, hadPad = false;
-    uint32_t usedMs = 0, seenMs = 0;
+    uint32_t usedMs = 0, seenMs = 0, idleMs = IDLE_MS;
 };

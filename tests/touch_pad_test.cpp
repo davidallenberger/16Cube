@@ -2,6 +2,7 @@
 // through RemoteInputs, with the command-board receiver compiled out (as on
 // the BurnCube).
 #include "UARTReceiver.cpp"
+#include "ShowMode.h"
 #include <cstdio>
 #include <cstdlib>
 
@@ -115,6 +116,13 @@ static void testSession() {
     CHECK(p.update(90000, true, true, true) == Step::Run);
     CHECK(p.update(90000 + PlaySession::SHOW_MS, true, false, true) == Step::Run);
     CHECK(p.update(90001 + PlaySession::SHOW_MS, true, false, true) == Step::Quit);
+    // Puzzles get three minutes, and so does a game the cube plays (Watch).
+    p.start(0, true, PlaySession::THINK_MS);
+    CHECK(p.update(PlaySession::THINK_MS, true, false) == Step::Run);
+    CHECK(p.update(PlaySession::THINK_MS + 1, true, false) == Step::Quit);
+    p.start(0, true);
+    CHECK(p.update(PlaySession::THINK_MS, true, false, false, true) == Step::Run);
+    CHECK(p.update(PlaySession::THINK_MS + 1, true, false, false, true) == Step::Quit);
     // From the Bluetooth menu: pauses, never quits.
     p.start(0, false);
     CHECK(p.update(10, true, true) == Step::Run);
@@ -122,11 +130,79 @@ static void testSession() {
     CHECK(p.update(100000001u, true, false) == Step::Run);
 }
 
+static void testShowMode() {
+    typedef ShowMode::Mode Mode;
+    ShowMode m;
+    // Power-on: random play, for good.
+    CHECK(m.mode() == Mode::Show && !m.held() && !m.update(4000000000u) && m.mode() == Mode::Show);
+    // A guest's first tap holds; Auto-play stays as they set it.
+    m.guest(1000);
+    CHECK(m.mode() == Mode::Guest && m.held());
+    m.setHold(false);
+    m.guest(2000);
+    CHECK(!m.held());
+    // A minute without a touch, Auto-play on or off, once.
+    CHECK(!m.update(2000 + ShowMode::GUEST_MS));
+    CHECK(m.update(2001 + ShowMode::GUEST_MS) && m.mode() == Mode::Show && !m.held());
+    CHECK(!m.update(900000));
+    // Looking and playing count as use, but start nothing.
+    m.guestActive(900000);
+    CHECK(m.mode() == Mode::Show);
+    m.guest(900000);
+    m.guestActive(950000);
+    CHECK(!m.update(950000 + ShowMode::GUEST_MS) && m.held());
+    // The owner takes over and stays, past any guest limit.
+    m.setHold(false);
+    m.manage(960000);
+    CHECK(m.mode() == Mode::Manage && m.held());
+    CHECK(!m.update(960000 + ShowMode::MANAGE_MS));
+    CHECK(m.update(960001 + ShowMode::MANAGE_MS) && m.mode() == Mode::Show);
+    // Auto-play through the whole deck is a review, not a forgotten page.
+    m.manage(0);
+    m.setHold(false);
+    CHECK(!m.update(3 * ShowMode::MANAGE_MS) && m.mode() == Mode::Manage);
+    // Across the clock's wrap.
+    m.show();
+    m.guest(0xfffffff0u);
+    CHECK(!m.update(100) && m.update(ShowMode::GUEST_MS));
+}
+
+static uint32_t testRandom() {
+    static uint32_t x = 1;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    return x;
+}
+
+static void testShuffle() {
+    ShuffleDeal deal;
+    uint8_t current = 255, first[2] = {0, 0};
+    for (int round = 0; round < 500; ++round) {
+        bool seen[83] = {};
+        for (int i = 0; i < 83; ++i) {
+            const uint8_t card = deal.next(83, current, testRandom);
+            CHECK(card < 83 && card != current && !seen[card]);
+            seen[card] = true;
+            current = card;
+            if (!i && round < 2) first[round] = card;
+        }
+    }
+    CHECK(first[0] != first[1]);
+    // Guests pick cards in between: still never the one now playing.
+    for (int i = 0; i < 100000; ++i) {
+        if (testRandom() % 3 == 0) current = uint8_t(testRandom() % 83);
+        const uint8_t card = deal.next(83, current, testRandom);
+        CHECK(card < 83 && card != current);
+        current = card;
+    }
+}
+
 int main() {
     testPad();
     testMergeAndReceiver();
     testSession();
+    testShowMode();
+    testShuffle();
     if (failures) return EXIT_FAILURE;
-    std::puts("Touch pad: taps, release on silence, one player, pause and return to the show: OK");
+    std::puts("Touch pad: taps, release on silence, one player, pause and return to the show, random play: OK");
     return 0;
 }

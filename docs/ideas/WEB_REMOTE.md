@@ -8,11 +8,57 @@ brightness and speed all work. BurnCube test still to do.**
 
 Phones: the cube answers the Android, Apple and Windows "is there internet?"
 checks, because Android otherwise drops Cubina within seconds of joining.
-So no sign-in sheet appears: open `http://192.168.4.1` by hand. Both
+So no sign-in sheet appears: open `http://192.168.4.1` by hand (a bookmark helps). Both
 remote builds log joins and page requests on USB serial (useful on the
 desktop). Env
 `burncube_remote` (and `esp32dev_remote` for the desktop). The plain
 `burncube` and `esp32dev` builds are unchanged: same code, same sizes.
+
+## Guest page and owner's page (owner, 2026-12-21)
+
+| | Guest page | Owner's page |
+| --- | --- | --- |
+| Address | http://192.168.4.1 (any unknown address, and the older `/play`, lands here) | http://192.168.4.1/admin, or hold the word **Cubina** on the menu for 3 seconds |
+| For | One tablet, held sideways: Animations first, then the games | Review and tuning: everything described below |
+| List | Every animation as a tile, by group; **Surprise me** | Every animation by number, in deck order; **Continue from** the last one reviewed on this tablet |
+| Order | Next and Previous follow the deck; Auto-play is random | All of it follows the deck |
+| Left out | Brightness, amps, memory, odds, code values, saved settings, speed buttons | - |
+| Speed | Back to 100 % with each new animation | Stays where it is set |
+
+Who is in charge (`ShowMode.h`, on the cube, so a sleeping tablet or lost
+Wi-Fi changes nothing):
+
+- **Random play** at power-on and whenever nobody is using a page: all enabled
+  animations once in a shuffled order, then a new shuffle; normal card times,
+  100 % speed.
+- **Guest:** the first tap holds the cube on that animation. After one minute
+  without a touch, random play returns and the page goes back to its menu.
+  Looking through the list without choosing leaves random play running.
+- **Owner:** opening `/admin` stops the deck where it is, with Auto-play off.
+  **Back to guest mode** returns to random play; so do 30 minutes without a
+  touch while Auto-play is off. With Auto-play on it keeps going in deck
+  order (the whole deck takes longer than that on the BurnCube).
+
+There is no password yet, so anyone who knows `/admin` can open it.
+
+Names, groups and the one-sentence descriptions are in `CardText.h`: add a
+line there for every new card (`tests/card_index_test.py` checks). On the
+pages a shader is a **Paintbrush** and has a friendlier name (`PageNames.h`);
+the serial log and saved settings keep the code names:
+
+| Code | Page |
+| --- | --- |
+| Solid | One Color |
+| Uniform Cycle | Rainbow Cycle (Color Cycle with other palettes) |
+| Spatial Gradient | Spread |
+| Linear Flow | Flowing Spread |
+| Noise Field | Clouds |
+| Scatter | Digital Glitter |
+| Distance Field | Lava Blobs |
+| Hiphotic | Woven Rainbow |
+| Distortion Waves | Ripples |
+| Soap | Soap Swirl |
+| Waving Cell | Waving Cell |
 
 ## Try it on the BurnCube
 
@@ -20,8 +66,8 @@ desktop). Env
 ~/.platformio/penv/bin/pio run -d render-board -e burncube_remote -t upload
 ```
 
-Join the open Wi-Fi network **Cubina** and open http://192.168.4.1. Most
-phones offer the page as soon as they join. It boots with **Auto-play Off**:
+Join the open Wi-Fi network **Cubina** and open http://192.168.4.1/admin.
+It opens with **Auto-play Off**:
 cards change only on Next or Previous. Tap Auto-play to turn it on: the next
 card comes by itself after 35 s on the BurnCube, 10 s on the desktop. (Owner,
 2026-12-21: this button was called Hold; "Held" and "Waiting for Next" were

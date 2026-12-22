@@ -49,7 +49,7 @@ game pad in the two remote builds (`esp32dev_remote`, `burncube_remote`).
 owner prefers it by far to a separate controller. The second round below
 (2026-12-18) builds and passes its tests but is not yet flashed or played.**
 
-- **Use:** join Wi-Fi **Cubina**, open http://192.168.4.1/play, tap a game.
+- **Use:** join Wi-Fi **Cubina**, open http://192.168.4.1, tap a game.
   The control page at `/` is unchanged.
 - **Path:** page -> WebSocket `/pad` -> `TouchPad.h` -> `RemoteInputs::gamepad()`.
   Most games need no changes, and a Bluetooth pad still works beside it. This also
@@ -76,8 +76,9 @@ owner prefers it by far to a separate controller. The second round below
 - **One player at a time:** another device sees "Someone else is playing".
 - **Lost pad:** after 0.5 s of silence all buttons release and the game pauses
   with its last frame lit. Bluetooth pads pause too, in the remote builds.
-- **Back to the show:** games started from the page end after 3 minutes
-  without a touch, or 1 minute without a page.
+- **Back to the show:** games started from the page end after 1 minute
+  without a touch (3 minutes for Rubik's, 15 Puzzle and 2048, and while the
+  cube plays by itself in Watch; owner, 2026-12-21), or 1 minute without a page.
 - **Delay:** the top right shows the Wi-Fi round trip, middle and worst of the
   last 40. It does not include the cube's own drawing time.
 

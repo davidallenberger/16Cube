@@ -1,0 +1,43 @@
+"""The phone pages' list of animations (render-board/src/CardText.h).
+
+Every enabled card has exactly one name and sentence, in the deck's own order,
+so the page's groups are unbroken; texts are safe inside the page's JSON and
+fit sendCards' line; the page has a drawing for every group.
+"""
+from pathlib import Path
+import re
+
+SRC = Path(__file__).resolve().parents[1] / 'render-board/src'
+deck = (SRC / 'TestDemo.cpp').read_text()
+
+
+def strip(text):
+    return re.sub(r'/\*.*?\*/|//[^\n]*', '', text, flags=re.S)
+
+
+def block(start, end='};'):
+    at = deck.index(start) + len(start)
+    return strip(deck[at:deck.index(end, at)])
+
+
+enum = [n for n in re.findall(r'CONCEPT_\w+', strip(deck[deck.index('CONCEPT_SHAPE_BOX'):deck.index('CONCEPT_COUNT')]))]
+enabled = [v == 'true' for name in ('const ShapeRule SHAPE_RULES[] = {', 'const SceneRule SCENE_RULES[] = {')
+           for v in re.findall(r'\{\s*(true|false)', block(name))]
+assert len(enum) == len(enabled), (len(enum), len(enabled))
+on = dict(zip(enum, enabled))
+order = [c for c in reversed(re.findall(r'CONCEPT_\w+', block('constexpr ConceptType orderedConcepts[] = {'))) if on[c]]
+
+rows = re.findall(r'\{(CONCEPT_\w+), "([^"]*)", "([^"]*)", "([^"]*)"\}', (SRC / 'CardText.h').read_text())
+assert [r[0] for r in rows] == order, set(order) ^ {r[0] for r in rows} or 'order differs from the deck'
+assert len({r[2] for r in rows}) == len(rows), 'two animations share a name'
+groups = []
+for _, group, name, text in rows:
+    assert name and text and '\\' not in name + text
+    assert len(f',["{group}","{name}","{text}"]') < 200
+    if not groups or groups[-1] != group:
+        groups.append(group)
+assert len(set(groups)) == len(groups), 'a group is split'
+page = (SRC / 'TouchPadPage.h').read_text()
+for group in groups:
+    assert f"'{group}':[" in page, f'no drawing for {group}'
+print(f'Animation list: {len(rows)} enabled cards in {len(groups)} groups, each named and described once')

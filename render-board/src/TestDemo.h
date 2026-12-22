@@ -100,6 +100,19 @@ namespace TestDemo {
     // version; Remix = this card's next motion/texture, new random choices.
     enum class RemoteStep : uint8_t { Next = 1, Previous = 2, Remix = 3 };
     void remoteStep(RemoteStep step);
+    // Any card by its place in the viewing order (1 = Box), as the pages list it.
+    void remoteGoTo(int step);
+    // A card picked at random: each one once before any repeats.
+    void remoteGoRandom();
+    // Random play: what follows when a card's time runs out, and the first
+    // card after power-on. Next and Previous always follow the deck.
+    inline bool &remoteShuffle() {
+        static bool on = true;
+        return on;
+    }
+    // The page's list, by the same number; false past the end. Reads only
+    // constant tables, so the web task may call it.
+    bool remoteCardText(int step, const char *&group, const char *&name, const char *&text);
     // The version the owner tapped: line and index as published.
     void remotePickVersion(uint8_t line, uint8_t index);
     // The card's next/previous shader or color; everything else stays.
