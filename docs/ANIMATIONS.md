@@ -60,6 +60,7 @@ audition has its own per-palette Next stepping.
 | 37 | Vector Arms | Streamers.h | Vector-driven arms with its preserved color treatment. |
 | 38 | Plasma Arms | Streamers.h | Rainbow plasma-field arm presentation. |
 | 39 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; full disc tumbling slowly in 3D, sized each frame to fill the cube (owner 2026-12-17; was a +/-45 degree rock). BurnCube only: 125% speed (owner 2026-12-21). |
+| Trial | PS Galaxy Brighter | Swirls.h | Right after PS Galaxy (owner 2026-12-21): each star's nearest light at full brightness and full-value color, as Black Hole. Simulated: about 1.7 to 2 times the light. Watch for flicker. |
 | 40 | Black Hole | Swirls.h | Orbital stars around the center, distinct from PS Galaxy: they glide between lights at full color (`SoftPoint.h`); full-value Rainbow; the center stays one crisp light (Smooth promoted, original deleted, owner 2026-12-21). |
 | 41 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
 | 42 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |

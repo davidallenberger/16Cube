@@ -233,7 +233,7 @@ def main():
     demo=(SRC/'TestDemo.cpp').read_text();order=demo.split('constexpr ConceptType orderedConcepts[] = {')[1].split('};')[0]
     code=code.replace('__CLASSIFICATION__',function(demo,'enum ConceptType')+';\nconstexpr int TOTAL_CONCEPTS=CONCEPT_COUNT;\n'+function(demo,'constexpr bool lissajousCard(')+'\n'+function(demo,'bool isSelfManagedScene('))
     ids=re.findall(r'CONCEPT_(?:SHAPE|SCENE)_[A-Z_]+',order)
-    assert len(ids)==len(set(ids))==89
+    assert len(ids)==len(set(ids))==90
     liss=ids.index('CONCEPT_SCENE_CHUNCHUN_LISSAJOUS')
     assert ids[liss-1]=='CONCEPT_SCENE_CHUNCHUN_LISS_THICK' # Trial right after its original.
     boxes=ids.index('CONCEPT_SCENE_MOVING_BOXES')

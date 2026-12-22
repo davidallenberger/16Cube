@@ -47,6 +47,7 @@ constexpr CardText kCardText[] = {
     {CONCEPT_SCENE_PLASMA_ARMS, "Streamers", "Plasma Arms", "Rainbow arms that flow like plasma"},
 
     {CONCEPT_SCENE_PS_GALAXY, "Swirls", "Galaxy", "A spiral galaxy slowly tumbling"},
+    {CONCEPT_SCENE_PS_GALAXY_BRIGHTER, "Swirls", "Galaxy Brighter", "The same galaxy with brighter stars"},
     {CONCEPT_SCENE_BLACKHOLE, "Swirls", "Black Hole", "Stars gliding around a bright center"},
     {CONCEPT_SCENE_PS_ATTRACTOR, "Swirls", "Attractor", "Sparks pulled into orbit around a center"},
     {CONCEPT_SCENE_CYCLONE, "Swirls", "Cyclone", "Ribbons of color winding around a storm"},

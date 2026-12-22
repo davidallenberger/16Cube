@@ -177,11 +177,11 @@ static void testShuffle() {
     ShuffleDeal deal;
     uint8_t current = 255, first[2] = {0, 0};
     for (int round = 0; round < 500; ++round) {
-        bool seen[78] = {};
-        for (int i = 0; i < 78; ++i) {
-            const uint8_t card = deal.next(78, 72, current, testRandom);
-            CHECK(card < 78 && card != current && !seen[card]);
-            CHECK((card < 72) == (i < 72));  // animations, then words and icons
+        bool seen[79] = {};
+        for (int i = 0; i < 79; ++i) {
+            const uint8_t card = deal.next(79, 73, current, testRandom);
+            CHECK(card < 79 && card != current && !seen[card]);
+            CHECK((card < 73) == (i < 73));  // animations, then words and icons
             seen[card] = true;
             current = card;
             if (!i && round < 2) first[round] = card;
@@ -190,9 +190,9 @@ static void testShuffle() {
     CHECK(first[0] != first[1]);
     // Guests pick cards in between: still never the one now playing.
     for (int i = 0; i < 100000; ++i) {
-        if (testRandom() % 3 == 0) current = uint8_t(testRandom() % 78);
-        const uint8_t card = deal.next(78, 72, current, testRandom);
-        CHECK(card < 78 && card != current);
+        if (testRandom() % 3 == 0) current = uint8_t(testRandom() % 79);
+        const uint8_t card = deal.next(79, 73, current, testRandom);
+        CHECK(card < 79 && card != current);
         current = card;
     }
 }

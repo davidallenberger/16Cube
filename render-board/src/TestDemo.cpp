@@ -182,6 +182,7 @@ namespace {
         CONCEPT_SCENE_SPRING_SCULPTURE,
         CONCEPT_SCENE_VAPOR_BURST,
         CONCEPT_SCENE_CHUNCHUN_LISS_THICK, // Trial (owner, 2026-12-18).
+        CONCEPT_SCENE_PS_GALAXY_BRIGHTER, // Trial (owner, 2026-12-21).
         CONCEPT_COUNT
     };
 
@@ -246,6 +247,7 @@ namespace {
         CONCEPT_SCENE_CYCLONE,
         CONCEPT_SCENE_PS_ATTRACTOR,
         CONCEPT_SCENE_BLACKHOLE,
+        CONCEPT_SCENE_PS_GALAXY_BRIGHTER, // Descending: right after PS Galaxy (trial).
         CONCEPT_SCENE_PS_GALAXY,
         // Streamers
         CONCEPT_SCENE_PLASMA_ARMS,
@@ -391,6 +393,7 @@ namespace {
         /* Spring Sculpture */ { false, 1 }, // Retained; owner ended audition.
         /* Vapor Burst / Reform */ { true, 1 },
         /* Chunchun L Thick */ { true, 1 }, // Trial (owner, 2026-12-18).
+        /* PS Galaxy Brighter */ { true, 1 }, // Trial (owner, 2026-12-21).
     };
 
     static const char* sceneNames[] = {
@@ -416,7 +419,7 @@ namespace {
         "Plasma Arms", "Aurora", "Palette Audition", "Current Automated Palette Review", "Fractal Cavern", "Fractal Sculpture",
         "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
         "Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform",
-        "Chunchun (Liss) Thick"
+        "Chunchun (Liss) Thick", "PS Galaxy Brighter"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -1060,6 +1063,7 @@ namespace {
             case CONCEPT_SCENE_PS_BOX: displayColor = "C9 New (ID 53) per ball / 250ms fade"; break;
             case CONCEPT_SCENE_PS_WATERFALL: displayColor = "Ocean (ID 9) / four face copies"; break;
             case CONCEPT_SCENE_PS_GHOST_RIDER: displayColor = "Rainbow (ID 11) / age and hue cycle / white head"; break;
+            case CONCEPT_SCENE_PS_GALAXY_BRIGHTER: displayColor = "Rainbow (ID 11) / spiral color sweep, full value"; break;
             case CONCEPT_SCENE_PS_GALAXY: displayColor = "Rainbow (ID 11) / spiral color sweep"; break;
             case CONCEPT_SCENE_PS_SPRAY: displayColor = "Party (ID 6) / hue advances at emission"; break;
             case CONCEPT_SCENE_PS_ATTRACTOR: displayColor = "Rainbow (ID 11) / spatial and age wave"; break;
@@ -1326,10 +1330,12 @@ namespace {
                 case CONCEPT_SCENE_PS_BOX:         Balls::animatePSBox(durationMs); break;
                 case CONCEPT_SCENE_PS_WATERFALL: Flows::animatePSWaterfall(durationMs); break;
                 case CONCEPT_SCENE_PS_GHOST_RIDER: Streamers::animateGhostRider(durationMs); break;
-                case CONCEPT_SCENE_PS_GALAXY: {
+                case CONCEPT_SCENE_PS_GALAXY:
+                case CONCEPT_SCENE_PS_GALAXY_BRIGHTER: {
                     Swirls::GalaxySettings settings;
                     settings.arms = random8(2, 4);
                     settings.rate = SPEED_SCENE_GALAXY;
+                    settings.brighter = concept == CONCEPT_SCENE_PS_GALAXY_BRIGHTER;
 #if CUBINA_WEB_REMOTE
                     settings.arms = 2 + remoteRoll(0, 2, settings.arms - 2);
                     WebRemote::publishVariant(0, "Version", "Two arms 50%|Three arms 50%", settings.arms - 2);
