@@ -29,7 +29,8 @@ Who is in charge (`ShowMode.h`, on the cube, so a sleeping tablet or lost
 Wi-Fi changes nothing):
 
 - **Random play** at power-on and whenever nobody is using a page: all enabled
-  animations once in a shuffled order, then a new shuffle; normal card times,
+  animations once in a shuffled order, then the words and icons in a shuffled
+  order of their own (they want a different viewing distance), then again; normal card times,
   100 % speed.
 - **Guest:** the first tap holds the cube on that animation. After one minute
   without a touch, random play returns and the page goes back to its menu.

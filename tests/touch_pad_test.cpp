@@ -179,8 +179,9 @@ static void testShuffle() {
     for (int round = 0; round < 500; ++round) {
         bool seen[83] = {};
         for (int i = 0; i < 83; ++i) {
-            const uint8_t card = deal.next(83, current, testRandom);
+            const uint8_t card = deal.next(83, 77, current, testRandom);
             CHECK(card < 83 && card != current && !seen[card]);
+            CHECK((card < 77) == (i < 77));  // animations, then words and icons
             seen[card] = true;
             current = card;
             if (!i && round < 2) first[round] = card;
@@ -190,7 +191,7 @@ static void testShuffle() {
     // Guests pick cards in between: still never the one now playing.
     for (int i = 0; i < 100000; ++i) {
         if (testRandom() % 3 == 0) current = uint8_t(testRandom() % 83);
-        const uint8_t card = deal.next(83, current, testRandom);
+        const uint8_t card = deal.next(83, 77, current, testRandom);
         CHECK(card < 83 && card != current);
         current = card;
     }

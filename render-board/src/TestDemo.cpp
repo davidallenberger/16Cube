@@ -312,6 +312,10 @@ namespace {
         return concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS || concept == CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH ||
                concept == CONCEPT_SCENE_CHUNCHUN_LISS_THICK;
     }
+    // Words and icons: a deck of their own in random play.
+    constexpr bool billboardCard(uint8_t concept) {
+        return concept >= CONCEPT_SCENE_TEXT_FYB && concept <= CONCEPT_SCENE_TEXT_ISRAEL;
+    }
     // Watch cards: they stay until Next even when the deck advances by itself.
     constexpr bool cardWaitsForNext(uint8_t concept) {
         return concept == CONCEPT_SCENE_PALETTE_AUDITION || concept == CONCEPT_SCENE_PALETTE_REVIEW;
@@ -905,11 +909,15 @@ namespace {
     int remoteShuffledIndex() {
         static uint8_t cards[TOTAL_CONCEPTS];
         static ShuffleDeal deal;
-        uint8_t count = 0;
-        for (int i = 0; i < TOTAL_CONCEPTS; ++i) if (remoteCardEnabled(i)) cards[count++] = uint8_t(i);
+        uint8_t count = 0, art = 0;
+        for (const bool words : {false, true}) {
+            for (int i = 0; i < TOTAL_CONCEPTS; ++i)
+                if (remoteCardEnabled(i) && billboardCard(orderedConcepts[i]) == words) cards[count++] = uint8_t(i);
+            if (!words) art = count;
+        }
         uint8_t current = 255;
         for (uint8_t i = 0; i < count; ++i) if (cards[i] == seqIndex) current = i;
-        return cards[deal.next(count, current, esp_random)];
+        return cards[deal.next(count, art, current, esp_random)];
     }
 
     // A card chosen outright: it follows the current one in the history.
@@ -1773,7 +1781,7 @@ namespace TestDemo {
                     bool enabled = (i < NUM_SHAPES) ? SHAPE_RULES[i].enabled : SCENE_RULES[i - NUM_SHAPES].enabled;
                     if (enabled) {
                         uint8_t weight = (i < NUM_SHAPES) ? SHAPE_RULES[i].demoBoost : SCENE_RULES[i - NUM_SHAPES].demoBoost;
-                        bool isBillboard = (i >= CONCEPT_SCENE_TEXT_FYB && i <= CONCEPT_SCENE_TEXT_ISRAEL);
+                        bool isBillboard = billboardCard(i);
                         
                         for (int w = 0; w < weight; w++) {
                             if (isBillboard && billboardDeckSize < 256) billboardDeck[billboardDeckSize++] = i;
