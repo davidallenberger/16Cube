@@ -71,7 +71,8 @@ the serial log and saved settings keep the code names:
 Join the open Wi-Fi network **Cubina** and open http://192.168.4.1/admin.
 It opens with **Auto-play Off**:
 cards change only on Next or Previous. Tap Auto-play to turn it on: the next
-card comes by itself after 35 s on the BurnCube, 10 s on the desktop. (Owner,
+card comes by itself after 30 s on the BurnCube (icons 20 s, messages two
+passes, as in July; owner, 2026-12-21), 10 s on the desktop. (Owner,
 2026-12-21: this button was called Hold; "Held" and "Waiting for Next" were
 confusing. Hold on = Auto-play Off. The code and notes below still say hold.)
 

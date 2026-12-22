@@ -19,12 +19,12 @@ namespace FloatingRingsMotion {
 
     struct Ring {Point3 center,u,v;float radius;};
     struct Settings {
-        float tubeFraction=.035f;
+        float tubeVoxels=.8f; // Thicker (0.8 promoted, owner 2026-12-21; was 0.525).
         float edgeClearanceFraction=.01f;
         float wanderFraction=.12f;
     };
     inline Ring sampleRing(unsigned member,float seconds,const Settings& settings){
-        const float span=shortestSpan(),tube=settings.tubeFraction*span;
+        const float span=shortestSpan(),tube=settings.tubeVoxels;
         // All three keep this same near-face radius for the entire visit.
         // Adjust their centers to available room, never shrink individual hoops.
         const float radius=span*.5f-tube-settings.edgeClearanceFraction*span;
@@ -51,7 +51,7 @@ namespace FloatingRingsMotion {
     }
     inline void draw(float seconds,const Settings& settings){
         Ring rings[3];for(unsigned i=0;i<3;++i)rings[i]=sampleRing(i,seconds,settings);
-        const float tube=settings.tubeFraction*shortestSpan();
+        const float tube=settings.tubeVoxels;
         GeometryEngine::rasterFractalVolume(1,.65f,[&](Point3 p){
             p.x+=RNDR_CX;p.y+=RNDR_CY;p.z+=RNDR_CZ;
             float distance=1e9f;unsigned nearest=0;
@@ -64,11 +64,6 @@ namespace FloatingRingsMotion {
         });
     }
 }
-
-enum ChunchunMode {
-    CHUNCHUN_SERPENTINE = 0, // Literal 1D raster sweep extruded to 3D columns
-    CHUNCHUN_LISSAJOUS = 1   // Continuous multi-axis figure-8 weave
-};
 
 class Streamers {
     static void drawSpray(ParticleEngine::Pool& pool, const CRGBPalette16& palette, bool wrapX) {
@@ -89,11 +84,8 @@ class Streamers {
     }
 
 public:
-    // tubeVoxels > 0: Floating Rings 0.8 (trial, owner 2026-12-17) sets the tube
-    // radius in bulbs (finished card: 0.035 x 15 = 0.525). Anti-aliasing stays.
-    static void animateFloatingRings(uint32_t durationMs,float tubeVoxels=0){
+    static void animateFloatingRings(uint32_t durationMs){
         FloatingRingsMotion::Settings settings;
-        if(tubeVoxels>0)settings.tubeFraction=tubeVoxels/FloatingRingsMotion::shortestSpan();
         const uint32_t started=millis();uint32_t last=started;
         float seconds=0;
         while(TestDemo::routineTimeRemaining(uint32_t(millis()-started),durationMs)){
@@ -250,7 +242,7 @@ public:
         }
     }
 
-  static void animateHula(uint32_t durationMs, uint32_t speedMs, CRGBPalette16 pal = RainbowColors_p, float revsPerSec = 1.5f) {
+  static void animateHula(uint32_t durationMs, uint32_t speedMs, CRGBPalette16 pal = RainbowColors_p, float revsPerSec = 1.5f, float colorSpeed = 1.0f) {
         uint32_t startTime = millis(), lastFrameTime = millis(); float globalAngle = 0.0f, colorPhase = 0.0f, midZ = (RNDR_Z - 1) / 2.0f;
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis(); uint32_t deltaMs = now - lastFrameTime; lastFrameTime = now; clearAll();
@@ -260,7 +252,7 @@ public:
                 uint8_t layerColorIndex = (uint8_t)colorPhase + (z * 10); CRGB layerColor = ColorFromPalette(pal, layerColorIndex, 255, LINEARBLEND);
                 for (int x = 0; x < RNDR_X; x++) { for (int y = 0; y < RNDR_Y; y++) { float ux = ((x - RNDR_CX) * c) + ((y - RNDR_CY) * s), uy = -((x - RNDR_CX) * s) + ((y - RNDR_CY) * c), origX = ux + RNDR_CX, origY = uy + RNDR_CY; if (origX >= 0.0f && origX < size && origY >= 0.0f && origY < size) { setVoxel(x, y, z, layerColor); } } }
             }
-            showCube(); globalAngle += (revsPerSec * TWO_PI) * (deltaMs / 1000.0f); colorPhase += 100.0f * (deltaMs / 1000.0f); if (speedMs > 0) delay(speedMs); else yield();
+            showCube(); globalAngle += (revsPerSec * TWO_PI) * (deltaMs / 1000.0f); colorPhase += 100.0f * colorSpeed * (deltaMs / 1000.0f); if (speedMs > 0) delay(speedMs); else yield();
         }
     }
 
@@ -782,7 +774,7 @@ public:
         }
     }
 
-    static void animateChunchunVolumetric(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, uint8_t effectSpeed = 128, uint8_t gapSizeParam = 128, ChunchunMode mode = CHUNCHUN_SERPENTINE) {
+    static void animateChunchunVolumetric(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, uint8_t effectSpeed = 128, uint8_t gapSizeParam = 128) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
         
@@ -795,8 +787,7 @@ public:
             lastFrame = now;
 
            // 1. WLED TRAIL (Fade to create comets)
-            uint8_t fadeAmt = (mode == CHUNCHUN_SERPENTINE) ? 75 : 35;
-            fadeAll(fadeAmt);
+            fadeAll(75);
 
             // 2. THE WLED TIMELINE MATH
             uint32_t baseCounter = now * (6 + (effectSpeed >> 4));
@@ -807,31 +798,17 @@ public:
                 uint32_t birdCounter = baseCounter - (i * span);
                 uint16_t megumin = sin16((uint16_t)birdCounter) + 0x8000;
                 
-                int px = 0, py = 0, pz = 0;
+                // 3. THE SERPENTINE PATH
+                uint32_t voxelIndex = (uint32_t(megumin) * totalVoxels) >> 16;
+                voxelIndex = constrain(voxelIndex, 0, totalVoxels - 1);
 
-                // 3. THE 3D ARCHITECTURES
-                if (mode == CHUNCHUN_SERPENTINE) {
-                    uint32_t voxelIndex = (uint32_t(megumin) * totalVoxels) >> 16;
-                    voxelIndex = constrain(voxelIndex, 0, totalVoxels - 1);
+                const int pz = voxelIndex / (RNDR_X * RNDR_Y);
+                const int floorIndex = voxelIndex % (RNDR_X * RNDR_Y);
+                int py = floorIndex / RNDR_X;
+                int px = floorIndex % RNDR_X;
 
-                    pz = voxelIndex / (RNDR_X * RNDR_Y);
-                    int floorIndex = voxelIndex % (RNDR_X * RNDR_Y);
-                    py = floorIndex / RNDR_X;
-                    px = floorIndex % RNDR_X;
-
-                    if (py % 2 != 0) px = (RNDR_X - 1) - px;
-                    if (pz % 2 != 0) py = (RNDR_Y - 1) - py;
-
-                } 
-                else if (mode == CHUNCHUN_LISSAJOUS) {
-                    uint16_t xPhase = (uint16_t)(birdCounter * 3);
-                    uint16_t yPhase = (uint16_t)(birdCounter * 4);
-                    uint16_t zPhase = (uint16_t)(birdCounter * 5);
-                    
-                    px = constrain((int)roundf(RNDR_CX + (sin16(xPhase) / 32768.0f) * RNDR_CX), 0, RNDR_X - 1);
-                    py = constrain((int)roundf(RNDR_CY + (sin16(yPhase) / 32768.0f) * RNDR_CY), 0, RNDR_Y - 1);
-                    pz = constrain((int)roundf(RNDR_CZ + (sin16(zPhase) / 32768.0f) * RNDR_CZ), 0, RNDR_Z - 1);
-                }
+                if (py % 2 != 0) px = (RNDR_X - 1) - px;
+                if (pz % 2 != 0) py = (RNDR_Y - 1) - py;
 
                 // 4. WLED COLOR MAPPING
                 uint8_t colorIndex = (i * 255) / numBirds;
@@ -846,12 +823,13 @@ public:
         }
     }
 
-    // Chunchun (Liss) Smooth and Thick (trials, owner 2026-12-18): the same
-    // flock, path and trails, anti-aliased. A bird moves about 1.5 lights per
-    // frame, so the path since the last frame is drawn too; the original skips
-    // those lights. thickness 0 = one light; otherwise a ball of that radius.
-    static void animateChunchunLissajousSmooth(uint32_t durationMs, const CRGBPalette16 &pal,
-                                               uint8_t effectSpeed, float thickness = 0.0f) {
+    // A flock on a Lissajous path with fading trails. A bird moves about 1.5
+    // lights per frame, so the path since the last frame is drawn too.
+    // thickness 0: each light on the path at full brightness. Anti-aliasing it
+    // flickered: a bird's light swelled from one light to eight and back as it
+    // moved between lights (owner, 2026-12-21). Otherwise a ball of that radius.
+    static void animateChunchunLissajous(uint32_t durationMs, const CRGBPalette16 &pal,
+                                         uint8_t effectSpeed, float thickness = 0.0f) {
         const unsigned numBirds = RNDR_X > 8 ? 30 : 12;
         const uint16_t span = (128u << 8) / numBirds;
         const uint32_t rate = 6 + (effectSpeed >> 4);
@@ -873,7 +851,7 @@ public:
                     const float y = RNDR_CY * (1 + sin16(uint16_t(counter * 4)) / 32768.0f);
                     const float z = RNDR_CZ * (1 + sin16(uint16_t(counter * 5)) / 32768.0f);
                     if (thickness > 0) SoftPoint::drawBall(x, y, z, thickness, color);
-                    else SoftPoint::draw(x, y, z, color);
+                    else SoftPoint::plot(int(lroundf(x)), int(lroundf(y)), int(lroundf(z)), color, 1.0f);
                 }
             }
             showCube();
@@ -1030,13 +1008,12 @@ public:
 
     // VOLUMETRIC DNA SPIRAL (SDF Anti-Aliased & Optimized)
     // ==========================================
-    // DNA Spiral Smooth (trial next to DNA Spiral, owner 2026-12-20), against
-    // lights that seem to jump up and down: the strands are softened up and down
-    // too, as What The Helix, and the missing rung glides with the strands instead
-    // of hopping a layer every 200 ms. The strands are thinner and run on the
-    // outermost lights around a rounded square (dnaReach), so they fill the cube
-    // and the faces cut off only 3% of them (owner, 2026-12-20).
-    static void animateDNASpiralSmooth(uint32_t durationMs, CRGBPalette16 pal, float speedMultiplier, float colorSpeed) {
+    // The strands are softened up and down too, as What The Helix, and the
+    // missing rung glides with the strands instead of hopping a layer at a
+    // time. The strands run on the outermost lights around a rounded square
+    // (dnaReach), so they fill the cube and the faces cut off only 3% of them
+    // (Smooth promoted, owner 2026-12-21).
+    static void animateDNASpiral(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float speedMultiplier = 1.0f, float colorSpeed = 1.0f) {
         const uint32_t startTime = millis();
         uint32_t lastFrame = startTime;
         const float radius = RNDR_X / 2.0f - 0.5f;
@@ -1080,108 +1057,6 @@ public:
         }
     }
 
-    // Strands and rungs are full color inside and fade only at the rim, as What
-    // The Helix (DNA Spiral Brighter promoted, owner 2026-12-20).
-    static void animateDNASpiral(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float speedMultiplier = 1.0f) {
-        const auto level = [](float distance, float core) { return min(1.0f, core - distance); };
-        uint32_t startTime = millis();
-        uint32_t lastFrame = millis();
-        
-        float radius = (RNDR_X / 2.0f) - 0.5f; 
-        if (radius < 1.0f) radius = 1.0f;
-        
-        float backboneThickness = (RNDR_X > 8) ? 1.5f : 0.9f; 
-        float rungThickness     = (RNDR_X > 8) ? 1.0f : 0.6f;
-
-        // Pre-calculate squared thresholds for the bounding boxes (Saves 12,000 sqrtf calls per frame)
-        float aaPaddingSq = (backboneThickness + 1.2f) * (backboneThickness + 1.2f);
-        float rungPaddingSq = (rungThickness + 1.2f) * (rungThickness + 1.2f);
-
-        float zFreq = TWO_PI / (RNDR_Z * 0.8f);
-
-        while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
-            uint32_t now = millis();
-            uint32_t deltaMs = now - lastFrame;
-            if (deltaMs == 0) { yield(); continue; } 
-            lastFrame = now;
-
-            clearAll(); 
-
-            float timePhase = (now * 0.002f * speedMultiplier);
-
-            for (int z = 0; z < RNDR_Z; z++) {
-                float phase = (z * zFreq) + timePhase;
-                
-                float bx1 = RNDR_CX + (sinf(phase) * radius);
-                float by1 = RNDR_CY + (cosf(phase) * radius);
-                float bx2 = RNDR_CX + (sinf(phase + PI) * radius);
-                float by2 = RNDR_CY + (cosf(phase + PI) * radius);
-
-                bool hasRung = (((z + (now / 200)) % 4) != 0);
-                uint8_t hue = (z * 255 / RNDR_Z) + (now / 20);
-                const CRGB baseColor = PaletteUtils::fullValue(ColorFromPalette(pal, hue, 255, LINEARBLEND));
-
-                // Math optimization: Pre-calculate the segment length squared once per Z-layer
-                float l2 = (bx2 - bx1)*(bx2 - bx1) + (by2 - by1)*(by2 - by1);
-
-                for (int y = 0; y < RNDR_Y; y++) {
-                    float fy = (float)y;
-                    // Loop Hoisting: Calculate Y-distances outside the X-loop
-                    float dy1 = fy - by1; float dy1Sq = dy1*dy1;
-                    float dy2 = fy - by2; float dy2Sq = dy2*dy2;
-
-                    for (int x = 0; x < RNDR_X; x++) {
-                        float fx = (float)x;
-
-                        float dx1 = fx - bx1; float dist1Sq = dx1*dx1 + dy1Sq;
-                        float dx2 = fx - bx2; float dist2Sq = dx2*dx2 + dy2Sq;
-
-                        float intensity = 0.0f;
-
-                        // ONLY run sqrtf if the pixel is physically inside the strand's glow radius
-                        if (dist1Sq < aaPaddingSq) {
-                            intensity = max(intensity, level(sqrtf(dist1Sq), backboneThickness));
-                        }
-                        if (dist2Sq < aaPaddingSq) {
-                            intensity = max(intensity, level(sqrtf(dist2Sq), backboneThickness));
-                        }
-
-                        // Rung bounding box & calculation
-                        if (hasRung && intensity < 1.0f && l2 > 0.001f) {
-                            float minX = min(bx1, bx2) - rungThickness - 1.2f;
-                            float maxX = max(bx1, bx2) + rungThickness + 1.2f;
-                            float minY = min(by1, by2) - rungThickness - 1.2f;
-                            float maxY = max(by1, by2) + rungThickness + 1.2f;
-
-                            // Bounding box check before doing heavy projection math
-                            if (fx >= minX && fx <= maxX && fy >= minY && fy <= maxY) {
-                                float t = max(0.0f, min(1.0f, ((fx - bx1)*(bx2 - bx1) + (fy - by1)*(by2 - by1)) / l2));
-                                float projX = bx1 + t * (bx2 - bx1);
-                                float projY = by1 + t * (by2 - by1);
-                                float distRungSq = (fx - projX)*(fx - projX) + (fy - projY)*(fy - projY);
-
-                                if (distRungSq < rungPaddingSq) {
-                                    float rungIntensity = level(sqrtf(distRungSq), rungThickness + 0.25f);
-                                    if (rungIntensity > intensity) intensity = rungIntensity;
-                                }
-                            }
-                        }
-
-                        if (intensity > 0.01f) {
-                            uint8_t brightness = (uint8_t)(intensity * 255.0f);
-                            CRGB color = baseColor;
-                            color.nscale8(brightness); 
-                            CRGB existing = getVoxel(x, y, z);
-                            setVoxel(x, y, z, existing + color);
-                        }
-                    }
-                }
-            }
-            showCube();
-        }
-    }
-    
-    
     // ==========================================
     // 3D DRIFT ROSE (Harmonic Fibonacci Mandala)
     // ==========================================
@@ -1191,7 +1066,7 @@ public:
                                    bool (*keepRunning)() = nullptr,
                                    uint8_t requestedSpokes = 0,
                                    bool brighter = false) {
-        // brighter (Drift Rose Brighter, trial, owner 2026-12-18): full-value
+        // brighter (the animation card; promoted, owner 2026-12-21): full-value
         // colors and a 0.35 boost, added up like the original. Simulated: 1.75x
         // the light. A full boost made 45 lights a frame jump (2 originally).
         uint32_t startTime = millis();

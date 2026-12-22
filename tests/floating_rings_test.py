@@ -40,7 +40,7 @@ __MOTION__
 class Streamers{public:__DIRECTOR__};
 int main(){
  FloatingRingsMotion::Settings settings;
- const float span=FloatingRingsMotion::shortestSpan(),tube=settings.tubeFraction*span;
+ const float span=FloatingRingsMotion::shortestSpan(),tube=settings.tubeVoxels;
  const float expected=span*.5f-tube-settings.edgeClearanceFraction*span;
  const unsigned dims[3]={RNDR_X,RNDR_Y,RNDR_Z};
  for(unsigned tick=0;tick<12000;++tick)for(unsigned i=0;i<3;++i){

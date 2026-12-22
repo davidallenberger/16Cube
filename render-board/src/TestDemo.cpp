@@ -84,7 +84,9 @@ namespace {
     const float    SPEED_SCENE_CYCLONE          = (0.60f * SCALE_RATE);
     const uint32_t SPEED_SCENE_VERT_STREAMER    = (uint32_t)(25 * SCALE_MS);   
     const float    SPEED_SCENE_TORNADO          = (2.0f * SCALE_RATE)/SLOW_25; 
-    const float    SPEED_SCENE_HULA             = (2.33f * SCALE_RATE)/SLOW_25; 
+    const float    HULA_COLOR_SPEED             = burnCubePercent(150) / 100.0f; // BurnCube at 150%, colors too (owner, 2026-12-21).
+    const float    SPEED_SCENE_HULA             = (2.33f * SCALE_RATE)/SLOW_25 * HULA_COLOR_SPEED;
+    const float    SPEED_SCENE_GALAXY           = burnCubePercent(125) / 100.0f; // BurnCube at 125% (owner, 2026-12-21).
     const float    SPEED_SCENE_RANDOM_FALL      = (0.8f * SCALE_RATE); 
     const uint32_t SPEED_SCENE_PIPES            = (uint32_t)(15 * SCALE_MS);   
     const uint32_t SPEED_SCENE_WILD_MOUSE       = (uint32_t)(25 * SCALE_MS);   
@@ -96,10 +98,10 @@ namespace {
     const uint32_t SPEED_SCENE_BOUNCING_BALL    = (uint32_t)(25 * SCALE_MS);   
     const float    SPEED_SCENE_LAVA_LAMP        = (.125f * SCALE_RATE);
 
-    const float   SPEED_SCENE_DNA_SPIRAL       = (0.85f * SCALE_RATE); 
-    // 175% of DNA Spiral, colors too (owner, 2026-12-20, from the desktop cube).
-    const float   DNA_SPIRAL_SMOOTH_FACTOR     = 1.75f;
-    const float   SPEED_SCENE_DNA_SPIRAL_SMOOTH = SPEED_SCENE_DNA_SPIRAL * DNA_SPIRAL_SMOOTH_FACTOR;
+    // 175% on both cubes, colors too (owner, 2026-12-20, from the desktop cube);
+    // on the BurnCube 125% of that (owner, 2026-12-21).
+    const float   DNA_SPIRAL_COLOR_SPEED       = 1.75f * burnCubePercent(125) / 100;
+    const float   SPEED_SCENE_DNA_SPIRAL       = 0.85f * SCALE_RATE * DNA_SPIRAL_COLOR_SPEED;
     const uint8_t SPEED_SCENE_DRIFT_ROSE       = (uint8_t)(200 * SCALE_RATE);
     const uint8_t SPEED_SCENE_PINWHEEL_ARMS    = (uint8_t)(32 * SCALE_RATE);
     const uint8_t SPEED_SCENE_VECTOR_ARMS      = (uint8_t)(132 * SCALE_RATE);
@@ -111,9 +113,9 @@ namespace {
         const uint16_t TEXT_CYCLES              = 2;
     #else
         const uint32_t SPEED_TEXT_ICONS         = (uint32_t)(150);  
-        // BurnCube (owner, 2026-12-14): one pass of each message, at the
-        // slower scroll the big cube needs (~16-25 s instead of 31-51 s).
-        const uint16_t TEXT_CYCLES              = 1;
+        // BurnCube: two passes of each message, as in July (owner, 2026-12-21;
+        // one pass 2026-12-14 to -21), about 31-51 s.
+        const uint16_t TEXT_CYCLES              = 2;
     #endif
 
     enum MotionType { MOTION_STATIC=0, MOTION_EXPAND_COLLAPSE=1, MOTION_SPRING=2, MOTION_TUMBLING=3, MOTION_SPINNING=4 };
@@ -179,10 +181,7 @@ namespace {
         CONCEPT_SCENE_SHAPE_MORPH,
         CONCEPT_SCENE_SPRING_SCULPTURE,
         CONCEPT_SCENE_VAPOR_BURST,
-        // Trials and review (owner, 2026-12-17).
-        CONCEPT_SCENE_FLOATING_RINGS_08, CONCEPT_SCENE_DNA_SPIRAL_SMOOTH,
-        CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER, CONCEPT_SCENE_BLACKHOLE_SMOOTH,
-        CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH, CONCEPT_SCENE_CHUNCHUN_LISS_THICK,
+        CONCEPT_SCENE_CHUNCHUN_LISS_THICK, // Trial (owner, 2026-12-18).
         CONCEPT_COUNT
     };
 
@@ -246,29 +245,24 @@ namespace {
         CONCEPT_SCENE_TORNADO,
         CONCEPT_SCENE_CYCLONE,
         CONCEPT_SCENE_PS_ATTRACTOR,
-        CONCEPT_SCENE_BLACKHOLE_SMOOTH, // Descending: right after Black Hole (trial).
         CONCEPT_SCENE_BLACKHOLE,
         CONCEPT_SCENE_PS_GALAXY,
         // Streamers
         CONCEPT_SCENE_PLASMA_ARMS,
         CONCEPT_SCENE_VECTOR_ARMS,
-        CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER, // Descending: right after Drift Rose (trial).
         CONCEPT_SCENE_DRIFT_ROSE,
         CONCEPT_SCENE_COMETS,
         CONCEPT_SCENE_PS_SPRAY,
         CONCEPT_SCENE_WILD_MOUSE,
         CONCEPT_SCENE_RECURSIVE_CUBE,
         CONCEPT_SCENE_PIPES,
-        CONCEPT_SCENE_FLOATING_RINGS_08, // Descending: right after Floating Rings (trial).
         CONCEPT_SCENE_FLOATING_RINGS, // Descending: immediately after Hula.
         CONCEPT_SCENE_HULA,
         CONCEPT_SCENE_PS_GHOST_RIDER,
         CONCEPT_SCENE_CHUNCHUN_SERP,
-        CONCEPT_SCENE_CHUNCHUN_LISS_THICK, // Descending: Liss, then Smooth, then Thick (trials).
-        CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH,
+        CONCEPT_SCENE_CHUNCHUN_LISS_THICK, // Descending: right after Chunchun (Liss) (trial).
         CONCEPT_SCENE_CHUNCHUN_LISSAJOUS,
         CONCEPT_SCENE_FIBONACCI, // After DNA Spiral in descending playback.
-        CONCEPT_SCENE_DNA_SPIRAL_SMOOTH, // Descending: right after DNA Spiral (trial).
         CONCEPT_SCENE_DNA_SPIRAL,
         CONCEPT_SCENE_HELIX,
         CONCEPT_SCENE_VERT_STREAMER,
@@ -309,8 +303,7 @@ namespace {
                   "Ordered deck must contain every concept");
 
     constexpr bool lissajousCard(uint8_t concept) {
-        return concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS || concept == CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH ||
-               concept == CONCEPT_SCENE_CHUNCHUN_LISS_THICK;
+        return concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS || concept == CONCEPT_SCENE_CHUNCHUN_LISS_THICK;
     }
     // Words and icons: a deck of their own in random play.
     constexpr bool billboardCard(uint8_t concept) {
@@ -343,6 +336,13 @@ namespace {
         /* HOURGLASS   */ { true,  1, MASK_TUMBLING, MASK_SOLID }
     };
 
+#ifdef HARDWARE_BURNCUBE
+    constexpr bool onBurnCube = true;
+#else
+    constexpr bool onBurnCube = false;
+#endif
+
+    // Julia 3D plays on the desktop cube only (owner, 2026-12-21).
     const SceneRule SCENE_RULES[] = {
         /* Hinge Dance  */ { true,  1 }, /* Plane Splat  */ { true,  2 }, /* Plane Bounce */ { true,  2 },
         /* Saddle       */ { true,  1 }, /* Sine Wave    */ { true,  2 }, /* Rain         */ { true,  1 },
@@ -356,7 +356,7 @@ namespace {
         /* Text FYB     */ { true,  1 }, /* Icons CCW    */ { false,  1 }, /* Icons CW     */ { true,  2},
         /* Text Pizza   */ { true,  1 }, /* Text Cubina  */ { true,  1 }, /* Text Just Y. */ { true,  1 },
         /* Text F Yeah  */ { true,  1 }, /* Text Israel  */ { false, 1 }, /* Rubiks       */ { true,  1 },
-        /* Tetris       */ { true,  1 }, /* Julia */ { true, 1 }, /* Atomic Orbits */ { true, 1 },
+        /* Tetris       */ { true,  1 }, /* Julia */ { true && !onBurnCube, 1 }, /* Atomic Orbits */ { true, 1 },
         /* Tartan / Passing Planes */ { true, 1 },
         /* Comets */ { true, 1 },
         /* Plane Trails */ { true, 1 },
@@ -390,10 +390,7 @@ namespace {
         /* Shape Morph */ { true, 1 },
         /* Spring Sculpture */ { false, 1 }, // Retained; owner ended audition.
         /* Vapor Burst / Reform */ { true, 1 },
-        /* Floating Rings 0.8 */ { true, 1 }, // Trial (owner, 2026-12-17).
-        /* DNA Spiral Smooth */ { true, 1 }, // Trial (owner, 2026-12-20).
-        /* Drift Rose Brighter */ { true, 1 }, // Trial (owner, 2026-12-18).
-        /* Black Hole Smooth */ { true, 1 }, /* Chunchun L Smooth */ { true, 1 }, /* Chunchun L Thick */ { true, 1 },
+        /* Chunchun L Thick */ { true, 1 }, // Trial (owner, 2026-12-18).
     };
 
     static const char* sceneNames[] = {
@@ -419,9 +416,7 @@ namespace {
         "Plasma Arms", "Aurora", "Palette Audition", "Current Automated Palette Review", "Fractal Cavern", "Fractal Sculpture",
         "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
         "Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform",
-        "Floating Rings 0.8", "DNA Spiral Smooth",
-        "Drift Rose Brighter", "Black Hole Smooth",
-        "Chunchun (Liss) Smooth", "Chunchun (Liss) Thick"
+        "Chunchun (Liss) Thick"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -529,13 +524,11 @@ namespace {
             REMOTE_SPEED(HELIX)
             REMOTE_SPEED(FLYING_BOX) REMOTE_SPEED(MOVING_BOXES) REMOTE_SPEED(ROLLING_BALL)
             REMOTE_SPEED(BOUNCING_BALL) REMOTE_SPEED(LAVA_LAMP)
-            REMOTE_SPEED(DNA_SPIRAL) REMOTE_SPEED(DNA_SPIRAL_SMOOTH)
-            case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER: REMOTE_SPEED(DRIFT_ROSE)
+            REMOTE_SPEED(DNA_SPIRAL) REMOTE_SPEED(DRIFT_ROSE)
             REMOTE_SPEED(COLOR_TWINKLES) REMOTE_SPEED(VECTOR_ARMS)
             REMOTE_SPEED(BPM_CHECKERBOARD) REMOTE_SPEED(PINWHEEL_ARMS)
 #undef REMOTE_SPEED
             case CONCEPT_SCENE_CHUNCHUN_SERP:
-            case CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH:
             case CONCEPT_SCENE_CHUNCHUN_LISS_THICK:
             case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: return "SPEED_SCENE_CHUNCHUN";
             case CONCEPT_SCENE_JULIA: return "Julia call: 40 * SCALE_MS";
@@ -567,11 +560,9 @@ namespace {
         switch (concept) {
             case CONCEPT_SCENE_SPLAT: name = "Plane Splat"; break;
             case CONCEPT_SCENE_BOUNCE: name = "Plane Bounce"; break;
-            case CONCEPT_SCENE_FLOATING_RINGS_08: name = "Floating Rings 0.8 (thicker)"; break;
             case CONCEPT_SCENE_VERT_STREAMER: name = "Vertical Streamer"; break;
             case CONCEPT_SCENE_CHUNCHUN_SERP: name = "Chunchun · Serpentine"; break;
             case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: name = "Chunchun · Lissajous"; break;
-            case CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH: name = "Chunchun · Lissajous Smooth"; break;
             case CONCEPT_SCENE_CHUNCHUN_LISS_THICK: name = "Chunchun · Lissajous Thick"; break;
             case CONCEPT_SCENE_BPM_CHECKERBOARD: name = "BPM Volumetric · Checkerboard"; break;
             case CONCEPT_SCENE_ICONS_CW: name = "Icons · Clockwise"; break;
@@ -710,7 +701,6 @@ namespace {
         switch (concept) {
             case CONCEPT_SCENE_SHAPE_MORPH: color = "Choosing"; break; // remoteLogged
             case CONCEPT_SCENE_FIREWORKS: shader = "Each burst picks its own"; color = "Solid, palette or rainbow"; break;
-            case CONCEPT_SCENE_FLOATING_RINGS_08: color = "Rainbow / gentle hue drift"; break;
             case CONCEPT_SCENE_TEXT_FYB:
             case CONCEPT_SCENE_TEXT_YEAH: color = "Yellow letters / Lava background"; break;
             case CONCEPT_SCENE_TEXT_PIZZA:
@@ -1079,14 +1069,11 @@ namespace {
             case CONCEPT_SCENE_AURORA: displayColor = "Green / Pink / Teal / Violet by altitude"; break;
             case CONCEPT_SCENE_COMETS: displayColor = "Rainbow (ID 11) / fading trails"; break;
             case CONCEPT_SCENE_PLANE_TRAILS: displayColor = "Rainbow (ID 11) / fading lanes"; break;
-            case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER: displayColor = "Rainbow (ID 11) / full value"; break;
-            case CONCEPT_SCENE_BLACKHOLE_SMOOTH: displayColor = "Rainbow Linear Flow, full value / white center"; break;
-            case CONCEPT_SCENE_DNA_SPIRAL_SMOOTH:
+            case CONCEPT_SCENE_DRIFT_ROSE: displayColor = "Rainbow (ID 11) / full value"; break;
+            case CONCEPT_SCENE_BLACKHOLE: displayColor = "Rainbow Linear Flow, full value / white center"; break;
             case CONCEPT_SCENE_DNA_SPIRAL: displayColor = "Rainbow (ID 11) / full value"; break;
-            case CONCEPT_SCENE_DRIFT_ROSE: displayColor = "Rainbow (ID 11)"; break;
             case CONCEPT_SCENE_VECTOR_ARMS: displayColor = "Rainbow (ID 11)"; break;
             case CONCEPT_SCENE_PLASMA_ARMS: displayColor = "Rainbow (ID 11)"; break;
-            case CONCEPT_SCENE_BLACKHOLE: displayColor = "Rainbow Linear Flow / white center"; break;
             case CONCEPT_SCENE_COLOR_TWINKLES: displayColor = "Rainbow (ID 11) / random swatches"; break;
             case CONCEPT_SCENE_RANDOM_FALL: displayColor = "Blue to Red by height"; break;
             case CONCEPT_SCENE_PIPES: displayColor = "Cycling HSV / common hue"; break;
@@ -1099,7 +1086,6 @@ namespace {
             case CONCEPT_SCENE_TORNADO:
             case CONCEPT_SCENE_CHUNCHUN_SERP:
             case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS:
-            case CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH:
             case CONCEPT_SCENE_CHUNCHUN_LISS_THICK:
             case CONCEPT_SCENE_LAVA_LAMP:
             case CONCEPT_SCENE_BPM_CHECKERBOARD:
@@ -1168,8 +1154,7 @@ namespace {
             else if (concept == CONCEPT_SCENE_BOUNCING_BALL) sprintf(speedBuf, "%u ms", SPEED_SCENE_BOUNCING_BALL);
             else if (concept == CONCEPT_SCENE_LAVA_LAMP) sprintf(speedBuf, "%.2fx", SPEED_SCENE_LAVA_LAMP);
             else if (concept == CONCEPT_SCENE_DNA_SPIRAL) sprintf(speedBuf, "%.2fx", SPEED_SCENE_DNA_SPIRAL);
-            else if (concept == CONCEPT_SCENE_DNA_SPIRAL_SMOOTH) sprintf(speedBuf, "%.2fx", SPEED_SCENE_DNA_SPIRAL_SMOOTH);
-            else if (concept == CONCEPT_SCENE_DRIFT_ROSE || concept == CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_DRIFT_ROSE);
+            else if (concept == CONCEPT_SCENE_DRIFT_ROSE) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_DRIFT_ROSE);
             else if (concept == CONCEPT_SCENE_COLOR_TWINKLES) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_COLOR_TWINKLES);
             else if (concept == CONCEPT_SCENE_VECTOR_ARMS) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_VECTOR_ARMS);
             else if (concept == CONCEPT_SCENE_CHUNCHUN_SERP) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_CHUNCHUN);
@@ -1177,7 +1162,7 @@ namespace {
             else if (concept == CONCEPT_SCENE_BPM_CHECKERBOARD) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_BPM_CHECKERBOARD);
             else if (concept == CONCEPT_SCENE_BOUNCING_BALLS) sprintf(speedBuf, "Self-Timed");
             else if (concept == CONCEPT_SCENE_PINWHEEL_ARMS) sprintf(speedBuf, "Spd: %u",SPEED_SCENE_PINWHEEL_ARMS);
-            else if (concept == CONCEPT_SCENE_BLACKHOLE || concept == CONCEPT_SCENE_BLACKHOLE_SMOOTH) sprintf(speedBuf, "Self-Timed");
+            else if (concept == CONCEPT_SCENE_BLACKHOLE) sprintf(speedBuf, "Self-Timed");
             else if (concept >= CONCEPT_SCENE_TEXT_FYB && concept <= CONCEPT_SCENE_TEXT_ISRAEL) sprintf(speedBuf, "%u ms", SPEED_TEXT_ICONS);
             else if (concept == CONCEPT_SCENE_RUBIKS) sprintf(speedBuf, "Self-Timed");
             else if (concept == CONCEPT_SCENE_TETRIS) snprintf(speedBuf, sizeof(speedBuf), "%lu sec", static_cast<unsigned long>(max((uint32_t)30, durationMs / 1000)));
@@ -1344,6 +1329,7 @@ namespace {
                 case CONCEPT_SCENE_PS_GALAXY: {
                     Swirls::GalaxySettings settings;
                     settings.arms = random8(2, 4);
+                    settings.rate = SPEED_SCENE_GALAXY;
 #if CUBINA_WEB_REMOTE
                     settings.arms = 2 + remoteRoll(0, 2, settings.arms - 2);
                     WebRemote::publishVariant(0, "Version", "Two arms 50%|Three arms 50%", settings.arms - 2);
@@ -1383,8 +1369,7 @@ namespace {
                 case CONCEPT_SCENE_VAPOR_BURST: SculptureBurst::animate(durationMs);break;
                 case CONCEPT_SCENE_SHAPE_MORPH: ShapeMorph::animate(durationMs);break;
                 case CONCEPT_SCENE_FLOATING_RINGS: Streamers::animateFloatingRings(durationMs);break;
-                case CONCEPT_SCENE_FLOATING_RINGS_08: Streamers::animateFloatingRings(durationMs,0.8f);break;
-                case CONCEPT_SCENE_HULA:           Streamers::animateHula(durationMs, 20, pal, SPEED_SCENE_HULA); break;
+                case CONCEPT_SCENE_HULA:           Streamers::animateHula(durationMs, 20, pal, SPEED_SCENE_HULA, HULA_COLOR_SPEED); break;
                 case CONCEPT_SCENE_RANDOM_FALL:    Patterns::animateRandomFall(durationMs, SPEED_SCENE_RANDOM_FALL, SPEED_SCENE_RANDOM_FALL * 2.0f); break;
                 case CONCEPT_SCENE_FIREWORKS:      Explosions::animateFireworks(durationMs); break;
                 case CONCEPT_SCENE_PIPES:          Streamers::animateVerticalPipes(durationMs, SPEED_SCENE_PIPES); break;
@@ -1406,25 +1391,20 @@ namespace {
                 }
                 case CONCEPT_SCENE_BOUNCING_BALL:  Balls::animateBouncingBall(durationMs, SPEED_SCENE_BOUNCING_BALL); break;
                 
-                case CONCEPT_SCENE_DNA_SPIRAL:     Streamers::animateDNASpiral(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL); break;
-                case CONCEPT_SCENE_DNA_SPIRAL_SMOOTH: Streamers::animateDNASpiralSmooth(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL_SMOOTH, DNA_SPIRAL_SMOOTH_FACTOR); break;
-                case CONCEPT_SCENE_DRIFT_ROSE:     Streamers::animateDriftRose3D(durationMs, RainbowColors_p, SPEED_SCENE_DRIFT_ROSE); break;
-                case CONCEPT_SCENE_DRIFT_ROSE_BRIGHTER:
+                case CONCEPT_SCENE_DNA_SPIRAL:     Streamers::animateDNASpiral(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL, DNA_SPIRAL_COLOR_SPEED); break;
+                case CONCEPT_SCENE_DRIFT_ROSE:
                     Streamers::animateDriftRose3D(durationMs, RainbowColors_p, SPEED_SCENE_DRIFT_ROSE, nullptr, nullptr, 0, true); break;
                 case CONCEPT_SCENE_COLOR_TWINKLES: Patterns::animateColorTwinkles(durationMs, SPEED_SCENE_COLOR_TWINKLES, 128); break;
                 case CONCEPT_SCENE_VECTOR_ARMS: Streamers::animateVectorArms(durationMs, SPEED_SCENE_VECTOR_ARMS); break;
-                case CONCEPT_SCENE_CHUNCHUN_SERP:  Streamers::animateChunchunVolumetric(durationMs, pal, SPEED_SCENE_CHUNCHUN, 32, CHUNCHUN_SERPENTINE); break;
-                case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: Streamers::animateChunchunVolumetric(durationMs, pal, SPEED_SCENE_CHUNCHUN, 128, CHUNCHUN_LISSAJOUS); break;
-                case CONCEPT_SCENE_CHUNCHUN_LISS_SMOOTH: Streamers::animateChunchunLissajousSmooth(durationMs, pal, SPEED_SCENE_CHUNCHUN); break;
-                case CONCEPT_SCENE_CHUNCHUN_LISS_THICK:  Streamers::animateChunchunLissajousSmooth(durationMs, pal, SPEED_SCENE_CHUNCHUN, 1.2f); break;
+                case CONCEPT_SCENE_CHUNCHUN_SERP:  Streamers::animateChunchunVolumetric(durationMs, pal, SPEED_SCENE_CHUNCHUN, 32); break;
+                case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: Streamers::animateChunchunLissajous(durationMs, pal, SPEED_SCENE_CHUNCHUN); break;
+                case CONCEPT_SCENE_CHUNCHUN_LISS_THICK:  Streamers::animateChunchunLissajous(durationMs, pal, SPEED_SCENE_CHUNCHUN, 1.2f); break;
                 case CONCEPT_SCENE_BPM_CHECKERBOARD:   Patterns::animateBpmVolumetric(durationMs, pal, SPEED_SCENE_BPM_CHECKERBOARD, BPM_CHECKERBOARD); break;
                 case CONCEPT_SCENE_BOUNCING_BALLS:    Balls::animateBouncingBalls(durationMs, pal); break;
                 case CONCEPT_SCENE_PINWHEEL_ARMS:
                     Swirls::animatePinwheelArms(max(durationMs, Swirls::pinwheelArmsCycleMs), SPEED_SCENE_PINWHEEL_ARMS, true);
                     break;
                 case CONCEPT_SCENE_BLACKHOLE:      Swirls::animateBlackHole(durationMs); break;
-                case CONCEPT_SCENE_BLACKHOLE_SMOOTH:
-                    Swirls::animateBlackHole(durationMs, 15, RainbowColors_p, MODE_LINEAR_FLOW, ORBIT_SYNC, true); break;
 
                 case CONCEPT_SCENE_LAVA_LAMP: {
                     // Owner, 2026-12-17: the 2.5x speed was too fast for a lava lamp; removed.
@@ -1758,9 +1738,10 @@ namespace TestDemo {
             remoteRecordStart(concept);
 #endif
 #ifdef HARDWARE_BURNCUBE
-            // BurnCube (owner, 2026-12-16): 35 s per card for note-taking, was
-            // 15 (each Box texture and each shape motion is its own step).
-            durationMs = 35000;
+            // BurnCube (owner, 2026-12-21): 30 s per animation and 20 s of icons
+            // (two laps of the cube), as in July. Messages count passes instead
+            // (TEXT_CYCLES). Each Box texture and shape motion is its own step.
+            durationMs = billboardCard(concept) ? 20000 : 30000;
 #else
             durationMs = 10000;
 #endif

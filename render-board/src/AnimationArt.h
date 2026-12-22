@@ -27,7 +27,7 @@ const liss=t=>[50+38*S(6*PI*t+.6),30+23*S(4*PI*t)],serp=t=>[10+80*t,30+20*S(t*5*
 const dna=(a,w,rung,gap)=>{const x=t=>10+80*t,y=(t,p)=>30+a*S(t*3.4*PI+p);return R(rung,i=>i%7==gap?'':L(`M${n1(x(i/(rung-1)))} ${n1(y(i/(rung-1),0))}V${n1(y(i/(rung-1),PI))}`,i*25,1.2,.6))+V(30,t=>[x(t),y(t,0)],w,0)+V(30,t=>[x(t),y(t,PI)],w,180)};
 const word=(t,h,b,z=26)=>R(5,i=>Q(0,i*12,100,12,b+i*9,18+i*2))+`<text x="50" y="${30+z*.36}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="${z}" fill="${hsl(h,h<0?100:56)}" stroke="none">${t}</text>`;
 const rose=(w,l)=>R(60,i=>{const f=k=>{const a=k*2*PI/60,r=27*Math.abs(S(2.5*a));return[50+r*1.25*K(a),30+r*S(a)]};return L('M'+pt(f(i))+'L'+pt(f(i+1)),i*6,w,1,l)});
-const hole=dots=>[8,13,18,23,27].map((r,k)=>dots?R(5+2*k,i=>{const a=i*2*PI/(5+2*k)+k;return D(50+r*1.5*K(a),30+r*S(a),1.3,k*70+i*12)}):R(3,i=>{const f=t=>{const a=k+i*2*PI/3+t*1.3;return[50+r*1.5*K(a),30+r*S(a)]};return R(6,j=>L('M'+pt(f(j/6))+'L'+pt(f((j+1)/6)),k*70+i*25,2.2,.2+j*.16))})).join('')+D(50,30,3,-1);
+const hole=()=>[8,13,18,23,27].map((r,k)=>R(3,i=>{const f=t=>{const a=k+i*2*PI/3+t*1.3;return[50+r*1.5*K(a),30+r*S(a)]};return R(6,j=>L('M'+pt(f(j/6))+'L'+pt(f((j+1)/6)),k*70+i*25,2.2,.2+j*.16))})).join('')+D(50,30,3,-1);
 const rings=w=>ring(38,30,19,8,-35,w,0)+ring(60,27,20,9,40,w,120)+ring(51,36,21,7,5,w,240);
 const wall=(a,h,o)=>G(poly([[50,8],[50+36*K(a),8+12*S(a)],[50+36*K(a),46+12*S(a)],[50,50]]),h,55,o);
 const sheet=(x,h,o=.8)=>G(poly([[x,14],[x+13,6],[x+13,46],[x,54]]),h,55,o);
@@ -60,28 +60,23 @@ return{
 'Aurora':()=>R(2,k=>R(46,i=>{const y=26+k*12+6*S(i*.23+k*2);return L(`M${4+i*2} ${n1(y)}V${n1(y-13-7*S(i*.5+k))}`,130+k*50+i*2.6,2.1,.75)+L(`M${4+i*2} ${n1(y)}v6`,290+i,2.1,.4)})),
 'Vertical Streamer':()=>R(4,k=>V(14,t=>[20+k*20+7*S(t*7+k*2),56-t*52],3.4,k*90,70)),
 'What The Helix':()=>V(48,t=>[50+24*S(t*7*PI),56-t*52],5.5),
-'DNA Spiral':()=>dna(19,3,22,3),
-'DNA Spiral Smooth':()=>dna(25,4.6,22,9),
+'DNA Spiral':()=>dna(25,4.6,22,9),
 'Fibonacci Scaffold':()=>['M4 4h55v52h-55z','M59 4h34v32h-34z','M72 36h21v20h-21z','M59 44h13v12h-13z'].map((d,i)=>L(d,i*70+200,1.2,.8)).join('')+V(30,t=>{const a=t*3.6*PI,r=48*Math.exp(-.306*a);return[66.500-r*K(a)*1.1,42-r*S(a)*.95]},2.6,30,300),
-'Chunchun Lissajous':()=>R(34,i=>D(...liss(i/34),1.4,i*10.6)),
-'Chunchun Lissajous Smooth':()=>V(70,liss,1.8),
+'Chunchun Lissajous':()=>V(70,liss,1.8),
 'Chunchun Lissajous Thick':()=>R(26,i=>D(...liss(i/26),3.4,i*13.8)),
 'Chunchun Serpentine':()=>R(30,i=>D(...serp(i/29),1+i*.07,i*12)),
 'Ghost Rider':()=>R(70,i=>{const t=i/70,a=t*8.2*PI,f=(1-S(a))/2;return D(50+(24-10*t)*K(a),55-t*45+4.5*S(a),.9+1.7*t*(1-f*.4),t*300,60-f*18,.35+.65*t)})+D(50+14*K(8.2*PI),10+4.5*S(8.2*PI),4.4,-1),
 'Hula':()=>ring(50,32,36,14,-12,6.5),
-'Floating Rings':()=>rings(2.6),
-'Floating Rings Thick':()=>rings(5.2),
+'Floating Rings':()=>rings(5.2),
 'Pipes':()=>R(9,i=>{const h=14+rnd(i)*36,y=rnd(i+9)*(56-h)+2;return L(`M${10+i*10} ${n1(y+3)}v${n1(h-6)}`,i*40,5.5)}),
 'Recursive Cube':()=>R(7,i=>L(`M${8+i*6} ${3+i*3.9}H${92-i*6}V${n1(57-i*3.9)}H${8+i*6}Z`,i*51,1.8)),
 'Wild Mouse':()=>[['M6 12H30V34H52V8H70',0,70,8],['M10 52H40V44H62V26H88',130,88,26],['M92 52H74V38H84V14H92',210,92,14],['M4 30H18V44',50,18,44]].map(([d,h,x,y])=>L(d,h,2.6)+D(x,y,3.2,-1)).join(''),
 'Comets':()=>[[78,14,0],[60,38,120],[88,46,230]].map(([x,y,h])=>R(14,i=>D(x-i*3.6,y+i*1.300,4.4-i*.29,h+i*16,60,1-i*.065))+D(x,y,2.4,-1)).join(''),
-'Drift Rose':()=>rose(1.6,50),
-'Drift Rose Brighter':()=>rose(3.4,64),
+'Drift Rose':()=>rose(3.4,64),
 'Vector Arms':()=>R(6,i=>{const a=i*PI/3+.3;return L(`M50 30L${n1(50+40*K(a))} ${n1(30+26*S(a))}`,i*60,3.4)+L(`M50 30L${n1(50+40*K(a-.22))} ${n1(30+26*S(a-.22))}`,i*60,3,.35)}),
 'Plasma Arms':()=>R(7,k=>V(9,t=>{const a=k*2*PI/7+.5*S(t*6+k);return[50+44*t*K(a),30+28*t*S(a)]},3,k*51,120))+D(50,30,4,-1),
 'Galaxy':()=>R(110,i=>{const k=i%2,t=(i>>1)/55,a=k*PI+t*6.5+rnd(i)*.45,r=3+27*t,x=r*1.45*K(a),y=r*.62*S(a);return D(50+x*.96+y*.3,30-x*.2+y,.7+rnd(i+200)*.9,t*300,62)})+D(50,30,4,-1),
-'Black Hole':()=>hole(1),
-'Black Hole Smooth':()=>hole(0),
+'Black Hole':()=>hole(),
 'Attractor':()=>R(9,k=>R(9,i=>{const t=i/9,a=k*2*PI/9+t*2.2,r=30*(1-t)+4;return D(50+r*1.35*K(a),30+r*S(a),.7+t*1.3,k*40+t*60,60,.3+.7*t)}))+D(50,30,2.6,-1),
 'Cyclone':()=>R(3,k=>V(26,t=>[50+26*S(t*3.3*PI+k*2.09),5+t*50],3.6,k*120,90)),
 'Tornado':()=>V(80,t=>[50+(4+30*t)*K(t*15*PI)+5*S(t*5),56-t*49+(1+4*t)*S(t*15*PI)],2.2),

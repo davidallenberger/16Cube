@@ -28,7 +28,6 @@ audition has its own per-palette Next stepping.
 | 6 | Cylinder | Shapes.h | Tumbling body and end caps. |
 | 7 | Hemispheres | Shapes.h | Opposed hemispheres; expansion or tumble. |
 | 8 | Opposing Cones | Shapes.h | Tumbling pinched waist profile (renamed from Hourglass, owner 2026-12-17; code keeps SHAPE_HOURGLASS). |
-| Trial | Floating Rings 0.8 | Streamers.h | Right after Floating Rings (owner 2026-12-17): tube radius 0.8 bulb instead of 0.525, anti-aliasing kept. Modelled on 16^3: about 273 lit bulbs per ring instead of 189, average lit level 61% instead of 53%, total light 1.7x. Hoop radius 6.55 instead of 6.83. |
 | 9 | Shape Morph | ShapeMorph.h / GeometryEngine.h | Complete: five full-size solids, random next shape without immediate repeats; static gradients/solids crossfade during morphs; grows from nothing; 0.5s holds. |
 | 10 | Hinge Dance | Planes.h | Every wall on whole lights (Crisp promoted, Smooth deleted, owner 2026-12-20 on the BurnCube). BurnCube only: 125% speed. 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
 | 11 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. Holds of 8 frames, not 15 (Splat Quick promoted, owner 2026-12-20). |
@@ -38,34 +37,30 @@ audition has its own per-palette Next stepping.
 | 15 | Tartan / Passing Planes | Patterns.h / Planes.h | 50/50 on entry; Tartan is in Patterns.h, Passing Planes in Planes.h. |
 | 16 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface turning around a random axis each visit. Inconsistent on purpose (owner 2026-12-20): Z is a turntable, the same from all sides; Y a pinwheel, face-on from the operative side and its opposite, mostly edge-on from the other two; X tips over and at times lies flat. BurnCube only: Y at 125%, Z at 150%. |
 | 17 | Sine Wave | Surfaces.h | Every wave on whole lights (Crisp promoted, Smooth deleted, owner 2026-12-20). One-third rocking variant (around X or Y, a coin toss since 2026-12-18); otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
-| 18 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. BurnCube: turned 90 degrees clockwise seen from above (owner 2026-12-20; may still be disabled). Julia Shell deleted. |
+| 18 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. BurnCube: turned 90 degrees clockwise seen from above (owner 2026-12-20). Disabled on the BurnCube, on for the desktop (owner 2026-12-21). Julia Shell deleted. |
 | 19 | Fractal Cavern | Surfaces.h / GeometryEngine.h | Moving Mandelbox window; 3× motion/color speed after first audition. |
 | 20 | Wobbling Dish | Surfaces.h | Two kissing rings wobbling at 45 RPM, anti-aliased with a full-color center (Smooth promoted, owner 2026-12-20). |
 | 21 | Aurora | Surfaces.h | Two wispy curtains; validate on large cube. |
 | 22 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
 | 23 | What The Helix | Streamers.h | Helical rope with non-solid material, drawn as the true curve and anti-aliased between layers too (Smooth promoted, owner 2026-12-20). |
-| 24 | DNA Spiral | Streamers.h | Two intertwined strands, full-value Rainbow, full color inside and fading only at the rim (Brighter promoted, owner 2026-12-20). |
-| Trial | DNA Spiral Smooth | Streamers.h | Right after DNA Spiral (owner 2026-12-20): strands softened up and down as What The Helix, and the missing rung glides with the strands instead of hopping a layer every 200 ms. The strands run on the outermost lights around a rounded square, to fill the corners (about 252 of 256 columns, 3% cut off by the faces). 175% of DNA Spiral's speed, colors too, on both cubes. |
+| 24 | DNA Spiral | Streamers.h | Two intertwined strands with rungs, full-value Rainbow, softened up and down as What The Helix; the missing rung glides with the strands. The strands run on the outermost lights around a rounded square, to fill the corners (about 252 of 256 columns, 3% cut off by the faces). (DNA Spiral Smooth promoted, original deleted, owner 2026-12-21.) BurnCube only: 125% speed, colors too. |
 | 25 | Fibonacci Scaffold | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
-| 26 | Chunchun (Liss) | Streamers.h | Flock points following the Lissajous-style path. |
-| Trial | Chunchun (Liss) Smooth | Streamers.h | Right after Chunchun (Liss) (owner 2026-12-18): same flock, path and trails, anti-aliased at full brightness; also draws the lights a bird skips between frames. |
-| Trial | Chunchun (Liss) Thick | Streamers.h | Right after Smooth: the same, as balls of radius 1.2 (about 22% lit, against 4% for the original and 12% for Smooth). |
+| 26 | Chunchun (Liss) | Streamers.h | Flock following a Lissajous path, also drawing the lights a bird passes between frames, each at full brightness (Smooth promoted, original deleted, owner 2026-12-21). Smooth was anti-aliased and flickered: a bird's total light varied by about 37% as it swelled from one light to eight and back between lights. |
+| Trial | Chunchun (Liss) Thick | Streamers.h | Right after Chunchun (Liss): the same flock as balls of radius 1.2 (about 22% lit). |
 | 27 | Chunchun (Serp) | Streamers.h | Original serpentine volumetric flock path. |
 | 28 | PS Ghost Rider | Streamers.h | Travelling head with emitted spiral/diverging particle tail. |
-| 29 | Hula | Streamers.h | Rotating swept hoop/streamer presentation; non-solid palette treatment. |
-| 30 | Floating Rings | Streamers.h / GeometryEngine.h | Finished: three equal near-full-size toruses continuously rotate and wander with gentle rainbow color evolution; no audio. |
+| 29 | Hula | Streamers.h | Rotating swept hoop/streamer presentation; non-solid palette treatment. BurnCube only: 150% speed, colors too (owner 2026-12-21). |
+| 30 | Floating Rings | Streamers.h / GeometryEngine.h | Finished: three equal near-full-size toruses continuously rotate and wander with gentle rainbow color evolution; no audio. Tube radius 0.8 bulb, was 0.525 (0.8 promoted, owner 2026-12-21): 1.7x the light. |
 | 31 | Pipes | Streamers.h | Independent vertical pipe motion with its own coloring. |
 | 32 | Recursive Cube | Surfaces.h / GeometryEngine.h | Eight synchronized crisp rainbow mice; immediate start and deeper recursive rectangles. |
 | 33 | Wild Mouse | Streamers.h | Wandering heads with solid or independently selected palette materials. |
 | 34 | PS Spray | Streamers.h | Disabled (owner 2026-12-17: a mess at both cube sizes). Position and aim randomized on entry. |
 | 35 | Comets | Streamers.h | Volume-scaled 3D heads with fading rainbow trails. |
-| 36 | Drift Rose 3D | Streamers.h | Non-audio shared irregular petal/rose geometry. |
-| Trial | Drift Rose Brighter | Streamers.h | Right after Drift Rose (owner 2026-12-18): full-value Rainbow and a partial (0.35) brightness boost for each anti-aliased point. Simulated: 1.75x the light. A full boost flickered. The audio Drift Rose Volume is unchanged. |
+| 36 | Drift Rose 3D | Streamers.h | Non-audio shared irregular petal/rose geometry; full-value Rainbow and a partial (0.35) brightness boost for each anti-aliased point, 1.75x the light (Brighter promoted, owner 2026-12-21). A full boost flickered. The audio Drift Rose Volume is unchanged. |
 | 37 | Vector Arms | Streamers.h | Vector-driven arms with its preserved color treatment. |
 | 38 | Plasma Arms | Streamers.h | Rainbow plasma-field arm presentation. |
-| 39 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; full disc tumbling slowly in 3D, sized each frame to fill the cube (owner 2026-12-17; was a +/-45 degree rock). |
-| 40 | Black Hole | Swirls.h | Orbital stars/rings around the center; distinct from PS Galaxy. |
-| Trial | Black Hole Smooth | Swirls.h | Right after Black Hole (owner 2026-12-18): stars glide between lights at full color (`SoftPoint.h`) instead of hopping; full-value Rainbow; the center stays one crisp light. |
+| 39 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; full disc tumbling slowly in 3D, sized each frame to fill the cube (owner 2026-12-17; was a +/-45 degree rock). BurnCube only: 125% speed (owner 2026-12-21). |
+| 40 | Black Hole | Swirls.h | Orbital stars around the center, distinct from PS Galaxy: they glide between lights at full color (`SoftPoint.h`); full-value Rainbow; the center stays one crisp light (Smooth promoted, original deleted, owner 2026-12-21). |
 | 41 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
 | 42 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |
 | 43 | Tornado | Swirls.h | Spinning funnel/helix geometry with selected palette. |

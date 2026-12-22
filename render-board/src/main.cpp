@@ -108,7 +108,7 @@ return;
 // 10 Seconds. Gap size 128 (Mid). 
 // The flock strings out beautifully into a long, twisting ribbon 
 // that sweeps the dead center of the room and banks off the walls.
-Streamers::animateChunchunVolumetric(10000, RainbowColors_p, 128, 128, CHUNCHUN_LISSAJOUS); //<--this works
+Streamers::animateChunchunLissajous(10000, RainbowColors_p, 128); //<--this works
 //Streamers::animateLissajous3D(10000, PartyColors_p, 128);
 return;
 
@@ -172,13 +172,13 @@ Streamers::animateVectorArms(10000, 96);
 // 10 Seconds. Gap size locked down to 32 as requested. 
 // Tightly groups the flock so they scan through the literal rows 
 // of the matrix like a cohesive glowing entity.
-Streamers::animateChunchunVolumetric(10000, PartyColors_p, 128, 32, CHUNCHUN_SERPENTINE);  //<--this setting works
+Streamers::animateChunchunVolumetric(10000, PartyColors_p, 128, 32);  //<--this setting works
 
 // 2. THE LISSAJOUS WEAVE (The Rubber Band)
 // 10 Seconds. Gap size 128 (Mid). 
 // The flock strings out beautifully into a long, twisting ribbon 
 // that sweeps the dead center of the room and banks off the walls.
-Streamers::animateChunchunVolumetric(10000, RainbowColors_p, 128, 128, CHUNCHUN_LISSAJOUS); //<--this works
+Streamers::animateChunchunLissajous(10000, RainbowColors_p, 128); //<--this works
 
   
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What The Helix and DNA Spiral Smooth: rope distance math, whole strands, no jumps."""
+"""What The Helix and DNA Spiral: rope distance math, whole strands, no jumps."""
 from pathlib import Path
 import subprocess,tempfile
 SRC=Path(__file__).resolve().parents[1]/'render-board/src'
@@ -33,8 +33,8 @@ int main(){
  }
  printf("What The Helix: brightness within %.1f%% of the exact curve, rope unbroken in every layer.\n",100*worst);
  assert(worst<.03f);
- // DNA Spiral Smooth, one 20 ms desktop frame at a time through many turns.
- // The original's missing rung switches lights fully on or off in one frame.
+ // DNA Spiral, one 20 ms desktop frame at a time through many turns.
+ // Its predecessor's missing rung switched lights fully on or off in one frame.
  const float D=7.5f,twist=2*float(M_PI)/12.8f,step=20*.002f*.85f*1.75f;
  float jump=0,dimmest=1;double inside=0,outside=0;unsigned least=4096,most=0,columns=256;
  static float before[16][16][16];
@@ -59,7 +59,7 @@ int main(){
   least=std::min(least,lit);most=std::max(most,lit);columns=std::min(columns,used);
  }
  const double cut=outside/(inside+outside);
- printf("DNA Spiral Smooth: %u..%u lights in at least %u of 256 columns, strands at least %.0f%% bright in every layer, %.0f%% cut off by the faces, largest change in one frame %.0f%%.\n",least,most,columns,100*dimmest,100*cut,100*jump);
+ printf("DNA Spiral: %u..%u lights in at least %u of 256 columns, strands at least %.0f%% bright in every layer, %.0f%% cut off by the faces, largest change in one frame %.0f%%.\n",least,most,columns,100*dimmest,100*cut,100*jump);
  assert(dimmest>.7f&&most<1050&&columns>230&&cut<.05&&jump<.6f);
 }
 """

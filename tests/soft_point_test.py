@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SoftPoint: anti-aliased points and balls that stay bright (the 2026-12-18 trial cards)."""
+"""SoftPoint: anti-aliased points and balls that stay bright (Black Hole, Drift Rose, Chunchun Thick)."""
 from pathlib import Path
 import subprocess,tempfile
 SRC=Path(__file__).resolve().parents[1]/'render-board/src'

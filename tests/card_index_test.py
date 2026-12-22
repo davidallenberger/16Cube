@@ -40,4 +40,7 @@ assert len(set(groups)) == len(groups), 'a group is split'
 art = (SRC / 'AnimationArt.h').read_text()
 drawn = re.findall(r"^'([^']+)':\(\)=>", art, flags=re.M)
 assert sorted(drawn) == sorted(r[2] for r in rows), set(drawn) ^ {r[2] for r in rows}
+# Off on the BurnCube only (owner, 2026-12-21): Julia 3D.
+assert re.findall(r'true && !onBurnCube', block('const SceneRule SCENE_RULES[] = {')) == ['true && !onBurnCube']
+assert '/* Julia */ { true && !onBurnCube, 1 }' in deck
 print(f'Animation list: {len(rows)} enabled cards in {len(groups)} groups, each named, described and drawn once')

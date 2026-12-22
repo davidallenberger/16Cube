@@ -27,6 +27,7 @@ public:
         // Owner, 2026-12-17: tumble in 3D instead of rocking +/-45 degrees.
         // Degrees per second about x, y and z; unequal rates never repeat a pose.
         float tumbleX = 7.0f, tumbleY = 11.0f, tumbleZ = 4.0f;
+        float rate = 1.0f; // Turning, tumbling and color together.
         float discParticleFraction = 0.5f; // Leave dark gaps between the visible spiral arms.
     };
 
@@ -61,13 +62,13 @@ public:
             }
         }
         uint8_t hue = random8();
-        uint32_t frame = 0;
+        float hueFrames = 0.0f;
         float elapsedSeconds = 0.0f;
         run(durationMs, settings.trace ? 250 : 0, [&](uint32_t tick) {
-            elapsedSeconds += dt;
+            elapsedSeconds += dt * settings.rate;
             if (wledFrameDue(tick)) {
-                if (frame % huePeriod == 0) hue += 2;
-                ++frame;
+                hueFrames += settings.rate;
+                if (hueFrames >= huePeriod) { hueFrames -= huePeriod; hue += 2; }
                 if (settings.starfield && random8() < (10 + (settings.intensity >> 1)) * volumeScale) {
                     const Point3 v{sample(-7, 7) * wledVelocity, sample(-7, 7) * wledVelocity,
                                    sample(-7, 7) * wledVelocity};
@@ -154,9 +155,9 @@ public:
     // BLACK HOLE (Lissajous Orbits)
     // ==========================================
     // Master Director
-    // smooth (Black Hole Smooth, trial, owner 2026-12-18): the stars glide between
-    // lights at full color instead of hopping; the center stays one crisp light.
-    static void animateBlackHole(uint32_t durationMs, uint32_t speedMs, CRGBPalette16 pal, ShaderMode sMode, BlackHoleOrbit orbitStyle = ORBIT_SYNC, bool smooth = false) {
+    // The stars glide between lights at full color instead of hopping; the center
+    // stays one crisp light (Smooth promoted, owner 2026-12-21).
+    static void animateBlackHole(uint32_t durationMs, uint32_t speedMs, CRGBPalette16 pal, ShaderMode sMode, BlackHoleOrbit orbitStyle = ORBIT_SYNC) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
 
@@ -223,12 +224,7 @@ public:
                     int pz = constrain((int)roundf(zPos), 0, RNDR_Z - 1);
 
                     CRGB starColor = tex.getColor(px, py, pz);
-                    if (smooth) {
-                        SoftPoint::draw(xPos, yPos, zPos, PaletteUtils::fullValue(starColor));
-                        continue;
-                    }
-                    CRGB existing = getVoxel(px, py, pz);
-                    setVoxel(px, py, pz, existing + starColor);
+                    SoftPoint::draw(xPos, yPos, zPos, PaletteUtils::fullValue(starColor));
                 }
             };
 

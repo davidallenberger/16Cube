@@ -29,14 +29,14 @@ namespace StreamerGeometry {
         return sqrtf(fmaxf(0.0f, squared));
     }
 
-    // DNA Spiral Smooth's strands run around a rounded square, not a circle, to
+    // DNA Spiral's strands run around a rounded square, not a circle, to
     // fill the cube: 1 toward the faces, 1.19 times as far toward the corners.
     inline float dnaReach(float angle) {
         const float s = sinf(angle), c = cosf(angle);
         return 1.0f / sqrtf(sqrtf(s * s * s * s + c * c * c * c));
     }
 
-    // DNA Spiral Smooth: brightness 0..1 of a light at distance r from the
+    // DNA Spiral: brightness 0..1 of a light at distance r from the
     // axis. miss = its angle minus strand 1's angle at its own height (strand 2
     // is opposite). rungHeight = height measured along the moving ladder, which
     // misses one rung in four; a gap between two layers is shared by both.
