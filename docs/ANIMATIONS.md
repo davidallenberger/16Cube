@@ -80,7 +80,7 @@ audition has its own per-palette Next stepping.
 | 52 | Flying Box | Boxes.h | Moving box with newly selected materials during its lifecycle. |
 | 53 | Voronoi | Shapes.h / TextureEngine.h | Original fractured crystal treatment at 1×; fixed full-value Rainbow colors. |
 | 54 | Kaleidoscope | Kaleidoscope.h / GeometryEngine.h | 50/50 hexagon/star or hexagon/diamond on entry; six interleaved outward-expanding contours, 1.25-voxel boundary blend. |
-| 55 | Box: XOR Lattice | Shapes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. |
+| 55 | Lattice (was Box: XOR Lattice; renamed by owner 2026-12-21) | Shapes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. |
 | 56 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes. |
 | 57 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. |
 | 58 | Bouncing Balls | Balls.h | Strand-oriented bouncing scene, one ball per floor column; not the same as Bouncing Ball. Each ball is colored by a still Spatial Gradient of the palette at full value (owner, 2026-12-18; before, all balls shared one palette color). |

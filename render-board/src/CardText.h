@@ -69,7 +69,7 @@ constexpr CardText kCardText[] = {
     {CONCEPT_SCENE_FLYING_BOX, "Boxes", "Flying Box", "A box flies around, changing its paint as it goes"},
     {CONCEPT_SCENE_BRUSH_VORONOI, "Boxes", "Voronoi", "The cube cracks into shifting colored crystals"},
     {CONCEPT_SCENE_KALEIDOSCOPE, "Boxes", "Kaleidoscope", "Nested stars and hexagons opening outward"},
-    {CONCEPT_SCENE_BRUSH_XOR, "Boxes", "XOR Lattice", "A block pattern that keeps rearranging itself"},
+    {CONCEPT_SCENE_BRUSH_XOR, "Boxes", "Lattice", "A block pattern that keeps rearranging itself"},
     {CONCEPT_SCENE_MOVING_BOXES, "Boxes", "Moving Boxes", "Painted boxes sliding around each other"},
 
     {CONCEPT_SCENE_ROLLING_BALL, "Balls", "Rolling Ball", "A painted ball on the move"},
