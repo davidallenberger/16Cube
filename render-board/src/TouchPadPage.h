@@ -753,7 +753,7 @@ const An=(()=>{
   $('aleft').textContent=auto?'Next one in '+Math.ceil(s.left/1000)+' s':'Stays on this one until you choose another.';
   const p=s.sn>1,k=s.cn>1;$('apaint').hidden=!p;$('acolor').hidden=!k;$('afix').hidden=p||k;
   if(p)pos('apn',paint(s.shader,s.color),s.sp,s.sn);
-  if(k){pos('acn',s.color.replace(/^Solid /,'').replace(/ \(ID \d+\)/,''),s.cp,s.cn);if($('astrip').dataset.c!=s.strip){$('astrip').dataset.c=s.strip;$('astrip').innerHTML=(s.strip.match(/.{6}/g)||[]).map(h=>'<i style="background:#'+h+'"></i>').join('')}}
+  if(k){pos('acn',s.color.replace(/^Solid /,'').replace(/ \(ID \d+\)/g,''),s.cp,s.cn);if($('astrip').dataset.c!=s.strip){$('astrip').dataset.c=s.strip;$('astrip').innerHTML=(s.strip.match(/.{6}/g)||[]).map(h=>'<i style="background:#'+h+'"></i>').join('')}}
   if(!drag)$('aspd').value=s.spd;$('aspdv').textContent=$('aspd').value+'%';
   const key=JSON.stringify([s.serial,s.variants]);if(key!=varKey){varKey=key;versions()}}
  function pos(id,text,at,n){$(id).textContent=text;const x=document.createElement('small');x.textContent=at>=0?at+1+' of '+n:n+' to try';$(id).append(x)}

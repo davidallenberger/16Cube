@@ -427,7 +427,7 @@ CRGBPalette16 selectRandom(char *name, size_t nameCapacity, bool allowDark, cons
     const auto &entry = *picked;
     if (selected) *selected = picked;
     if (entry.id < 12) snprintf(name, nameCapacity, "%s", entry.name);
-    else snprintf(name, nameCapacity, "WLED %02u %s", unsigned(entry.id), entry.name);
+    else snprintf(name, nameCapacity, "%s (ID %u)", entry.name, unsigned(entry.id));
     return load(entry);
 }
 } // namespace WledPalettes

@@ -255,7 +255,7 @@ public:
             }
         }
         if (picked->id < 12) snprintf(getPaletteNameBuffer(), 64, "%s", picked->name);
-        else snprintf(getPaletteNameBuffer(), 64, "WLED %02u %s", unsigned(picked->id), picked->name);
+        else snprintf(getPaletteNameBuffer(), 64, "%s (ID %u)", picked->name, unsigned(picked->id));
         auto &description = lastPaletteDescription();
         description.name = picked->name;
         description.id = picked->id;
