@@ -825,12 +825,28 @@ public:
 
     // A flock on a Lissajous path with fading trails. A bird moves about 1.5
     // lights per frame, so the path since the last frame is drawn too.
-    // thickness 0: each light on the path at full brightness. Anti-aliasing it
+    // Each light on the path is at full brightness. Anti-aliasing it
     // flickered: a bird's light swelled from one light to eight and back as it
-    // moved between lights (owner, 2026-12-21). Otherwise a ball of that radius.
+    // moved between lights (owner, 2026-12-21).
     static void animateChunchunLissajous(uint32_t durationMs, const CRGBPalette16 &pal,
-                                         uint8_t effectSpeed, float thickness = 0.0f) {
-        const unsigned numBirds = RNDR_X > 8 ? 30 : 12;
+                                         uint8_t effectSpeed) {
+        constexpr unsigned numBirds = RNDR_X > 8 ? 30 : 12;
+        // Birds pass over a light one after another, each switching it to its own
+        // color. Blend neighbors, or most palettes jump there and flicker (owner,
+        // 2026-12-21): the largest step falls from 151 to 51 of 255 in a typical one.
+        CRGB colors[numBirds];
+        for (unsigned i = 0; i < numBirds; ++i)
+            colors[i] = PaletteUtils::fullValue(ColorFromPalette(pal, uint8_t(i * 255 / numBirds), 255, LINEARBLEND));
+        const auto mix = [](unsigned before, unsigned here, unsigned after) { return uint8_t((before + 2 * here + after + 2) / 4); };
+        for (int pass = 0; pass < 4; ++pass) {
+            CRGB before = colors[0];
+            for (unsigned i = 0; i < numBirds; ++i) {
+                const CRGB here = colors[i], after = colors[min(i + 1, numBirds - 1)];
+                colors[i] = CRGB(mix(before.r, here.r, after.r), mix(before.g, here.g, after.g), mix(before.b, here.b, after.b));
+                before = here;
+            }
+        }
+        for (CRGB &color : colors) color = PaletteUtils::fullValue(color);
         const uint16_t span = (128u << 8) / numBirds;
         const uint32_t rate = 6 + (effectSpeed >> 4);
         const uint32_t startTime = millis();
@@ -844,14 +860,13 @@ public:
             // At most half a light between samples on the fastest stretch.
             const unsigned samples = 1 + travel / 110;
             for (unsigned i = 0; i < numBirds; ++i) {
-                const CRGB color = PaletteUtils::fullValue(ColorFromPalette(pal, uint8_t(i * 255 / numBirds), 255, LINEARBLEND));
+                const CRGB color = colors[i];
                 for (unsigned s = 0; s < samples; ++s) {
                     const uint32_t counter = now * rate - i * span - travel * s / samples;
                     const float x = RNDR_CX * (1 + sin16(uint16_t(counter * 3)) / 32768.0f);
                     const float y = RNDR_CY * (1 + sin16(uint16_t(counter * 4)) / 32768.0f);
                     const float z = RNDR_CZ * (1 + sin16(uint16_t(counter * 5)) / 32768.0f);
-                    if (thickness > 0) SoftPoint::drawBall(x, y, z, thickness, color);
-                    else SoftPoint::plot(int(lroundf(x)), int(lroundf(y)), int(lroundf(z)), color, 1.0f);
+                    SoftPoint::plot(int(lroundf(x)), int(lroundf(y)), int(lroundf(z)), color, 1.0f);
                 }
             }
             showCube();

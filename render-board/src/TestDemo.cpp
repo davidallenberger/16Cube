@@ -181,8 +181,6 @@ namespace {
         CONCEPT_SCENE_SHAPE_MORPH,
         CONCEPT_SCENE_SPRING_SCULPTURE,
         CONCEPT_SCENE_VAPOR_BURST,
-        CONCEPT_SCENE_CHUNCHUN_LISS_THICK, // Trial (owner, 2026-12-18).
-        CONCEPT_SCENE_PS_GALAXY_BRIGHTER, // Trial (owner, 2026-12-21).
         CONCEPT_COUNT
     };
 
@@ -247,7 +245,6 @@ namespace {
         CONCEPT_SCENE_CYCLONE,
         CONCEPT_SCENE_PS_ATTRACTOR,
         CONCEPT_SCENE_BLACKHOLE,
-        CONCEPT_SCENE_PS_GALAXY_BRIGHTER, // Descending: right after PS Galaxy (trial).
         CONCEPT_SCENE_PS_GALAXY,
         // Streamers
         CONCEPT_SCENE_PLASMA_ARMS,
@@ -262,7 +259,6 @@ namespace {
         CONCEPT_SCENE_HULA,
         CONCEPT_SCENE_PS_GHOST_RIDER,
         CONCEPT_SCENE_CHUNCHUN_SERP,
-        CONCEPT_SCENE_CHUNCHUN_LISS_THICK, // Descending: right after Chunchun (Liss) (trial).
         CONCEPT_SCENE_CHUNCHUN_LISSAJOUS,
         CONCEPT_SCENE_FIBONACCI, // After DNA Spiral in descending playback.
         CONCEPT_SCENE_DNA_SPIRAL,
@@ -305,7 +301,7 @@ namespace {
                   "Ordered deck must contain every concept");
 
     constexpr bool lissajousCard(uint8_t concept) {
-        return concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS || concept == CONCEPT_SCENE_CHUNCHUN_LISS_THICK;
+        return concept == CONCEPT_SCENE_CHUNCHUN_LISSAJOUS;
     }
     // Words and icons: a deck of their own in random play.
     constexpr bool billboardCard(uint8_t concept) {
@@ -392,8 +388,6 @@ namespace {
         /* Shape Morph */ { true, 1 },
         /* Spring Sculpture */ { false, 1 }, // Retained; owner ended audition.
         /* Vapor Burst / Reform */ { true, 1 },
-        /* Chunchun L Thick */ { true, 1 }, // Trial (owner, 2026-12-18).
-        /* PS Galaxy Brighter */ { true, 1 }, // Trial (owner, 2026-12-21).
     };
 
     static const char* sceneNames[] = {
@@ -418,8 +412,7 @@ namespace {
         "Eye of Sauron", "Black Hole", "PS Galaxy", "Bouncing Ball",
         "Plasma Arms", "Aurora", "Palette Audition", "Current Automated Palette Review", "Fractal Cavern", "Fractal Sculpture",
         "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
-        "Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform",
-        "Chunchun (Liss) Thick", "PS Galaxy Brighter"
+        "Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -532,7 +525,6 @@ namespace {
             REMOTE_SPEED(BPM_CHECKERBOARD) REMOTE_SPEED(PINWHEEL_ARMS)
 #undef REMOTE_SPEED
             case CONCEPT_SCENE_CHUNCHUN_SERP:
-            case CONCEPT_SCENE_CHUNCHUN_LISS_THICK:
             case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: return "SPEED_SCENE_CHUNCHUN";
             case CONCEPT_SCENE_JULIA: return "Julia call: 40 * SCALE_MS";
             default:
@@ -566,7 +558,6 @@ namespace {
             case CONCEPT_SCENE_VERT_STREAMER: name = "Vertical Streamer"; break;
             case CONCEPT_SCENE_CHUNCHUN_SERP: name = "Chunchun · Serpentine"; break;
             case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: name = "Chunchun · Lissajous"; break;
-            case CONCEPT_SCENE_CHUNCHUN_LISS_THICK: name = "Chunchun · Lissajous Thick"; break;
             case CONCEPT_SCENE_BPM_CHECKERBOARD: name = "BPM Volumetric · Checkerboard"; break;
             case CONCEPT_SCENE_ICONS_CW: name = "Icons · Clockwise"; break;
             case CONCEPT_SCENE_ICONS_CCW: name = "Icons · Counterclockwise"; break;
@@ -1063,7 +1054,6 @@ namespace {
             case CONCEPT_SCENE_PS_BOX: displayColor = "C9 New (ID 53) per ball / 250ms fade"; break;
             case CONCEPT_SCENE_PS_WATERFALL: displayColor = "Ocean (ID 9) / four face copies"; break;
             case CONCEPT_SCENE_PS_GHOST_RIDER: displayColor = "Rainbow (ID 11) / age and hue cycle / white head"; break;
-            case CONCEPT_SCENE_PS_GALAXY_BRIGHTER: displayColor = "Rainbow (ID 11) / spiral color sweep, full value"; break;
             case CONCEPT_SCENE_PS_GALAXY: displayColor = "Rainbow (ID 11) / spiral color sweep"; break;
             case CONCEPT_SCENE_PS_SPRAY: displayColor = "Party (ID 6) / hue advances at emission"; break;
             case CONCEPT_SCENE_PS_ATTRACTOR: displayColor = "Rainbow (ID 11) / spatial and age wave"; break;
@@ -1090,7 +1080,6 @@ namespace {
             case CONCEPT_SCENE_TORNADO:
             case CONCEPT_SCENE_CHUNCHUN_SERP:
             case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS:
-            case CONCEPT_SCENE_CHUNCHUN_LISS_THICK:
             case CONCEPT_SCENE_LAVA_LAMP:
             case CONCEPT_SCENE_BPM_CHECKERBOARD:
                 displayShader = "Internal palette animation";
@@ -1330,12 +1319,10 @@ namespace {
                 case CONCEPT_SCENE_PS_BOX:         Balls::animatePSBox(durationMs); break;
                 case CONCEPT_SCENE_PS_WATERFALL: Flows::animatePSWaterfall(durationMs); break;
                 case CONCEPT_SCENE_PS_GHOST_RIDER: Streamers::animateGhostRider(durationMs); break;
-                case CONCEPT_SCENE_PS_GALAXY:
-                case CONCEPT_SCENE_PS_GALAXY_BRIGHTER: {
+                case CONCEPT_SCENE_PS_GALAXY: {
                     Swirls::GalaxySettings settings;
                     settings.arms = random8(2, 4);
                     settings.rate = SPEED_SCENE_GALAXY;
-                    settings.brighter = concept == CONCEPT_SCENE_PS_GALAXY_BRIGHTER;
 #if CUBINA_WEB_REMOTE
                     settings.arms = 2 + remoteRoll(0, 2, settings.arms - 2);
                     WebRemote::publishVariant(0, "Version", "Two arms 50%|Three arms 50%", settings.arms - 2);
@@ -1404,7 +1391,6 @@ namespace {
                 case CONCEPT_SCENE_VECTOR_ARMS: Streamers::animateVectorArms(durationMs, SPEED_SCENE_VECTOR_ARMS); break;
                 case CONCEPT_SCENE_CHUNCHUN_SERP:  Streamers::animateChunchunVolumetric(durationMs, pal, SPEED_SCENE_CHUNCHUN, 32); break;
                 case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: Streamers::animateChunchunLissajous(durationMs, pal, SPEED_SCENE_CHUNCHUN); break;
-                case CONCEPT_SCENE_CHUNCHUN_LISS_THICK:  Streamers::animateChunchunLissajous(durationMs, pal, SPEED_SCENE_CHUNCHUN, 1.2f); break;
                 case CONCEPT_SCENE_BPM_CHECKERBOARD:   Patterns::animateBpmVolumetric(durationMs, pal, SPEED_SCENE_BPM_CHECKERBOARD, BPM_CHECKERBOARD); break;
                 case CONCEPT_SCENE_BOUNCING_BALLS:    Balls::animateBouncingBalls(durationMs, pal); break;
                 case CONCEPT_SCENE_PINWHEEL_ARMS:

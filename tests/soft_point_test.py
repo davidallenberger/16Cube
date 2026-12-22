@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SoftPoint: anti-aliased points and balls that stay bright (Black Hole, Drift Rose, Chunchun Thick)."""
+"""SoftPoint: anti-aliased points that stay bright (Black Hole, Drift Rose)."""
 from pathlib import Path
 import subprocess,tempfile
 SRC=Path(__file__).resolve().parents[1]/'render-board/src'
@@ -32,15 +32,13 @@ int main(){
   assert(peak==255&&lit<=8&&frame[int(x+.5f)][int(y+.5f)][int(z+.5f)].r>=254);
   clear();SoftPoint::draw(x,y,z,red,.35f,true);count();boosted+=peak;
   clear();SoftPoint::draw(x,y,z,red,0,true);count();plain+=peak;++samples;
-  clear();SoftPoint::drawBall(x,y,z,1.2f,red);count();
-  assert(peak>=210&&lit<=33); // Centered between eight lights, the nearest is 0.87 away: 83%.
  }
  assert(plain/samples<125&&boosted/samples>1.25f*plain/samples&&boosted/samples<200);
- clear();SoftPoint::draw(-.4f,RNDR_Y-.6f,15.4f,red);SoftPoint::drawBall(-.5f,0,15.5f,1.2f,red); // Edges stay in bounds.
+ clear();SoftPoint::draw(-.4f,RNDR_Y-.6f,15.4f,red); // Edges stay in bounds.
  clear();frame[3][4][5]=CRGB(0,200,0);
  SoftPoint::plot(3,4,5,red,.5f);assert(frame[3][4][5].g==200&&frame[3][4][5].r==0); // The brighter light wins.
  SoftPoint::plot(3,4,5,red,.5f,true);assert(frame[3][4][5].g==200&&frame[3][4][5].r>120); // Or they add up.
- printf("%dx%dx16: soft points keep a full-color light; brightest light averages %.0f%% plain, %.0f%% at boost 0.35; balls at least 82%% and in bounds.\n",
+ printf("%dx%dx16: soft points keep a full-color light; brightest light averages %.0f%% plain, %.0f%% at boost 0.35; edges in bounds.\n",
         CANVAS,CANVAS,plain/samples/2.55f,boosted/samples/2.55f);
 }
 """

@@ -45,8 +45,7 @@ audition has its own per-palette Next stepping.
 | 23 | What The Helix | Streamers.h | Helical rope with non-solid material, drawn as the true curve and anti-aliased between layers too (Smooth promoted, owner 2026-12-20). |
 | 24 | DNA Spiral | Streamers.h | Two intertwined strands with rungs, full-value Rainbow, softened up and down as What The Helix; the missing rung glides with the strands. The strands run on the outermost lights around a rounded square, to fill the corners (about 252 of 256 columns, 3% cut off by the faces). (DNA Spiral Smooth promoted, original deleted, owner 2026-12-21.) BurnCube only: 125% speed, colors too. |
 | 25 | Fibonacci Scaffold | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
-| 26 | Chunchun (Liss) | Streamers.h | Flock following a Lissajous path, also drawing the lights a bird passes between frames, each at full brightness (Smooth promoted, original deleted, owner 2026-12-21). Smooth was anti-aliased and flickered: a bird's total light varied by about 37% as it swelled from one light to eight and back between lights. |
-| Trial | Chunchun (Liss) Thick | Streamers.h | Right after Chunchun (Liss): the same flock as balls of radius 1.2 (about 22% lit). |
+| 26 | Chunchun (Liss) | Streamers.h | Flock following a Lissajous path, also drawing the lights a bird passes between frames, each at full brightness (Smooth promoted, original and Thick deleted, owner 2026-12-21). Smooth was anti-aliased and flickered: a bird's total light varied by about 37% as it swelled from one light to eight and back between lights. Neighboring birds' colors are blended, so a light no longer jumps color as one bird follows another. |
 | 27 | Chunchun (Serp) | Streamers.h | Original serpentine volumetric flock path. |
 | 28 | PS Ghost Rider | Streamers.h | Travelling head with emitted spiral/diverging particle tail. |
 | 29 | Hula | Streamers.h | Rotating swept hoop/streamer presentation; non-solid palette treatment. BurnCube only: 150% speed, colors too (owner 2026-12-21). |
@@ -60,7 +59,6 @@ audition has its own per-palette Next stepping.
 | 37 | Vector Arms | Streamers.h | Vector-driven arms with its preserved color treatment. |
 | 38 | Plasma Arms | Streamers.h | Rainbow plasma-field arm presentation. |
 | 39 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; full disc tumbling slowly in 3D, sized each frame to fill the cube (owner 2026-12-17; was a +/-45 degree rock). BurnCube only: 125% speed (owner 2026-12-21). |
-| Trial | PS Galaxy Brighter | Swirls.h | Right after PS Galaxy (owner 2026-12-21): each star's nearest light at full brightness and full-value color, as Black Hole. Simulated: about 1.7 to 2 times the light. Watch for flicker. |
 | 40 | Black Hole | Swirls.h | Orbital stars around the center, distinct from PS Galaxy: they glide between lights at full color (`SoftPoint.h`); full-value Rainbow; the center stays one crisp light (Smooth promoted, original deleted, owner 2026-12-21). |
 | 41 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
 | 42 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |

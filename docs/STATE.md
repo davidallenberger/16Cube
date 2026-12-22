@@ -11,7 +11,7 @@ checkpoint notes up to this date are in the
 - Desktop 16³, brightness 32, UART receiver on, expanded palettes on.
 - Protocol v6 between the boards: flash both together.
 - Sine Wave, Rocking Sine Wave and Split Sine Wave color clocks now run at the normal 1x (owner, 2026-11-30; the old 4x was judged wrong).
-- Ambient: 90 concepts, 79 enabled (78 on the BurnCube: Julia 3D is off there), descending, starting with Box and the normal Shapes group, immediately followed by Shape Morph. Vapor Burst / Reform is complete, after PS Impact in the Explosions group. Kaleidoscope plays between Voronoi and XOR Lattice, choosing hexagon/star or hexagon/diamond 50/50 at entry.
+- Ambient: 88 concepts, 77 enabled (76 on the BurnCube: Julia 3D is off there), descending, starting with Box and the normal Shapes group, immediately followed by Shape Morph. Vapor Burst / Reform is complete, after PS Impact in the Explosions group. Kaleidoscope plays between Voronoi and XOR Lattice, choosing hexagon/star or hexagon/diamond 50/50 at entry.
 - Shared audio state (2026-11-30): beat-driven trial cards read the command
   board's running beat clock (8-beat cycles carry across card switches), and
   one Cube Light helper (Music Sheet) is kept warm for the whole

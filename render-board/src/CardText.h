@@ -33,7 +33,6 @@ constexpr CardText kCardText[] = {
     {CONCEPT_SCENE_DNA_SPIRAL, "Streamers", "DNA Spiral", "Two strands twisting up the cube, joined by rungs"},
     {CONCEPT_SCENE_FIBONACCI, "Streamers", "Fibonacci Scaffold", "A golden-ratio framework with a sweeping trail"},
     {CONCEPT_SCENE_CHUNCHUN_LISSAJOUS, "Streamers", "Chunchun Lissajous", "A flock of lights swooping in looping curves"},
-    {CONCEPT_SCENE_CHUNCHUN_LISS_THICK, "Streamers", "Chunchun Lissajous Thick", "The same looping flock, with bigger birds"},
     {CONCEPT_SCENE_CHUNCHUN_SERP, "Streamers", "Chunchun Serpentine", "A flock of lights snaking through the cube"},
     {CONCEPT_SCENE_PS_GHOST_RIDER, "Streamers", "Ghost Rider", "A bright rider trailing a spiral of sparks"},
     {CONCEPT_SCENE_HULA, "Streamers", "Hula", "A spinning hoop that sways like a hula hoop"},
@@ -47,7 +46,6 @@ constexpr CardText kCardText[] = {
     {CONCEPT_SCENE_PLASMA_ARMS, "Streamers", "Plasma Arms", "Rainbow arms that flow like plasma"},
 
     {CONCEPT_SCENE_PS_GALAXY, "Swirls", "Galaxy", "A spiral galaxy slowly tumbling"},
-    {CONCEPT_SCENE_PS_GALAXY_BRIGHTER, "Swirls", "Galaxy Brighter", "The same galaxy with brighter stars"},
     {CONCEPT_SCENE_BLACKHOLE, "Swirls", "Black Hole", "Stars gliding around a bright center"},
     {CONCEPT_SCENE_PS_ATTRACTOR, "Swirls", "Attractor", "Sparks pulled into orbit around a center"},
     {CONCEPT_SCENE_CYCLONE, "Swirls", "Cyclone", "Ribbons of color winding around a storm"},

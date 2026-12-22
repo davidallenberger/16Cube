@@ -70,7 +70,7 @@ __CLASSIFICATION__
 int main(){
  assert(!isSelfManagedScene(CONCEPT_SCENE_BRUSH_XOR)&&!isSelfManagedScene(CONCEPT_SCENE_BRUSH_VORONOI));
  assert(!isSelfManagedScene(CONCEPT_SCENE_SINE_WAVE));
- assert(!isSelfManagedScene(CONCEPT_SCENE_CHUNCHUN_LISSAJOUS)&&!isSelfManagedScene(CONCEPT_SCENE_CHUNCHUN_LISS_THICK));
+ assert(!isSelfManagedScene(CONCEPT_SCENE_CHUNCHUN_LISSAJOUS));
  assert(isSelfManagedScene(CONCEPT_SCENE_KALEIDOSCOPE));
  assert(isSelfManagedScene(CONCEPT_SCENE_HINGE_DANCE)&&isSelfManagedScene(CONCEPT_SCENE_PS_FIRE));
  CRGBPalette16 palette;
@@ -233,9 +233,7 @@ def main():
     demo=(SRC/'TestDemo.cpp').read_text();order=demo.split('constexpr ConceptType orderedConcepts[] = {')[1].split('};')[0]
     code=code.replace('__CLASSIFICATION__',function(demo,'enum ConceptType')+';\nconstexpr int TOTAL_CONCEPTS=CONCEPT_COUNT;\n'+function(demo,'constexpr bool lissajousCard(')+'\n'+function(demo,'bool isSelfManagedScene('))
     ids=re.findall(r'CONCEPT_(?:SHAPE|SCENE)_[A-Z_]+',order)
-    assert len(ids)==len(set(ids))==90
-    liss=ids.index('CONCEPT_SCENE_CHUNCHUN_LISSAJOUS')
-    assert ids[liss-1]=='CONCEPT_SCENE_CHUNCHUN_LISS_THICK' # Trial right after its original.
+    assert len(ids)==len(set(ids))==88
     boxes=ids.index('CONCEPT_SCENE_MOVING_BOXES')
     assert ids[boxes+1:boxes+4]==['CONCEPT_SCENE_BRUSH_XOR','CONCEPT_SCENE_KALEIDOSCOPE','CONCEPT_SCENE_BRUSH_VORONOI']
     assert ids[ids.index('CONCEPT_SCENE_SADDLE')-1]=='CONCEPT_SCENE_SINE_WAVE'

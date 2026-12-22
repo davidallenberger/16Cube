@@ -28,7 +28,6 @@ const dna=(a,w,rung,gap)=>{const x=t=>10+80*t,y=(t,p)=>30+a*S(t*3.4*PI+p);return
 const word=(t,h,b,z=26)=>R(5,i=>Q(0,i*12,100,12,b+i*9,18+i*2))+`<text x="50" y="${30+z*.36}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="${z}" fill="${hsl(h,h<0?100:56)}" stroke="none">${t}</text>`;
 const rose=(w,l)=>R(60,i=>{const f=k=>{const a=k*2*PI/60,r=27*Math.abs(S(2.5*a));return[50+r*1.25*K(a),30+r*S(a)]};return L('M'+pt(f(i))+'L'+pt(f(i+1)),i*6,w,1,l)});
 const hole=()=>[8,13,18,23,27].map((r,k)=>R(3,i=>{const f=t=>{const a=k+i*2*PI/3+t*1.3;return[50+r*1.5*K(a),30+r*S(a)]};return R(6,j=>L('M'+pt(f(j/6))+'L'+pt(f((j+1)/6)),k*70+i*25,2.2,.2+j*.16))})).join('')+D(50,30,3,-1);
-const galaxy=(z,b)=>R(110,i=>{const k=i%2,t=(i>>1)/55,a=k*PI+t*6.5+rnd(i)*.45,r=3+27*t,x=r*1.45*K(a),y=r*.62*S(a);return D(50+x*.96+y*.3,30-x*.2+y,z+rnd(i+200)*.9,t*300,b)})+D(50,30,4,-1);
 const rings=w=>ring(38,30,19,8,-35,w,0)+ring(60,27,20,9,40,w,120)+ring(51,36,21,7,5,w,240);
 const wall=(a,h,o)=>G(poly([[50,8],[50+36*K(a),8+12*S(a)],[50+36*K(a),46+12*S(a)],[50,50]]),h,55,o);
 const sheet=(x,h,o=.8)=>G(poly([[x,14],[x+13,6],[x+13,46],[x,54]]),h,55,o);
@@ -64,7 +63,6 @@ return{
 'DNA Spiral':()=>dna(25,4.6,22,9),
 'Fibonacci Scaffold':()=>['M4 4h55v52h-55z','M59 4h34v32h-34z','M72 36h21v20h-21z','M59 44h13v12h-13z'].map((d,i)=>L(d,i*70+200,1.2,.8)).join('')+V(30,t=>{const a=t*3.6*PI,r=48*Math.exp(-.306*a);return[66.500-r*K(a)*1.1,42-r*S(a)*.95]},2.6,30,300),
 'Chunchun Lissajous':()=>V(70,liss,1.8),
-'Chunchun Lissajous Thick':()=>R(26,i=>D(...liss(i/26),3.4,i*13.8)),
 'Chunchun Serpentine':()=>R(30,i=>D(...serp(i/29),1+i*.07,i*12)),
 'Ghost Rider':()=>R(70,i=>{const t=i/70,a=t*8.2*PI,f=(1-S(a))/2;return D(50+(24-10*t)*K(a),55-t*45+4.5*S(a),.9+1.7*t*(1-f*.4),t*300,60-f*18,.35+.65*t)})+D(50+14*K(8.2*PI),10+4.5*S(8.2*PI),4.4,-1),
 'Hula':()=>ring(50,32,36,14,-12,6.5),
@@ -76,8 +74,7 @@ return{
 'Drift Rose':()=>rose(3.4,64),
 'Vector Arms':()=>R(6,i=>{const a=i*PI/3+.3;return L(`M50 30L${n1(50+40*K(a))} ${n1(30+26*S(a))}`,i*60,3.4)+L(`M50 30L${n1(50+40*K(a-.22))} ${n1(30+26*S(a-.22))}`,i*60,3,.35)}),
 'Plasma Arms':()=>R(7,k=>V(9,t=>{const a=k*2*PI/7+.5*S(t*6+k);return[50+44*t*K(a),30+28*t*S(a)]},3,k*51,120))+D(50,30,4,-1),
-'Galaxy':()=>galaxy(.7,62),
-'Galaxy Brighter':()=>galaxy(1.5,68),
+'Galaxy':()=>R(110,i=>{const k=i%2,t=(i>>1)/55,a=k*PI+t*6.5+rnd(i)*.45,r=3+27*t,x=r*1.45*K(a),y=r*.62*S(a);return D(50+x*.96+y*.3,30-x*.2+y,.7+rnd(i+200)*.9,t*300,62)})+D(50,30,4,-1),
 'Black Hole':()=>hole(),
 'Attractor':()=>R(9,k=>R(9,i=>{const t=i/9,a=k*2*PI/9+t*2.2,r=30*(1-t)+4;return D(50+r*1.35*K(a),30+r*S(a),.7+t*1.3,k*40+t*60,60,.3+.7*t)}))+D(50,30,2.6,-1),
 'Cyclone':()=>R(3,k=>V(26,t=>[50+26*S(t*3.3*PI+k*2.09),5+t*50],3.6,k*120,90)),

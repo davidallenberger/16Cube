@@ -28,16 +28,4 @@ namespace SoftPoint {
                  gain * (i & 1 ? fx : 1 - fx) * (i & 2 ? fy : 1 - fy) * (i & 4 ? fz : 1 - fz), add);
         }
     }
-
-    // A ball: full color inside, fading over one light at the rim.
-    inline void drawBall(float x, float y, float z, float radius, CRGB color) {
-        const float reach = radius + 0.5f;
-        for (int vz = int(ceilf(z - reach)); vz <= int(floorf(z + reach)); ++vz)
-            for (int vy = int(ceilf(y - reach)); vy <= int(floorf(y + reach)); ++vy)
-                for (int vx = int(ceilf(x - reach)); vx <= int(floorf(x + reach)); ++vx) {
-                    const float dx = vx - x, dy = vy - y, dz = vz - z;
-                    const float squared = dx * dx + dy * dy + dz * dz;
-                    if (squared < reach * reach) plot(vx, vy, vz, color, min(1.0f, reach - sqrtf(squared)));
-                }
-    }
 }

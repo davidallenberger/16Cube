@@ -27,8 +27,6 @@ public:
         // Owner, 2026-12-17: tumble in 3D instead of rocking +/-45 degrees.
         // Degrees per second about x, y and z; unequal rates never repeat a pose.
         float tumbleX = 7.0f, tumbleY = 11.0f, tumbleZ = 4.0f;
-        // Trial (owner, 2026-12-21): each star's nearest light at full color, as Black Hole.
-        bool brighter = false;
         float rate = 1.0f; // Turning, tumbling and color together.
         float discParticleFraction = 0.5f; // Leave dark gaps between the visible spiral arms.
     };
@@ -146,8 +144,7 @@ public:
                 }
                 auto color = ColorFromPalette(palette, index);
                 if (settings.starfield) color.nscale8(uint8_t(min(255.0f, 84.0f * p.life / p.decay)));
-                if (settings.brighter) SoftPoint::draw(display.x, display.y, display.z, PaletteUtils::fullValue(color));
-                else if (size == 0) drawParticlePoint(display, color);
+                if (size == 0) drawParticlePoint(display, color);
                 else if (!settings.starfield || settings.trace) drawSmooth(display, color, false);
                 else drawBall(display, 0.65f + size / 64.0f, color, false);
             }
