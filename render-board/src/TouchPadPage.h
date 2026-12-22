@@ -128,11 +128,12 @@ h1{font-size:26px;margin:0 0 6px}
 #alist .g{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 #alist .g button{padding:8px 6px 10px;font-size:16px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:6px;overflow-wrap:anywhere}
 #alist .g button.on{border-color:#fff;box-shadow:0 0 0 2px #7fa0ff}
-#alist .g svg,#apic svg{width:100%;height:58px;border-radius:9px;background:#000;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#alist .g svg,#apic svg{width:100%;height:58px;border-radius:9px;background:#000;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #acard{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px;align-content:start;padding:4px 14px 20px}
 #acard h2{font-size:30px;margin:0 0 6px}
 #atext{font-size:20px;color:#c8c8d4;margin-bottom:14px}
-#apic svg{height:120px;margin-bottom:14px;stroke-width:1}
+#apic svg{height:210px;margin-bottom:14px}
+@media(max-height:700px){#apic svg{height:130px}}
 .r2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 .r2 button{font-size:21px;padding:17px 8px}
 #aauto.on{background:#3b4a8a}
@@ -157,7 +158,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div id="again" hidden><button id="resume">Resume</button><button id="end">End game</button></div>
 <div id="tiles"></div></div>
 <div id="anim" hidden>
-<div id="abar"><button id="amenu">‹ Menu</button><button id="aall">All animations</button><img id="astar" alt=""><div id="anow"></div><button id="arnd">Surprise me</button></div>
+<div id="abar"><button id="amenu">‹ Menu</button><button id="aall">‹ All animations</button><img id="astar" alt=""><div id="anow"></div><button id="arnd">Surprise me</button></div>
 <div id="aidx"><div id="agr"></div><div id="alist"></div></div>
 <div id="acard" hidden><div><h2 id="aname"></h2><div id="atext"></div><div id="apic"></div>
 <div class="r2"><button id="aprev">◀ Previous</button><button id="anext">Next ▶</button><button id="aremix">Remix</button><button id="aauto"></button></div><div id="aleft"></div></div>
@@ -179,7 +180,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div id="minfo"></div></div><canvas id="cube" hidden></canvas></div></div>
 <div id="stop" hidden></div><div id="mhold" hidden></div>
 <div id="turn">Turn the screen sideways</div>
-<script src="/names.js"></script><script>
+<script src="/names.js"></script><script src="/art.js"></script><script>
 const $=id=>document.getElementById(id),UP=1,DOWN=2,RIGHT=4,LEFT=8,A=16,B=32,X=64,Y=128,L2=512,R2=2048;
 // Controls per game. mv: how the move area works (stick games have no choice).
 const GAMES={
@@ -715,14 +716,8 @@ const STAR=(()=>{
  for(const o of[0,2])s+='<polygon points="'+[0,4,8].map(k=>p(33,k+o)).join(' ')+'" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width=".9"/>';
  return'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><radialGradient id="o"><stop offset="0" stop-color="#e06bff"/><stop offset="1" stop-color="#7a12d6"/></radialGradient><rect width="100" height="100" rx="12"/>'+s+'</svg>')})();
 const An=(()=>{
- // One drawing for each group until there are pictures: hue, path (24 x 24).
- const ART={'Shapes':[265,'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9'],'Planes':[210,'M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4'],
-  'Surfaces':[185,'M2 14c3-8 6-8 10 0s7 8 10 0M2 9c3-8 6-8 10 0s7 8 10 0'],'Streamers':[150,'M7 2c0 7 10 7 10 13 0 3-2 5-3 7M17 2c0 7-10 7-10 13 0 3 2 5 3 7M9 6h6M8 16h8'],
-  'Swirls':[290,'M12 12c0-2 3-2 3 1s-5 4-7 1 0-9 5-9 8 5 7 10-7 7-11 6'],'Explosions':[25,'M12 8V2M12 22v-6M8 12H2M22 12h-6M9 9L5 5M19 19l-4-4M15 9l4-4M5 19l4-4'],
-  'Boxes':[320,'M3 3h11v11H3zM10 10h11v11H10z'],'Balls':[0,'M8 3a5 5 0 1 0 .01 0M17 13a4 4 0 1 0 .01 0'],'Patterns':[120,'M5 4v3M12 3v5M19 5v3M8 11v4M16 12v4M5 18v3M12 18v3M19 19v2'],
-  'Flows':[15,'M12 2c1 5 6 7 6 13a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 4 4 1-3 1-6 0-10z'],'Showpieces':[45,'M12 2l3 7 7 .6-5.400 4.700 1.700 7.200L12 17.500 5.700 21.500l1.700-7.200L2 9.600 9 9z'],
-  'Words and icons':[60,'M4 19L10 4l6 15M6 14h8M19 9v10M17 11h4']};
- const art=g=>{const a=ART[g]||[200,'M4 4h16v16H4z'];return'<svg viewBox="-12 0 48 24" stroke="hsl('+a[0]+',95%,62%)"><path d="'+a[1]+'"/></svg>'};
+ // Each animation's own small drawing (AnimationArt.h).
+ const art=n=>'<svg viewBox="0 0 100 60">'+(animationArt[n]?animationArt[n]():'')+'</svg>';
  let w=null,s=null,cards=null,open=false,seen=0,used=0,told=0,last=0,drag=0,varKey='',spy=0;
  const say=m=>{used=now();if(w&&w.readyState==1)w.send(m)};
  function link(){if(!open||w)return;const x=w=new WebSocket('ws://'+location.host+'/show');seen=now();
@@ -734,13 +729,13 @@ const An=(()=>{
   cards.forEach(([group,name],i)=>{
    if(group!=g){g=group;const h=document.createElement('h2'),b=document.createElement('button');h.textContent=b.textContent=g;h.dataset.g=g;box.append(h);
     b.onclick=()=>{box.scrollTop=h.offsetTop;mark()};gr.append(b);grid=document.createElement('div');grid.className='g';box.append(grid)}
-   const b=document.createElement('button');b.innerHTML=art(group);b.append(name);b.dataset.n=i+1;b.onclick=()=>{buzz();say('go:'+(i+1));last=i+1;spy=now();card(true)};grid.append(b)});
+   const b=document.createElement('button');b.innerHTML=art(name);b.append(name);b.dataset.n=i+1;b.onclick=()=>{buzz();say('go:'+(i+1));last=i+1;spy=now();card(true)};grid.append(b)});
   mark()}
  // The group at the top of the list lights up on the left.
  function mark(){const box=$('alist'),h=[...box.querySelectorAll('h2')],at=box.scrollTop+box.clientHeight/4;let g=h[0];for(const x of h)if(x.offsetTop<=at)g=x;
   if(g)[...$('agr').children].forEach(b=>b.classList.toggle('on',b.textContent==g.dataset.g))}
  $('alist').addEventListener('scroll',()=>{used=now();mark()},{passive:true});
- function card(on){$('acard').hidden=!on;$('aidx').hidden=on;$('aall').hidden=!on;if(on)$('acard').scrollTop=0;else mark();varKey='';draw()}
+ function card(on){$('acard').hidden=!on;$('aidx').hidden=on;$('aall').hidden=!on;$('amenu').hidden=on;if(on)$('acard').scrollTop=0;else mark();varKey='';draw()}
  function draw(){
   if(!open)return;
   const quiet=!w||now()-seen>1500,n=s&&s.ambient?spy&&now()-spy<1200?last:s.step:0;if(!quiet&&now()-spy>1200)last=n;
@@ -748,7 +743,7 @@ const An=(()=>{
   $('anow').innerHTML='';if(quiet||!s)$('anow').textContent='Connecting…';else if(n){$('anow').append(s.mode?'Now playing: ':'Random play: ');const b=document.createElement('b');b.textContent=name;$('anow').append(b)}
   $('alist').querySelectorAll('.g button').forEach(b=>b.classList.toggle('on',b.dataset.n==n));
   if($('acard').hidden||!s)return;
-  if($('aname').textContent!=name){$('aname').textContent=name;$('atext').textContent=c?c[2]:'';$('apic').innerHTML=c?art(c[0]):''}
+  if($('aname').textContent!=name){$('aname').textContent=name;$('atext').textContent=c?c[2]:'';$('apic').innerHTML=c?art(c[1]):''}
   const auto=!s.holdReq;$('aauto').textContent='Auto-play '+(auto?'On':'Off');$('aauto').className=auto?'on':'';
   $('aleft').textContent=auto?'Next one in '+Math.ceil(s.left/1000)+' s':'Stays on this one until you choose another.';
   const p=s.sn>1,k=s.cn>1;$('apaint').hidden=!p;$('acolor').hidden=!k;$('afix').hidden=p||k;

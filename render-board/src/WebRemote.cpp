@@ -10,6 +10,7 @@
 #include "TouchPad.h"
 #include "TouchPadPage.h"
 #include "PageNames.h"
+#include "AnimationArt.h"
 #include "ShowMode.h"
 #include "TestDemo.h"
 #include "Games/Message.h"
@@ -733,6 +734,9 @@ namespace WebRemote {
         }
         server.on("/names.js", HTTP_GET, [](AsyncWebServerRequest *request) {
             request->send(200, "text/javascript", reinterpret_cast<const uint8_t *>(PAGE_NAMES_JS), strlen(PAGE_NAMES_JS));
+        });
+        server.on("/art.js", HTTP_GET, [](AsyncWebServerRequest *request) {
+            request->send(200, "text/javascript", reinterpret_cast<const uint8_t *>(ANIMATION_ART_JS), strlen(ANIMATION_ART_JS));
         });
         server.on("/cards.json", HTTP_GET, sendCards);
         // The name changes when the picture does, so pages may keep it.

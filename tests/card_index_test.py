@@ -2,7 +2,7 @@
 
 Every enabled card has exactly one name and sentence, in the deck's own order,
 so the page's groups are unbroken; texts are safe inside the page's JSON and
-fit sendCards' line; the page has a drawing for every group.
+fit sendCards' line; every card has its own drawing (AnimationArt.h).
 """
 from pathlib import Path
 import re
@@ -37,7 +37,7 @@ for _, group, name, text in rows:
     if not groups or groups[-1] != group:
         groups.append(group)
 assert len(set(groups)) == len(groups), 'a group is split'
-page = (SRC / 'TouchPadPage.h').read_text()
-for group in groups:
-    assert f"'{group}':[" in page, f'no drawing for {group}'
-print(f'Animation list: {len(rows)} enabled cards in {len(groups)} groups, each named and described once')
+art = (SRC / 'AnimationArt.h').read_text()
+drawn = re.findall(r"^'([^']+)':\(\)=>", art, flags=re.M)
+assert sorted(drawn) == sorted(r[2] for r in rows), set(drawn) ^ {r[2] for r in rows}
+print(f'Animation list: {len(rows)} enabled cards in {len(groups)} groups, each named, described and drawn once')

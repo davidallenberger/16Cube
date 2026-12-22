@@ -9,7 +9,7 @@ static const char PAGE_NAMES_JS[] PROGMEM = R"JS(const PAINT={'Solid':'One Color
  'Noise Field':'Clouds','Scatter':'Digital Glitter','Distance Field':'Lava Blobs','Hiphotic':'Woven Rainbow',
  'Distortion Waves':'Ripples','Soap':'Soap Swirl'};
 function paint(s,color){
- let a='',b='';if(s.startsWith('Box · ')){a='Box · ';s=s.slice(6)}
+ if(!s)return'';let a='',b='';if(s.startsWith('Box · ')){a='Box · ';s=s.slice(6)}
  const m=s.match(/^(.+?)( \+ (.*))$/);if(m){s=m[1];b=m[2];color=m[3]}
  return a+(s=='Uniform Cycle'&&color&&!/rainbow/i.test(color)?'Color Cycle':PAINT[s]||s)+b;
 }

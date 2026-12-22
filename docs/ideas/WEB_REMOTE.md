@@ -43,7 +43,8 @@ Wi-Fi changes nothing):
 There is no password yet, so anyone who knows `/admin` can open it.
 
 Names, groups and the one-sentence descriptions are in `CardText.h`: add a
-line there for every new card (`tests/card_index_test.py` checks). On the
+line there for every new card, and a small drawing in `AnimationArt.h`
+(`tests/card_index_test.py` checks both). On the
 pages a shader is a **Paintbrush** and has a friendlier name (`PageNames.h`);
 the serial log and saved settings keep the code names:
 
