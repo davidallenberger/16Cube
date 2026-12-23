@@ -64,7 +64,11 @@ namespace {
         #endif
     }
 
-    const uint32_t SPEED_MOTION_STATIC          = (uint32_t)(25 * SCALE_MS); 
+    // A still shape's texture runs on the clock, so a wait after each frame only
+    // took frames away: 25 ms, 50 on the BurnCube, and more at a slow speed
+    // setting. Clouds on the Box looked jerky (owner, 2026-12-23). The colors
+    // move at the same speed without it.
+    const uint32_t SPEED_MOTION_STATIC          = 0;
     const uint32_t SPEED_MOTION_EXPAND_COLLAPSE = (uint32_t)(50 * SCALE_MS); 
     const uint32_t SPEED_TETRAHEDRON_EXPAND     = (uint32_t)(50 * SCALE_MS * 100 / burnCubePercent(125)); // BurnCube at 125% (owner, 2026-12-20); tumble unchanged.
     const uint32_t SPEED_MOTION_SPRING          = (uint32_t)(50 * SCALE_MS); 
@@ -499,7 +503,7 @@ namespace {
     const char *speedConstantName(uint8_t concept, uint8_t motion) {
         if (concept < NUM_SHAPES) {
             switch (motion) {
-                case MOTION_STATIC: return "SPEED_MOTION_STATIC";
+                case MOTION_STATIC: return "";
                 case MOTION_EXPAND_COLLAPSE: return concept == CONCEPT_SHAPE_TETRAHEDRON ?
                     "SPEED_TETRAHEDRON_EXPAND" : "SPEED_MOTION_EXPAND_COLLAPSE";
                 case MOTION_SPRING: return "SPEED_MOTION_SPRING";
@@ -1090,7 +1094,7 @@ namespace {
         char speedBuf[32] = "N/A";
 
         if (concept < NUM_SHAPES) {
-            if (motion == MOTION_STATIC) sprintf(speedBuf, "%u ms", SPEED_MOTION_STATIC);
+            if (motion == MOTION_STATIC) sprintf(speedBuf, "Self-Timed");
             else if (motion == MOTION_EXPAND_COLLAPSE) sprintf(speedBuf, "%u ms", expandMs);
             else if (motion == MOTION_SPRING) sprintf(speedBuf, "%u ms", SPEED_MOTION_SPRING);
             else if (motion == MOTION_TUMBLING) sprintf(speedBuf, "%.2f RPS", SPEED_MOTION_TUMBLING);

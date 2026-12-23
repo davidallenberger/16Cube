@@ -347,14 +347,17 @@ namespace {
 #if CUBINA_HEALTH_LOG
 #include <esp_heap_caps.h>
 static void logHealth() {
-    static uint32_t last = 0;
+    static uint32_t last = 0, frames = 0;
     const uint32_t now = millis();
+    ++frames;
     if (uint32_t(now - last) < 5000) return;
+    const float fps = frames * 1000.0f / uint32_t(now - last);
     last = now;
+    frames = 0;
     const TaskHandle_t uart = xTaskGetHandle("UARTReceiver");
     const bool intact = heap_caps_check_integrity_all(true);
-    Serial.printf("HEALTH t=%lus heap=%u min=%u largest=%u dma=%u renderStack=%u uartStack=%d heap=%s\n",
-                  (unsigned long)(now / 1000), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),
+    Serial.printf("HEALTH t=%lus fps=%.1f heap=%u min=%u largest=%u dma=%u renderStack=%u uartStack=%d heap=%s\n",
+                  (unsigned long)(now / 1000), fps, (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),
                   (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
                   (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA),
                   (unsigned)uxTaskGetStackHighWaterMark(nullptr),

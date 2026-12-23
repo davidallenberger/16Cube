@@ -25,7 +25,7 @@ audition has its own per-palette Next stepping.
 | Disabled | Fractal Sculpture | Surfaces.h / GeometryEngine.h | Disabled after rough-sphere feedback; retained callable for comparison. |
 | Disabled | Palette Audition | TestDemo.cpp / Shapes.h | 49 Linear Flow full-box samples when enabled. |
 | Disabled | Spring Sculpture | SpringSculpture.h / GeometryEngine.h | Original single spring retained; audition ended by owner. Other spring cards removed. |
-| 1 | Box | Shapes.h | Nine-brush full-volume texture rotation. |
+| 1 | Box | Shapes.h | Nine-brush full-volume texture rotation. No wait between frames since 2026-12-23 (owner: Clouds looked jerky); the still Sphere too. Same color speed. |
 | 2 | Sphere | Shapes.h | Static or expanding sphere with textured coverage; expansion stops at the faces (radius 7.5, owner 2026-12-17). |
 | 3 | Tetrahedron | Shapes.h / GeometryEngine.h | Expansion rolls equally: classic, merkaba-like companions, or alternating four/eight corner fill. Normal solid/wireframe choice; tumbling unchanged. BurnCube only: expansion at 125% (owner 2026-12-20). |
 | 4 | Octahedron | Shapes.h | Spinning solid; two contrasting halves are available through shape color hooks. BurnCube only: spin at 125% (owner 2026-12-20). |
