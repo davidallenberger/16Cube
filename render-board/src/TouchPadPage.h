@@ -720,10 +720,15 @@ const An=(()=>{
  const art=n=>'<svg viewBox="0 0 100 60">'+(animationArt[n]?animationArt[n]():'')+'</svg>';
  let w=null,s=null,cards=null,open=false,seen=0,used=0,told=0,last=0,drag=0,varKey='',spy=0;
  const say=m=>{used=now();if(w&&w.readyState==1)w.send(m)};
- function link(){if(!open||w)return;const x=w=new WebSocket('ws://'+location.host+'/show');seen=now();
+ function link(){if(!open||w)return;const x=w=new WebSocket('ws://'+location.host+'/show');seen=now();x.onopen=check;
   x.onmessage=e=>{if(x!=w)return;seen=now();s=JSON.parse(e.data);draw()};
   x.onclose=()=>{if(x==w){w=null;setTimeout(link,500)}}}
- function load(){if(cards)return;fetch('/cards.json').then(r=>r.json()).then(c=>{cards=c;list();draw()}).catch(()=>setTimeout(load,1500))}
+ function load(){if(cards)return;get().then(c=>{cards=c;list();draw()}).catch(()=>setTimeout(load,1500))}
+ const get=()=>fetch('/cards.json',{cache:'no-store'}).then(r=>r.json());
+ // Both cubes have the same Wi-Fi name and address, but not the same list (the
+ // BurnCube has no Julia). A page left open from the other one would show the
+ // wrong animation from there on, so each new link checks the list.
+ function check(){if(cards)get().then(c=>{if(''+c!=''+cards)location.reload()}).catch(()=>{})}
  function list(){
   const box=$('alist'),gr=$('agr');box.textContent=gr.textContent='';let g='',grid;
   cards.forEach(([group,name],i)=>{

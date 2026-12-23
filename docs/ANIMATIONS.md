@@ -9,6 +9,11 @@ do not consume a displayed position. Combined cards choose a variation at entry.
 
 ## Ambient play order
 
+Ten cards were renamed on 2026-12-23 (owner): the table gives the new name and the
+old one. The sections below, dated notes and other documents may still use the old
+names; note that **Pinwheel Arms** was Prime Symmetry, and the old Pinwheel Arms is
+now **Growing Pinwheel**.
+
 The table lists **actual descending order**, temporarily starting with two volumetric kaleidoscope auditions, followed by Box and the normal Shapes group and the grouped visual sequence. Fractal Cavern plays immediately after Julia 3D. Disabled entries are shown in their positions
 with no play number. Enabling a disabled card changes the first visible card
 if it precedes the enabled auditions. The nine Box brushes can require several Next presses
@@ -27,7 +32,7 @@ audition has its own per-palette Next stepping.
 | 5 | Merkaba | Shapes.h | Tumbling interlocking tetrahedra; component contrast schemes. |
 | 6 | Cylinder | Shapes.h | Tumbling body and end caps. |
 | 7 | Hemispheres | Shapes.h | Opposed hemispheres; expansion or tumble. |
-| 8 | Opposing Cones | Shapes.h | Tumbling pinched waist profile (renamed from Hourglass, owner 2026-12-17; code keeps SHAPE_HOURGLASS). |
+| 8 | Cones (was Opposing Cones) | Shapes.h | Tumbling pinched waist profile (renamed from Hourglass, owner 2026-12-17; code keeps SHAPE_HOURGLASS). |
 | 9 | Shape Morph | ShapeMorph.h / GeometryEngine.h | Complete: five full-size solids, random next shape without immediate repeats; static gradients/solids crossfade during morphs; grows from nothing; 0.5s holds. |
 | 10 | Hinge Dance | Planes.h | Every wall on whole lights (Crisp promoted, Smooth deleted, owner 2026-12-20 on the BurnCube). BurnCube only: 125% speed. 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
 | 11 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. Holds of 8 frames, not 15 (Splat Quick promoted, owner 2026-12-20). |
@@ -43,10 +48,10 @@ audition has its own per-palette Next stepping.
 | 21 | Aurora | Surfaces.h | Two wispy curtains; validate on large cube. |
 | 22 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
 | 23 | What The Helix | Streamers.h | Helical rope with non-solid material, drawn as the true curve and anti-aliased between layers too (Smooth promoted, owner 2026-12-20). |
-| 24 | DNA Spiral | Streamers.h | Two intertwined strands with rungs, full-value Rainbow, softened up and down as What The Helix; the missing rung glides with the strands. The strands run on the outermost lights around a rounded square, to fill the corners (about 252 of 256 columns, 3% cut off by the faces). (DNA Spiral Smooth promoted, original deleted, owner 2026-12-21.) BurnCube only: 125% speed, colors too. |
-| 25 | Fibonacci Scaffold | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
-| 26 | Chunchun (Liss) | Streamers.h | Flock following a Lissajous path, also drawing the lights a bird passes between frames, each at full brightness (Smooth promoted, original and Thick deleted, owner 2026-12-21). Smooth was anti-aliased and flickered: a bird's total light varied by about 37% as it swelled from one light to eight and back between lights. Neighboring birds' colors are blended, so a light no longer jumps color as one bird follows another. |
-| 27 | Chunchun (Serp) | Streamers.h | Original serpentine volumetric flock path. |
+| 24 | DNA (was DNA Spiral) | Streamers.h | Two intertwined strands with rungs, full-value Rainbow, softened up and down as What The Helix; the missing rung glides with the strands. The strands run on the outermost lights around a rounded square, to fill the corners (about 252 of 256 columns, 3% cut off by the faces). (DNA Spiral Smooth promoted, original deleted, owner 2026-12-21.) BurnCube only: 125% speed, colors too. |
+| 25 | Fibonacci (was Fibonacci Scaffold) | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
+| 26 | Lissajous (was Chunchun (Liss)) | Streamers.h | Flock following a Lissajous path, also drawing the lights a bird passes between frames, each at full brightness (Smooth promoted, original and Thick deleted, owner 2026-12-21). Smooth was anti-aliased and flickered: a bird's total light varied by about 37% as it swelled from one light to eight and back between lights. Neighboring birds' colors are blended, so a light no longer jumps color as one bird follows another. |
+| 27 | Birds (was Chunchun (Serp)) | Streamers.h | Original serpentine volumetric flock path. |
 | 28 | PS Ghost Rider | Streamers.h | Travelling head with emitted spiral/diverging particle tail. |
 | 29 | Hula | Streamers.h | Rotating swept hoop/streamer presentation; non-solid palette treatment. BurnCube only: 150% speed, colors too (owner 2026-12-21). |
 | 30 | Floating Rings | Streamers.h / GeometryEngine.h | Finished: three equal near-full-size toruses continuously rotate and wander with gentle rainbow color evolution; no audio. Tube radius 0.8 bulb, was 0.525 (0.8 promoted, owner 2026-12-21): 1.7x the light. |
@@ -64,13 +69,13 @@ audition has its own per-palette Next stepping.
 | 42 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |
 | 43 | Tornado | Swirls.h | Spinning funnel/helix geometry with selected palette. |
 | 44 | Atomic Orbits | Swirls.h | Four rainbow-traced orbits, central cycling sphere, shared tumble/ellipse renderer. |
-| 45 | Coprime Weave | Surfaces.h / GeometryEngine.h | Three broad ribbons with 2.5/3.5/5.5-second periods and shared tumble. |
-| 46 | Prime Symmetry | Surfaces.h / GeometryEngine.h | Interacting 3/5/7-arm figures in orthogonal planes. |
-| 47 | Pinwheel Arms | Swirls.h | Progressive 4 → 6 → 8 → 10 arms with transitions. |
+| 45 | Ribbons (was Coprime Weave) | Surfaces.h / GeometryEngine.h | Three broad ribbons with 2.5/3.5/5.5-second periods and shared tumble. |
+| 46 | Pinwheel Arms (was Prime Symmetry) | Surfaces.h / GeometryEngine.h | Interacting 3/5/7-arm figures in orthogonal planes. |
+| 47 | Growing Pinwheel (was Pinwheel Arms) | Swirls.h | Progressive 4 → 6 → 8 → 10 arms with transitions. |
 | 48 | Atom Smasher | Explosions.h | Incoming particles meet and launch a destruction burst. |
 | 49 | Fireworks | Explosions.h | Random selection across the implemented burst families. |
 | 50 | PS Impact | Explosions.h | Falling colored meteor, kinetic tail, and floor splash. |
-| 51 | Vapor Burst / Reform | SculptureBurst.h / ParticleEngine.h / GeometryEngine.h | Complete: 170 independent ballistic sparks explode and reform; full-value rainbow, 2.4s motion / 0.6s hold. |
+| 51 | Scatter-Gather (was Vapor Burst / Reform) | SculptureBurst.h / ParticleEngine.h / GeometryEngine.h | Complete: 170 independent ballistic sparks explode and reform; full-value rainbow, 2.4s motion / 0.6s hold. |
 | 52 | Flying Box | Boxes.h | Moving box with newly selected materials during its lifecycle. |
 | 53 | Voronoi | Shapes.h / TextureEngine.h | Original fractured crystal treatment at 1×; fixed full-value Rainbow colors. |
 | 54 | Kaleidoscope | Kaleidoscope.h / GeometryEngine.h | 50/50 hexagon/star or hexagon/diamond on entry; six interleaved outward-expanding contours, 1.25-voxel boundary blend. |
@@ -84,7 +89,7 @@ audition has its own per-palette Next stepping.
 | 62 | Color Twinkles | Patterns.h | Independent colored sparkle/twinkle population. |
 | 63 | Rain | Patterns.h | Falling textured/colored rain presentation. |
 | 64 | Random Fall | Patterns.h | Falling points with a faster return journey. |
-| 65 | BPM Volumetric | Patterns.h | Ambient musical-rate mathematical pulse pattern; not live audio input. |
+| 65 | Breathing (was BPM Volumetric) | Patterns.h | Ambient musical-rate mathematical pulse pattern; not live audio input. |
 | 66 | The Matrix | Patterns.h | Original narrow green rain trails with pale tips. |
 | 67 | PS Fire | Flows.h | Compact hot embers, floor-area emitters, shared wind and local turbulence. |
 | 68 | PS Waterfall | Flows.h | Existing approved particle Waterfall; procedural trial removed. |

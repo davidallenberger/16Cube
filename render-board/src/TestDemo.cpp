@@ -368,7 +368,7 @@ namespace {
         /* The Matrix */ { true, 1 },
         /* PS Attractor */ { true, 1 }, /* PS Waterfall */ { true, 1 },
         /* PS Volcano */ { true, 1 }, /* PS Fire */ { true, 1 },
-        /* Pinwheel Arms */ { true, 1 },
+        /* Growing Pinwheel */ { true, 1 },
         /* Eye of Sauron */ { true, 1 },
         /* Black Hole */ { true, 1 },
         /* PS Galaxy */ { true, 1 },
@@ -380,22 +380,22 @@ namespace {
         /* Fractal Cavern */ { true, 1 },
         /* Fractal Sculpture */ { false, 1 }, // Rejected bulb; preserve for comparison only.
         /* Recursive Cube */ { true, 1 },
-        /* Fibonacci Scaffold */ { true, 1 },
-        /* Coprime Weave */ { true, 1 },
-        /* Prime Symmetry */ { true, 1 },
+        /* Fibonacci */ { true, 1 },
+        /* Ribbons */ { true, 1 },
+        /* Pinwheel Arms */ { true, 1 },
         /* XOR */ { true, 1 }, /* Voronoi */ { true, 1 }, /* Kaleidoscope */ { true, 1 },
         /* Floating Rings */ { true, 1 },
         /* Shape Morph */ { true, 1 },
         /* Spring Sculpture */ { false, 1 }, // Retained; owner ended audition.
-        /* Vapor Burst / Reform */ { true, 1 },
+        /* Scatter-Gather */ { true, 1 },
     };
 
     static const char* sceneNames[] = {
-        "Box", "Sphere", "Ovoid", "Tetrahedron", "Octahedron", "Merkaba", "Torus", "Cylinder", "Hemispheres", "Opposing Cones",
+        "Box", "Sphere", "Ovoid", "Tetrahedron", "Octahedron", "Merkaba", "Torus", "Cylinder", "Hemispheres", "Cones",
         "Hinge Dance", "Splat", "Bounce", "Saddle", "Sine Wave", "Rain", "Cyclone", "Vert Streamer", "Tornado", "Hula", 
         "Random Fall", "Pipes", "Wild Mouse", "Wobbling Dish", "What The Helix",
-        "Flying Box", "Moving Boxes", "Rolling Ball", "DNA Spiral", "Drift Rose 3D",
-        "Color Twinkles", "Vector Arms", "Chunchun (Serp)", "Chunchun (Liss)", "BPM Volumetric", "Bouncing Balls",
+        "Flying Box", "Moving Boxes", "Rolling Ball", "DNA", "Drift Rose 3D",
+        "Color Twinkles", "Vector Arms", "Birds", "Lissajous", "Breathing", "Bouncing Balls",
         "Text: FYB", "Icons: CCW", "Icons: CW", "Text: Pizza", "Text: Cubina", "Text: Just Yes", "Text: F Yeah", "Text: Israel", 
         "Rubiks Cube", "Tetris", "Julia 3D", "Atomic Orbits",
         "Tartan / Passing Planes",
@@ -408,11 +408,11 @@ namespace {
         "PS Spray",
         "The Matrix",
         "PS Attractor", "PS Waterfall",
-        "PS Volcano", "PS Fire", "Pinwheel Arms",
+        "PS Volcano", "PS Fire", "Growing Pinwheel",
         "Eye of Sauron", "Black Hole", "PS Galaxy", "Bouncing Ball",
         "Plasma Arms", "Aurora", "Palette Audition", "Current Automated Palette Review", "Fractal Cavern", "Fractal Sculpture",
-        "Recursive Cube", "Fibonacci Scaffold", "Coprime Weave", "Prime Symmetry",
-        "Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Vapor Burst / Reform"
+        "Recursive Cube", "Fibonacci", "Ribbons", "Pinwheel Arms",
+        "Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Scatter-Gather"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -556,9 +556,6 @@ namespace {
             case CONCEPT_SCENE_SPLAT: name = "Plane Splat"; break;
             case CONCEPT_SCENE_BOUNCE: name = "Plane Bounce"; break;
             case CONCEPT_SCENE_VERT_STREAMER: name = "Vertical Streamer"; break;
-            case CONCEPT_SCENE_CHUNCHUN_SERP: name = "Chunchun · Serpentine"; break;
-            case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: name = "Chunchun · Lissajous"; break;
-            case CONCEPT_SCENE_BPM_CHECKERBOARD: name = "BPM Volumetric · Checkerboard"; break;
             case CONCEPT_SCENE_ICONS_CW: name = "Icons · Clockwise"; break;
             case CONCEPT_SCENE_ICONS_CCW: name = "Icons · Counterclockwise"; break;
             default: break;

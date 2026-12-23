@@ -593,7 +593,7 @@ public:
             if(elapsed==0 || newSweep) {
                 const char *faceNames[]={"-X","+X","-Y","+Y"};
                 Serial.printf("%s | from=%s | sweep=%lums | turn=%.1f degrees/plane | trail=%u planes including head | cycling Rainbow\n",
-                    spiral ? "Fibonacci Spiral" : "Fibonacci Scaffold",faceNames[face],
+                    spiral ? "Fibonacci Spiral" : "Fibonacci",faceNames[face],
                     (unsigned long)sweepMs,double(settings.degreesPerPlane),
                     spiral ? settings.spiralTrailPlanes : settings.scaffoldTrailPlanes);
             }
@@ -659,13 +659,13 @@ public:
         const float reach=max(1.0f,min(RNDR_CX,min(RNDR_CY,RNDR_CZ)));
         const GeometryEngine::Point3 center{RNDR_CX,RNDR_CY,RNDR_CZ};
         TextureState texture(MODE_LINEAR_FLOW,RainbowColors_p,1280.0f/max(uint32_t(1),settings.colorCycleMs));
-        const char *name=study==PrimeStudy::CoprimeWeave ? "Coprime Weave" : "Prime Symmetry";
+        const char *name=study==PrimeStudy::CoprimeWeave ? "Ribbons" : "Pinwheel Arms";
         Serial.printf("%s | cycling Rainbow | target=%lums | color cycle=%lums\n",name,
                       (unsigned long)settings.frameMs,(unsigned long)settings.colorCycleMs);
         if (study==PrimeStudy::CoprimeWeave)
-            Serial.printf("Coprime Weave | motion=%.1fx | pivot=cube center | tumble phase=%.1f deg/s\n",
+            Serial.printf("Ribbons | motion=%.1fx | pivot=cube center | tumble phase=%.1f deg/s\n",
                           double(settings.ribbonSpeedMultiplier),double(settings.ribbonTumblePhaseRate));
-        else Serial.printf("Prime Symmetry | arms=3/5/7 | arm speed=%.1fx | shared slow tumble\n",
+        else Serial.printf("Pinwheel Arms | arms=3/5/7 | arm speed=%.1fx | shared slow tumble\n",
                            double(settings.primeArmSpeedMultiplier));
         while (TestDemo::routineTimeRemaining(uint32_t(millis()-started),durationMs)) {
             const uint32_t now=millis(),elapsed=uint32_t(now-started);

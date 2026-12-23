@@ -44,7 +44,9 @@ There is no password yet, so anyone who knows `/admin` can open it.
 
 Names, groups and the one-sentence descriptions are in `CardText.h`: add a
 line there for every new card, and a small drawing in `AnimationArt.h`
-(`tests/card_index_test.py` checks both). On the
+(`tests/card_index_test.py` checks both). Both cubes share one Wi-Fi name and
+address but not one list (no Julia on the BurnCube), so a page left open checks
+the list each time it reconnects and reloads if it changed. On the
 pages a shader is a **Paintbrush** and has a friendlier name (`PageNames.h`);
 the serial log and saved settings keep the code names:
 

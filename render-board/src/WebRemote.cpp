@@ -545,7 +545,7 @@ let opened=false,cards=null,seenStep=0,varKey='',ws,st={},lastSend=0;const drag=
 const $=id=>document.getElementById(id);
 function connect(){
  ws=new WebSocket('ws://'+location.host+'/ws');
- ws.onopen=()=>{if(!opened){opened=true;send('manage')}$('conn').textContent='live';$('conn').className=''};
+ ws.onopen=()=>{check();if(!opened){opened=true;send('manage')}$('conn').textContent='live';$('conn').className=''};
  ws.onclose=()=>{$('conn').textContent='reconnecting…';$('conn').className='bad';setTimeout(connect,1000)};
  ws.onmessage=e=>{st=JSON.parse(e.data);show()};
 }
@@ -615,7 +615,11 @@ function slider(id,cmd){
 slider('bri','bri:');slider('spd','spd:');
 // Every animation by number, in the order Next follows. The page remembers
 // the last one looked at, for going on with a review another day.
-fetch('/cards.json').then(r=>r.json()).then(c=>{cards=c;const box=$('list');let g='';
+const getCards=()=>fetch('/cards.json',{cache:'no-store'}).then(r=>r.json());
+// The two cubes share a Wi-Fi name and address but not the list: on a new link,
+// start over if it changed.
+function check(){if(cards)getCards().then(c=>{if(''+c!=''+cards)location.reload()}).catch(()=>{})}
+getCards().then(c=>{cards=c;const box=$('list');let g='';
  c.forEach(([group,name],i)=>{if(group!=g){g=group;const h=document.createElement('h2');h.textContent=g;box.append(h)}
   const b=document.createElement('button'),n=document.createElement('b');n.textContent=i+1;b.append(n,name);b.onclick=()=>{go(i+1);$('list').hidden=true;scrollTo(0,0)};box.append(b)});show()});
 function go(n){send('go:'+n)}
@@ -688,6 +692,14 @@ loadSaved();connect();
             }));
     }
 
+    // Fetched fresh with each page: both cubes serve these at one address.
+    void sendScript(AsyncWebServerRequest *request, const char *script) {
+        AsyncWebServerResponse *r = request->beginResponse(200, "text/javascript",
+                                                           reinterpret_cast<const uint8_t *>(script), strlen(script));
+        r->addHeader("Cache-Control", "no-store");
+        request->send(r);
+    }
+
     void sendPage(AsyncWebServerRequest *request) {
         logRequest("page", request);
         request->send(200, "text/html", reinterpret_cast<const uint8_t *>(PAGE), strlen(PAGE));
@@ -733,10 +745,10 @@ namespace WebRemote {
             });
         }
         server.on("/names.js", HTTP_GET, [](AsyncWebServerRequest *request) {
-            request->send(200, "text/javascript", reinterpret_cast<const uint8_t *>(PAGE_NAMES_JS), strlen(PAGE_NAMES_JS));
+            sendScript(request, PAGE_NAMES_JS);
         });
         server.on("/art.js", HTTP_GET, [](AsyncWebServerRequest *request) {
-            request->send(200, "text/javascript", reinterpret_cast<const uint8_t *>(ANIMATION_ART_JS), strlen(ANIMATION_ART_JS));
+            sendScript(request, ANIMATION_ART_JS);
         });
         server.on("/cards.json", HTTP_GET, sendCards);
         // The name changes when the picture does, so pages may keep it.

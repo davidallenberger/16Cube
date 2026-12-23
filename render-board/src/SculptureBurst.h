@@ -97,7 +97,7 @@ public:
         }
     };
     static void animate(uint32_t durationMs){if(!SharedAppMemory)return;Motion motion;
-        PaletteUtils::describePalette("Rainbow",11);PaletteUtils::logColor("Vapor Burst / Reform","Independent ballistic sparks / carried rainbow / 2400ms burst and gather");
-        AmbientMotion::run("Vapor Burst / Reform",durationMs,[&](float,float dt){motion.step(dt);},[&](float){motion.draw();},sizeof(Motion),MemoryBytes,false);
+        PaletteUtils::describePalette("Rainbow",11);PaletteUtils::logColor("Scatter-Gather","Independent ballistic sparks / carried rainbow / 2400ms burst and gather");
+        AmbientMotion::run("Scatter-Gather",durationMs,[&](float,float dt){motion.step(dt);},[&](float){motion.draw();},sizeof(Motion),MemoryBytes,false);
     }
 };
