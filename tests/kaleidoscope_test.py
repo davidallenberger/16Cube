@@ -44,6 +44,7 @@ CRGB facePixel(unsigned face,unsigned u,unsigned v){
 uint64_t hashFace(){uint64_t h=1;for(auto& p:voxels)for(auto& r:p)for(auto c:r)h=h*131+c.r*17+c.g*7+c.b;return h;}
 
 int main(int argc,char** argv){
+ static Kaleidoscope::Gauges gauges;
  const unsigned dims[3]={RNDR_X,RNDR_Y,RNDR_Z};
  // Radii grow monotonically; crossing a generation boundary retains the
  // same physical shape identity/color in the next array slot, with no restart.
@@ -67,11 +68,12 @@ int main(int argc,char** argv){
  assert(fabsf(GeometryEngine::starPolygonGauge(1,0,6,.5f)-1)<.00001f);
  assert(fabsf(GeometryEngine::starPolygonGauge(.5f*cosf(PI/6),.5f*sinf(PI/6),6,.5f)-1)<.00001f);
  for(unsigned look=0;look<2;++look){
+  Kaleidoscope::prepare(Kaleidoscope::Look(look),gauges);
   // The six-slot rollover must not recolor the outer face or pop the center.
   CRGB saved[RNDR_Z][RNDR_Y][RNDR_X];
-  clearAll();Kaleidoscope::drawFrame(Kaleidoscope::Look(look),1/settings.layersPerSecond-.0001f);
+  clearAll();Kaleidoscope::drawFrame(gauges,1/settings.layersPerSecond-.0001f);
   for(unsigned z=0;z<RNDR_Z;++z)for(unsigned y=0;y<RNDR_Y;++y)for(unsigned x=0;x<RNDR_X;++x)saved[z][y][x]=voxels[z][y][x];
-  clearAll();Kaleidoscope::drawFrame(Kaleidoscope::Look(look),1/settings.layersPerSecond+.0001f);
+  clearAll();Kaleidoscope::drawFrame(gauges,1/settings.layersPerSecond+.0001f);
   for(unsigned z=0;z<RNDR_Z;++z)for(unsigned y=0;y<RNDR_Y;++y)for(unsigned x=0;x<RNDR_X;++x){
    const auto a=saved[z][y][x],b=voxels[z][y][x];
    assert(abs(int(a.r)-int(b.r))+abs(int(a.g)-int(b.g))+abs(int(a.b)-int(b.b))<=12);
@@ -82,7 +84,7 @@ int main(int argc,char** argv){
    const auto small=Kaleidoscope::frame(time,settings),grown=Kaleidoscope::frame(time+.02f,settings);
    if(int(time*settings.layersPerSecond)==int((time+.02f)*settings.layersPerSecond))
     for(unsigned i=0;i<Kaleidoscope::LayerCount;++i)assert(grown.layers[i].radius>small.layers[i].radius);
-   Kaleidoscope::drawFrame(Kaleidoscope::Look(look),time);
+   Kaleidoscope::drawFrame(gauges,time);
    for(unsigned x=1;x<RNDR_X-1;++x)for(unsigned y=1;y<RNDR_Y-1;++y)for(unsigned z=1;z<RNDR_Z-1;++z)assert(!lit(voxels[z][y][x]));
    for(unsigned face=0;face<6;++face){
     const unsigned axis=face/2,w=dims[axis==0?1:0],h=dims[axis==2?1:2];unsigned count=0;
@@ -113,7 +115,7 @@ def main():
     geometry=(SRC/'GeometryEngine.h').read_text();patterns=(SRC/'Kaleidoscope.h').read_text()
     parts=[function(geometry,'inline float regularPolygonGauge('),function(geometry,'inline float starPolygonGauge('),
            function(geometry,'inline float contourFillCoverage('),'template<class Field,class Material>\n'+function(geometry,'inline void paintCubeSurface(')]
-    code=HARNESS.replace('__GEOMETRY__','\n'.join(parts)).replace('__PATTERNS__',function(patterns,'class Kaleidoscope')+';')
+    code=HARNESS.replace('__GEOMETRY__','\n'.join(parts)).replace('__PATTERNS__','alignas(4) uint8_t SharedAppMemory[8192];constexpr size_t SHARED_APP_MEMORY_BYTES=8192;\n'+function(patterns,'class Kaleidoscope')+';')
     with tempfile.TemporaryDirectory(prefix='cubina-kaleidoscope-') as tmp:
         source=Path(tmp)/'test.cpp';source.write_text(code)
         for size in (16,10):

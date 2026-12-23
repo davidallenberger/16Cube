@@ -7,25 +7,32 @@
 // averages 41%. Here the nearest light gets the full color and the others keep
 // their proportion to it. The brighter light wins over a trail or another
 // point, so colors never add up to white (add = true sums them, as drawWuVoxel).
+// share (TrailFade) is the part of the color to add in this frame; the light
+// still shows at least the full color at once.
 namespace SoftPoint {
-    inline void plot(int x, int y, int z, CRGB color, float level, bool add = false) {
+    inline void plot(int x, int y, int z, CRGB color, float level, bool add = false, uint8_t share = 255) {
         if (level < 0.02f || x < 0 || y < 0 || z < 0 || x >= RNDR_X || y >= RNDR_Y || z >= RNDR_Z) return;
         color.nscale8(uint8_t(level * 255.0f + 0.5f));
         const CRGB existing = getVoxel(x, y, z);
-        if (add) setVoxel(x, y, z, existing + color);
+        if (add) {
+            CRGB part = color;
+            if (share < 255) part.nscale8(share);
+            const CRGB sum = existing + part;
+            setVoxel(x, y, z, CRGB(max(sum.r, color.r), max(sum.g, color.g), max(sum.b, color.b)));
+        }
         else if (max(color.r, max(color.g, color.b)) > max(existing.r, max(existing.g, existing.b))) setVoxel(x, y, z, color);
     }
 
     // One light thick. boost 1 keeps the nearest light at full color; 0 is plain
     // anti-aliasing; between them trades brightness for a softer glide.
-    inline void draw(float x, float y, float z, CRGB color, float boost = 1.0f, bool add = false) {
+    inline void draw(float x, float y, float z, CRGB color, float boost = 1.0f, bool add = false, uint8_t share = 255) {
         const int ix = int(floorf(x)), iy = int(floorf(y)), iz = int(floorf(z));
         const float fx = x - ix, fy = y - iy, fz = z - iz;
         const float nearest = max(fx, 1 - fx) * max(fy, 1 - fy) * max(fz, 1 - fz);
         const float gain = boost == 1.0f ? 1.0f / nearest : powf(nearest, -boost);
         for (int i = 0; i < 8; ++i) {
             plot(ix + (i & 1), iy + (i >> 1 & 1), iz + (i >> 2), color,
-                 gain * (i & 1 ? fx : 1 - fx) * (i & 2 ? fy : 1 - fy) * (i & 4 ? fz : 1 - fz), add);
+                 gain * (i & 1 ? fx : 1 - fx) * (i & 2 ? fy : 1 - fy) * (i & 4 ? fz : 1 - fz), add, share);
         }
     }
 }

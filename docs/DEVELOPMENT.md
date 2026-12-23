@@ -147,15 +147,17 @@ addresses refer to different code. Preserve a panic's ELF hash and binary.
 2. Keep motion, geometry, and materials independently understandable. Derive
    dimensions and density from the render canvas. Particle capacity remains
    bounded by the shared arena even when a desired population scales up.
-3. Register ambient effects through the concept/name/rule/ordered tables in
+3. Move on the clock, not by a fixed step per frame, and name the speed setting
+   by how it works: see [Speed](architecture/GRAPHICS.md#speed).
+4. Register ambient effects through the concept/name/rule/ordered tables in
    TestDemo; register audio effects in TestDemoAudio. Keep disabled auditions
    explicit and use a separate card for comparison experiments.
-4. Respect no-solid and dark-palette permissions. Print actual material choice
+5. Respect no-solid and dark-palette permissions. Print actual material choice
    once when selected, keeping per-object metadata for independent objects.
-5. Preserve checkpoint calls, C++ unwinding, duration/Hold/Next, frame-frozen
+6. Preserve checkpoint calls, C++ unwinding, duration/Hold/Next, frame-frozen
    input, and source independence. Never introduce another input task/parser
    or mutate render controls from a UART task.
-6. Validate the affected shared consumers and canvases, audition on hardware,
+7. Validate the affected shared consumers and canvases, audition on hardware,
    update these docs/catalog/state, then commit source and useful tests/docs.
 
 Generated `.pio`, editor settings, `.DS_Store`, and Python cache files are not

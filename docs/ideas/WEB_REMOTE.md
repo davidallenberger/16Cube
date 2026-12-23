@@ -100,7 +100,7 @@ ceiling). The list (kept on the phone)
 records the card, its constant in TestDemo.cpp, today's value and the value
 that matches the slider. Copy it and send it back; the numbers go into the
 code as the new BurnCube speeds. The values shown are the BurnCube's
-effective ones (`SCALE_MS`/`SCALE_RATE` already applied).
+effective ones (`RATE_SCALE`/`MOVE_TIME_SCALE` already applied).
 
 **Cards and versions (owner, 2026-12-18; replaces the per-step Next below).**
 In the remote builds Next, Previous and auto-advance move whole cards. A
@@ -157,7 +157,7 @@ live over a WebSocket and has these controls:
 | **Remix** | Replay the current card step with new random choices (palette, shader, render, stretch, arms and so on). The card itself, its Box texture and its shape motion stay the same. |
 | **Hold** | Same latch as the command board's Hold: the card keeps running and does not auto-advance. Next, Previous and Remix still work. |
 | **Brightness** 0–100 % | 0 to `BRIGHTNESS` (64/255 on the BurnCube, 32 on the desktop). It can never go higher. Buttons jump to 50 % and 100 %. |
-| **Speed** 25–400 % | One runtime factor on motion. 100 % is today's tuned speed, including the BurnCube's `SCALE_MS`/`SCALE_RATE` slow-down. |
+| **Speed** 25–400 % | One runtime factor on motion. 100 % is today's tuned speed, including the BurnCube's `RATE_SCALE`/`MOVE_TIME_SCALE` slow-down. |
 
 The page shows, updated four times a second:
 
@@ -199,7 +199,7 @@ The page shows, updated four times a second:
 
 ## 1. Speed as one runtime factor
 
-Today `SCALE_MS`/`SCALE_RATE` are compile-time constants that set the
+Today `RATE_SCALE`/`MOVE_TIME_SCALE` are compile-time constants that set the
 BurnCube base speed. Effects also keep their own time: about 400 `millis()`
 calls in roughly 30 files, dozens of `delay(stepMs)`/`delay(15)` pacing calls,
 and FastLED's `beat8`/`beatsin8`, which read `millis()` through `GET_MILLIS`.

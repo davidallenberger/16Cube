@@ -166,6 +166,62 @@ faces; the copies share history and do not collide as four independent falls.
 Galaxy's non-starfield presentation keeps persistent normalized spiral seeds
 and rocks a full-sized disc; it is not an N-body gravity simulation.
 
+## Speed
+
+Cards move **on the clock**: each frame moves by the time since the last one.
+Drawing more slowly gives fewer frames, never a different speed. Use this for
+new cards.
+
+Two kinds are left that change by the frame, so their speed also depends on how
+long a frame takes to draw: the scrolling text and icons (one light per frame,
+then a pause) and Color Twinkles.
+
+The settings are in `TestDemo.cpp`. The first word of each name says which way
+it works, and the owner page shows the same name under "In code".
+
+| Name starts with | Means | Faster is | BurnCube scale | Cards |
+| --- | --- | --- | --- | --- |
+| `RATE_` | distance per second, on the clock | bigger | `RATE_SCALE` 0.5 | tumbling, spinning, Sine Wave, Cyclone, Tornado, Hula, Wobbling Dish, Lava Lamp, DNA, Drift Rose, Pinwheel Arms (page: Growing Pinwheel), Vector Arms, Breathing, Birds, Lissajous, PS Galaxy, Saddle, Moving Boxes, Rain, Random Fall |
+| `MOVE_MS_` | time one step of a move takes, on the clock | smaller | `MOVE_TIME_SCALE` 2 | growing shapes, Hinge Dance, What The Helix, Vert Streamer, Splat, Bounce, Pipes, Wild Mouse, Flying Box |
+| `FRAME_WAIT_MS_` | pause after every frame; one light per frame | smaller | own number | text and icons |
+| `FRAME_STEP_` | change per frame | bigger | `RATE_SCALE` 0.5 | Color Twinkles |
+
+Exceptions: Wobbling Dish and PS Galaxy do not take the 0.5; text has its own
+wait per cube (95 and 150 ms); `perCube()` gives a setting its own number on
+each cube (Moving Boxes, Vert Streamer, Splat, Bounce, Pipes, Wild Mouse,
+Flying Box). `burnCubePercent()` adds the speed-ups
+asked for on the BurnCube only. Cards without a setting
+there, such as the particle cards, keep their own time and play at the same
+speed on both cubes unless their own code says otherwise.
+
+Function parameters use the same words: `moveMs` and `msPerLight` are times on
+the clock, `frameMs` is the shortest frame allowed.
+
+**Do not add a frame wait to a card on the clock.** It cannot slow the card; it
+only takes frames away. `showCube()` already limits every card to 60 frames a
+second and gives the spare time to other tasks. The waits came out on
+2026-12-23, and the cards that took one step per frame moved to the clock at the
+speed they had (`tests/clock_motion_test.py`, `tests/frame_rate_test.py`). Some
+slower-drawing cards still have a frame cap (`frameMs`, 24 to 40 ms), which does
+not set their speed.
+
+Three things go wrong when a card gets more frames, unless they are timed too:
+
+- **Trails** faded with `fadeAll()` every frame get shorter. Use `TrailFade`
+  (`TrailFade.h`): give it the fade and the frame time it was tuned at.
+- **Points that add their color to a trail** add up to more, paler light. Scale
+  the color by `TrailFade::share()`, or pass it to `SoftPoint`.
+- **Particle drag** is per update. Pass `drawKineticParticles()` the frame time
+  the drag was tuned at.
+
+A card that moves one whole light at a time still redraws in between, so its
+texture keeps flowing (`Boxes::animateSteps()`). One with nothing to redraw waits
+out the step with `StepPacer`.
+
+The phone page's speed slider runs the whole clock faster or slower and
+stretches `delay()` to match (`SceneClock.h`). At a slow setting, clock cards
+stay smooth; text and icons lose frames.
+
 ## Brightness and performance
 
 Distinguish four causes of lower visible light: palette entries themselves,

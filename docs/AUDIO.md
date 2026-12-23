@@ -150,7 +150,9 @@ Rule numbers are kept stable because code and docs cite them.
     neighbors of a line that sits exactly on a row.
   - **15e. Large, flat and slow: judge by eye.** The whole sheet steps at
     once, but anti-aliasing splits it into two dim layers. Hinge Dance:
-    crisp won on the BurnCube (owner, 2026-12-20), as did Sine Wave.
+    crisp won on the BurnCube (owner, 2026-12-20), as did Sine Wave. Small
+    faces are different: Moving Boxes (5 lights wide, about 9) is anti-aliased
+    (owner, 2026-12-23).
   - Particles may be soft (PS GEQ, an A). Use restraint about extra
     simultaneous motion.
 - **Fun and beauty count on their own.** A card can earn an A with no

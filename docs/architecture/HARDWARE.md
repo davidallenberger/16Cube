@@ -28,7 +28,7 @@ port resolver requires exactly one matching device and never guesses.
 | Perimeter positions | 60 | Same |
 | LED color order | GRB | RGB |
 | FastLED brightness | 32/255, approximately 12.5% | 64/255, approximately 25%; `burncube_half` env 32/255 |
-| Typical ambient speed scaling | Base rates | Many deck intervals doubled / rates halved |
+| Typical ambient speed scaling | Base rates | Rates halved, move times doubled; some cards have their own number ([Speed](GRAPHICS.md#speed)) |
 
 `TARGET_2026_CUBOID` (10×10×16, centers 4.5/4.5/7.5, perimeter 36) is the
 earlier BurnCube canvas. Host tests still run it with the desktop wiring;

@@ -51,23 +51,27 @@ private:
         }
     }
 
-   static void animateHyperbolicParaboloidInternal(uint32_t durationMs, float rotXSpeed, float rotYSpeed, float rotZSpeed, ShaderMode sMode, CRGBPalette16 pal, uint32_t speedMs = 0) {
+    // On the clock: the rates turn in degrees per second, flexRate bends in lights
+    // per second. The bend grows from 0 to 21, then starts over the other way.
+    static void animateHyperbolicParaboloidInternal(uint32_t durationMs, float rotXRate, float rotYRate, float rotZRate, ShaderMode sMode, CRGBPalette16 pal, float flexRate) {
         uint32_t startTime = millis(), lastFrame = millis();
-        int offSet = 0, offsetSign = 1; float rx = 0, ry = 0, rz = 0;
+        float flex = 0; int offsetSign = 1; float rx = 0, ry = 0, rz = 0;
         
         TextureState tex(sMode, pal, 1.66f); // Ideal speed for the Saddle math
 
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
             clearAll();
-            rx += rotXSpeed; ry += rotYSpeed; rz += rotZSpeed;
+            const float seconds = deltaMs / 1000.0f;
+            rx += rotXRate * seconds; ry += rotYRate * seconds; rz += rotZRate * seconds;
             if (rx >= 360.0f) rx -= 360.0f; if (rx < 0.0f) rx += 360.0f;
             if (ry >= 360.0f) ry -= 360.0f; if (ry < 0.0f) ry += 360.0f;
             if (rz >= 360.0f) rz -= 360.0f; if (rz < 0.0f) rz += 360.0f;
 
-            GeometryEngine::drawHyperbolicParaboloid(offSet, offsetSign, rx, ry, rz, tex);
-            offSet += 2; if (offSet > 20) { offSet = 0; offsetSign = -offsetSign; }
-            showCube(); tex.advance(deltaMs); if (speedMs > 0) delay(speedMs); else yield();
+            GeometryEngine::drawHyperbolicParaboloid(int(flex), offsetSign, rx, ry, rz, tex);
+            flex += flexRate * seconds;
+            while (flex >= 22.0f) { flex -= 22.0f; offsetSign = -offsetSign; }
+            showCube(); tex.advance(deltaMs); yield();
         }
     }
 
@@ -219,7 +223,7 @@ private:
         
         tex.advance(deltaMs);
         showCube();
-        delay(15); 
+        yield();
     }
 }
 public:
@@ -329,9 +333,9 @@ public:
     }
 
     // Shared with Audio::animateJulia; normal animation retains timed c motion.
-    static void animateJulia(uint32_t durationMs, uint32_t speedMs = 40,
+    static void animateJulia(uint32_t durationMs, uint32_t frameMs = 40,
                              bool cycleColors = true, bool varyC = true) {
-        JuliaRenderer::animateJulia(durationMs, speedMs, cycleColors, varyC);
+        JuliaRenderer::animateJulia(durationMs, frameMs, cycleColors, varyC);
     }
 
     enum class FractalLook { Cavern, Sculpture, RecursiveCube };
@@ -759,15 +763,15 @@ public:
     // ==========================================
     
     // --- Hyperbolic Paraboloid ---
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, CRGBPalette16 pal, ShaderMode sMode, uint32_t speedMs = 0) { animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, sMode, pal, speedMs); }
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, CRGB::HTMLColorCode colorCode, uint32_t speedMs = 0) { animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, MODE_SOLID, CRGBPalette16(CRGB(colorCode)), speedMs); }
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, CRGB color, uint32_t speedMs = 0) { animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, MODE_SOLID, CRGBPalette16(color), speedMs); }
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, ShaderMode sMode, uint32_t speedMs = 0) { animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, sMode, PaletteUtils::getSmartPalette(sMode), speedMs); }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, CRGBPalette16 pal, ShaderMode sMode, float flexRate = 60.0f) { animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, sMode, pal, flexRate); }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, CRGB::HTMLColorCode colorCode, float flexRate = 60.0f) { animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, MODE_SOLID, CRGBPalette16(CRGB(colorCode)), flexRate); }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, CRGB color, float flexRate = 60.0f) { animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, MODE_SOLID, CRGBPalette16(color), flexRate); }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, ShaderMode sMode, float flexRate = 60.0f) { animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, sMode, PaletteUtils::getSmartPalette(sMode), flexRate); }
     
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float step, Orientation axis, CRGBPalette16 pal, ShaderMode sMode, uint32_t speedMs = 0) { float sx = (axis == AXIS_X) ? step : 0.0f; float sy = (axis == AXIS_Y) ? step : 0.0f; float sz = (axis == AXIS_Z) ? step : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, sMode, pal, speedMs); }
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float step, Orientation axis, CRGB::HTMLColorCode colorCode, uint32_t speedMs = 0) { float sx = (axis == AXIS_X) ? step : 0.0f; float sy = (axis == AXIS_Y) ? step : 0.0f; float sz = (axis == AXIS_Z) ? step : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, MODE_SOLID, CRGBPalette16(CRGB(colorCode)), speedMs); }
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float step, Orientation axis, CRGB color, uint32_t speedMs = 0) { float sx = (axis == AXIS_X) ? step : 0.0f; float sy = (axis == AXIS_Y) ? step : 0.0f; float sz = (axis == AXIS_Z) ? step : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, MODE_SOLID, CRGBPalette16(color), speedMs); }
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float step, Orientation axis, ShaderMode sMode, uint32_t speedMs = 0) { float sx = (axis == AXIS_X) ? step : 0.0f; float sy = (axis == AXIS_Y) ? step : 0.0f; float sz = (axis == AXIS_Z) ? step : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, sMode, PaletteUtils::getSmartPalette(sMode), speedMs); }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float degreesPerSecond, Orientation axis, CRGBPalette16 pal, ShaderMode sMode, float flexRate = 60.0f) { float sx = (axis == AXIS_X) ? degreesPerSecond : 0.0f; float sy = (axis == AXIS_Y) ? degreesPerSecond : 0.0f; float sz = (axis == AXIS_Z) ? degreesPerSecond : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, sMode, pal, flexRate); }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float degreesPerSecond, Orientation axis, CRGB::HTMLColorCode colorCode, float flexRate = 60.0f) { float sx = (axis == AXIS_X) ? degreesPerSecond : 0.0f; float sy = (axis == AXIS_Y) ? degreesPerSecond : 0.0f; float sz = (axis == AXIS_Z) ? degreesPerSecond : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, MODE_SOLID, CRGBPalette16(CRGB(colorCode)), flexRate); }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float degreesPerSecond, Orientation axis, CRGB color, float flexRate = 60.0f) { float sx = (axis == AXIS_X) ? degreesPerSecond : 0.0f; float sy = (axis == AXIS_Y) ? degreesPerSecond : 0.0f; float sz = (axis == AXIS_Z) ? degreesPerSecond : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, MODE_SOLID, CRGBPalette16(color), flexRate); }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float degreesPerSecond, Orientation axis, ShaderMode sMode, float flexRate = 60.0f) { float sx = (axis == AXIS_X) ? degreesPerSecond : 0.0f; float sy = (axis == AXIS_Y) ? degreesPerSecond : 0.0f; float sz = (axis == AXIS_Z) ? degreesPerSecond : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, sMode, PaletteUtils::getSmartPalette(sMode), flexRate); }
 
     // --- Sine Waves ---
     // Every wave is on whole lights (Sine Wave Crisp promoted after the

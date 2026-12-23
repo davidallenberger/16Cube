@@ -35,23 +35,23 @@ audition has its own per-palette Next stepping.
 | 8 | Cones (was Opposing Cones) | Shapes.h | Tumbling pinched waist profile (renamed from Hourglass, owner 2026-12-17; code keeps SHAPE_HOURGLASS). |
 | 9 | Shape Morph | ShapeMorph.h / GeometryEngine.h | Complete: five full-size solids, random next shape without immediate repeats; static gradients/solids crossfade during morphs; grows from nothing; 0.5s holds. |
 | 10 | Hinge Dance | Planes.h | Every wall on whole lights (Crisp promoted, Smooth deleted, owner 2026-12-20 on the BurnCube). BurnCube only: 125% speed. 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
-| 11 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. Holds of 8 frames, not 15 (Splat Quick promoted, owner 2026-12-20). |
+| 11 | Splat | Planes.h | Planes land/collapse in successive directions with independently selected materials. Holds of 8 steps, not 15 (Splat Quick promoted, owner 2026-12-20). |
 | 12 | Bounce | Planes.h | Axis-oriented planes bounce through the volume. BurnCube only: 125% speed (owner 2026-12-20). |
 | 13 | Smashing Planes | Planes.h | Single-voxel-thick sheets travel, split into counter-moving planes, then destroy into particles; no adjacent-layer interpolation. |
 | 14 | Plane Trails | Planes.h | Sparse matrix of heads/trails moving along a randomly selected dimension. |
 | 15 | Tartan / Passing Planes | Patterns.h / Planes.h | 50/50 on entry; Tartan is in Patterns.h, Passing Planes in Planes.h. |
-| 16 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface turning around a random axis each visit. Inconsistent on purpose (owner 2026-12-20): Z is a turntable, the same from all sides; Y a pinwheel, face-on from the operative side and its opposite, mostly edge-on from the other two; X tips over and at times lies flat. BurnCube only: Y at 125%, Z at 150%. |
+| 16 | Saddle | Surfaces.h | Textured hyperbolic-paraboloid surface turning around a random axis each visit. Inconsistent on purpose (owner 2026-12-20): Z is a turntable, the same from all sides; Y a pinwheel, face-on from the operative side and its opposite, mostly edge-on from the other two; X tips over and at times lies flat. BurnCube only: Y at 125%, Z at 150%. On the clock since 2026-12-23. |
 | 17 | Sine Wave | Surfaces.h | Every wave on whole lights (Crisp promoted, Smooth deleted, owner 2026-12-20). One-third rocking variant (around X or Y, a coin toss since 2026-12-18); otherwise ordinary wave / cuboid split wave; colors at the normal 1x texture speed (was 4x until 2026-11-30, as were Rocking and Split) |
 | 18 | Julia 3D | Surfaces.h | Shared evolving fractal cavern with independently cycling colors. BurnCube: turned 90 degrees clockwise seen from above (owner 2026-12-20). Disabled on the BurnCube, on for the desktop (owner 2026-12-21). Julia Shell deleted. |
 | 19 | Fractal Cavern | Surfaces.h / GeometryEngine.h | Moving Mandelbox window; 3× motion/color speed after first audition. |
 | 20 | Wobbling Dish | Surfaces.h | Two kissing rings wobbling at 45 RPM, anti-aliased with a full-color center (Smooth promoted, owner 2026-12-20). |
 | 21 | Aurora | Surfaces.h | Two wispy curtains; validate on large cube. |
-| 22 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. |
+| 22 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. On the clock since 2026-12-23; frames between two steps draw the path part of the way. |
 | 23 | What The Helix | Streamers.h | Helical rope with non-solid material, drawn as the true curve and anti-aliased between layers too (Smooth promoted, owner 2026-12-20). |
 | 24 | DNA (was DNA Spiral) | Streamers.h | Two intertwined strands with rungs, full-value Rainbow, softened up and down as What The Helix; the missing rung glides with the strands. The strands run on the outermost lights around a rounded square, to fill the corners (about 252 of 256 columns, 3% cut off by the faces). (DNA Spiral Smooth promoted, original deleted, owner 2026-12-21.) BurnCube only: 125% speed, colors too. |
 | 25 | Fibonacci (was Fibonacci Scaffold) | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
 | 26 | Lissajous (was Chunchun (Liss)) | Streamers.h | Flock following a Lissajous path, also drawing the lights a bird passes between frames, each at full brightness (Smooth promoted, original and Thick deleted, owner 2026-12-21). Smooth was anti-aliased and flickered: a bird's total light varied by about 37% as it swelled from one light to eight and back between lights. Neighboring birds' colors are blended, so a light no longer jumps color as one bird follows another. |
-| 27 | Birds (was Chunchun (Serp)) | Streamers.h | Original serpentine volumetric flock path. |
+| 27 | Birds (was Chunchun (Serp)) | Streamers.h | Original serpentine volumetric flock path. Twice the frames since 2026-12-23, so its trails have fewer gaps and more light. |
 | 28 | PS Ghost Rider | Streamers.h | Travelling head with emitted spiral/diverging particle tail. |
 | 29 | Hula | Streamers.h | Rotating swept hoop/streamer presentation; non-solid palette treatment. BurnCube only: 150% speed, colors too (owner 2026-12-21). |
 | 30 | Floating Rings | Streamers.h / GeometryEngine.h | Finished: three equal near-full-size toruses continuously rotate and wander with gentle rainbow color evolution; no audio. Tube radius 0.8 bulb, was 0.525 (0.8 promoted, owner 2026-12-21): 1.7x the light. |
@@ -67,7 +67,7 @@ audition has its own per-palette Next stepping.
 | 40 | Black Hole | Swirls.h | Orbital stars around the center, distinct from PS Galaxy: they glide between lights at full color (`SoftPoint.h`); full-value Rainbow; the center stays one crisp light (Smooth promoted, original deleted, owner 2026-12-21). |
 | 41 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
 | 42 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |
-| 43 | Tornado | Swirls.h | Spinning funnel/helix geometry with selected palette. |
+| 43 | Tornado | Swirls.h | Spinning funnel/helix geometry with selected palette. Drew about 10 frames a second until 2026-12-23, too few to follow its arms. |
 | 44 | Atomic Orbits | Swirls.h | Four rainbow-traced orbits, central cycling sphere, shared tumble/ellipse renderer. |
 | 45 | Ribbons (was Coprime Weave) | Surfaces.h / GeometryEngine.h | Three broad ribbons with 2.5/3.5/5.5-second periods and shared tumble. |
 | 46 | Pinwheel Arms (was Prime Symmetry) | Surfaces.h / GeometryEngine.h | Interacting 3/5/7-arm figures in orthogonal planes. |
@@ -78,17 +78,17 @@ audition has its own per-palette Next stepping.
 | 51 | Scatter-Gather (was Vapor Burst / Reform) | SculptureBurst.h / ParticleEngine.h / GeometryEngine.h | Complete: 170 independent ballistic sparks explode and reform; full-value rainbow, 2.4s motion / 0.6s hold. |
 | 52 | Flying Box | Boxes.h | Moving box with newly selected materials during its lifecycle. |
 | 53 | Voronoi | Shapes.h / TextureEngine.h | Original fractured crystal treatment at 1×; fixed full-value Rainbow colors. |
-| 54 | Kaleidoscope | Kaleidoscope.h / GeometryEngine.h | 50/50 hexagon/star or hexagon/diamond on entry; six interleaved outward-expanding contours, 1.25-voxel boundary blend. |
+| 54 | Kaleidoscope | Kaleidoscope.h / GeometryEngine.h | 50/50 hexagon/star or hexagon/diamond on entry; six interleaved outward-expanding contours, 1.25-voxel boundary blend. Slow on purpose (0.8 layers a second); the shape math is worked out once per run. |
 | 55 | Lattice (was Box: XOR Lattice; renamed by owner 2026-12-21) | Shapes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. |
-| 56 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes. |
-| 57 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. |
+| 56 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes, on the clock since 2026-12-23, moving faces anti-aliased (owner idea, chosen over crisp on the desktop 2026-12-23, for both cubes; go back to crisp if it bothers on the BurnCube). |
+| 57 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. No wait between frames since 2026-12-23 (owner). |
 | 58 | Bouncing Balls | Balls.h | Strand-oriented bouncing scene, one ball per floor column; not the same as Bouncing Ball. Each ball is colored by a still Spatial Gradient of the palette at full value (owner, 2026-12-18; before, all balls shared one palette color). |
 | 59 | PS Box | Balls.h | 200 reference balls; 250 ms displayed-color transition. |
-| 60 | Bouncing Ball | Balls.h | Multiple material-bearing bodies; gravity, contacts, bounded energy reinjection. |
+| 60 | Bouncing Ball | Balls.h | Multiple material-bearing bodies; gravity, contacts, bounded energy reinjection. No wait between frames since 2026-12-23 (owner). |
 | 61 | Lava Lamp | Balls.h | Palette-colored evolving volumetric blobs/metaballs; speed 1.0x or 0.3x (the 2.5x choice was removed, owner 2026-12-17). |
 | 62 | Color Twinkles | Patterns.h | Independent colored sparkle/twinkle population. |
-| 63 | Rain | Patterns.h | Falling textured/colored rain presentation. |
-| 64 | Random Fall | Patterns.h | Falling points with a faster return journey. |
+| 63 | Rain | Patterns.h | Falling textured/colored rain presentation. On the clock since 2026-12-23. |
+| 64 | Random Fall | Patterns.h | Falling points with a faster return journey. On the clock since 2026-12-23. |
 | 65 | Breathing (was BPM Volumetric) | Patterns.h | Ambient musical-rate mathematical pulse pattern; not live audio input. |
 | 66 | The Matrix | Patterns.h | Original narrow green rain trails with pale tips. |
 | 67 | PS Fire | Flows.h | Compact hot embers, floor-area emitters, shared wind and local turbulence. |
@@ -606,7 +606,7 @@ with equal probability at the start of each expand/contract visit:
    by eight corner pyramids, repeating four/eight on successive center cycles.
 
 The center and companions share the selected texture, shader and palette. Both
-added treatments alternate orientation and use the classic 3 × speedMs hold
+added treatments alternate orientation and use the classic 3 × moveMs hold
 (normally 150 ms); there are no white flashes. All three honor the deck's normal
 filled/wireframe selection. In wireframe mode the corner pyramids use the same
 core two-face coverage rule as the classic tetrahedron, retaining individual

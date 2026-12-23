@@ -256,6 +256,9 @@ python3 tests/kaleidoscope_test.py
 python3 tests/tetrahedron_companions_test.py
 python3 tests/sine_wave_test.py
 python3 tests/soft_point_test.py
+python3 tests/clock_motion_test.py
+python3 tests/frame_rate_test.py
+python3 tests/vertical_streamer_test.py
 python3 tests/helix_rope_test.py
 
 # Finished ambient floating rings: geometry and non-audio lifecycle.

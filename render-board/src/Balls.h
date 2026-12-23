@@ -8,7 +8,7 @@
 #include <type_traits>
 
 class Balls {
-    static void animateRollingBallInternal(uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t speedMs, CRGBPalette16 pal) {
+    static void animateRollingBallInternal(uint32_t durationMs, RenderMode rMode, ShaderMode sMode, CRGBPalette16 pal) {
         uint32_t startTime = millis();
         uint32_t lastFrameTime = millis();
 
@@ -49,7 +49,7 @@ class Balls {
             showCube();
             tex.advance(deltaMs);
 
-            if (speedMs > 0) delay(speedMs); else yield();
+            yield(); // Moves on the clock: no wait (docs/architecture/GRAPHICS.md, "Speed").
         }
     }
 
@@ -71,18 +71,18 @@ public:
     };
 
     // --- animateRollingBall ---
-    static void animateRollingBall(uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, uint32_t speedMs = 15) {
+    static void animateRollingBall(uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode) {
         pal = Shapes::applyShapeColorHacks(SHAPE_SPHERE, pal, sMode);
         rMode = Shapes::applyShapeRenderHacks(SHAPE_SPHERE, rMode);
-        animateRollingBallInternal(durationMs, rMode, sMode, speedMs, pal);
+        animateRollingBallInternal(durationMs, rMode, sMode, pal);
     }
     // If you just pass an HTMLColorCode, it implies SOLID
-    static void animateRollingBall(uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t speedMs = 15) {
-        animateRollingBall(durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, speedMs);
+    static void animateRollingBall(uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode) {
+        animateRollingBall(durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID);
     }
     // If you just pass a ShaderMode for something like hiphotic, it implies an ignored palette
-    static void animateRollingBall(uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t speedMs = 15) {
-        animateRollingBall(durationMs, rMode, RainbowColors_p, sMode, speedMs);
+    static void animateRollingBall(uint32_t durationMs, RenderMode rMode, ShaderMode sMode) {
+        animateRollingBall(durationMs, rMode, RainbowColors_p, sMode);
     }
 
     // ==========================================
@@ -201,7 +201,7 @@ public:
                 }
             }
             showCube();
-            delay(15);
+            yield();
         }
     }
 
@@ -372,7 +372,7 @@ public:
         });
     }
 
-    static void animateBouncingBall(uint32_t durationMs, uint32_t speedMs = 15) {
+    static void animateBouncingBall(uint32_t durationMs) {
         using namespace ParticleEngine;
         constexpr float initialSpeedScale = 1.35f;
         constexpr float gravity = 38.0f * initialSpeedScale;
@@ -585,7 +585,7 @@ public:
             }
             showCube();
             for (int i = 0; i < count; ++i) balls[i].texture.advance(deltaMs);
-            if (speedMs > 0) delay(speedMs); else yield();
+            yield(); // Moves on the clock: no wait (docs/architecture/GRAPHICS.md, "Speed").
         }
     }
 

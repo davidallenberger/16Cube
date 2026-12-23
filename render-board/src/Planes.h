@@ -3,6 +3,7 @@
 #include "TestDemo.h"
 #include "CubeCore.h"
 #include "GeometryEngine.h"
+#include "TrailFade.h"
 #include "Explosions.h"
 #include "TextureEngine.h"
 #include "AnimationStudySupport.h"
@@ -60,14 +61,14 @@ private:
         }
     }
 
-    static bool animateWallAcrossCorner(uint32_t start,uint32_t durationMs,uint32_t speedMs,
+    static bool animateWallAcrossCorner(uint32_t start,uint32_t durationMs,uint32_t msPerLight,
                                        uint8_t faceAxis,uint8_t facePosition,uint8_t pinAxis,uint8_t pinPosition,
                                        TextureState& texture,bool folded) {
         const unsigned alongAxis=3-faceAxis-pinAxis;
         const float oldWidth=getDimSize(pinAxis)-1,newWidth=getDimSize(faceAxis)-1;
         const unsigned arm=max(unsigned(oldWidth),unsigned(newWidth));
         const unsigned maximumArm=max(getDimSize(0),max(getDimSize(1),getDimSize(2)))-1;
-        const float moveMs=HingeMotion::moveDurationMs(speedMs,arm,maximumArm);
+        const float moveMs=HingeMotion::moveDurationMs(msPerLight,arm,maximumArm);
         const float total=folded?3.0f:1.0f;
         const uint32_t frameUs=constrain(uint32_t(1000*moveMs/(arm+1)),uint32_t(16667),uint32_t(40000));
         const uint32_t motionStart=millis();uint32_t previous=motionStart;
@@ -90,11 +91,16 @@ private:
         }
     }
 
-    static void sweepAxisWithStatics(uint8_t axis, uint8_t startIdx, uint8_t endIdx, uint8_t xIdx, uint8_t yIdx, uint8_t zIdx, TextureState& tX, TextureState& tY, TextureState& tZ, uint32_t speedMs) {
-        int step = (endIdx >= startIdx) ? 1 : -1;
-        uint32_t lastFrame = millis();
-        for (int i = (int)startIdx; i != (int)endIdx + step; i += step) {
-            uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
+    static void sweepAxisWithStatics(uint8_t axis, uint8_t startIdx, uint8_t endIdx, uint8_t xIdx, uint8_t yIdx, uint8_t zIdx, TextureState& tX, TextureState& tY, TextureState& tZ, uint32_t moveMs) {
+        const int step = (endIdx >= startIdx) ? 1 : -1, steps = abs(int(endIdx) - int(startIdx)) + 1;
+        const uint32_t started = millis();
+        uint32_t lastFrame = started;
+        // The plane moves one whole light every moveMs; textures flow in between.
+        while (true) {
+            const uint32_t now = millis(), deltaMs = now - lastFrame; lastFrame = now;
+            const int moved = (now - started) / max(uint32_t(1), moveMs);
+            if (moved >= steps) return;
+            const int i = startIdx + step * moved;
             clearAll();
             if (axis != 0) drawPlane(0, xIdx, tX);
             if (axis != 1) drawPlane(1, yIdx, tY);
@@ -102,16 +108,16 @@ private:
             if (axis == 0) drawPlane(0, i, tX); else if (axis == 1) drawPlane(1, i, tY); else drawPlane(2, i, tZ);
             showCube();
             tX.advance(deltaMs); tY.advance(deltaMs); tZ.advance(deltaMs);
-            if (speedMs > 0) delay(speedMs); yield();
+            yield();
         }
     }
 
     
 
 public:
-    static void animatePlaneTrails(uint32_t durationMs, uint32_t stepMs = 20) {
+    static void animatePlaneTrails(uint32_t durationMs) {
         constexpr uint8_t dimensions[] = {RNDR_X, RNDR_Y, RNDR_Z};
-        constexpr uint8_t trailFade = 24;
+        TrailFade trail(24, 38); // Tuned at 38 ms a frame.
         const uint8_t sweepAxis = random8(3);
         const uint8_t firstLaneAxis = (sweepAxis + 1) % 3;
         const uint8_t secondLaneAxis = (sweepAxis + 2) % 3;
@@ -142,10 +148,15 @@ public:
 
         const CRGBPalette16 palette = RainbowColors_p;
         const uint32_t started = millis();
+        uint32_t lastFrame = started;
         clearAll();
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
-            fadeAll(trailFade);
-            const CRGB color = ColorFromPalette(palette, beatsin8(12, 0, 255, started));
+            const uint32_t now = millis(), deltaMs = now - lastFrame;
+            if (deltaMs == 0) { yield(); continue; }
+            lastFrame = now;
+            trail.fade(deltaMs);
+            CRGB color = ColorFromPalette(palette, beatsin8(12, 0, 255, started));
+            color.nscale8(trail.share(deltaMs));
             for (uint16_t i = 0; i < laneCount; ++i) {
                 const Lane &lane = lanes[i];
                 uint16_t position[3];
@@ -155,7 +166,7 @@ public:
                 GeometryEngine::drawWuVoxel(position[0], position[1], position[2], color);
             }
             showCube();
-            delay(stepMs);
+            yield();
         }
     }
 
@@ -165,7 +176,6 @@ public:
         constexpr uint32_t pairedTrips = 4;
         constexpr uint32_t splitMs = soloTrips * travelMs + travelMs / 2;
         constexpr uint32_t collisionMs = splitMs + pairedTrips * travelMs;
-        constexpr uint32_t stepMs = 16;
         uint8_t axis = random8(3);
         const uint32_t started = millis();
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
@@ -232,14 +242,14 @@ public:
                 }
                 showCube();
                 if (detonate) break;
-                delay(stepMs);
+                yield();
             }
-            Explosions::animateSmashingPlanesBurst(axis, stepMs);
+            Explosions::animateSmashingPlanesBurst(axis);
             axis = (axis + 1 + random8(2)) % 3;
         }
     }
 
-    static void animatePassingPlanes(uint32_t durationMs, uint32_t stepMs = 24) {
+    static void animatePassingPlanes(uint32_t durationMs) {
         // The overlap uses a prescribed mixed hue. Additive LED blending
         // alone cannot produce paint-like results such as yellow + blue = green.
         // Match the boot test colors for purple, green, orange and pink.
@@ -310,11 +320,11 @@ public:
                 }
             }
             showCube();
-            delay(stepMs);
+            yield();
         }
     }
 
-    static void animateWavingCell(uint32_t durationMs, uint32_t stepMs = 24) {
+    static void animateWavingCell(uint32_t durationMs) {
         TextureState texture(MODE_WAVING_CELL, RainbowColors_p);
         const uint32_t started = millis();
         uint32_t previous = started;
@@ -324,11 +334,11 @@ public:
             previous = now;
             for (uint8_t y = 0; y < RNDR_Y; ++y) drawPlane(1, y, texture);
             showCube();
-            delay(stepMs);
+            yield();
         }
     }
 
-    static void animateSoapTexture(uint32_t durationMs, uint32_t stepMs = 24) {
+    static void animateSoapTexture(uint32_t durationMs) {
         static_assert(SoapTextureState::ScratchBytes <= SHARED_APP_MEMORY_BYTES,
                       "The Soap field must fit the animation arena");
         const auto palette = PaletteUtils::getSmartPalette(MODE_SOAP);
@@ -344,13 +354,13 @@ public:
             };
             for (uint8_t y = 0; y < RNDR_Y; ++y) GeometryEngine::paintPlane(1, y, colorAt);
             showCube();
-            delay(stepMs);
+            yield();
         }
     }
 
     //These animations only make sense with an automatic color selection done internally
 
-    static void animateBounce(uint32_t durationMs, uint32_t speedMs) {
+    static void animateBounce(uint32_t durationMs, uint32_t moveMs) {
         TexturePlan    pX = PaletteUtils::getRandomTexturePlan(false, true);
         TexturePlan   pY = PaletteUtils::getRandomTexturePlan(false, true);
         TexturePlan   pZ = PaletteUtils::getRandomTexturePlan(false, true);
@@ -367,17 +377,17 @@ public:
         
         uint32_t startTime = millis();
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
-            uint8_t xTarget = (getDimSize(0) - 1) - xIdx; sweepAxisWithStatics(0, xIdx, xTarget, xIdx, yIdx, zIdx, tX, tY, tZ, speedMs); xIdx = xTarget;
+            uint8_t xTarget = (getDimSize(0) - 1) - xIdx; sweepAxisWithStatics(0, xIdx, xTarget, xIdx, yIdx, zIdx, tX, tY, tZ, moveMs); xIdx = xTarget;
             if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
             
-            uint8_t yTarget = (getDimSize(1) - 1) - yIdx; sweepAxisWithStatics(1, yIdx, yTarget, xIdx, yIdx, zIdx, tX, tY, tZ, speedMs); yIdx = yTarget;
+            uint8_t yTarget = (getDimSize(1) - 1) - yIdx; sweepAxisWithStatics(1, yIdx, yTarget, xIdx, yIdx, zIdx, tX, tY, tZ, moveMs); yIdx = yTarget;
             if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
             
-            uint8_t zTarget = (getDimSize(2) - 1) - zIdx; sweepAxisWithStatics(2, zIdx, zTarget, xIdx, yIdx, zIdx, tX, tY, tZ, speedMs); zIdx = zTarget;
+            uint8_t zTarget = (getDimSize(2) - 1) - zIdx; sweepAxisWithStatics(2, zIdx, zTarget, xIdx, yIdx, zIdx, tX, tY, tZ, moveMs); zIdx = zTarget;
         }
     }
    
-    static void animateHingeDance(uint32_t durationMs,uint32_t speedMs) {
+    static void animateHingeDance(uint32_t durationMs,uint32_t msPerLight) {
         // One policy per run: ordinary hinges only, or with folds.
         const bool foldingEnabled=random8(2)==0;
 #if CUBINA_WEB_REMOTE
@@ -393,85 +403,51 @@ public:
             const uint8_t pinAxis=(faceAxis+1+random8(2))%3;
             const uint8_t pinPosition=(random8()&1)?getDimSize(pinAxis)-1:0;
             const bool folded=foldingEnabled && random8(4)==0;
-            if(!animateWallAcrossCorner(start,durationMs,speedMs,faceAxis,facePosition,pinAxis,pinPosition,texture,folded))break;
+            if(!animateWallAcrossCorner(start,durationMs,msPerLight,faceAxis,facePosition,pinAxis,pinPosition,texture,folded))break;
             faceAxis=pinAxis;facePosition=pinPosition;
         }
     }
 
-    static void animateSplat(uint32_t durationMs, uint32_t speedMs=0) {
+    // Lights leave one face at random depths, then all move on to the opposite
+    // face. One whole light every moveMs; the texture flows in between.
+    static void animateSplat(uint32_t durationMs, uint32_t moveMs = 38) {
         // Short holds after the splat and after the collapse (was 15; Splat
         // Quick promoted, owner 2026-12-20).
-        constexpr uint8_t holdFrames = 8;
-        uint32_t startTime = millis();
+        constexpr int holdSteps = 8;
+        moveMs = max(uint32_t(1), moveMs);
+        const uint32_t startTime = millis();
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
-            TexturePlan plan= PaletteUtils::getRandomTexturePlan(false, true);
+            const TexturePlan plan = PaletteUtils::getRandomTexturePlan(false, true);
             PaletteUtils::logTexture("Plane Splat", plan);
             TextureState tex(plan.sMode, plan.palette, 1.0f);
-            
-            uint8_t axis = random8(3), max_pos = getDimSize(axis) - 1, start_pos = (random8() & 1) ? 0 : max_pos;
-            uint8_t end_pos = max_pos - start_pos; int8_t dir = (start_pos == 0) ? 1 : -1;
-            uint8_t dimU = (axis == 0) ? RNDR_Y : RNDR_X, dimV = (axis == 2) ? RNDR_Y : RNDR_Z;
-            uint8_t travel_dist[16][16]; 
-            for (uint8_t u = 0; u < dimU; u++) for (uint8_t v = 0; v < dimV; v++) travel_dist[u][v] = random8(getDimSize(axis));
-            uint32_t lastFrame = millis();
 
-            for (uint8_t step = 0; step <= max_pos; step++) {
-                uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
-                clearAll(); 
+            const uint8_t axis = random8(3);
+            const int maxDepth = getDimSize(axis) - 1;
+            const bool fromHigh = random8() & 1;
+            const uint8_t dimU = (axis == 0) ? RNDR_Y : RNDR_X, dimV = (axis == 2) ? RNDR_Y : RNDR_Z;
+            uint8_t splatDepth[16][16];
+            for (uint8_t u = 0; u < dimU; u++) for (uint8_t v = 0; v < dimV; v++) splatDepth[u][v] = random8(getDimSize(axis));
+
+            const int moveSteps = maxDepth + 1;
+            const uint32_t passStart = millis();
+            uint32_t lastFrame = passStart;
+            while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
+                const uint32_t now = millis(), deltaMs = now - lastFrame; lastFrame = now;
+                // Splat, hold, collapse, hold.
+                const int step = (now - passStart) / moveMs;
+                if (step >= 2 * (moveSteps + holdSteps)) break;
+                const int splat = min(step, maxDepth);
+                const int collapse = constrain(step - moveSteps - holdSteps, 0, maxDepth);
+                clearAll();
                 for (uint8_t u = 0; u < dimU; u++) {
                     for (uint8_t v = 0; v < dimV; v++) {
-                        uint8_t d = (step < travel_dist[u][v]) ? step : travel_dist[u][v], depth = start_pos + (dir * d), x, y, z; 
-                        if (axis == 0) { x = depth; y = u; z = v; } else if (axis == 1) { x = u; y = depth; z = v; } else { x = u; y = v; z = depth; }
+                        const int moved = min(min(splat, int(splatDepth[u][v])) + collapse, maxDepth);
+                        const uint8_t depth = fromHigh ? maxDepth - moved : moved;
+                        const uint8_t x = axis == 0 ? depth : u, y = axis == 0 ? u : axis == 1 ? depth : v, z = axis == 2 ? depth : v;
                         setVoxel(x, y, z, tex.getColor(x, y, z));
                     }
                 }
-                showCube(); tex.advance(deltaMs); if (speedMs > 0) delay(speedMs); yield(); 
-                if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
-            }
-            if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
-
-            for(int p = 0; p < holdFrames; p++) { 
-                uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
-                clearAll(); 
-                for (uint8_t u = 0; u < dimU; u++) {
-                    for (uint8_t v = 0; v < dimV; v++) {
-                        uint8_t depth = start_pos + (dir * travel_dist[u][v]), x, y, z;
-                        if (axis == 0) { x = depth; y = u; z = v; } else if (axis == 1) { x = u; y = depth; z = v; } else { x = u; y = v; z = depth; }
-                        setVoxel(x, y, z, tex.getColor(x, y, z));
-                    }
-                }
-                showCube(); tex.advance(deltaMs); delay(max(speedMs, 20U)); 
-                if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
-            }
-            if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
-
-            for (uint8_t step = 0; step <= max_pos; step++) {
-                uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
-                clearAll(); 
-                for (uint8_t u = 0; u < dimU; u++) {
-                    for (uint8_t v = 0; v < dimV; v++) {
-                        uint8_t sd = start_pos + (dir * travel_dist[u][v]); int16_t cd = sd + (dir * step);
-                        if (dir > 0 && cd > end_pos) cd = end_pos; if (dir < 0 && cd < end_pos) cd = end_pos;
-                        uint8_t x, y, z; if (axis == 0) { x = (uint8_t)cd; y = u; z = v; } else if (axis == 1) { x = u; y = (uint8_t)cd; z = v; } else { x = u; y = v; z = (uint8_t)cd; }
-                        setVoxel(x, y, z, tex.getColor(x, y, z));
-                    }
-                }
-                showCube(); tex.advance(deltaMs); if (speedMs > 0) delay(speedMs); yield(); 
-                if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
-            }
-            if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
-
-            for(int p = 0; p < holdFrames; p++) { 
-                uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
-                clearAll(); 
-                for (uint8_t u = 0; u < dimU; u++) {
-                    for (uint8_t v = 0; v < dimV; v++) {
-                        uint8_t x, y, z; if (axis == 0) { x = end_pos; y = u; z = v; } else if (axis == 1) { x = u; y = end_pos; z = v; } else { x = u; y = v; z = end_pos; }
-                        setVoxel(x, y, z, tex.getColor(x, y, z));
-                    }
-                }
-                showCube(); tex.advance(deltaMs); delay(max(speedMs, 20U)); 
-                if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
+                showCube(); tex.advance(deltaMs); yield();
             }
         }
     }

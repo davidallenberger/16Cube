@@ -15,16 +15,18 @@ enum ShapeType {
 };
 
 namespace ShapeTiming {
-    inline uint32_t expansionHoldMs(uint32_t speedMs){return speedMs*3;}
+    // In this file moveMs is the time one step of a move takes, on the clock:
+    // half a light of radius when growing, one light when springing.
+    inline uint32_t expansionHoldMs(uint32_t moveMs){return moveMs*3;}
 }
 
 // Artistic sequence only; shape coverage remains in GeometryEngine.
 namespace TetrahedronCompanions {
     struct Frame {float main,companions,eight;bool inverted;unsigned stage;};
     inline float ease(float t){return t*t*(3-2*t);}
-    inline Frame sample(float seconds,float mainSeconds,uint32_t speedMs,bool sequential=false,bool alternateEight=false){
+    inline Frame sample(float seconds,float mainSeconds,uint32_t moveMs,bool sequential=false,bool alternateEight=false){
         const float companionSeconds=.8f*mainSeconds;
-        const float holdSeconds=ShapeTiming::expansionHoldMs(speedMs)*.001f;
+        const float holdSeconds=ShapeTiming::expansionHoldMs(moveMs)*.001f;
         const float cycle=2*mainSeconds+2*companionSeconds+holdSeconds+(sequential?0:holdSeconds);
         const unsigned visit=unsigned(floorf(seconds/cycle));
         float t=seconds-visit*cycle;
@@ -168,7 +170,7 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
         }
     }
 
-    static void animateExpandingCollapsingBase(DrawShapeFunc drawFunc, float maxRadius, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t speedMs, CRGBPalette16 pal, bool rotate = false, float tumbleSpeed = 1.0f, float customX = 0, float customY = 0, float customZ = 0, bool stretch = false) {
+    static void animateExpandingCollapsingBase(DrawShapeFunc drawFunc, float maxRadius, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t moveMs, CRGBPalette16 pal, bool rotate = false, float tumbleSpeed = 1.0f, float customX = 0, float customY = 0, float customZ = 0, bool stretch = false) {
         uint32_t startTime = millis();
         uint32_t lastFrameTime = millis();
         uint32_t holdStartTime = 0;
@@ -187,9 +189,9 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
             lastFrameTime = now;
 
             if (holding) {
-                if (now - holdStartTime > ShapeTiming::expansionHoldMs(speedMs)) { holding = false; radiusDir = -1.0f; }
+                if (now - holdStartTime > ShapeTiming::expansionHoldMs(moveMs)) { holding = false; radiusDir = -1.0f; }
             } else {
-                currentRadius += radiusDir * (0.5f / (float)speedMs) * (float)deltaMs;
+                currentRadius += radiusDir * (0.5f / (float)moveMs) * (float)deltaMs;
                 if (currentRadius >= maxRadius) { currentRadius = maxRadius; holding = true; holdStartTime = now; }
                 else if (currentRadius <= 0.0f) { currentRadius = 0.0f; radiusDir = 1.0f; }
             }
@@ -271,11 +273,11 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
     }
 
     static void animateTetrahedronCompanionsInternal(uint32_t durationMs,RenderMode mode,
-                                             ShaderMode shader,uint32_t speedMs,
+                                             ShaderMode shader,uint32_t moveMs,
                                              const CRGBPalette16& palette,float maxRadius,bool stretch,bool fillVoids=false,
                                              GeometryEngine::CornerPyramidMode eightMode=GeometryEngine::CornerPyramidMode::FourCorners){
         const float aspectZ=stretch&&RNDR_Z>RNDR_X?RNDR_CZ/RNDR_CX:1.f;
-        const float mainSeconds=max(.20f,2*maxRadius*max(uint32_t(1),speedMs)*.001f);
+        const float mainSeconds=max(.20f,2*maxRadius*max(uint32_t(1),moveMs)*.001f);
         TextureState centerTexture(shader,palette,1.f);
         const uint32_t start=millis();uint32_t previous=start;
         const char* label=!fillVoids?"Tetrahedron Companions":
@@ -285,7 +287,7 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
         while(TestDemo::routineTimeRemaining(uint32_t(millis()-start),durationMs)){
             const uint32_t now=millis(),dt=now-previous;previous=now;
             centerTexture.advance(dt);
-            const auto frame=TetrahedronCompanions::sample(uint32_t(now-start)*.001f,mainSeconds,speedMs,fillVoids,eightMode!=GeometryEngine::CornerPyramidMode::FourCorners);
+            const auto frame=TetrahedronCompanions::sample(uint32_t(now-start)*.001f,mainSeconds,moveMs,fillVoids,eightMode!=GeometryEngine::CornerPyramidMode::FourCorners);
             // Both center and companions use this same evolving material.
             clearAll();
             const float angle=frame.inverted?90.f:0.f;
@@ -323,7 +325,7 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
         }
     }
 
-   static void animateExpandingCollapsingBoxInternal(uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t speedMs, CRGBPalette16 pal, bool stretch) {
+   static void animateExpandingCollapsingBoxInternal(uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t moveMs, CRGBPalette16 pal, bool stretch) {
         uint32_t startTime = millis();
         uint32_t lastStepTime = millis();
         uint32_t lastFrameTime = millis();
@@ -355,13 +357,13 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
 
             // 1. THE SNAPPY INTEGER TIMER
             if (holding) {
-                if (now - holdStartTime > (speedMs * 3)) { // Hold briefly at max size
+                if (now - holdStartTime > (moveMs * 3)) { // Hold briefly at max size
                     holding = false; 
                     stepDir = -1; 
                     lastStepTime = now;
                 }
             } else {
-                if (now - lastStepTime >= speedMs) {
+                if (now - lastStepTime >= moveMs) {
                     currentStepZ += stepDir;
                     lastStepTime = now;
 
@@ -403,7 +405,7 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
         }
     }
 
-    static void animateSpringBase(DrawShapeFunc drawFunc, float radius, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t speedMs, CRGBPalette16 pal, bool rotate = false, float tumbleSpeed = 1.0f, float customX = 0, float customY = 0, float customZ = 0, bool stretch = false) {
+    static void animateSpringBase(DrawShapeFunc drawFunc, float radius, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t moveMs, CRGBPalette16 pal, bool rotate = false, float tumbleSpeed = 1.0f, float customX = 0, float customY = 0, float customZ = 0, bool stretch = false) {
         uint32_t startTime = millis();
         uint32_t lastFrameTime = millis();
         
@@ -442,7 +444,7 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
             uint32_t deltaMs = now - lastFrameTime;
             lastFrameTime = now;
 
-            float moveSpeed = (speedMs > 0) ? (1.0f / (float)speedMs) : 0.1f;
+            float moveSpeed = (moveMs > 0) ? (1.0f / (float)moveMs) : 0.1f;
             float nextZ = currentZ + (zDir * moveSpeed * (float)deltaMs);
 
             geomPhase += 0.2f * (float)deltaMs;
@@ -509,7 +511,7 @@ public:
     // ==========================================
 
     // --- animateStatic ---
-    static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, uint32_t speedMs = 15, bool stretch = true) {
+    static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, bool stretch = true) {
         pal = applyShapeColorHacks(shape, pal, sMode);
         rMode = applyShapeRenderHacks(shape, rMode);
         
@@ -551,25 +553,27 @@ public:
 
             showCube();
             tex.advance(deltaMs);
-            if (speedMs > 0) delay(speedMs); else yield();
+            // The colors run on the clock. A wait here only took frames away: Clouds
+            // on the Box looked jerky with one (owner, 2026-12-23).
+            yield();
         }
     }
     //If you just pass an HTMLColorCode, it implies SOLID
-    static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t speedMs = 15, bool stretch = true) {
-        animateStatic(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, speedMs, stretch);
+    static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, bool stretch = true) {
+        animateStatic(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, stretch);
     }
     //If you just pass a ShaderMode for something like hiphotic, it implies an ignored palette
-    static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t speedMs = 15, bool stretch = true) {
-        animateStatic(shape, durationMs, rMode, RainbowColors_p, sMode, speedMs, stretch);
+    static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, bool stretch = true) {
+        animateStatic(shape, durationMs, rMode, RainbowColors_p, sMode, stretch);
     }
 
 
     // --- animateExpandingCollapsing ---
-    static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, uint32_t speedMs = 15, bool stretch = true) {
+    static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, uint32_t moveMs = 15, bool stretch = true) {
         pal = applyShapeColorHacks(shape, pal, sMode);
         rMode = applyShapeRenderHacks(shape, rMode);
         if (shape == SHAPE_BOX) { 
-            animateExpandingCollapsingBoxInternal(durationMs, rMode, sMode, speedMs, pal, stretch); 
+            animateExpandingCollapsingBoxInternal(durationMs, rMode, sMode, moveMs, pal, stretch); 
             return; 
         }
         ShapeConfig cfg = getShapeConfig(shape);
@@ -579,22 +583,22 @@ public:
                 treatment==1?"Companions":"Alternating four/eight corner fill",
                 rMode==RENDER_WIREFRAME?"Wireframe":"Filled");
             if(treatment){
-                animateTetrahedronCompanionsInternal(durationMs,rMode,sMode,speedMs,pal,cfg.expandMaxRadius,stretch,
+                animateTetrahedronCompanionsInternal(durationMs,rMode,sMode,moveMs,pal,cfg.expandMaxRadius,stretch,
                     treatment==2,treatment==2?GeometryEngine::CornerPyramidMode::EightCorners:GeometryEngine::CornerPyramidMode::FourCorners);
                 return;
             }
             if(rMode==RENDER_WIREFRAME)cfg.drawFunc=drawCrispTetrahedron;
         }
         float zOff = (shape == SHAPE_OCTAHEDRON) ? 45.0f : 0.0f;
-        animateExpandingCollapsingBase(cfg.drawFunc, cfg.expandMaxRadius, durationMs, rMode, sMode, speedMs, pal, false, 0.0f, 0.0f, 0.0f, zOff, stretch);
+        animateExpandingCollapsingBase(cfg.drawFunc, cfg.expandMaxRadius, durationMs, rMode, sMode, moveMs, pal, false, 0.0f, 0.0f, 0.0f, zOff, stretch);
     }
     //If you just pass an HTMLColorCode, it implies SOLID
-    static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t speedMs = 15, bool stretch = true) {
-        animateExpandingCollapsing(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, speedMs, stretch);
+    static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t moveMs = 15, bool stretch = true) {
+        animateExpandingCollapsing(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, moveMs, stretch);
     }
     //If you just pass a ShaderMode for something like hiphotic, it implies an ignored palette
-    static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t speedMs = 15, bool stretch = true) {
-        animateExpandingCollapsing(shape, durationMs, rMode, RainbowColors_p, sMode, speedMs, stretch);
+    static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t moveMs = 15, bool stretch = true) {
+        animateExpandingCollapsing(shape, durationMs, rMode, RainbowColors_p, sMode, moveMs, stretch);
     }
 
     // --- animateTumbling ---
@@ -635,20 +639,20 @@ public:
     }
 
        // --- animateSpring ---
-    static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, uint32_t speedMs = 15, bool stretch = false) {
+    static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, uint32_t moveMs = 15, bool stretch = false) {
         pal = applyShapeColorHacks(shape, pal, sMode);
         rMode = applyShapeRenderHacks(shape, rMode);
         ShapeConfig cfg = getShapeConfig(shape);
         DrawShapeFunc draw = cfg.drawFunc;
         if (shape == SHAPE_BOX) draw = (DrawShapeFunc)GeometryEngine::drawBox;
-        animateSpringBase(draw, cfg.expandMaxRadius, durationMs, rMode, sMode, speedMs, pal, false, 0.0f, 0.0f, 0.0f, stretch);
+        animateSpringBase(draw, cfg.expandMaxRadius, durationMs, rMode, sMode, moveMs, pal, false, 0.0f, 0.0f, 0.0f, stretch);
     }
     //If you just pass an HTMLColorCode, it implies SOLID
-    static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t speedMs = 15, bool stretch = false) {
-        animateSpring(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, speedMs, stretch);
+    static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t moveMs = 15, bool stretch = false) {
+        animateSpring(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, moveMs, stretch);
     }
     //If you just pass a ShaderMode for something like hiphotic, it implies an ignored palette
-    static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t speedMs = 15, bool stretch = false) {
-        animateSpring(shape, durationMs, rMode, RainbowColors_p, sMode, speedMs, stretch);
+    static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t moveMs = 15, bool stretch = false) {
+        animateSpring(shape, durationMs, rMode, RainbowColors_p, sMode, moveMs, stretch);
     }
 };

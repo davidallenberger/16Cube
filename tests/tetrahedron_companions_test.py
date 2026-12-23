@@ -63,10 +63,10 @@ int main(){
    assert((receivedPyramids==GeometryEngine::CornerPyramidMode::EightCorners)==(roll==2));}
  }
 
- const uint32_t speedMs=50;
+ const uint32_t moveMs=50;
  const float seconds=.75f,baseCycle=3.6f*seconds+.15f;
  assert(ShapeTiming::expansionHoldMs(50)==150&&ShapeTiming::expansionHoldMs(25)==75);
- // The peak pause matches classic expansion: 3*speedMs, not 320 ms.
+ // The peak pause matches classic expansion: 3*moveMs, not 320 ms.
  assert(TetrahedronCompanions::sample(1.50f+.149f,seconds,50,false).stage==2);
  assert(TetrahedronCompanions::sample(1.50f+.151f,seconds,50,false).stage==3);
  assert(TetrahedronCompanions::sample(2.10f+.149f,seconds,50,true).stage==3);
@@ -79,7 +79,7 @@ int main(){
  for(bool sequential:{false,true}){
   const float cycle=baseCycle+(sequential?0:.15f);
   bool seen[5]={};
-  for(unsigned tick=0;tick<14000;++tick){auto f=TetrahedronCompanions::sample(tick*.001f,seconds,speedMs,sequential);
+  for(unsigned tick=0;tick<14000;++tick){auto f=TetrahedronCompanions::sample(tick*.001f,seconds,moveMs,sequential);
    assert(f.main>=-.00001f&&f.main<=1.00001f&&f.companions>=-.00001f&&f.companions<=1.00001f);
    seen[f.stage]=true;assert(f.eight==0);
    if(sequential){
@@ -93,14 +93,14 @@ int main(){
    }
   }
   for(bool stage:seen)assert(stage);
-  assert(!TetrahedronCompanions::sample(cycle-.001f,seconds,speedMs,sequential).inverted);
-  assert(TetrahedronCompanions::sample(cycle+.001f,seconds,speedMs,sequential).inverted);
+  assert(!TetrahedronCompanions::sample(cycle-.001f,seconds,moveMs,sequential).inverted);
+  assert(TetrahedronCompanions::sample(cycle+.001f,seconds,moveMs,sequential).inverted);
  }
  bool sawFour=false,sawEight=false;
  for(unsigned tick=0;tick<14000;++tick){
   const float t=tick*.001f;
-  auto f=TetrahedronCompanions::sample(t,seconds,speedMs,true,true);
-  auto baseline=TetrahedronCompanions::sample(t,seconds,speedMs,true,false);
+  auto f=TetrahedronCompanions::sample(t,seconds,moveMs,true,true);
+  auto baseline=TetrahedronCompanions::sample(t,seconds,moveMs,true,false);
   assert(f.main==baseline.main&&f.stage==baseline.stage&&f.inverted==baseline.inverted);
   assert((f.main>0)+(f.companions>0)+(f.eight>0)<=1);
   if(f.inverted){assert(f.eight==baseline.companions&&f.companions==0);sawEight|=f.eight>0;}

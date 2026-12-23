@@ -179,7 +179,7 @@ remain; both pairs temporarily lead the ambient deck. No geometry/timing change.
 
 2026-12-03: removed both contrasting-material tetrahedron cards and their color
 selection code. The remaining two share the center texture throughout, named
-Companions and Gap Fill. Their peak hold now uses the classic 3 × speedMs rule
+Companions and Gap Fill. Their peak hold now uses the classic 3 × moveMs rule
 (normally 150 ms), replacing the former 320 ms white-pulse interval.
 
 2026-12-03: added two Gap Fill auditions that append an eight-pyramid stage

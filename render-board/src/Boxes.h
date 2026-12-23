@@ -6,82 +6,68 @@
 #include "GeometryEngine.h"
 
 class Boxes {
-    static void animateFastCornerPulse(RenderMode rMode, TextureState &tex, bool travel, uint32_t speedMs) {
-        auto getCorner = [](uint8_t &cx, uint8_t &cy, uint8_t &cz) {
-            cx = (random8(2) == 0) ? 0 : RNDR_X - 1;
-            cy = (random8(2) == 0) ? 0 : RNDR_Y - 1;
-            cz = (random8(2) == 0) ? 0 : RNDR_Z - 1;
-        };
-
-        uint8_t cx1, cy1, cz1; getCorner(cx1, cy1, cz1);
-        uint8_t cx2 = cx1, cy2 = cy1, cz2 = cz1;
-
-        if (travel) {
-            do { getCorner(cx2, cy2, cz2); } while (cx1 == cx2 && cy1 == cy2 && cz1 == cz2);
-        }
-
-        uint8_t maxSize = max(RNDR_X, max(RNDR_Y, RNDR_Z));
-
-        auto applyBounds = [&](uint8_t size, uint8_t cx, uint8_t cy, uint8_t cz, uint8_t &x0, uint8_t &y0, uint8_t &z0, uint8_t &x1, uint8_t &y1, uint8_t &z1) {
-            if (cx == 0) { x0 = 0; x1 = min((int)RNDR_X - 1, size - 1); } else { x1 = RNDR_X - 1; x0 = max(0, (int)RNDR_X - size); }
-            if (cy == 0) { y0 = 0; y1 = min((int)RNDR_Y - 1, size - 1); } else { y1 = RNDR_Y - 1; y0 = max(0, (int)RNDR_Y - size); }
-            if (cz == 0) { z0 = 0; z1 = min((int)RNDR_Z - 1, size - 1); } else { z1 = RNDR_Z - 1; z0 = max(0, (int)RNDR_Z - size); }
-        };
-
-        uint32_t lastFrameTime = millis();
-
-        for (uint8_t size = 1; size <= maxSize; size++) {
-            uint8_t x0, y0, z0, x1, y1, z1; applyBounds(size, cx1, cy1, cz1, x0, y0, z0, x1, y1, z1);
-            clearAll(); GeometryEngine::drawFastBox(x0, y0, z0, x1, y1, z1, rMode, tex); showCube();
-            uint32_t now = millis(); tex.advance(now - lastFrameTime); lastFrameTime = now;
-            if (speedMs > 0) delay(speedMs); else yield();
-        }
-        for (int size = maxSize - 1; size >= 1; size--) {
-            uint8_t x0, y0, z0, x1, y1, z1; applyBounds((uint8_t)size, cx2, cy2, cz2, x0, y0, z0, x1, y1, z1);
-            clearAll(); GeometryEngine::drawFastBox(x0, y0, z0, x1, y1, z1, rMode, tex); showCube();
-            uint32_t now = millis(); tex.advance(now - lastFrameTime); lastFrameTime = now;
-            if (speedMs > 0) delay(speedMs); else yield();
+    // One whole light every moveMs; the texture flows in between.
+    template <typename Draw>
+    static void animateSteps(int steps, uint32_t moveMs, TextureState &tex, Draw draw) {
+        const uint32_t started = millis();
+        uint32_t lastFrame = started;
+        while (true) {
+            const uint32_t now = millis();
+            const int step = (now - started) / max(uint32_t(1), moveMs);
+            if (step >= steps) return;
+            tex.advance(now - lastFrame); lastFrame = now;
+            clearAll(); draw(step); showCube(); yield();
         }
     }
 
-    static void animateFastCenterPulse(RenderMode rMode, TextureState &tex, uint32_t speedMs) {
-        int cx1 = (RNDR_X - 1) / 2, cx2 = RNDR_X / 2;
-        int cy1 = (RNDR_Y - 1) / 2, cy2 = RNDR_Y / 2;
-        int cz1 = (RNDR_Z - 1) / 2, cz2 = RNDR_Z / 2;
-        uint8_t max_r = max(RNDR_X, max(RNDR_Y, RNDR_Z)) / 2;
+    // Grows out of one corner to fill the cube, then shrinks into the same or
+    // another corner.
+    static void animateFastCornerPulse(RenderMode rMode, TextureState &tex, bool travel, uint32_t moveMs) {
+        uint8_t from[3], to[3];
+        for (uint8_t &high : from) high = random8(2);
+        do {
+            for (int axis = 0; axis < 3; ++axis) to[axis] = travel ? random8(2) : from[axis];
+        } while (travel && from[0] == to[0] && from[1] == to[1] && from[2] == to[2]);
 
-        auto applyBounds = [&](uint8_t r, uint8_t &x0, uint8_t &y0, uint8_t &z0, uint8_t &x1, uint8_t &y1, uint8_t &z1) {
-            x0 = max(0, cx1 - r); x1 = min((int)RNDR_X - 1, cx2 + r);
-            y0 = max(0, cy1 - r); y1 = min((int)RNDR_Y - 1, cy2 + r);
-            z0 = max(0, cz1 - r); z1 = min((int)RNDR_Z - 1, cz2 + r);
-        };
-
-        uint32_t lastFrameTime = millis();
-
-        for (uint8_t r = 0; r <= max_r; r++) {
-            uint8_t x0, y0, z0, x1, y1, z1; applyBounds(r, x0, y0, z0, x1, y1, z1);
-            clearAll(); GeometryEngine::drawFastBox(x0, y0, z0, x1, y1, z1, rMode, tex); showCube();
-            uint32_t now = millis(); tex.advance(now - lastFrameTime); lastFrameTime = now;
-            if (speedMs > 0) delay(speedMs); else yield();
-        }
-        for (int r = max_r - 1; r >= 0; r--) {
-            uint8_t x0, y0, z0, x1, y1, z1; applyBounds((uint8_t)r, x0, y0, z0, x1, y1, z1);
-            clearAll(); GeometryEngine::drawFastBox(x0, y0, z0, x1, y1, z1, rMode, tex); showCube();
-            uint32_t now = millis(); tex.advance(now - lastFrameTime); lastFrameTime = now;
-            if (speedMs > 0) delay(speedMs); else yield();
-        }
+        const int dims[3] = {RNDR_X, RNDR_Y, RNDR_Z};
+        const int maxSize = max(dims[0], max(dims[1], dims[2]));
+        animateSteps(2 * maxSize - 1, moveMs, tex, [&](int step) {
+            const bool growing = step < maxSize;
+            const int size = growing ? step + 1 : 2 * maxSize - 1 - step;
+            uint8_t low[3], high[3];
+            for (int axis = 0; axis < 3; ++axis) {
+                const bool atHigh = growing ? from[axis] : to[axis];
+                low[axis] = atHigh ? max(0, dims[axis] - size) : 0;
+                high[axis] = atHigh ? dims[axis] - 1 : min(dims[axis], size) - 1;
+            }
+            GeometryEngine::drawFastBox(low[0], low[1], low[2], high[0], high[1], high[2], rMode, tex);
+        });
     }
 
-    static void animatePulseBoxSequenceInternal(uint8_t iterations, bool travel, RenderMode rMode, ShaderMode sMode, CRGBPalette16 pal, uint32_t speedMs) {
+    static void animateFastCenterPulse(RenderMode rMode, TextureState &tex, uint32_t moveMs) {
+        const int dims[3] = {RNDR_X, RNDR_Y, RNDR_Z};
+        const int maxRadius = max(dims[0], max(dims[1], dims[2])) / 2;
+        animateSteps(2 * maxRadius + 1, moveMs, tex, [&](int step) {
+            const int r = maxRadius - abs(step - maxRadius);
+            uint8_t low[3], high[3];
+            for (int axis = 0; axis < 3; ++axis) {
+                low[axis] = max(0, (dims[axis] - 1) / 2 - r);
+                high[axis] = min(dims[axis] - 1, dims[axis] / 2 + r);
+            }
+            GeometryEngine::drawFastBox(low[0], low[1], low[2], high[0], high[1], high[2], rMode, tex);
+        });
+    }
+
+    static void animatePulseBoxSequenceInternal(uint8_t iterations, bool travel, RenderMode rMode, ShaderMode sMode, CRGBPalette16 pal, uint32_t moveMs) {
         if (iterations == 0) return;
         TextureState tex(sMode, pal, 1.0f);
-        for (int i = 0; i < iterations - 1; i++) animateFastCornerPulse(rMode, tex, travel, speedMs);
-        for (int i = 0; i < 2; i++) animateFastCenterPulse(rMode, tex, speedMs);
+        for (int i = 0; i < iterations - 1; i++) animateFastCornerPulse(rMode, tex, travel, moveMs);
+        for (int i = 0; i < 2; i++) animateFastCenterPulse(rMode, tex, moveMs);
     }
 
 public:
     // --- animateFlyingBox ---
-    static void animateFlyingBox(uint32_t durationMs, uint32_t speedMs) {
+    static void animateFlyingBox(uint32_t durationMs, uint32_t moveMs) {
         uint32_t startTime = millis();
 
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
@@ -97,25 +83,45 @@ public:
             PaletteUtils::logTexture("Flying Box", plan);
             TextureState tex(plan.sMode, plan.palette, 1.0f);
 
-            animateFastCornerPulse(rMode, tex, travel, speedMs);
+            animateFastCornerPulse(rMode, tex, travel, moveMs);
         }
     }
 
     // --- animatePulseBoxSequence ---
-    static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, uint32_t speedMs = 0) {
+    static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, uint32_t moveMs = 44) {
         pal = Shapes::applyShapeColorHacks(SHAPE_BOX, pal, sMode);
-        animatePulseBoxSequenceInternal(iterations, travel, rMode, sMode, pal, speedMs);
+        animatePulseBoxSequenceInternal(iterations, travel, rMode, sMode, pal, moveMs);
     }
     //If you just pass an HTMLColorCode, it implies SOLID
-    static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t speedMs = 0) {
-        animatePulseBoxSequence(iterations, travel, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, speedMs);
+    static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t moveMs = 44) {
+        animatePulseBoxSequence(iterations, travel, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, moveMs);
     }
     //If you just pass a ShaderMode for something like hiphotic, it implies an ignored palette
-    static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode, ShaderMode sMode, uint32_t speedMs = 0) {
-        animatePulseBoxSequence(iterations, travel, rMode, RainbowColors_p, sMode, speedMs);
+    static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode, ShaderMode sMode, uint32_t moveMs = 44) {
+        animatePulseBoxSequence(iterations, travel, rMode, RainbowColors_p, sMode, moveMs);
     }
 
-    static void animateMovingBoxes(uint32_t durationMs, uint32_t speedMs) {
+    // How much of light `at` a box covers along one axis, 0-255. The box reaches
+    // half a light past center +/- r, so on whole lights it is fully lit.
+    static uint8_t boxCoverage(int at, float center, float r) {
+        return uint8_t(255.0f * constrain(r + 1.0f - fabsf(at - center), 0.0f, 1.0f) + 0.5f);
+    }
+
+    // A solid box with anti-aliased faces: a face between two layers of lights
+    // fades from one to the next. Over another box it blends instead of dimming.
+    static void drawSmoothBox(float x, float y, float z, float r, const TextureState &tex) {
+        const auto low = [r](float center) { return uint8_t(max(0, int(ceilf(center - r - 1.0f)))); };
+        const auto high = [r](float center, int size) { return uint8_t(min(size - 1, int(floorf(center + r + 1.0f)))); };
+        GeometryEngine::rasterFastBox(low(x), low(y), low(z), high(x, RNDR_X), high(y, RNDR_Y), high(z, RNDR_Z),
+                                      RENDER_SOLID, [&](uint8_t px, uint8_t py, uint8_t pz) {
+            const uint8_t cover = scale8(scale8(boxCoverage(px, x, r), boxCoverage(py, y, r)), boxCoverage(pz, z, r));
+            if (cover) setVoxel(px, py, pz, blend(getVoxel(px, py, pz), tex.getColor(px, py, pz), cover));
+        });
+    }
+
+    // Three boxes, each sliding around its own rectangle, on the clock.
+    // The moving faces are anti-aliased (owner, 2026-12-23, over crisp ones).
+    static void animateMovingBoxes(uint32_t durationMs, float lightsPerSecond) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
         //float r = RNDR_X / 8.0f;
@@ -130,9 +136,9 @@ public:
         TexturePlan plan[3];
 
         for (int i = 0; i < 3; i++) {
-            x[i] = random16(r * 10, (RNDR_X - 1 - r) * 10) / 10.0f;
-            y[i] = random16(r * 10, (RNDR_Y - 1 - r) * 10) / 10.0f;
-            z[i] = random16(r * 10, (RNDR_Z - 1 - r) * 10) / 10.0f;
+            x[i] = roundf(random16(r * 10, (RNDR_X - 1 - r) * 10) / 10.0f);
+            y[i] = roundf(random16(r * 10, (RNDR_Y - 1 - r) * 10) / 10.0f);
+            z[i] = roundf(random16(r * 10, (RNDR_Z - 1 - r) * 10) / 10.0f);
 
             // Generate a guaranteed good shader/palette pairing for each box
             plan[i] = PaletteUtils::getRandomTexturePlan(false, true);
@@ -158,13 +164,13 @@ public:
             TextureState(plan[2].sMode, plan[2].palette, 1.0f)
         };
 
-        float step = 0.5f;
 
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis();
             uint32_t deltaMs = now - lastFrame;
             lastFrame = now;
 
+            const float step = lightsPerSecond * deltaMs / 1000.0f;
             clearAll();
 
             for (int i = 0; i < 3; i++) {
@@ -179,19 +185,12 @@ public:
                 }
 
                 // 3. Render and advance phase
-                uint8_t x0 = max(0, (int)round(x[i] - r));
-                uint8_t x1 = min((int)RNDR_X - 1, (int)round(x[i] + r));
-                uint8_t y0 = max(0, (int)round(y[i] - r));
-                uint8_t y1 = min((int)RNDR_Y - 1, (int)round(y[i] + r));
-                uint8_t z0 = max(0, (int)round(z[i] - r));
-                uint8_t z1 = min((int)RNDR_Z - 1, (int)round(z[i] + r));
-
-                GeometryEngine::drawFastBox(x0, y0, z0, x1, y1, z1, RENDER_SOLID, tex[i]);
+                drawSmoothBox(x[i], y[i], z[i], r, tex[i]);
                 tex[i].advance(deltaMs);
             }
 
             showCube();
-            if (speedMs > 0) delay(speedMs); else yield();
+            yield();
         }
     }
 };

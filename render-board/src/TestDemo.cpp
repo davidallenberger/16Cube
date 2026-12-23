@@ -40,19 +40,27 @@ namespace {
     const float SLOW_40 = 1.40f;
     const float SLOW_50 = 1.50f;
 
+    // SPEED. The first word of a name says how the number moves a card (see
+    // docs/architecture/GRAPHICS.md, "Speed"):
+    //   RATE_          distance per second, on the clock. Bigger = faster.
+    //   MOVE_MS_       time one step of a move takes, on the clock. Bigger = slower.
+    //   FRAME_WAIT_MS_ pause after every frame; only the scrolling text and icons.
+    //                  They move one light per frame. Bigger = slower.
+    //   FRAME_STEP_    change per frame; only Color Twinkles. Bigger = faster.
+    // Use RATE_ or MOVE_MS_ for new cards: they stay smooth at every speed.
     #ifdef HARDWARE_BURNCUBE
-        const float SCALE_MS   = 2.0f;  
-        const float SCALE_RATE = 0.5f;  
+        const float RATE_SCALE       = 0.5f; // Half the distance (RATE_, FRAME_STEP_).
+        const float MOVE_TIME_SCALE  = 2.0f; // Twice the time, just as smooth.
     #else
-        const float SCALE_MS   = 1.0f;  
-        const float SCALE_RATE = 1.0f;  
+        const float RATE_SCALE       = 1.0f;
+        const float MOVE_TIME_SCALE  = 1.0f;
     #endif
 
-    // `percent` % of the speed of a card that waits delayMs after each frame:
-    // sending a frame takes about 17 ms on both cubes, so the wait alone must
+    // The frame wait that plays a card at `percent` % of its speed with waitMs.
+    // Sending a frame takes about 17 ms on both cubes, so the wait alone must
     // shrink by more than the percentage.
-    constexpr uint32_t frameDelayAt(uint32_t delayMs, uint32_t percent) {
-        return ((delayMs + 17) * 100 + percent / 2) / percent - 17;
+    constexpr uint32_t frameWaitAt(uint32_t waitMs, uint32_t percent) {
+        return ((waitMs + 17) * 100 + percent / 2) / percent - 17;
     }
 
     // A speed-up asked for on the BurnCube only; the desktop cube stays at 100%.
@@ -64,59 +72,81 @@ namespace {
         #endif
     }
 
-    // A still shape's texture runs on the clock, so a wait after each frame only
-    // took frames away: 25 ms, 50 on the BurnCube, and more at a slow speed
-    // setting. Clouds on the Box looked jerky (owner, 2026-12-23). The colors
-    // move at the same speed without it.
-    const uint32_t SPEED_MOTION_STATIC          = 0;
-    const uint32_t SPEED_MOTION_EXPAND_COLLAPSE = (uint32_t)(50 * SCALE_MS); 
-    const uint32_t SPEED_TETRAHEDRON_EXPAND     = (uint32_t)(50 * SCALE_MS * 100 / burnCubePercent(125)); // BurnCube at 125% (owner, 2026-12-20); tumble unchanged.
-    const uint32_t SPEED_MOTION_SPRING          = (uint32_t)(50 * SCALE_MS); 
-    const float    SPEED_MOTION_TUMBLING        = (1.0f * SCALE_RATE); 
-    const float    SPEED_MOTION_SPINNING        = (2.2f * SCALE_RATE); 
-    const float    SPEED_OCTAHEDRON_SPIN        = (1.1f * SCALE_RATE * burnCubePercent(125) / 100); // BurnCube at 125% (owner, 2026-12-20).
+    // A number of its own for each cube.
+    constexpr float perCube(float desktop, float burnCube) {
+        #ifdef HARDWARE_BURNCUBE
+        return burnCube;
+        #else
+        return desktop;
+        #endif
+    }
 
-    const uint32_t SPEED_SCENE_HINGE_DANCE      = frameDelayAt(22 * SCALE_MS, burnCubePercent(125)); // BurnCube at 125% (owner, 2026-12-20).
-    const uint32_t SPEED_SCENE_SPLAT            = (uint32_t)(19 * SCALE_MS);  
-    const uint32_t SPEED_SCENE_BOUNCE           = frameDelayAt(37 * SCALE_MS, burnCubePercent(125)); // BurnCube at 125% (owner, 2026-12-20).
-    const float    SPEED_SCENE_SADDLE           = (2.33f * SCALE_RATE); 
-    // Saddle's wait after each frame, by turning axis (X, Y, Z). BurnCube: Y at
-    // 125%, Z at 150% (owner, 2026-12-20); turning and flexing speed up together.
-    const uint32_t SADDLE_DELAY_MS[3] = {15, frameDelayAt(15, burnCubePercent(125)), frameDelayAt(15, burnCubePercent(150))};
-    const float    SPEED_SCENE_SINE_WAVE        = (0.48f * SCALE_RATE);
-    const float    SPEED_SCENE_RAIN             = (0.58f * SCALE_RATE); 
-    const float    SPEED_SCENE_CYCLONE          = (0.60f * SCALE_RATE);
-    const uint32_t SPEED_SCENE_VERT_STREAMER    = (uint32_t)(25 * SCALE_MS);   
-    const float    SPEED_SCENE_TORNADO          = (2.0f * SCALE_RATE)/SLOW_25; 
-    const float    HULA_COLOR_SPEED             = burnCubePercent(150) / 100.0f; // BurnCube at 150%, colors too (owner, 2026-12-21).
-    const float    SPEED_SCENE_HULA             = (2.33f * SCALE_RATE)/SLOW_25 * HULA_COLOR_SPEED;
-    const float    SPEED_SCENE_GALAXY           = burnCubePercent(125) / 100.0f; // BurnCube at 125% (owner, 2026-12-21).
-    const float    SPEED_SCENE_RANDOM_FALL      = (0.8f * SCALE_RATE); 
-    const uint32_t SPEED_SCENE_PIPES            = (uint32_t)(15 * SCALE_MS);   
-    const uint32_t SPEED_SCENE_WILD_MOUSE       = (uint32_t)(25 * SCALE_MS);   
-    const uint32_t SPEED_SCENE_WOBBLING_DISH    = (45.0f); //going to take a risk that we shouldn't slow down the wobbling dish to preserve the effect  
-    const uint32_t SPEED_SCENE_HELIX            = (uint32_t)(50 * SCALE_MS);  
-    const uint32_t SPEED_SCENE_FLYING_BOX       = (uint32_t)(25 * SCALE_MS);  
-    const uint32_t SPEED_SCENE_MOVING_BOXES     = (uint32_t)(40 * SCALE_MS);  
-    const uint32_t SPEED_SCENE_ROLLING_BALL     = (uint32_t)(25 * SCALE_MS);   
-    const uint32_t SPEED_SCENE_BOUNCING_BALL    = (uint32_t)(25 * SCALE_MS);   
-    const float    SPEED_SCENE_LAVA_LAMP        = (.125f * SCALE_RATE);
-
+    // --- RATE_: on the clock. Turns per second unless noted. ---
+    const float    RATE_TUMBLE               = 1.0f * RATE_SCALE; // Relative.
+    const float    RATE_SPIN                 = 2.2f * RATE_SCALE; // Relative.
+    const float    RATE_OCTAHEDRON_SPIN      = 1.1f * RATE_SCALE * burnCubePercent(125) / 100; // BurnCube at 125% (owner, 2026-12-20).
+    const float    RATE_SINE_WAVE            = 0.48f * RATE_SCALE; // Degrees per ms.
+    const float    RATE_CYCLONE              = 0.60f * RATE_SCALE;
+    const float    RATE_TORNADO              = (2.0f * RATE_SCALE)/SLOW_25;
+    const float    RATE_HULA_COLOR           = burnCubePercent(150) / 100.0f; // Relative. BurnCube at 150%, colors too (owner, 2026-12-21).
+    const float    RATE_HULA                 = (2.33f * RATE_SCALE)/SLOW_25 * RATE_HULA_COLOR;
+    const float    RATE_GALAXY               = burnCubePercent(125) / 100.0f; // Relative. BurnCube at 125% (owner, 2026-12-21).
+    const uint32_t RATE_WOBBLING_DISH        = 45; // Turns per minute, the same on both cubes to keep the wobble effect.
+    const float    RATE_LAVA_LAMP            = 1.0f * RATE_SCALE; // Relative. The card picks this or the slow one.
+    const float    RATE_LAVA_LAMP_SLOW       = 0.3f * RATE_SCALE;
     // 175% on both cubes, colors too (owner, 2026-12-20, from the desktop cube);
-    // on the BurnCube 125% of that (owner, 2026-12-21).
-    const float   DNA_SPIRAL_COLOR_SPEED       = 1.75f * burnCubePercent(125) / 100;
-    const float   SPEED_SCENE_DNA_SPIRAL       = 0.85f * SCALE_RATE * DNA_SPIRAL_COLOR_SPEED;
-    const uint8_t SPEED_SCENE_DRIFT_ROSE       = (uint8_t)(200 * SCALE_RATE);
-    const uint8_t SPEED_SCENE_PINWHEEL_ARMS    = (uint8_t)(32 * SCALE_RATE);
-    const uint8_t SPEED_SCENE_VECTOR_ARMS      = (uint8_t)(132 * SCALE_RATE);
-    const uint8_t SPEED_SCENE_BPM_CHECKERBOARD = (uint8_t)(64 * SCALE_RATE);  
-    const uint8_t SPEED_SCENE_COLOR_TWINKLES   = (uint8_t)(128 * SCALE_RATE); 
-    const uint8_t SPEED_SCENE_CHUNCHUN         = (uint8_t)(128 * SCALE_RATE); 
+    // on the BurnCube 125% of that (owner, 2026-12-21). Both relative.
+    const float    RATE_DNA_SPIRAL_COLOR     = 1.75f * burnCubePercent(125) / 100;
+    const float    RATE_DNA_SPIRAL           = 0.85f * RATE_SCALE * RATE_DNA_SPIRAL_COLOR;
+    // WLED-style effect speeds, 0-255.
+    const uint8_t  RATE_DRIFT_ROSE           = (uint8_t)(200 * RATE_SCALE);
+    const uint8_t  RATE_PINWHEEL_ARMS        = (uint8_t)(32 * RATE_SCALE);
+    const uint8_t  RATE_VECTOR_ARMS          = (uint8_t)(132 * RATE_SCALE);
+    const uint8_t  RATE_BPM_CHECKERBOARD     = (uint8_t)(64 * RATE_SCALE);
+    const uint8_t  RATE_CHUNCHUN             = (uint8_t)(128 * RATE_SCALE);
+
+    // Moved from a step per frame to the clock 2026-12-23, at the speed they had
+    // (frame rates measured on the desktop cube; BurnCube worked out from them).
+    const float    RATE_SADDLE               = 0.195f * RATE_SCALE;
+    const float    RATE_SADDLE_FLEX          = 60.2f; // Lights per second, the same on both cubes.
+    // Saddle's speed by turning axis (X, Y, Z), turning and flexing together.
+    // BurnCube: Y at 125%, Z at 150% (owner, 2026-12-20).
+    const float    SADDLE_AXIS_SPEED[3]      = {1.0f, burnCubePercent(125) / 100.0f, burnCubePercent(150) / 100.0f};
+    const float    RATE_MOVING_BOXES         = perCube(8.6f, 5.1f); // Lights per second.
+    const float    RATE_RAIN                 = 26.3f * RATE_SCALE; // Lights per second.
+    const float    RATE_RAIN_DROPS           = 45.3f; // New drops per second in light rain; medium 2x, heavy 3x.
+    const float    RATE_RANDOM_FALL          = 47.7f * RATE_SCALE; // Lights per second; the return is twice this.
+    const float    RATE_RANDOM_FALL_STARTS   = 477.0f; // Lights picked to let go, per second.
+
+    // --- MOVE_MS_: on the clock. ---
+    const uint32_t MOVE_MS_EXPAND            = (uint32_t)(50 * MOVE_TIME_SCALE); // Per half light of radius.
+    const uint32_t MOVE_MS_TETRAHEDRON_EXPAND = (uint32_t)(50 * MOVE_TIME_SCALE * 100 / burnCubePercent(125)); // BurnCube at 125% (owner, 2026-12-20); tumble unchanged.
+    const uint32_t MOVE_MS_SPRING            = (uint32_t)(50 * MOVE_TIME_SCALE); // Per light.
+    // Per light at the wall's outer edge; HingeMotion adds one 60 Hz frame to
+    // it, which is why frameWaitAt() works out the 125%.
+    const uint32_t MOVE_MS_HINGE_DANCE       = frameWaitAt(22 * MOVE_TIME_SCALE, burnCubePercent(125)); // BurnCube at 125% (owner, 2026-12-20).
+    const uint32_t MOVE_MS_HELIX             = (uint32_t)(50 * MOVE_TIME_SCALE); // Relative: 50 is full speed, 100 half.
+    const uint32_t MOVE_MS_VERT_STREAMER     = (uint32_t)perCube(51, 76); // Per light the path travels down.
+
+    // One whole light at a time, at the speed they had as a step per frame
+    // (measured on the desktop cube except Bounce; BurnCube worked out from it).
+    const uint32_t MOVE_MS_SPLAT             = (uint32_t)perCube(38, 57);
+    const uint32_t MOVE_MS_BOUNCE            = (uint32_t)perCube(57, 76); // BurnCube at 125% (owner, 2026-12-20).
+    const uint32_t MOVE_MS_PIPES             = (uint32_t)perCube(32, 47);
+    const uint32_t MOVE_MS_WILD_MOUSE        = (uint32_t)perCube(43, 68);
+    const uint32_t MOVE_MS_FLYING_BOX        = (uint32_t)perCube(44, 69);
+    // Julia moves on the clock; this only caps its frame rate.
+    const uint32_t FRAME_MS_JULIA            = (uint32_t)perCube(40, 80);
+
+    // --- FRAME_STEP_: change per frame. ---
+    const uint8_t  FRAME_STEP_COLOR_TWINKLES = (uint8_t)(128 * RATE_SCALE); // Fade per frame, 0-255 effect speed.
+
+    // --- Text and icons: one light per step, then the wait. ---
     #ifndef HARDWARE_BURNCUBE
-        const uint32_t SPEED_TEXT_ICONS         = (uint32_t)(95 * SCALE_MS);  
+        const uint32_t FRAME_WAIT_MS_TEXT_ICONS = 95;
         const uint16_t TEXT_CYCLES              = 2;
     #else
-        const uint32_t SPEED_TEXT_ICONS         = (uint32_t)(150);  
+        const uint32_t FRAME_WAIT_MS_TEXT_ICONS = 150;
         // BurnCube: two passes of each message, as in July (owner, 2026-12-21;
         // one pass 2026-12-14 to -21), about 31-51 s.
         const uint16_t TEXT_CYCLES              = 2;
@@ -505,35 +535,32 @@ namespace {
             switch (motion) {
                 case MOTION_STATIC: return "";
                 case MOTION_EXPAND_COLLAPSE: return concept == CONCEPT_SHAPE_TETRAHEDRON ?
-                    "SPEED_TETRAHEDRON_EXPAND" : "SPEED_MOTION_EXPAND_COLLAPSE";
-                case MOTION_SPRING: return "SPEED_MOTION_SPRING";
-                case MOTION_TUMBLING: return "SPEED_MOTION_TUMBLING";
+                    "MOVE_MS_TETRAHEDRON_EXPAND" : "MOVE_MS_EXPAND";
+                case MOTION_SPRING: return "MOVE_MS_SPRING";
+                case MOTION_TUMBLING: return "RATE_TUMBLE";
                 default: return concept == CONCEPT_SHAPE_OCTAHEDRON ?
-                    "SPEED_OCTAHEDRON_SPIN" : "SPEED_MOTION_SPINNING";
+                    "RATE_OCTAHEDRON_SPIN" : "RATE_SPIN";
             }
         }
         switch (concept) {
-#define REMOTE_SPEED(c) case CONCEPT_SCENE_##c: return "SPEED_SCENE_" #c;
-            REMOTE_SPEED(HINGE_DANCE) REMOTE_SPEED(SPLAT) REMOTE_SPEED(BOUNCE)
-            REMOTE_SPEED(SADDLE) REMOTE_SPEED(RAIN)
-            REMOTE_SPEED(SINE_WAVE)
-            REMOTE_SPEED(CYCLONE) REMOTE_SPEED(VERT_STREAMER) REMOTE_SPEED(TORNADO)
-            REMOTE_SPEED(HULA) REMOTE_SPEED(RANDOM_FALL) REMOTE_SPEED(PIPES)
-            REMOTE_SPEED(WILD_MOUSE)
-            REMOTE_SPEED(WOBBLING_DISH)
-            REMOTE_SPEED(HELIX)
-            REMOTE_SPEED(FLYING_BOX) REMOTE_SPEED(MOVING_BOXES) REMOTE_SPEED(ROLLING_BALL)
-            REMOTE_SPEED(BOUNCING_BALL) REMOTE_SPEED(LAVA_LAMP)
-            REMOTE_SPEED(DNA_SPIRAL) REMOTE_SPEED(DRIFT_ROSE)
-            REMOTE_SPEED(COLOR_TWINKLES) REMOTE_SPEED(VECTOR_ARMS)
-            REMOTE_SPEED(BPM_CHECKERBOARD) REMOTE_SPEED(PINWHEEL_ARMS)
+#define REMOTE_SPEED(kind, c) case CONCEPT_SCENE_##c: return #kind "_" #c;
+            REMOTE_SPEED(RATE, SINE_WAVE) REMOTE_SPEED(RATE, CYCLONE) REMOTE_SPEED(RATE, TORNADO)
+            REMOTE_SPEED(RATE, HULA) REMOTE_SPEED(RATE, WOBBLING_DISH) REMOTE_SPEED(RATE, LAVA_LAMP)
+            REMOTE_SPEED(RATE, DNA_SPIRAL) REMOTE_SPEED(RATE, DRIFT_ROSE) REMOTE_SPEED(RATE, VECTOR_ARMS)
+            REMOTE_SPEED(RATE, BPM_CHECKERBOARD) REMOTE_SPEED(RATE, PINWHEEL_ARMS)
+            REMOTE_SPEED(MOVE_MS, HINGE_DANCE) REMOTE_SPEED(MOVE_MS, HELIX)
+            REMOTE_SPEED(MOVE_MS, SPLAT) REMOTE_SPEED(MOVE_MS, BOUNCE) REMOTE_SPEED(MOVE_MS, VERT_STREAMER)
+            REMOTE_SPEED(MOVE_MS, PIPES) REMOTE_SPEED(MOVE_MS, WILD_MOUSE) REMOTE_SPEED(MOVE_MS, FLYING_BOX)
+            REMOTE_SPEED(RATE, MOVING_BOXES)
+            REMOTE_SPEED(RATE, SADDLE) REMOTE_SPEED(RATE, RAIN) REMOTE_SPEED(RATE, RANDOM_FALL)
+            REMOTE_SPEED(FRAME_STEP, COLOR_TWINKLES)
+            REMOTE_SPEED(FRAME_MS, JULIA)
 #undef REMOTE_SPEED
             case CONCEPT_SCENE_CHUNCHUN_SERP:
-            case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: return "SPEED_SCENE_CHUNCHUN";
-            case CONCEPT_SCENE_JULIA: return "Julia call: 40 * SCALE_MS";
+            case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: return "RATE_CHUNCHUN";
             default:
                 if (concept >= CONCEPT_SCENE_TEXT_FYB && concept <= CONCEPT_SCENE_TEXT_ISRAEL)
-                    return "SPEED_TEXT_ICONS";
+                    return "FRAME_WAIT_MS_TEXT_ICONS";
                 return "";
         }
     }
@@ -980,8 +1007,8 @@ namespace {
     // --- The Dispatcher ---
     void renderScene(uint8_t concept, ShapeType shape, uint8_t motionIdx, RenderMode rMode, ShaderMode sModeTracker, CRGBPalette16 pal, bool stretch, uint32_t durationMs, bool isTestMode, int currentStep, int totalSteps) {
         MotionType motion = (MotionType)motionIdx;
-        const float spinSpeed = shape == SHAPE_OCTAHEDRON ? SPEED_OCTAHEDRON_SPIN : SPEED_MOTION_SPINNING;
-        const uint32_t expandMs = shape == SHAPE_TETRAHEDRON ? SPEED_TETRAHEDRON_EXPAND : SPEED_MOTION_EXPAND_COLLAPSE;
+        const float spinSpeed = shape == SHAPE_OCTAHEDRON ? RATE_OCTAHEDRON_SPIN : RATE_SPIN;
+        const uint32_t expandMs = shape == SHAPE_TETRAHEDRON ? MOVE_MS_TETRAHEDRON_EXPAND : MOVE_MS_EXPAND;
 
         if (concept < NUM_SHAPES) {
             if (motion == MOTION_TUMBLING && (shape == SHAPE_OVOID || shape == SHAPE_CYLINDER || shape == SHAPE_TETRAHEDRON)) rMode = RENDER_SOLID;
@@ -1096,8 +1123,8 @@ namespace {
         if (concept < NUM_SHAPES) {
             if (motion == MOTION_STATIC) sprintf(speedBuf, "Self-Timed");
             else if (motion == MOTION_EXPAND_COLLAPSE) sprintf(speedBuf, "%u ms", expandMs);
-            else if (motion == MOTION_SPRING) sprintf(speedBuf, "%u ms", SPEED_MOTION_SPRING);
-            else if (motion == MOTION_TUMBLING) sprintf(speedBuf, "%.2f RPS", SPEED_MOTION_TUMBLING);
+            else if (motion == MOTION_SPRING) sprintf(speedBuf, "%u ms", MOVE_MS_SPRING);
+            else if (motion == MOTION_TUMBLING) sprintf(speedBuf, "%.2f RPS", RATE_TUMBLE);
             else if (motion == MOTION_SPINNING) sprintf(speedBuf, "%.2f RPS", spinSpeed);
 
             const char* displayStretch = (shape == SHAPE_BOX || shape == SHAPE_TETRAHEDRON || shape == SHAPE_OCTAHEDRON) ? (stretch ? "Yes" : "No") : "N/A";
@@ -1123,41 +1150,41 @@ namespace {
         }
 #endif
         else {
-            if (concept == CONCEPT_SCENE_HINGE_DANCE) sprintf(speedBuf, "%u ms", SPEED_SCENE_HINGE_DANCE);
-            else if (concept == CONCEPT_SCENE_SPLAT) sprintf(speedBuf, "%u ms", SPEED_SCENE_SPLAT);
-            else if (concept == CONCEPT_SCENE_BOUNCE) sprintf(speedBuf, "%u ms", SPEED_SCENE_BOUNCE);
-            else if (concept == CONCEPT_SCENE_SADDLE) sprintf(speedBuf, "%.2f step", SPEED_SCENE_SADDLE);
-            else if (concept == CONCEPT_SCENE_SINE_WAVE) sprintf(speedBuf, "%.2f phase", SPEED_SCENE_SINE_WAVE);
-            else if (concept == CONCEPT_SCENE_RAIN) sprintf(speedBuf, "%.2f vel", SPEED_SCENE_RAIN);
-            else if (concept == CONCEPT_SCENE_CYCLONE) sprintf(speedBuf, "%.2f RPS", SPEED_SCENE_CYCLONE);
-            else if (concept == CONCEPT_SCENE_VERT_STREAMER) sprintf(speedBuf, "%u ms", SPEED_SCENE_VERT_STREAMER);
-            else if (concept == CONCEPT_SCENE_TORNADO) sprintf(speedBuf, "%.2f RPS", SPEED_SCENE_TORNADO);
-            else if (concept == CONCEPT_SCENE_HULA) sprintf(speedBuf, "%.2f RPS", SPEED_SCENE_HULA);
-            else if (concept == CONCEPT_SCENE_RANDOM_FALL) sprintf(speedBuf, "%.2f vel", SPEED_SCENE_RANDOM_FALL);
+            if (concept == CONCEPT_SCENE_HINGE_DANCE) sprintf(speedBuf, "%u ms", MOVE_MS_HINGE_DANCE);
+            else if (concept == CONCEPT_SCENE_SPLAT) sprintf(speedBuf, "%u ms", MOVE_MS_SPLAT);
+            else if (concept == CONCEPT_SCENE_BOUNCE) sprintf(speedBuf, "%u ms", MOVE_MS_BOUNCE);
+            else if (concept == CONCEPT_SCENE_SADDLE) sprintf(speedBuf, "%.2f RPS", RATE_SADDLE);
+            else if (concept == CONCEPT_SCENE_SINE_WAVE) sprintf(speedBuf, "%.2f phase", RATE_SINE_WAVE);
+            else if (concept == CONCEPT_SCENE_RAIN) sprintf(speedBuf, "%.1f vel", RATE_RAIN);
+            else if (concept == CONCEPT_SCENE_CYCLONE) sprintf(speedBuf, "%.2f RPS", RATE_CYCLONE);
+            else if (concept == CONCEPT_SCENE_VERT_STREAMER) sprintf(speedBuf, "%u ms", MOVE_MS_VERT_STREAMER);
+            else if (concept == CONCEPT_SCENE_TORNADO) sprintf(speedBuf, "%.2f RPS", RATE_TORNADO);
+            else if (concept == CONCEPT_SCENE_HULA) sprintf(speedBuf, "%.2f RPS", RATE_HULA);
+            else if (concept == CONCEPT_SCENE_RANDOM_FALL) sprintf(speedBuf, "%.1f vel", RATE_RANDOM_FALL);
             else if (concept == CONCEPT_SCENE_FIREWORKS) sprintf(speedBuf, "Self-Timed");
-            else if (concept == CONCEPT_SCENE_PIPES) sprintf(speedBuf, "%u ms", SPEED_SCENE_PIPES);
-            else if (concept == CONCEPT_SCENE_WILD_MOUSE) sprintf(speedBuf, "%u ms", SPEED_SCENE_WILD_MOUSE);
+            else if (concept == CONCEPT_SCENE_PIPES) sprintf(speedBuf, "%u ms", MOVE_MS_PIPES);
+            else if (concept == CONCEPT_SCENE_WILD_MOUSE) sprintf(speedBuf, "%u ms", MOVE_MS_WILD_MOUSE);
             else if (concept == CONCEPT_SCENE_ATOM_SMASHER) sprintf(speedBuf, "Self-Timed");
             // This speed is stored as an integer. printf's %f requires a
             // double argument; supplying the integer was undefined behavior.
-            else if (concept == CONCEPT_SCENE_WOBBLING_DISH) snprintf(speedBuf, sizeof(speedBuf), "%.2f RPM", static_cast<double>(SPEED_SCENE_WOBBLING_DISH));
-            else if (concept == CONCEPT_SCENE_HELIX) sprintf(speedBuf, "%u ms", SPEED_SCENE_HELIX);
-            else if (concept == CONCEPT_SCENE_FLYING_BOX) sprintf(speedBuf, "%u ms", SPEED_SCENE_FLYING_BOX);
-            else if (concept == CONCEPT_SCENE_MOVING_BOXES) sprintf(speedBuf, "%u ms", SPEED_SCENE_MOVING_BOXES);
-            else if (concept == CONCEPT_SCENE_ROLLING_BALL) sprintf(speedBuf, "%u ms", SPEED_SCENE_ROLLING_BALL);
-            else if (concept == CONCEPT_SCENE_BOUNCING_BALL) sprintf(speedBuf, "%u ms", SPEED_SCENE_BOUNCING_BALL);
-            else if (concept == CONCEPT_SCENE_LAVA_LAMP) sprintf(speedBuf, "%.2fx", SPEED_SCENE_LAVA_LAMP);
-            else if (concept == CONCEPT_SCENE_DNA_SPIRAL) sprintf(speedBuf, "%.2fx", SPEED_SCENE_DNA_SPIRAL);
-            else if (concept == CONCEPT_SCENE_DRIFT_ROSE) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_DRIFT_ROSE);
-            else if (concept == CONCEPT_SCENE_COLOR_TWINKLES) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_COLOR_TWINKLES);
-            else if (concept == CONCEPT_SCENE_VECTOR_ARMS) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_VECTOR_ARMS);
-            else if (concept == CONCEPT_SCENE_CHUNCHUN_SERP) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_CHUNCHUN);
-            else if (lissajousCard(concept)) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_CHUNCHUN);
-            else if (concept == CONCEPT_SCENE_BPM_CHECKERBOARD) sprintf(speedBuf, "Spd: %u", SPEED_SCENE_BPM_CHECKERBOARD);
+            else if (concept == CONCEPT_SCENE_WOBBLING_DISH) snprintf(speedBuf, sizeof(speedBuf), "%.2f RPM", static_cast<double>(RATE_WOBBLING_DISH));
+            else if (concept == CONCEPT_SCENE_HELIX) sprintf(speedBuf, "%u ms", MOVE_MS_HELIX);
+            else if (concept == CONCEPT_SCENE_FLYING_BOX) sprintf(speedBuf, "%u ms", MOVE_MS_FLYING_BOX);
+            else if (concept == CONCEPT_SCENE_MOVING_BOXES) sprintf(speedBuf, "%.1f vel", RATE_MOVING_BOXES);
+            else if (concept == CONCEPT_SCENE_ROLLING_BALL) sprintf(speedBuf, "Self-Timed");
+            else if (concept == CONCEPT_SCENE_BOUNCING_BALL) sprintf(speedBuf, "Self-Timed");
+            else if (concept == CONCEPT_SCENE_LAVA_LAMP) snprintf(speedBuf, sizeof(speedBuf), "%.2fx or %.2fx", RATE_LAVA_LAMP, RATE_LAVA_LAMP_SLOW);
+            else if (concept == CONCEPT_SCENE_DNA_SPIRAL) sprintf(speedBuf, "%.2fx", RATE_DNA_SPIRAL);
+            else if (concept == CONCEPT_SCENE_DRIFT_ROSE) sprintf(speedBuf, "Spd: %u", RATE_DRIFT_ROSE);
+            else if (concept == CONCEPT_SCENE_COLOR_TWINKLES) sprintf(speedBuf, "Spd: %u", FRAME_STEP_COLOR_TWINKLES);
+            else if (concept == CONCEPT_SCENE_VECTOR_ARMS) sprintf(speedBuf, "Spd: %u", RATE_VECTOR_ARMS);
+            else if (concept == CONCEPT_SCENE_CHUNCHUN_SERP) sprintf(speedBuf, "Spd: %u", RATE_CHUNCHUN);
+            else if (lissajousCard(concept)) sprintf(speedBuf, "Spd: %u", RATE_CHUNCHUN);
+            else if (concept == CONCEPT_SCENE_BPM_CHECKERBOARD) sprintf(speedBuf, "Spd: %u", RATE_BPM_CHECKERBOARD);
             else if (concept == CONCEPT_SCENE_BOUNCING_BALLS) sprintf(speedBuf, "Self-Timed");
-            else if (concept == CONCEPT_SCENE_PINWHEEL_ARMS) sprintf(speedBuf, "Spd: %u",SPEED_SCENE_PINWHEEL_ARMS);
+            else if (concept == CONCEPT_SCENE_PINWHEEL_ARMS) sprintf(speedBuf, "Spd: %u",RATE_PINWHEEL_ARMS);
             else if (concept == CONCEPT_SCENE_BLACKHOLE) sprintf(speedBuf, "Self-Timed");
-            else if (concept >= CONCEPT_SCENE_TEXT_FYB && concept <= CONCEPT_SCENE_TEXT_ISRAEL) sprintf(speedBuf, "%u ms", SPEED_TEXT_ICONS);
+            else if (concept >= CONCEPT_SCENE_TEXT_FYB && concept <= CONCEPT_SCENE_TEXT_ISRAEL) sprintf(speedBuf, "%u ms", FRAME_WAIT_MS_TEXT_ICONS);
             else if (concept == CONCEPT_SCENE_RUBIKS) sprintf(speedBuf, "Self-Timed");
             else if (concept == CONCEPT_SCENE_TETRIS) snprintf(speedBuf, sizeof(speedBuf), "%lu sec", static_cast<unsigned long>(max((uint32_t)30, durationMs / 1000)));
             
@@ -1237,17 +1264,17 @@ namespace {
 
         if (concept < NUM_SHAPES) { 
             switch(motion) {
-                case MOTION_STATIC:          Shapes::animateStatic(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_STATIC, stretch); break;
+                case MOTION_STATIC:          Shapes::animateStatic(shape, durationMs, rMode, pal, sModeTracker, stretch); break;
                 case MOTION_EXPAND_COLLAPSE: Shapes::animateExpandingCollapsing(shape, durationMs, rMode, pal, sModeTracker, expandMs, stretch); break;
-                case MOTION_SPRING:          Shapes::animateSpring(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_SPRING, stretch); break;
-                case MOTION_TUMBLING:        Shapes::animateTumbling(shape, durationMs, rMode, pal, sModeTracker, SPEED_MOTION_TUMBLING, stretch); break;
+                case MOTION_SPRING:          Shapes::animateSpring(shape, durationMs, rMode, pal, sModeTracker, MOVE_MS_SPRING, stretch); break;
+                case MOTION_TUMBLING:        Shapes::animateTumbling(shape, durationMs, rMode, pal, sModeTracker, RATE_TUMBLE, stretch); break;
                 case MOTION_SPINNING:        Shapes::animateSpinning(shape, durationMs, spinSpeed, rMode, pal, sModeTracker, stretch); break;
             }
         } 
         else if (concept >= CONCEPT_SCENE_HINGE_DANCE && concept <= CONCEPT_SCENE_BOUNCE) { 
-            if (concept == CONCEPT_SCENE_HINGE_DANCE) Planes::animateHingeDance(durationMs, SPEED_SCENE_HINGE_DANCE);
-            else if (concept == CONCEPT_SCENE_SPLAT)  Planes::animateSplat(durationMs, SPEED_SCENE_SPLAT);
-            else Planes::animateBounce(durationMs, SPEED_SCENE_BOUNCE);
+            if (concept == CONCEPT_SCENE_HINGE_DANCE) Planes::animateHingeDance(durationMs, MOVE_MS_HINGE_DANCE);
+            else if (concept == CONCEPT_SCENE_SPLAT)  Planes::animateSplat(durationMs, MOVE_MS_SPLAT);
+            else Planes::animateBounce(durationMs, MOVE_MS_BOUNCE);
         }
         else if (concept == CONCEPT_SCENE_SADDLE || concept == CONCEPT_SCENE_SINE_WAVE) { 
             if (concept == CONCEPT_SCENE_SADDLE) {
@@ -1258,17 +1285,18 @@ namespace {
                 // its opposite, mostly edge-on from the other two. X: tips over and
                 // at times lies flat, edge-on to everyone.
                 const uint8_t axis = random8(3);
-                Serial.printf("Saddle | turns around %c | wait %u ms\n", "XYZ"[axis], unsigned(SADDLE_DELAY_MS[axis]));
-                Surfaces::animateHyperbolicParaboloid(durationMs, SPEED_SCENE_SADDLE, (Orientation)axis, pal, sModeTracker, SADDLE_DELAY_MS[axis]);
+                const float speed = SADDLE_AXIS_SPEED[axis];
+                Serial.printf("Saddle | turns around %c | %.2f RPS\n", "XYZ"[axis], speed * RATE_SADDLE);
+                Surfaces::animateHyperbolicParaboloid(durationMs, 360.0f * speed * RATE_SADDLE, (Orientation)axis, pal, sModeTracker, speed * RATE_SADDLE_FLEX);
             }
             else if (rockingSineWave) {
                 // Around X or Y, a coin toss (owner, 2026-12-18; was always X).
-                Surfaces::animateRockingSineWave(durationMs, SPEED_SCENE_SINE_WAVE, pal, sModeTracker, random8(2) == 1);
+                Surfaces::animateRockingSineWave(durationMs, RATE_SINE_WAVE, pal, sModeTracker, random8(2) == 1);
             } else {
                 #ifndef TARGET_2026_CUBOID
-                Surfaces::animateSineWave(durationMs, (Orientation)random8(3), WAVE_RADIAL, 360, pal, sModeTracker, SPEED_SCENE_SINE_WAVE);
+                Surfaces::animateSineWave(durationMs, (Orientation)random8(3), WAVE_RADIAL, 360, pal, sModeTracker, RATE_SINE_WAVE);
                 #else
-                Surfaces::animateSineWaveSplit2026(durationMs, 360, (SplitWaveMode2026)random8(4), pal, sModeTracker, SPEED_SCENE_SINE_WAVE);
+                Surfaces::animateSineWaveSplit2026(durationMs, 360, (SplitWaveMode2026)random8(4), pal, sModeTracker, RATE_SINE_WAVE);
                 #endif
             }
         }
@@ -1297,8 +1325,7 @@ namespace {
 #if INCLUDE_WLED_PALETTES
                 case CONCEPT_SCENE_PALETTE_AUDITION:
                     Shapes::animateStatic(SHAPE_BOX, durationMs, RENDER_SOLID,
-                                          WledPalettes::load(*paletteAudition), MODE_LINEAR_FLOW,
-                                          SPEED_MOTION_STATIC);
+                                          WledPalettes::load(*paletteAudition), MODE_LINEAR_FLOW);
                     break;
 #endif
                 case CONCEPT_SCENE_COMETS:        Streamers::animateComets(durationMs); break;
@@ -1323,7 +1350,7 @@ namespace {
                 case CONCEPT_SCENE_PS_GALAXY: {
                     Swirls::GalaxySettings settings;
                     settings.arms = random8(2, 4);
-                    settings.rate = SPEED_SCENE_GALAXY;
+                    settings.rate = RATE_GALAXY;
 #if CUBINA_WEB_REMOTE
                     settings.arms = 2 + remoteRoll(0, 2, settings.arms - 2);
                     WebRemote::publishVariant(0, "Version", "Two arms 50%|Three arms 50%", settings.arms - 2);
@@ -1347,82 +1374,82 @@ namespace {
                     break;
                 }
                 case CONCEPT_SCENE_ATOMIC_ORBITS:    Swirls::animateAtomicOrbits(durationMs); break;
-                case CONCEPT_SCENE_JULIA:          Surfaces::animateJulia(durationMs, 40 * SCALE_MS); break;
+                case CONCEPT_SCENE_JULIA:          Surfaces::animateJulia(durationMs, FRAME_MS_JULIA); break;
                 case CONCEPT_SCENE_RAIN: {
                     uint8_t drops = random8(1, 4);
 #if CUBINA_WEB_REMOTE
                     drops = 1 + remoteRoll(0, 3, drops - 1);
                     WebRemote::publishVariant(0, "Version", "Light rain 33%|Medium rain 33%|Heavy rain 33%", drops - 1);
 #endif
-                    Patterns::animateRain(durationMs, drops, SPEED_SCENE_RAIN, pal, sModeTracker); break;
+                    Patterns::animateRain(durationMs, drops * RATE_RAIN_DROPS, RATE_RAIN, pal, sModeTracker); break;
                 }
-                case CONCEPT_SCENE_CYCLONE:        Swirls::animateCyclone(durationMs, random8(2, 3), 0.04f, pal, sModeTracker, SPEED_SCENE_CYCLONE); break;
-                case CONCEPT_SCENE_VERT_STREAMER:  Streamers::animateVerticalStreamer(durationMs, SPEED_SCENE_VERT_STREAMER, 0.1875f, pal, sModeTracker); break;
-                case CONCEPT_SCENE_TORNADO:        Swirls::animateTornado(durationMs, 25, pal, SPEED_SCENE_TORNADO); break;
+                case CONCEPT_SCENE_CYCLONE:        Swirls::animateCyclone(durationMs, random8(2, 3), 0.04f, pal, sModeTracker, RATE_CYCLONE); break;
+                case CONCEPT_SCENE_VERT_STREAMER:  Streamers::animateVerticalStreamer(durationMs, MOVE_MS_VERT_STREAMER, 0.1875f, pal, sModeTracker); break;
+                case CONCEPT_SCENE_TORNADO:        Swirls::animateTornado(durationMs, pal, RATE_TORNADO); break;
                 case CONCEPT_SCENE_SPRING_SCULPTURE: SpringSculpture::animate(durationMs);break;
                 case CONCEPT_SCENE_VAPOR_BURST: SculptureBurst::animate(durationMs);break;
                 case CONCEPT_SCENE_SHAPE_MORPH: ShapeMorph::animate(durationMs);break;
                 case CONCEPT_SCENE_FLOATING_RINGS: Streamers::animateFloatingRings(durationMs);break;
-                case CONCEPT_SCENE_HULA:           Streamers::animateHula(durationMs, 20, pal, SPEED_SCENE_HULA, HULA_COLOR_SPEED); break;
-                case CONCEPT_SCENE_RANDOM_FALL:    Patterns::animateRandomFall(durationMs, SPEED_SCENE_RANDOM_FALL, SPEED_SCENE_RANDOM_FALL * 2.0f); break;
+                case CONCEPT_SCENE_HULA:           Streamers::animateHula(durationMs, pal, RATE_HULA, RATE_HULA_COLOR); break;
+                case CONCEPT_SCENE_RANDOM_FALL:    Patterns::animateRandomFall(durationMs, RATE_RANDOM_FALL, RATE_RANDOM_FALL * 2.0f, RATE_RANDOM_FALL_STARTS); break;
                 case CONCEPT_SCENE_FIREWORKS:      Explosions::animateFireworks(durationMs); break;
-                case CONCEPT_SCENE_PIPES:          Streamers::animateVerticalPipes(durationMs, SPEED_SCENE_PIPES); break;
+                case CONCEPT_SCENE_PIPES:          Streamers::animateVerticalPipes(durationMs, MOVE_MS_PIPES); break;
                 case CONCEPT_SCENE_WILD_MOUSE:
-                    Streamers::animateWildMouse(durationMs, SPEED_SCENE_WILD_MOUSE);
+                    Streamers::animateWildMouse(durationMs, MOVE_MS_WILD_MOUSE);
                     break;
                 case CONCEPT_SCENE_ATOM_SMASHER:   Explosions::animateAtomSmasher(durationMs); break;
-                case CONCEPT_SCENE_WOBBLING_DISH:  Surfaces::animateWobblingDish(durationMs, false, SPEED_SCENE_WOBBLING_DISH); break;
-                case CONCEPT_SCENE_HELIX:          Streamers::animateWhatTheHelix(durationMs, SPEED_SCENE_HELIX); break;
-                case CONCEPT_SCENE_FLYING_BOX:     Boxes::animateFlyingBox(durationMs, SPEED_SCENE_FLYING_BOX); break;
-                case CONCEPT_SCENE_MOVING_BOXES:   Boxes::animateMovingBoxes(durationMs, SPEED_SCENE_MOVING_BOXES); break;
+                case CONCEPT_SCENE_WOBBLING_DISH:  Surfaces::animateWobblingDish(durationMs, false, RATE_WOBBLING_DISH); break;
+                case CONCEPT_SCENE_HELIX:          Streamers::animateWhatTheHelix(durationMs, MOVE_MS_HELIX); break;
+                case CONCEPT_SCENE_FLYING_BOX:     Boxes::animateFlyingBox(durationMs, MOVE_MS_FLYING_BOX); break;
+                case CONCEPT_SCENE_MOVING_BOXES:   Boxes::animateMovingBoxes(durationMs, RATE_MOVING_BOXES); break;
                 case CONCEPT_SCENE_ROLLING_BALL: {
                     RenderMode ballMode = random8(100) < 30 ? RENDER_SHELL : RENDER_SOLID;
 #if CUBINA_WEB_REMOTE
                     ballMode = remoteRoll(0, 2, ballMode == RENDER_SHELL) ? RENDER_SHELL : RENDER_SOLID;
                     WebRemote::publishVariant(0, "Version", "Solid ball 70%|Hollow ball 30%", ballMode == RENDER_SHELL ? 1 : 0);
 #endif
-                    Balls::animateRollingBall(durationMs, ballMode, pal, sModeTracker, SPEED_SCENE_ROLLING_BALL); break;
+                    Balls::animateRollingBall(durationMs, ballMode, pal, sModeTracker); break;
                 }
-                case CONCEPT_SCENE_BOUNCING_BALL:  Balls::animateBouncingBall(durationMs, SPEED_SCENE_BOUNCING_BALL); break;
+                case CONCEPT_SCENE_BOUNCING_BALL:  Balls::animateBouncingBall(durationMs); break;
                 
-                case CONCEPT_SCENE_DNA_SPIRAL:     Streamers::animateDNASpiral(durationMs, RainbowColors_p, SPEED_SCENE_DNA_SPIRAL, DNA_SPIRAL_COLOR_SPEED); break;
+                case CONCEPT_SCENE_DNA_SPIRAL:     Streamers::animateDNASpiral(durationMs, RainbowColors_p, RATE_DNA_SPIRAL, RATE_DNA_SPIRAL_COLOR); break;
                 case CONCEPT_SCENE_DRIFT_ROSE:
-                    Streamers::animateDriftRose3D(durationMs, RainbowColors_p, SPEED_SCENE_DRIFT_ROSE, nullptr, nullptr, 0, true); break;
-                case CONCEPT_SCENE_COLOR_TWINKLES: Patterns::animateColorTwinkles(durationMs, SPEED_SCENE_COLOR_TWINKLES, 128); break;
-                case CONCEPT_SCENE_VECTOR_ARMS: Streamers::animateVectorArms(durationMs, SPEED_SCENE_VECTOR_ARMS); break;
-                case CONCEPT_SCENE_CHUNCHUN_SERP:  Streamers::animateChunchunVolumetric(durationMs, pal, SPEED_SCENE_CHUNCHUN, 32); break;
-                case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: Streamers::animateChunchunLissajous(durationMs, pal, SPEED_SCENE_CHUNCHUN); break;
-                case CONCEPT_SCENE_BPM_CHECKERBOARD:   Patterns::animateBpmVolumetric(durationMs, pal, SPEED_SCENE_BPM_CHECKERBOARD, BPM_CHECKERBOARD); break;
+                    Streamers::animateDriftRose3D(durationMs, RainbowColors_p, RATE_DRIFT_ROSE, nullptr, nullptr, 0, true); break;
+                case CONCEPT_SCENE_COLOR_TWINKLES: Patterns::animateColorTwinkles(durationMs, FRAME_STEP_COLOR_TWINKLES, 128); break;
+                case CONCEPT_SCENE_VECTOR_ARMS: Streamers::animateVectorArms(durationMs, RATE_VECTOR_ARMS); break;
+                case CONCEPT_SCENE_CHUNCHUN_SERP:  Streamers::animateChunchunVolumetric(durationMs, pal, RATE_CHUNCHUN, 32); break;
+                case CONCEPT_SCENE_CHUNCHUN_LISSAJOUS: Streamers::animateChunchunLissajous(durationMs, pal, RATE_CHUNCHUN); break;
+                case CONCEPT_SCENE_BPM_CHECKERBOARD:   Patterns::animateBpmVolumetric(durationMs, pal, RATE_BPM_CHECKERBOARD, BPM_CHECKERBOARD); break;
                 case CONCEPT_SCENE_BOUNCING_BALLS:    Balls::animateBouncingBalls(durationMs, pal); break;
                 case CONCEPT_SCENE_PINWHEEL_ARMS:
-                    Swirls::animatePinwheelArms(max(durationMs, Swirls::pinwheelArmsCycleMs), SPEED_SCENE_PINWHEEL_ARMS, true);
+                    Swirls::animatePinwheelArms(max(durationMs, Swirls::pinwheelArmsCycleMs), RATE_PINWHEEL_ARMS, true);
                     break;
                 case CONCEPT_SCENE_BLACKHOLE:      Swirls::animateBlackHole(durationMs); break;
 
                 case CONCEPT_SCENE_LAVA_LAMP: {
                     // Owner, 2026-12-17: the 2.5x speed was too fast for a lava lamp; removed.
-                    if (random8(2) == 0) Balls::animateLavaLamp(durationMs, 1.0f * SCALE_RATE, 0.20f, pal);
-                    else Balls::animateLavaLamp(durationMs, 0.3f * SCALE_RATE, 0.20f, pal);
+                    if (random8(2) == 0) Balls::animateLavaLamp(durationMs, RATE_LAVA_LAMP, 0.20f, pal);
+                    else Balls::animateLavaLamp(durationMs, RATE_LAVA_LAMP_SLOW, 0.20f, pal);
                     break;
                 }
 
                 // --- BILLBOARD DECK ---
                 case CONCEPT_SCENE_TEXT_FYB: 
-                    Letters::scrollTextCycles("Fuck Yer `C27` Burn", TEXT_CYCLES, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, true, 75); break;
+                    Letters::scrollTextCycles("Fuck Yer `C27` Burn", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, true, 75); break;
                 case CONCEPT_SCENE_ICONS_CCW: 
-                    Icons::scrollIcons("{(1.2.3),(4.5.6),(7.8.9.10),(11.12.13.14),(15.16.17.18),(19.20),21,22,23,24,25,26,27,28,30,31,32}", durationMs, SPEED_TEXT_ICONS, 120, false); break;
+                    Icons::scrollIcons("{(1.2.3),(4.5.6),(7.8.9.10),(11.12.13.14),(15.16.17.18),(19.20),21,22,23,24,25,26,27,28,30,31,32}", durationMs, FRAME_WAIT_MS_TEXT_ICONS, 120, false); break;
                 case CONCEPT_SCENE_ICONS_CW: 
-                    Icons::scrollIcons("{(1.2.3),(4.5.6),(7.8.9.10),(11.12.13.14),(15.16.17.18),(19.20),21,22,23,24,25,26,27,28,30,31,32}", durationMs, SPEED_TEXT_ICONS, 120, true); break;
+                    Icons::scrollIcons("{(1.2.3),(4.5.6),(7.8.9.10),(11.12.13.14),(15.16.17.18),(19.20),21,22,23,24,25,26,27,28,30,31,32}", durationMs, FRAME_WAIT_MS_TEXT_ICONS, 120, true); break;
                 case CONCEPT_SCENE_TEXT_PIZZA: 
-                    Letters::scrollTextCycles("`R30` KINKY PIZZA `R30`", TEXT_CYCLES, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::Gold, OceanColors_p, MODE_NOISE_FIELD, false, 75); break;
+                    Letters::scrollTextCycles("`R30` KINKY PIZZA `R30`", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Gold, OceanColors_p, MODE_NOISE_FIELD, false, 75); break;
                 case CONCEPT_SCENE_TEXT_CUBINA: 
-                    Letters::scrollTextCycles("`(4.5.6)` CUBINA `C27`", TEXT_CYCLES, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::Gold, OceanColors_p, MODE_NOISE_FIELD, false, 75); break;
+                    Letters::scrollTextCycles("`(4.5.6)` CUBINA `C27`", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Gold, OceanColors_p, MODE_NOISE_FIELD, false, 75); break;
                 case CONCEPT_SCENE_TEXT_YES: 
-                    Letters::scrollTextCycles("`25` Just Say Yes `24`", TEXT_CYCLES, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::White, ForestColors_p, MODE_NOISE_FIELD, false, 85); break;
+                    Letters::scrollTextCycles("`25` Just Say Yes `24`", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::White, ForestColors_p, MODE_NOISE_FIELD, false, 85); break;
                 case CONCEPT_SCENE_TEXT_YEAH: 
-                    Letters::scrollTextCycles("`C27` FUCK `23` YEAH! `28`", TEXT_CYCLES, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, false, 75); break;
+                    Letters::scrollTextCycles("`C27` FUCK `23` YEAH! `28`", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, false, 75); break;
                 case CONCEPT_SCENE_TEXT_ISRAEL: 
-                    Letters::scrollTextCycles("`HeM` `HySral` `HHy` `29`", TEXT_CYCLES, 1.0f, 1.0f, SPEED_TEXT_ICONS, CRGB::White, OceanColors_p, MODE_LINEAR_FLOW, false, 75, true); 
+                    Letters::scrollTextCycles("`HeM` `HySral` `HHy` `29`", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::White, OceanColors_p, MODE_LINEAR_FLOW, false, 75, true); 
                     break;
                             
                 // --- GAMES ---

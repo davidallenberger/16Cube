@@ -11,7 +11,7 @@ class JuliaRenderer {
     // Direct three-coordinate Julia recurrence. Each physical voxel supplies
     // its initial (x,y,z); c is shared by the whole frame. This is not a stack
     // of independent 2D images. No heap or scratch arena is needed.
-    static void animateJulia(uint32_t durationMs, uint32_t speedMs = 40,
+    static void animateJulia(uint32_t durationMs, uint32_t frameMs = 40,
                              bool cycleColors = true, bool varyC = true,
                              float (*closureInput)() = nullptr,
                              bool (*keepRunning)() = nullptr,
@@ -160,8 +160,8 @@ class JuliaRenderer {
             }
             */
             const uint32_t spent = uint32_t(millis() - frameStart);
-            if (spent < speedMs) {
-                delay(speedMs - spent);
+            if (spent < frameMs) {
+                delay(frameMs - spent);
             } else {
                 yield();
             }

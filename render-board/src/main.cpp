@@ -125,7 +125,6 @@ Shapes::animateStatic(
     RENDER_SOLID,           // Solid structural fill
     RainbowColors_p,          // Palette for the interference mapping
     MODE_DISTORTION_WAVES,  // The new 3D shader brush
-    25,                     // Speed (Irrelevant for static motion)
     false                   // No bounds stretching
 );
 // 1. THE CLASSIC SEQUENCE
@@ -273,12 +272,12 @@ Shapes::animateStatic(SHAPE_BOX, 10000, RENDER_SOLID, OceanColors_p, MODE_NOISE_
 // Behavior: The math evaluates distance from invisible orbiting centers. You will see 
 // glowing white spheres (lava lamps) moving through the box, with the empty space fading into Cloud blue.
 // Was metaballs
-// New functionality is to be able to give a general palette to metaballs to operate - 0 speedMs makes it go at a reasonable speed
-Shapes::animateStatic(SHAPE_BOX, 10000, RENDER_SOLID, PartyColors_p, MODE_DISTANCE_FIELD, 0);
-Shapes::animateStatic(SHAPE_BOX, 10000, RENDER_SOLID, RainbowColors_p, MODE_DISTANCE_FIELD, 0);
-Shapes::animateStatic(SHAPE_BOX, 10000, RENDER_SOLID, LavaColors_p, MODE_DISTANCE_FIELD, 0);
-Shapes::animateStatic(SHAPE_BOX, 10000, RENDER_SOLID, OceanColors_p, MODE_DISTANCE_FIELD, 0);
-Shapes::animateStatic(SHAPE_BOX, 10000, RENDER_SOLID, ForestColors_p, MODE_NOISE_FIELD, 0);
+// New functionality is to be able to give a general palette to metaballs to operate
+Shapes::animateStatic(SHAPE_BOX, 10000, RENDER_SOLID, PartyColors_p, MODE_DISTANCE_FIELD);
+Shapes::animateStatic(SHAPE_BOX, 10000, RENDER_SOLID, RainbowColors_p, MODE_DISTANCE_FIELD);
+Shapes::animateStatic(SHAPE_BOX, 10000, RENDER_SOLID, LavaColors_p, MODE_DISTANCE_FIELD);
+Shapes::animateStatic(SHAPE_BOX, 10000, RENDER_SOLID, OceanColors_p, MODE_DISTANCE_FIELD);
+Shapes::animateStatic(SHAPE_BOX, 10000, RENDER_SOLID, ForestColors_p, MODE_NOISE_FIELD);
 
 // THE SCATTER BRUSH (Palette Variance)
 // Behavior: Hash math assigns a mathematically random number to every single voxel. 
@@ -300,9 +299,9 @@ Shapes::animateExpandingCollapsing(SHAPE_BOX, 5000, RENDER_WIREFRAME, CRGB::Gree
 Shapes::animateExpandingCollapsing(SHAPE_BOX, 5000, RENDER_SOLID, PartyColors_p, MODE_UNIFORM_CYCLE, 25, true);
   
   // Specialty Box Movements
-Boxes::animateFlyingBox(5000,  10);
+Boxes::animateFlyingBox(5000, 44);
 
-Boxes::animateMovingBoxes(15000, 15);
+Boxes::animateMovingBoxes(15000, 8.5f);
 
 // 5. The Elevator Block (A solid cube sliding through the floor
 Shapes::animateSpring(SHAPE_BOX, 5000, RENDER_SOLID, LavaColors_p, MODE_NOISE_FIELD, 25);
@@ -420,39 +419,39 @@ Shapes::animateSpring(SHAPE_TETRAHEDRON, 5000, RENDER_SOLID, CRGB::Cyan, 25);
   
   //A bunch of vertical oriented winds, lines etc.
   // 1. The Classic Storm (Ocean colors, starts at 1.0 RPS, accelerates to 3.5 RPS)
-  Swirls::animateTornado(5000, 25, OceanColors_p, 1.0f);
+  Swirls::animateTornado(5000, OceanColors_p, 1.0f);
   // 2. Fire Whirl (Lava colors, starts violently fast at 2.5 RPS, accelerates to 8.75 RPS)
-  Swirls::animateTornado(5000, 30, LavaColors_p, 2.5f);
+  Swirls::animateTornado(5000, LavaColors_p, 2.5f);
   // 3. Magic Funnel (Rainbow cycling, slow, majestic wind-up)
-  Swirls::animateTornado(5000, 25, RainbowColors_p, 0.5f);
+  Swirls::animateTornado(5000, RainbowColors_p, 0.5f);
   // 1.5 revs per second (The speed you were seeing)
-  Streamers::animateHula(5000, 20, RainbowColors_p, 3.5f);
+  Streamers::animateHula(5000, RainbowColors_p, 3.5f);
   // 4.0 revs per second (Aggressive, rapid spinning)
-  Streamers::animateHula(5000, 20, LavaColors_p, 4.0f);
+  Streamers::animateHula(5000, LavaColors_p, 4.0f);
   // 8.0 revs per second (Helicopter mode)
-  Streamers::animateHula(5000, 20, OceanColors_p, 3.0f);
+  Streamers::animateHula(5000, OceanColors_p, 3.0f);
   // Classic 2-streamer cyclone using 4% volume and the Rainbow cycle
   Swirls::animateCyclone(5000, 2, 0.04f, RainbowColors_p, MODE_UNIFORM_CYCLE);
   // A denser 4-streamer vortex using 3% volume and the Lava cycle
   Swirls::animateCyclone(5000, 3, 0.03f, LavaColors_p, MODE_UNIFORM_CYCLE);
   // 1. VERTICAL STREAMER: Consumes 6.25% of the cube volume, wandering randomly
-  Streamers::animateVerticalStreamer(5000, 5, 0.1875f, RainbowColors_p, MODE_UNIFORM_CYCLE);
-  Streamers::animateVerticalPipes(5000, 30);
+  Streamers::animateVerticalStreamer(5000, 25, 0.1875f, RainbowColors_p, MODE_UNIFORM_CYCLE);
+  Streamers::animateVerticalPipes(5000, 32);
 
   // Version of rain
   // Uses default fallSpeed (0.4) and returnSpeed (0.8) for that fast "zoom" back up.
-  Patterns::animateRandomFall(10000);
-  Patterns::animateRain(5000, 2, 0.6f, PartyColors_p, MODE_SCATTER);
+  Patterns::animateRandomFall(10000, 22.0f, 44.0f, 440.0f);
+  Patterns::animateRain(5000, 86.0f, 26.0f, PartyColors_p, MODE_SCATTER);
   // Classic solid rain in a beautiful deep blue
-  Patterns::animateRain(5000, 2, 0.6f, CRGB::Blue);
+  Patterns::animateRain(5000, 86.0f, 26.0f, CRGB::Blue);
   // Acid rain: constantly cycling through neon party colors
-  Patterns::animateRain(5000, 3, 0.8f, PartyColors_p, MODE_UNIFORM_CYCLE);
+  Patterns::animateRain(5000, 129.0f, 34.0f, PartyColors_p, MODE_UNIFORM_CYCLE);
   // Lava rain: Heavy, slower drops drawn using the noise engine
-  Patterns::animateRain(5000, 1, 0.3f, LavaColors_p, MODE_NOISE_FIELD);
+  Patterns::animateRain(5000, 43.0f, 13.0f, LavaColors_p, MODE_NOISE_FIELD);
   
   //Misc
   // Scurries through a shifting rainbow space
-  Streamers::animateWildMouse(5000, 30);
+  Streamers::animateWildMouse(5000, 43);
   Explosions::animateFireworks(10000);
 
  
@@ -460,16 +459,16 @@ Shapes::animateSpring(SHAPE_TETRAHEDRON, 5000, RENDER_SOLID, CRGB::Cyan, 25);
   // PLANES
   // ==========================================
   Planes::animateHingeDance(30, 5);  
-  Planes::animateSplat(5);
-  Planes::animateBounce(5,10);  
+  Planes::animateSplat(5000);
+  Planes::animateBounce(5000, 57);  
 
   // ==========================================
   // HYPERBOLIC PARABOLOID (Saddle)
   // ==========================================
-  Surfaces::animateHyperbolicParaboloid(5000, 2.5f, 4.0f, 1.5f, OceanColors_p, MODE_NOISE_FIELD);
-  Surfaces::animateHyperbolicParaboloid(5000, 4.0f, AXIS_X, CRGB::Red); 
-  Surfaces::animateHyperbolicParaboloid(5000, -4.0f, AXIS_Z, MODE_HIPHOTIC);
-  Surfaces::animateHyperbolicParaboloid(5000, 1.0f, 0.0f, 5.0f, MODE_HIPHOTIC);
+  Surfaces::animateHyperbolicParaboloid(5000, 75.0f, 120.0f, 45.0f, OceanColors_p, MODE_NOISE_FIELD);
+  Surfaces::animateHyperbolicParaboloid(5000, 120.0f, AXIS_X, CRGB::Red); 
+  Surfaces::animateHyperbolicParaboloid(5000, -120.0f, AXIS_Z, MODE_HIPHOTIC);
+  Surfaces::animateHyperbolicParaboloid(5000, 30.0f, 0.0f, 150.0f, MODE_HIPHOTIC);
  
   // ==========================================
   // SINE WAVES 

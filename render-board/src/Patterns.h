@@ -103,7 +103,7 @@ public:
     }
 // ==========================================
 
-    static void animateTheMatrix(uint32_t durationMs, uint32_t stepMs = 25) {
+    static void animateTheMatrix(uint32_t durationMs) {
         struct Column {
             float headZ;
             uint8_t fallTimeTenths;
@@ -150,14 +150,16 @@ public:
                 }
             }
             showCube();
-            delay(stepMs);
+            yield();
         }
     }
 
-    static void animateRain(uint32_t durationMs, int dropsPerFrame, float fallSpeed, CRGBPalette16 pal, ShaderMode sMode) {
+    // Drops start at dropsPerSecond and fall at lightsPerSecond, on the clock.
+    static void animateRain(uint32_t durationMs, float dropsPerSecond, float lightsPerSecond, CRGBPalette16 pal, ShaderMode sMode) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
         float masterPhase = 0.0f;
+        float dropsDue = 0.0f;
         const int MAX_DROPS = 150;
         float dX[MAX_DROPS], dY[MAX_DROPS], dZ[MAX_DROPS];
         bool active[MAX_DROPS] = {false};
@@ -172,7 +174,9 @@ public:
             tex.phase = (uint32_t)masterPhase;
             tex.initMath();
 
-            for (int i = 0; i < dropsPerFrame; i++) {
+            const float fallen = lightsPerSecond * deltaMs / 1000.0f;
+            dropsDue += dropsPerSecond * deltaMs / 1000.0f;
+            for (; dropsDue >= 1.0f; dropsDue -= 1.0f) {
                 for (int j = 0; j < MAX_DROPS; j++) {
                     if (!active[j]) { active[j] = true; dX[j] = random8(RNDR_X); dY[j] = random8(RNDR_Y); dZ[j] = RNDR_Z - 1.0f; break; }
                 }
@@ -204,27 +208,34 @@ public:
                         }
                     }
 
-                    dZ[j] -= fallSpeed;
+                    dZ[j] -= fallen;
 
                     // Let it fall to -1.5f so the tail has time to hit the Z=0 floor before deleting
                     if (dZ[j] < -1.5f) active[j] = false;
                 }
             }
-            showCube(); delay(5);
+            showCube(); yield();
         }
     }
-    static void animateRain(uint32_t durationMs, int dropsPerFrame, float fallSpeed, CRGB::HTMLColorCode colorCode) { animateRain(durationMs, dropsPerFrame, fallSpeed, CRGBPalette16(CRGB(colorCode)),MODE_SOLID); }
-    static void animateRain(uint32_t durationMs) { animateRain(durationMs, 2, 0.8f, OceanColors_p, MODE_LINEAR_FLOW);}
+    static void animateRain(uint32_t durationMs, float dropsPerSecond, float lightsPerSecond, CRGB::HTMLColorCode colorCode) { animateRain(durationMs, dropsPerSecond, lightsPerSecond, CRGBPalette16(CRGB(colorCode)),MODE_SOLID); }
+    static void animateRain(uint32_t durationMs) { animateRain(durationMs, 86.0f, 34.0f, OceanColors_p, MODE_LINEAR_FLOW);}
 
-    static void animateRandomFall(uint32_t durationMs, float fallSpeed = 0.4f, float returnSpeed = 0.8f) {
-        uint32_t startTime = millis();
+    // Lights let go at startsPerSecond (picks, some on lights already moving),
+    // fall, wait, then rise again. Speeds are lights per second, on the clock.
+    static void animateRandomFall(uint32_t durationMs, float fallRate, float returnRate, float startsPerSecond) {
+        uint32_t startTime = millis(), lastFrame = startTime;
+        float startsDue = 1.0f;
         float zPos[16][16]; uint8_t state[16][16];
         for(int x = 0; x < RNDR_X; x++) { for(int y = 0; y < RNDR_Y; y++) { zPos[x][y] = RNDR_Z - 1.0f; state[x][y] = 0; } }
         bool returnPhase = false; int totalVoxels = RNDR_X * RNDR_Y;
 
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
-            clearAll(); int atBottom = 0, atTop = 0, triggersPerFrame = max(1, totalVoxels / 30);
-            for(int i = 0; i < triggersPerFrame; i++) {
+            const uint32_t now = millis();
+            const float seconds = (now - lastFrame) / 1000.0f;
+            lastFrame = now;
+            const float fallen = fallRate * seconds, risen = returnRate * seconds;
+            clearAll(); int atBottom = 0, atTop = 0;
+            for (startsDue += startsPerSecond * seconds; startsDue >= 1.0f; startsDue -= 1.0f) {
                 int rx = random8(RNDR_X), ry = random8(RNDR_Y);
                 if (!returnPhase && state[rx][ry] == 0) state[rx][ry] = 1;
                 if (returnPhase && state[rx][ry] == 2) state[rx][ry] = 3;
@@ -232,8 +243,8 @@ public:
 
             for(int x = 0; x < RNDR_X; x++) {
                 for(int y = 0; y < RNDR_Y; y++) {
-                    if (state[x][y] == 1) { zPos[x][y] -= fallSpeed; if (zPos[x][y] <= 0.0f) { zPos[x][y] = 0.0f; state[x][y] = 2; } }
-                    else if (state[x][y] == 3) { zPos[x][y] += returnSpeed; if (zPos[x][y] >= RNDR_Z - 1.0f) { zPos[x][y] = RNDR_Z - 1.0f; state[x][y] = 0; } }
+                    if (state[x][y] == 1) { zPos[x][y] -= fallen; if (zPos[x][y] <= 0.0f) { zPos[x][y] = 0.0f; state[x][y] = 2; } }
+                    else if (state[x][y] == 3) { zPos[x][y] += risen; if (zPos[x][y] >= RNDR_Z - 1.0f) { zPos[x][y] = RNDR_Z - 1.0f; state[x][y] = 0; } }
                     if (state[x][y] == 0) atTop++; if (state[x][y] == 2) atBottom++;
                     float zRatio = zPos[x][y] / (RNDR_Z - 1.0f);
                     CRGB color = blend(CRGB::Blue, CRGB::Red, (uint8_t)(zRatio * 255.0f));
@@ -242,8 +253,8 @@ public:
                     else if (state[x][y] == 3 && zInt - 1 >= 0) { CRGB tail = color; tail.nscale8(80); setVoxel(x, y, zInt - 1, tail); }
                 }
             }
-            if (!returnPhase && atBottom == totalVoxels) { showCube(); delay(600); returnPhase = true; }
-            else if (returnPhase && atTop == totalVoxels) { showCube(); delay(600); returnPhase = false; }
+            if (!returnPhase && atBottom == totalVoxels) { showCube(); delay(600); returnPhase = true; lastFrame = millis(); }
+            else if (returnPhase && atTop == totalVoxels) { showCube(); delay(600); returnPhase = false; lastFrame = millis(); }
             showCube(); yield();
         }
     }
@@ -270,7 +281,7 @@ public:
 
     // Based on WLED's Tartan (Elliott Kember, modified by Andrew Tuline).
     // The three stripe profiles are evaluated separately, then added in RGB.
-    static void animateTartan(uint32_t durationMs, uint32_t stepMs = 24) {
+    static void animateTartan(uint32_t durationMs) {
         constexpr float bandCutoff = 0.35f;
         constexpr uint8_t peak = 144;
         const CRGBPalette16 palette = RainbowColors_p;
@@ -316,7 +327,7 @@ public:
                 }
             }
             showCube();
-            delay(stepMs);
+            yield();
         }
     }
 };

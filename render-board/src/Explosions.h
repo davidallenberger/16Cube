@@ -31,12 +31,21 @@ struct PSImpactSettings {
 
 class Explosions {
     // Keep the established sparkle, brightness and tails for the original bursts.
-    static void drawKineticParticles(ParticleEngine::Pool& pool, float dt) {
+    // Drag is per update. dragMs is the frame time it was tuned at: the sparks
+    // then fly as far at any frame rate. 0 applies it once per frame.
+    static void drawKineticParticles(ParticleEngine::Pool& pool, float dt, float dragMs = 0.0f) {
+        float drag = -1.0f, frameDrag = 1.0f;
+        const float tailSeconds = 2.0f * (dragMs > 0.0f ? dragMs * 0.001f : dt);
         for (int i = 0; i < pool.size(); ++i) {
             auto& particle = pool[i];
             if (!particle.active) continue;
 
-            ParticleEngine::advance(particle, dt);
+            if (dragMs > 0.0f) {
+                if (particle.drag != drag) { drag = particle.drag; frameDrag = powf(drag, dt * 1000.0f / dragMs); }
+                particle.drag = frameDrag;
+                ParticleEngine::advance(particle, dt);
+                particle.drag = drag;
+            } else ParticleEngine::advance(particle, dt);
             const auto& p = particle.motion.position;
             const auto& v = particle.motion.velocity;
             int ix = (int)lroundf(p.x);
@@ -66,8 +75,8 @@ class Explosions {
                 if ((particle.flags & ParticleEngine::KineticTail) && currentSpeed > 5.0f) {
                     CRGB tailColor = drawColor;
                     tailColor.nscale8(80);
-                    ParticleEngine::drawParticlePoint({p.x - (v.x * dt * 2.0f),
-                        p.y - (v.y * dt * 2.0f), p.z - (v.z * dt * 2.0f)}, tailColor);
+                    ParticleEngine::drawParticlePoint({p.x - (v.x * tailSeconds),
+                        p.y - (v.y * tailSeconds), p.z - (v.z * tailSeconds)}, tailColor);
                 }
             }
         }
@@ -472,7 +481,7 @@ public:
                 }
             }
             else if (state == KINETIC_BLAST) {
-                drawKineticParticles(embers, dt);
+                drawKineticParticles(embers, dt, 33);
                 if (!embers.anyAlive() || now - stateTimer > 4000) {
                     currentCycle++;
                     if ((!TestDemo::playbackHeld() && targetCycles > 0 && currentCycle >= targetCycles) || (targetCycles <= 0 && (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)))) keepRunning = false;
@@ -488,15 +497,12 @@ public:
                 }
             }
             showCube();
-
-            // FIX 2: Explicit frame limiter to prevent ESP32 DMA starvation
-            // Replaces the naked 'yield()' call
-            delay(15);
+            yield();
         }
     }
     // A collision sheet breaks into one spark per 2x2 patch, using the
     // same drag, gravity, fade and tails as the Atom Smasher burst.
-    static void animateSmashingPlanesBurst(uint8_t axis, uint32_t stepMs) {
+    static void animateSmashingPlanesBurst(uint8_t axis) {
         const int dims[] = {RNDR_X, RNDR_Y, RNDR_Z};
         const uint8_t uAxis = (axis + 1) % 3;
         const uint8_t vAxis = (axis + 2) % 3;
@@ -523,15 +529,15 @@ public:
         }
 
         uint32_t lastFrame = millis();
-        delay(stepMs);
+        delay(16); // Holds the white flash one more frame.
         while (true) {
             const uint32_t now = millis();
             const float dt = (now - lastFrame) * 0.001f;
             lastFrame = now;
             clearAll();
-            drawKineticParticles(sparks, dt);
+            drawKineticParticles(sparks, dt, 34);
             showCube();
-            delay(stepMs);
+            yield();
             if (!sparks.anyAlive()) break;
         }
     }

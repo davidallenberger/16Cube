@@ -2,6 +2,7 @@
 #include "AppMemory.h"
 #include "CubeCore.h"
 #include "GeometryEngine.h"
+#include "TrailFade.h"
 #include "ParticleEffectSupport.h"
 #include "SoftPoint.h"
 #include "StreamerGeometry.h"
@@ -225,24 +226,25 @@ public:
         }, [&] { drawSpray(pool, palette, settings.cylinder); });
     }
 
-    static void animateVerticalPipes(uint32_t durationMs, uint32_t speedMs) {
+    static void animateVerticalPipes(uint32_t durationMs, uint32_t moveMs) {
         uint32_t startTime = millis(), lastFrame = millis(); float masterHue = 0.0f;
         uint8_t px[50], py[50], pz[50], pDir[50]; int activeCount = 0;
         for (uint8_t x = 0; x < RNDR_X; x++) { for (uint8_t y = 0; y < RNDR_Y; y++) { if (random8(7) == 0 && activeCount < 50) { px[activeCount] = x; py[activeCount] = y; pz[activeCount] = 0; pDir[activeCount] = random8(3); activeCount++; } } }
         clearAll(); 
+        StepPacer pacer; // One light every moveMs.
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now; masterHue -= 0.133f * deltaMs; 
-            CRGB currentFrameColor = CHSV((uint8_t)masterHue, 255, 255);
+            CRGB currentFrameColor = CHSV((uint8_t)(int)masterHue, 255, 255);
             for (int i = 0; i < activeCount; i++) {
                 if (random8(3) == 0) { pDir[i] = random8(3); for (int z = 0; z < RNDR_Z; z++) setVoxel(px[i], py[i], z, CRGB::Black); }
                 if (pDir[i] == 1) { if (pz[i] < RNDR_Z - 1) pz[i]++; else { pz[i]--; pDir[i] = 2; } } else if (pDir[i] == 2) { if (pz[i] > 0) pz[i]--; else { pz[i]++; pDir[i] = 1; } }
                 setVoxel(px[i], py[i], pz[i], currentFrameColor);
             }
-            showCube(); if (speedMs > 0) delay(speedMs); else yield();
+            showCube(); pacer.wait(moveMs);
         }
     }
 
-  static void animateHula(uint32_t durationMs, uint32_t speedMs, CRGBPalette16 pal = RainbowColors_p, float revsPerSec = 1.5f, float colorSpeed = 1.0f) {
+  static void animateHula(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float revsPerSec = 1.5f, float colorSpeed = 1.0f) {
         uint32_t startTime = millis(), lastFrameTime = millis(); float globalAngle = 0.0f, colorPhase = 0.0f, midZ = (RNDR_Z - 1) / 2.0f;
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis(); uint32_t deltaMs = now - lastFrameTime; lastFrameTime = now; clearAll();
@@ -252,7 +254,7 @@ public:
                 uint8_t layerColorIndex = (uint8_t)colorPhase + (z * 10); CRGB layerColor = ColorFromPalette(pal, layerColorIndex, 255, LINEARBLEND);
                 for (int x = 0; x < RNDR_X; x++) { for (int y = 0; y < RNDR_Y; y++) { float ux = ((x - RNDR_CX) * c) + ((y - RNDR_CY) * s), uy = -((x - RNDR_CX) * s) + ((y - RNDR_CY) * c), origX = ux + RNDR_CX, origY = uy + RNDR_CY; if (origX >= 0.0f && origX < size && origY >= 0.0f && origY < size) { setVoxel(x, y, z, layerColor); } } }
             }
-            showCube(); globalAngle += (revsPerSec * TWO_PI) * (deltaMs / 1000.0f); colorPhase += 100.0f * colorSpeed * (deltaMs / 1000.0f); if (speedMs > 0) delay(speedMs); else yield();
+            showCube(); globalAngle += (revsPerSec * TWO_PI) * (deltaMs / 1000.0f); colorPhase += 100.0f * colorSpeed * (deltaMs / 1000.0f); yield();
         }
     }
 
@@ -263,16 +265,15 @@ public:
     // Drawn as the true curve and softened up and down too, so the fully wound
     // hold (7 lights sideways per layer) shows no stair steps (What The Helix
     // Smooth promoted, owner 2026-12-20).
-    static void animateWhatTheHelix(uint32_t durationMs, uint32_t speedMs) {
+    static void animateWhatTheHelix(uint32_t durationMs, uint32_t moveMs) {
         uint32_t startTime = millis();
         uint32_t lastFrameTime = millis();
         
         float radius = (RNDR_X > 8) ? (RNDR_X / 2.0f) - 1.5f : 3.0f; 
         float thickness = (RNDR_X > 8) ? 1.5f : 1.25f; 
 
-        // TRANSLATE THE DELAY INTO A SMOOTH PHYSICS MULTIPLIER
-        // Baseline is 50. If speedMs is 100 (Burn Cube), physics run at 0.5x speed.
-        float physicsMultiplier = 50.0f / (float)(speedMs > 0 ? speedMs : 50);
+        // moveMs is relative: 50 is full speed, 100 (BurnCube) half. No frame waits.
+        float physicsMultiplier = 50.0f / (float)(moveMs > 0 ? moveMs : 50);
 
         // 1. THE ELEGANT MASTER CLOCK 
         float masterPhase = 0.0f;
@@ -352,7 +353,9 @@ public:
     // ==========================================
     // VERTICAL STREAMER (Internal Engine)
     // ==========================================
-    static void animateVerticalStreamer(uint32_t durationMs, uint32_t speedMs, float volumePercent, CRGBPalette16 pal,ShaderMode sMode) {
+    // Each head wanders in steps of moveMs and its path travels down one light per
+    // step. Frames between two steps draw the path part of the way, on the clock.
+    static void animateVerticalStreamer(uint32_t durationMs, uint32_t moveMs, float volumePercent, CRGBPalette16 pal,ShaderMode sMode) {
         const uint8_t count = 4;
         const uint32_t startTime = millis();
         float masterPhase = 0.0f;
@@ -360,8 +363,8 @@ public:
         // each the same brush radius as the former single 8x8 streamer.
         // Total requested coverage remains proportional to logical volume.
         const float thickness = StreamerGeometry::getThicknessFromVolume(volumePercent / count);
-        float histX[count][RNDR_Z];
-        float histY[count][RNDR_Z];
+        float histX[count][RNDR_Z + 1];
+        float histY[count][RNDR_Z + 1]; // The extra one is the next step.
         float currentX[count], currentY[count], targetX[count], targetY[count];
         const PaletteDescription firstColor = PaletteUtils::lastPaletteDescription();
         TexturePlan plans[count];
@@ -389,103 +392,111 @@ public:
             redirectedMs[i] = startTime - 300;
             targetX[i] = currentX[i];
             targetY[i] = currentY[i];
-            for (uint8_t z = 0; z < RNDR_Z; ++z) {
+            for (uint8_t z = 0; z <= RNDR_Z; ++z) {
                 histX[i][z] = currentX[i];
                 histY[i][z] = currentY[i];
             }
         }
         uint32_t lastFrame = millis();
+        uint32_t movedMs = 0;
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             const uint32_t now = millis();
             const uint32_t deltaMs = uint32_t(now - lastFrame);
             lastFrame = now;
             masterPhase += 0.33f * deltaMs;
             clearAll();
-            float nextX[count], nextY[count];
-            bool touching[count] = {};
-            const float contactDistance = thickness * 2.0f;
-            // Evaluate all six pairs before moving any head. This only
-            // changes destinations; there is no force to cancel attraction.
-            for (uint8_t i = 0; i < count; ++i) {
-                for (uint8_t j = i + 1; j < count; ++j) {
-                    const float dx = currentX[i] - currentX[j];
-                    const float dy = currentY[i] - currentY[j];
-                    if (dx * dx + dy * dy < contactDistance * contactDistance) {
-                        touching[i] = true;
-                        touching[j] = true;
+            for (movedMs += deltaMs; movedMs >= moveMs; movedMs -= moveMs) {
+                float nextX[count], nextY[count];
+                bool touching[count] = {};
+                const float contactDistance = thickness * 2.0f;
+                // Evaluate all six pairs before moving any head. This only
+                // changes destinations; there is no force to cancel attraction.
+                for (uint8_t i = 0; i < count; ++i) {
+                    for (uint8_t j = i + 1; j < count; ++j) {
+                        const float dx = currentX[i] - currentX[j];
+                        const float dy = currentY[i] - currentY[j];
+                        if (dx * dx + dy * dy < contactDistance * contactDistance) {
+                            touching[i] = true;
+                            touching[j] = true;
+                        }
                     }
                 }
-            }
-            for (uint8_t i = 0; i < count; ++i) {
-                const bool redirect = touching[i] && uint32_t(now - redirectedMs[i]) >= 300;
-                const bool arrived = fabsf(currentX[i] - targetX[i]) < 0.05f &&
-                                     fabsf(currentY[i] - targetY[i]) < 0.05f;
-                if (redirect || arrived) {
-                    // On contact, score twelve random destinations by their
-                    // clearance from other heads AND their destinations.
-                    // Ordinary wandering keeps a single random destination.
-                    // Cooldown gives a new direction time to separate heads;
-                    // persistent contact can retry, without per-frame jitter.
-                    float bestScore = -1.0f;
-                    const uint8_t candidates = redirect ? 12 : 1;
-                    for (uint8_t attempt = 0; attempt < candidates; ++attempt) {
-                        const float x = lowX[i] + float(random(0, 1001)) / 1000.0f * (highX[i] - lowX[i]);
-                        const float y = lowY[i] + float(random(0, 1001)) / 1000.0f * (highY[i] - lowY[i]);
-                        float score = 1.0e9f;
-                        for (uint8_t j = 0; j < count; ++j) {
-                            if (i == j) {
-                                continue;
+                for (uint8_t i = 0; i < count; ++i) {
+                    const bool redirect = touching[i] && uint32_t(now - redirectedMs[i]) >= 300;
+                    const bool arrived = fabsf(currentX[i] - targetX[i]) < 0.05f &&
+                                         fabsf(currentY[i] - targetY[i]) < 0.05f;
+                    if (redirect || arrived) {
+                        // On contact, score twelve random destinations by their
+                        // clearance from other heads AND their destinations.
+                        // Ordinary wandering keeps a single random destination.
+                        // Cooldown gives a new direction time to separate heads;
+                        // persistent contact can retry, without per-frame jitter.
+                        float bestScore = -1.0f;
+                        const uint8_t candidates = redirect ? 12 : 1;
+                        for (uint8_t attempt = 0; attempt < candidates; ++attempt) {
+                            const float x = lowX[i] + float(random(0, 1001)) / 1000.0f * (highX[i] - lowX[i]);
+                            const float y = lowY[i] + float(random(0, 1001)) / 1000.0f * (highY[i] - lowY[i]);
+                            float score = 1.0e9f;
+                            for (uint8_t j = 0; j < count; ++j) {
+                                if (i == j) {
+                                    continue;
+                                }
+                                const float dx = x - currentX[j];
+                                const float dy = y - currentY[j];
+                                const float tx = x - targetX[j];
+                                const float ty = y - targetY[j];
+                                score = min(score, min(dx * dx + dy * dy, tx * tx + ty * ty));
                             }
-                            const float dx = x - currentX[j];
-                            const float dy = y - currentY[j];
-                            const float tx = x - targetX[j];
-                            const float ty = y - targetY[j];
-                            score = min(score, min(dx * dx + dy * dy, tx * tx + ty * ty));
+                            if (score > bestScore) {
+                                bestScore = score;
+                                targetX[i] = x;
+                                targetY[i] = y;
+                            }
                         }
-                        if (score > bestScore) {
-                            bestScore = score;
-                            targetX[i] = x;
-                            targetY[i] = y;
+                        if (redirect) {
+                            redirectedMs[i] = now;
                         }
                     }
-                    if (redirect) {
-                        redirectedMs[i] = now;
-                    }
+                    const float dx = targetX[i] - currentX[i];
+                    const float dy = targetY[i] - currentY[i];
+                    nextX[i] = currentX[i] + constrain(dx, -0.2f, 0.2f);
+                    nextY[i] = currentY[i] + constrain(dy, -0.2f, 0.2f);
                 }
-                const float dx = targetX[i] - currentX[i];
-                const float dy = targetY[i] - currentY[i];
-                nextX[i] = currentX[i] + constrain(dx, -0.2f, 0.2f);
-                nextY[i] = currentY[i] + constrain(dy, -0.2f, 0.2f);
+                for (uint8_t i = 0; i < count; ++i) {
+                    const float dx = nextX[i] - currentX[i];
+                    const float dy = nextY[i] - currentY[i];
+                    const float distance = sqrtf(dx * dx + dy * dy);
+                    // Preserve the established travel-speed bound.
+                    const float scale = distance > 0.28f ? 0.28f / distance : 1.0f;
+                    currentX[i] = constrain(currentX[i] + dx * scale,
+                        lowX[i], highX[i]);
+                    currentY[i] = constrain(currentY[i] + dy * scale,
+                        lowY[i], highY[i]);
+                    for (uint8_t z = 0; z < RNDR_Z; ++z) {
+                        histX[i][z] = histX[i][z + 1];
+                        histY[i][z] = histY[i][z + 1];
+                    }
+                    histX[i][RNDR_Z] = currentX[i];
+                    histY[i][RNDR_Z] = currentY[i];
+                }
             }
+            const float part = float(movedMs) / moveMs;
             for (uint8_t i = 0; i < count; ++i) {
-                const float dx = nextX[i] - currentX[i];
-                const float dy = nextY[i] - currentY[i];
-                const float distance = sqrtf(dx * dx + dy * dy);
-                // Preserve the established travel-speed bound.
-                const float scale = distance > 0.28f ? 0.28f / distance : 1.0f;
-                currentX[i] = constrain(currentX[i] + dx * scale,
-                    lowX[i], highX[i]);
-                currentY[i] = constrain(currentY[i] + dy * scale,
-                    lowY[i], highY[i]);
-                for (uint8_t z = 0; z + 1 < RNDR_Z; ++z) {
-                    histX[i][z] = histX[i][z + 1];
-                    histY[i][z] = histY[i][z + 1];
-                }
-                histX[i][RNDR_Z - 1] = currentX[i];
-                histY[i][RNDR_Z - 1] = currentY[i];
                 for (uint8_t z = 0; z < RNDR_Z; ++z) {
+                    const float centerX = histX[i][z] + part * (histX[i][z + 1] - histX[i][z]);
+                    const float centerY = histY[i][z] + part * (histY[i][z + 1] - histY[i][z]);
                     TextureState tex(plans[i].sMode, plans[i].palette, 1.0f);
                     tex.internalPhase = masterPhase + i * 64 + z * 10;
                     tex.phase = uint32_t(tex.internalPhase);
                     tex.initMath();
-                    const int x0 = max(0, int(floorf(histX[i][z] - thickness - 1.0f)));
-                    const int x1 = min(int(RNDR_X) - 1, int(ceilf(histX[i][z] + thickness + 1.0f)));
-                    const int y0 = max(0, int(floorf(histY[i][z] - thickness - 1.0f)));
-                    const int y1 = min(int(RNDR_Y) - 1, int(ceilf(histY[i][z] + thickness + 1.0f)));
+                    const int x0 = max(0, int(floorf(centerX - thickness - 1.0f)));
+                    const int x1 = min(int(RNDR_X) - 1, int(ceilf(centerX + thickness + 1.0f)));
+                    const int y0 = max(0, int(floorf(centerY - thickness - 1.0f)));
+                    const int y1 = min(int(RNDR_Y) - 1, int(ceilf(centerY + thickness + 1.0f)));
                     for (int x = x0; x <= x1; ++x) {
                         for (int y = y0; y <= y1; ++y) {
-                            const float dx = x - histX[i][z];
-                            const float dy = y - histY[i][z];
+                            const float dx = x - centerX;
+                            const float dy = y - centerY;
                             const float intensity = constrain(thickness - sqrtf(dx * dx + dy * dy), 0.0f, 1.0f);
                             if (intensity > 0.0f) {
                                 CRGB color = tex.getColor(x, y, z);
@@ -499,18 +510,14 @@ public:
                 }
             }
             showCube();
-            if (speedMs > 0) {
-                delay(speedMs);
-            } else {
-                yield();
-            }
+            yield();
         }
     }
 
-    static void animateVerticalStreamer(uint32_t durationMs, uint32_t speedMs, float volumePercent, CRGB::HTMLColorCode colorCode) { animateVerticalStreamer(durationMs, speedMs, volumePercent, CRGBPalette16(CRGB(colorCode)), MODE_SOLID); }
-    static void animateVerticalStreamer(uint32_t durationMs, uint32_t speedMs, float volumePercent, ShaderMode sMode) { animateVerticalStreamer(durationMs, speedMs, volumePercent, RainbowColors_p, sMode); }
+    static void animateVerticalStreamer(uint32_t durationMs, uint32_t moveMs, float volumePercent, CRGB::HTMLColorCode colorCode) { animateVerticalStreamer(durationMs, moveMs, volumePercent, CRGBPalette16(CRGB(colorCode)), MODE_SOLID); }
+    static void animateVerticalStreamer(uint32_t durationMs, uint32_t moveMs, float volumePercent, ShaderMode sMode) { animateVerticalStreamer(durationMs, moveMs, volumePercent, RainbowColors_p, sMode); }
 
-    static void animateMeteor(uint32_t durationMs, uint32_t stepMs = 20) {
+    static void animateMeteor(uint32_t durationMs) {
         constexpr uint8_t spans[] = {RNDR_X - 1, RNDR_Y - 1, RNDR_Z - 1};
         constexpr uint16_t crossingMs = 1250;
         constexpr uint16_t launchIntervalMs = 1400;
@@ -596,7 +603,7 @@ public:
                 drawPoint(path, progress, blend(color, CRGB(CRGB::White), 75));
             }
             showCube();
-            delay(stepMs);
+            yield();
         }
     }
 
@@ -605,7 +612,7 @@ public:
     // ==========================================
     // THE WILD MOUSE (Internal Engine)
     // ==========================================
-    static void animateWildMouse(uint32_t durationMs, uint32_t speedMs) {
+    static void animateWildMouse(uint32_t durationMs, uint32_t moveMs) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
         float masterPhase = 0.0f;
@@ -658,6 +665,7 @@ public:
             }
         }
 
+        StepPacer pacer; // One light every moveMs.
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis();
             uint32_t deltaMs = now - lastFrame;
@@ -766,11 +774,7 @@ public:
             }
 
             showCube();
-            if (speedMs > 0) {
-                delay(speedMs);
-            } else {
-                yield();
-            }
+            pacer.wait(moveMs);
         }
     }
 
@@ -781,13 +785,15 @@ public:
         const unsigned numBirds = (RNDR_X > 8) ? 30 : 12;
         const uint32_t totalVoxels = RNDR_X * RNDR_Y * RNDR_Z;
 
+        TrailFade trail(75, 33); // Tuned at 33 ms a frame.
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis();
-            if (now - lastFrame == 0) { yield(); continue; }
+            const uint32_t deltaMs = now - lastFrame;
+            if (deltaMs == 0) { yield(); continue; }
             lastFrame = now;
 
            // 1. WLED TRAIL (Fade to create comets)
-            fadeAll(75);
+            trail.fade(deltaMs);
 
             // 2. THE WLED TIMELINE MATH
             uint32_t baseCounter = now * (6 + (effectSpeed >> 4));
@@ -814,12 +820,11 @@ public:
                 uint8_t colorIndex = (i * 255) / numBirds;
                 CRGB birdColor = ColorFromPalette(pal, colorIndex, 255, LINEARBLEND);
 
-                CRGB existing = getVoxel(px, py, pz);
-                setVoxel(px, py, pz, existing + birdColor);
+                SoftPoint::plot(px, py, pz, birdColor, 1.0f, true, trail.share(deltaMs));
             }
 
             showCube();
-            delay(15); 
+            yield();
         }
     }
 
@@ -851,12 +856,14 @@ public:
         const uint32_t rate = 6 + (effectSpeed >> 4);
         const uint32_t startTime = millis();
         uint32_t lastFrame = startTime;
+        TrailFade trail(35, 33); // Tuned at 33 ms a frame.
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             const uint32_t now = millis();
             if (now == lastFrame) { yield(); continue; }
-            const uint32_t travel = min(uint32_t(now - lastFrame), uint32_t(100)) * rate;
+            const uint32_t deltaMs = now - lastFrame;
+            const uint32_t travel = min(deltaMs, uint32_t(100)) * rate;
             lastFrame = now;
-            fadeAll(35);
+            trail.fade(deltaMs);
             // At most half a light between samples on the fastest stretch.
             const unsigned samples = 1 + travel / 110;
             for (unsigned i = 0; i < numBirds; ++i) {
@@ -870,74 +877,9 @@ public:
                 }
             }
             showCube();
-            delay(15);
+            yield();
         }
     }
-    // ==========================================
-    // VECTOR ARMS (Auto-Scaling 3D Rays)
-    // ==========================================
-  /*  static void animateVectorArms(uint32_t durationMs, uint8_t effectSpeed = 128) {
-        uint32_t startTime = millis();
-        uint32_t lastFrame = millis();
-        
-        // 1. AUTOMATIC VOLUME SCALING
-        // Square root curve: 4x the volume yields 2x the rays.
-        uint32_t volume = RNDR_X * RNDR_Y * RNDR_Z;
-        uint8_t numLines = max(1, (int)(sqrt(volume) / 8.0f));
-        
-        // Scale WLED speed to a usable FastLED BPM range
-        uint8_t speed = (effectSpeed / 16); 
-        uint8_t hueBase = 0;
-
-        while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
-            uint32_t now = millis();
-            if (now - lastFrame == 0) { yield(); continue; }
-            lastFrame = now;
-
-            hueBase++; 
-
-            // 2. WLED FADE (The smeared trails)
-            fadeAll(55);
-
-            // 3. ORIGIN CALCULATION
-            // X and Y drift around the core; Z sweeps the height.
-            uint8_t ox = beatsin8(1 + speed, RNDR_CX - 2, RNDR_CX + 2);
-            uint8_t oy = beatsin8(2 + speed, RNDR_CY - 2, RNDR_CY + 2);
-            uint8_t oz = beatsin8(2 + speed, 0, RNDR_Z - 1); 
-
-            // 4. RAY TRACING LOOP
-            for (size_t i = 0; i < numLines; i++) {
-                
-                uint8_t dx = beatsin8(5 + speed, 0, RNDR_X - 1, 0, i * 24);
-                uint8_t dy = beatsin8(4 + speed, 0, RNDR_Y - 1, 0, i * 36);
-                uint8_t dz = beatsin8(3 + speed, 0, RNDR_Z - 1, 0, (i * 48) + 64);
-
-                uint8_t xsteps = abs8(ox - dx) + 1;
-                uint8_t ysteps = abs8(oy - dy) + 1;
-                uint8_t zsteps = abs8(oz - dz) + 1;
-                uint8_t steps = max(xsteps, max(ysteps, zsteps));
-
-                // 5. COLOR LOCK (Hardcoded Rainbow)
-                uint8_t colorIndex = (i * 255 / numLines) + hueBase;
-                CRGB rayColor = ColorFromPalette(RainbowColors_p, colorIndex, 255, LINEARBLEND);
-
-                // 6. DRAW SOLID 3D LINE
-                for (size_t j = 1; j <= steps; j++) {
-                    uint8_t rate = j * 255 / steps;
-                    
-                    uint8_t px = lerp8by8(ox, dx, rate);
-                    uint8_t py = lerp8by8(oy, dy, rate);
-                    uint8_t pz = lerp8by8(oz, dz, rate);
-
-                    setVoxel(px, py, pz, rayColor); 
-                }
-            }
-
-            showCube();
-            delay(15);
-        }
-    }*/
-
     // ==========================================
     // VECTOR ARMS (Auto-Scaling Anti-Aliased Rays)
     // ==========================================
@@ -951,15 +893,16 @@ public:
         uint8_t numLines = max(1, (int)(sqrt(volume) / 8.0f));
         
         uint8_t speed = (effectSpeed / 16); 
-        uint8_t hueBase = 0;
+        TrailFade trail(55, 34); // Tuned at 34 ms a frame.
 
         while (keepRunning ? keepRunning() : TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis();
-            if (now - lastFrame == 0) { yield(); continue; }
+            const uint32_t deltaMs = now - lastFrame;
+            if (deltaMs == 0) { yield(); continue; }
             lastFrame = now;
 
-            hueBase++; 
-            fadeAll(55);
+            const uint8_t hueBase = uint8_t((now - startTime) * 29 / 1000);
+            trail.fade(deltaMs);
 
             // 1. ORIGIN CALCULATION (Upgraded to 16-bit sub-voxel precision)
             int32_t ox_fp = beatsin16(1 + speed, (int32_t)((RNDR_CX - 2.0f) * 256.0f), (int32_t)((RNDR_CX + 2.0f) * 256.0f));
@@ -980,30 +923,35 @@ public:
 
                 uint8_t colorIndex = (i * 255 / numLines) + hueBase;
                 CRGB rayColor = ColorFromPalette(RainbowColors_p, colorIndex, 255, LINEARBLEND);
+                rayColor.nscale8(trail.share(deltaMs));
 
                 // 3. DRAW ANTI-ALIASED 3D LINE
                 GeometryEngine::drawWuLine3D(ox_fp, oy_fp, oz_fp, dx_fp, dy_fp, dz_fp, rayColor);
             }
             showCube();
-            delay(15);
+            yield();
         }
     }
     // Based on WLED Frizzles by Stepko and Andrew Tuline.
     // Fill rate counts moving heads per voxel. Trails add light behind them.
-    static void animateComets(uint32_t durationMs, uint32_t stepMs = 20,
-                                float headFillRate = 1.0f / 512.0f) {
+    static void animateComets(uint32_t durationMs, float headFillRate = 1.0f / 512.0f) {
         constexpr uint32_t voxelCount = uint32_t(RNDR_X) * RNDR_Y * RNDR_Z;
         const float fill = headFillRate > 0.0f ? min(headFillRate, 1.0f) : 0.0f;
         const uint32_t headCount = max(1u, uint32_t(lroundf(voxelCount * fill)));
         constexpr uint16_t bpmUnit = 256; // FastLED beatsin88 uses fractional BPM.
         constexpr uint16_t baseBpm = 16 * bpmUnit;
-        constexpr uint8_t trailFade = 16;
+        TrailFade trail(16, 38); // Tuned at 38 ms a frame.
         const CRGBPalette16 palette = RainbowColors_p;
         const uint32_t started = millis();
+        uint32_t lastFrame = started;
         clearAll();
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
-            fadeAll(trailFade);
-            const CRGB color = ColorFromPalette(palette, beatsin8(12, 0, 255, started));
+            const uint32_t now = millis(), deltaMs = now - lastFrame;
+            if (deltaMs == 0) { yield(); continue; }
+            lastFrame = now;
+            trail.fade(deltaMs);
+            CRGB color = ColorFromPalette(palette, beatsin8(12, 0, 255, started));
+            color.nscale8(trail.share(deltaMs));
             for (uint32_t head = 0; head < headCount; ++head) {
                 // Keep the original speed range as density changes.
                 const uint16_t rateOffset = headCount > 1
@@ -1017,7 +965,7 @@ public:
                 GeometryEngine::drawWuVoxel(x, y, z, color);
             }
             showCube();
-            delay(stepMs);
+            yield();
         }
     }
 
@@ -1117,7 +1065,7 @@ public:
             spokeZ_fp[i] = (int32_t)(cosf(phi) * maxR_Z * 256.0f);
         }
 
-        uint8_t fadeAmt = 32 + (effectSpeed >> 3);
+        TrailFade trail(32 + (effectSpeed >> 3), 34); // Tuned at about 34 ms a frame.
         
         // Pre-compute center positions in fixed-point
         int32_t cx_fp = (int32_t)(RNDR_CX * 256.0f);
@@ -1138,7 +1086,7 @@ public:
             const int32_t reach = readReach ? lroundf(readReach() * 32768.0f) : 32768;
 
             // Lightning-fast hardware fade completely replaces the 4096-iteration x/y/z loop
-            fadeAll(fadeAmt);
+            trail.fade(frameMs);
 
             for (int i = 0; i < spokeCount; i++) {
                 // Sample the original range of rates even with fewer spokes.
@@ -1154,18 +1102,18 @@ public:
                 uint8_t colorIndex = i * (256 / spokeCount);
                 CRGB col = ColorFromPalette(pal, colorIndex, 255, LINEARBLEND);
                 
-                if (brighter) SoftPoint::draw(px_fp / 256.0f, py_fp / 256.0f, pz_fp / 256.0f,
-                                              PaletteUtils::fullValue(col), 0.35f, true);
-                else GeometryEngine::drawWuVoxel(px_fp, py_fp, pz_fp, col);
+                if (brighter) col = PaletteUtils::fullValue(col);
+                SoftPoint::draw(px_fp / 256.0f, py_fp / 256.0f, pz_fp / 256.0f, col,
+                                brighter ? 0.35f : 0.0f, true, trail.share(frameMs));
             }
             showCube();
-            delay(15); // Explicit DMA frame limiter
+            yield();
         }
     }
 
     // A drifting 3D Perlin field. Low samples leave holes, and the visible
     // range drives both brightness and color within one fixed rainbow.
-    static void animateNoiseClouds(uint32_t durationMs, uint32_t stepMs = 24) {
+    static void animateNoiseClouds(uint32_t durationMs) {
         constexpr uint16_t noiseSpan = 640; // 2.5 noise cells per render axis.
         constexpr int darkThreshold = 132;
         constexpr int fullBrightness = 192;
@@ -1195,7 +1143,7 @@ public:
                 }
             }
             showCube();
-            delay(stepMs);
+            yield();
         }
     }
 
@@ -1209,12 +1157,17 @@ public:
         uint8_t warpY[RNDR_Z][RNDR_X];
         uint8_t warpZ[RNDR_Y][RNDR_X];
         const uint32_t started = millis();
+        uint32_t lastFrame = started;
+        TrailFade trail(48, 39); // Tuned at 39 ms a frame.
         clearAll();
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
-            const uint32_t elapsed = millis() - started;
+            const uint32_t now = millis(), elapsed = now - started, deltaMs = now - lastFrame;
+            if (deltaMs == 0) { yield(); continue; }
+            lastFrame = now;
+            const uint8_t share = trail.share(deltaMs);
             const uint16_t time = uint16_t(elapsed * (32u + effectSpeed) / 512u);
             const uint8_t hue = beat8(5);
-            fadeAll(48);
+            trail.fade(deltaMs);
 
             // Each coordinate bends with the other two and with time.
             // Cache the noise samples shared by voxels along each axis.
@@ -1253,13 +1206,14 @@ public:
                         if (coverage <= 0.0f) continue;
 
                         const uint8_t brightness = uint8_t(coverage * warpX[z][y]);
-                        const CRGB light = ColorFromPalette(palette, hue, brightness, LINEARBLEND);
+                        CRGB light = ColorFromPalette(palette, hue, brightness, LINEARBLEND);
+                        light.nscale8(share);
                         setVoxel(x, y, z, getVoxel(x, y, z) + light);
                     }
                 }
             }
             showCube();
-            delay(16);
+            yield();
         }
     }
 

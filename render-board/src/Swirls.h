@@ -1,6 +1,7 @@
 #pragma once
 #include "ParticleEffectSupport.h"
 #include "SoftPoint.h"
+#include "TrailFade.h"
 #include "StreamerGeometry.h"
 #include "TextureEngine.h"
 #include "PinwheelLayout.h"
@@ -157,7 +158,7 @@ public:
     // Master Director
     // The stars glide between lights at full color instead of hopping; the center
     // stays one crisp light (Smooth promoted, owner 2026-12-21).
-    static void animateBlackHole(uint32_t durationMs, uint32_t speedMs, CRGBPalette16 pal, ShaderMode sMode, BlackHoleOrbit orbitStyle = ORBIT_SYNC) {
+    static void animateBlackHole(uint32_t durationMs, CRGBPalette16 pal, ShaderMode sMode, BlackHoleOrbit orbitStyle = ORBIT_SYNC) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
 
@@ -169,6 +170,7 @@ public:
         TextureState tex(sMode, pal, 1.0f);
 
         float tBase = 0.0f;
+        TrailFade trail(55, 33); // Tuned at 33 ms a frame.
 
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis();
@@ -179,7 +181,7 @@ public:
             tBase += (deltaMs / 1000.0f) * 1.5f; // Global orbit speed scalar
 
             // 1. VOLUMETRIC FADE (The Comet Trails)
-            fadeAll(55);
+            trail.fade(deltaMs);
 
             // 2. THE SINGULARITY
             // A persistent, crisp white dot at the dead center of the array
@@ -196,22 +198,22 @@ public:
                     if (orbitStyle == ORBIT_SYNC) {
                         // All stars share the same frequency multipliers.
                         // The (i * 8192) evenly spaces them around the single ring.
-                        phaseX = (uint16_t)(tBase * 11000) + (i * 8192);
-                        phaseY = (uint16_t)(tBase * 13000) + (i * 8192);
-                        phaseZ = (uint16_t)(tBase * 9000)  + (i * 8192);
+                        phaseX = (uint16_t)(uint32_t)(tBase * 11000) + (i * 8192);
+                        phaseY = (uint16_t)(uint32_t)(tBase * 13000) + (i * 8192);
+                        phaseZ = (uint16_t)(uint32_t)(tBase * 9000)  + (i * 8192);
                     }
                     else if (orbitStyle == ORBIT_SPLIT) {
                         // Frequencies are aggressively shifted based on the 'tier' (0 or 1).
-                        phaseX = (uint16_t)(tBase * (11000 + tier * 4500)) + (i * 8192);
-                        phaseY = (uint16_t)(tBase * (13000 + tier * 3500)) + (i * 8192);
-                        phaseZ = (uint16_t)(tBase * (9000  + tier * 5500)) + (i * 8192);
+                        phaseX = (uint16_t)(uint32_t)(tBase * (11000 + tier * 4500)) + (i * 8192);
+                        phaseY = (uint16_t)(uint32_t)(tBase * (13000 + tier * 3500)) + (i * 8192);
+                        phaseZ = (uint16_t)(uint32_t)(tBase * (9000  + tier * 5500)) + (i * 8192);
                     }
                     else { // ORBIT_CHAOTIC
                         // Generate a globally unique ID for each star to decouple every plane
                         int uniqueId = (tier * 10) + i;
-                        phaseX = (uint16_t)(tBase * (11000 + uniqueId * 1500)) + (i * 8192);
-                        phaseY = (uint16_t)(tBase * (13000 - uniqueId * 1100)) + (i * 8192);
-                        phaseZ = (uint16_t)(tBase * (9000  + uniqueId * 1800)) + (i * 8192);
+                        phaseX = (uint16_t)(uint32_t)(tBase * (11000 + uniqueId * 1500)) + (i * 8192);
+                        phaseY = (uint16_t)(uint32_t)(tBase * (13000 - uniqueId * 1100)) + (i * 8192);
+                        phaseZ = (uint16_t)(uint32_t)(tBase * (9000  + uniqueId * 1800)) + (i * 8192);
                     }
 
                     // Map the sine waves (-32767 to 32767) to the physical rendering limits
@@ -236,17 +238,17 @@ public:
 
             showCube();
             tex.advance(deltaMs); // Push the internal texture clock forward
-            if (speedMs > 0) delay(speedMs); else yield();
+            yield();
         }
     }
     // Overload: Shader Mode + Custom Orbit (Defaults to Rainbow Palette)
-    static void animateBlackHole(uint32_t durationMs, uint32_t speedMs, ShaderMode sMode, BlackHoleOrbit orbitStyle = ORBIT_SYNC) {
-        animateBlackHole(durationMs, speedMs, RainbowColors_p, sMode, orbitStyle);
+    static void animateBlackHole(uint32_t durationMs, ShaderMode sMode, BlackHoleOrbit orbitStyle = ORBIT_SYNC) {
+        animateBlackHole(durationMs, RainbowColors_p, sMode, orbitStyle);
     }
 
     // Overload: The Ultimate Default (Rainbow + Linear Flow + Synchronized)
-    static void animateBlackHole(uint32_t durationMs, uint32_t speedMs = 15) {
-        animateBlackHole(durationMs, speedMs, RainbowColors_p, MODE_LINEAR_FLOW, ORBIT_SYNC);
+    static void animateBlackHole(uint32_t durationMs) {
+        animateBlackHole(durationMs, RainbowColors_p, MODE_LINEAR_FLOW, ORBIT_SYNC);
     }
 
     static void animateAttractor(uint32_t durationMs) {
@@ -467,33 +469,75 @@ public:
     static void animateCyclone(uint32_t durationMs, int numStreamers, float volumePercent, CRGB::HTMLColorCode colorCode, float rps = 1.0f) { animateCyclone(durationMs, numStreamers, volumePercent, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, rps); }
     static void animateCyclone(uint32_t durationMs, int numStreamers, float volumePercent, ShaderMode sMode, float rps = 1.0f) { animateCyclone(durationMs, numStreamers, volumePercent, RainbowColors_p, sMode, rps); }
 
-    static void animateTornado(uint32_t durationMs, uint32_t speedMs, CRGBPalette16 pal = CloudColors_p, float startingRevs = 1.0f) {
-        uint32_t startTime = millis(), lastFrameTime = millis(); float globalAngle = 0.0f, colorPhase = 0.0f;
-        const int MAX_DEBRIS = 64; int numDebris = min((int)(RNDR_Z * 3), MAX_DEBRIS); float dZ[MAX_DEBRIS], dAng[MAX_DEBRIS], dRadOffset[MAX_DEBRIS], dSpeed[MAX_DEBRIS];
-        for(int i = 0; i < numDebris; i++) { dZ[i] = random16(0, RNDR_Z * 10) / 10.0f; dAng[i] = random16(0, TWO_PI * 100) / 100.0f; dRadOffset[i] = random16(10, 20) / 10.0f; dSpeed[i] = random16(10, 30) / 10.0f; }
+    // Four arms spiral up a funnel wall. They repeat every quarter turn, so at
+    // fewer than about 25 frames a second they flicker instead of turning. The
+    // slow math is done once per layer or per column, not for every light.
+    static void animateTornado(uint32_t durationMs, CRGBPalette16 pal = CloudColors_p, float startingRevs = 1.0f) {
+        const uint32_t startTime = millis();
+        uint32_t lastFrame = startTime;
+        float globalAngle = 0.0f, colorPhase = 0.0f;
+        constexpr int maxDebris = 64;
+        const int numDebris = min(int(RNDR_Z) * 3, maxDebris);
+        float dZ[maxDebris], dAng[maxDebris], dRadOffset[maxDebris], dSpeed[maxDebris];
+        for (int i = 0; i < numDebris; i++) {
+            dZ[i] = random16(0, RNDR_Z * 10) / 10.0f; dAng[i] = random16(0, TWO_PI * 100) / 100.0f;
+            dRadOffset[i] = random16(10, 20) / 10.0f; dSpeed[i] = random16(10, 30) / 10.0f;
+        }
+        const float maxRadius = (RNDR_X - 1) / 2.0f, wallThickness = 1.5f;
+        float funnelRadius[RNDR_Z];
+        for (int z = 0; z < RNDR_Z; z++)
+            funnelRadius[z] = 0.5f + powf(float(z) / (RNDR_Z > 1 ? RNDR_Z - 1 : 1), 1.5f) * (maxRadius - 0.5f);
+
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
-            uint32_t now = millis(); uint32_t deltaMs = now - lastFrameTime; lastFrameTime = now; clearAll();
-            float progress = (float)(now - startTime) / (float)durationMs, currentRevs = startingRevs * (1.0f + (progress * 2.5f));
-            globalAngle += (currentRevs * TWO_PI) * (deltaMs / 1000.0f); colorPhase += 150.0f * (deltaMs / 1000.0f);
-            int numArms = 4;
+            const uint32_t now = millis();
+            const float seconds = (now - lastFrame) / 1000.0f;
+            lastFrame = now;
+            clearAll();
+            const float progress = float(now - startTime) / durationMs, currentRevs = startingRevs * (1.0f + progress * 2.5f);
+            globalAngle = fmodf(globalAngle + currentRevs * TWO_PI * seconds, TWO_PI);
+            colorPhase = fmodf(colorPhase + 150.0f * seconds, 256.0f);
+
+            // How far each layer's arms are turned, and its color.
+            float layerSin[RNDR_Z], layerCos[RNDR_Z];
+            CRGB layerColor[RNDR_Z];
             for (int z = 0; z < RNDR_Z; z++) {
-                float zPercent = (float)z / (float)(RNDR_Z > 1 ? RNDR_Z - 1 : 1), maxRadius = (RNDR_X - 1) / 2.0f, idealRadius = 0.5f + pow(zPercent, 1.5f) * (maxRadius - 0.5f);
-                float zTwist = z * 0.5f; uint8_t layerColorIndex = (uint8_t)colorPhase + (z * 8); CRGB layerColor = ColorFromPalette(pal, layerColorIndex, 255, LINEARBLEND);
-                for (int x = 0; x < RNDR_X; x++) {
-                    for (int y = 0; y < RNDR_Y; y++) {
-                        float dx = x - RNDR_CX, dy = y - RNDR_CY, pixelDist = sqrt((dx * dx) + (dy * dy)), distFromWall = abs(pixelDist - idealRadius), wallThickness = 1.5f;
-                        if (distFromWall < wallThickness) { float wallBrightness = 1.0f - (distFromWall / wallThickness), pixelAngle = atan2(dy, dx), spiralPhase = (numArms * (pixelAngle - globalAngle)) + zTwist, spiralMod = (sin(spiralPhase) + 1.0f) * 0.5f, intensity = wallBrightness * (0.2f + 0.8f * spiralMod); CRGB finalColor = layerColor; finalColor.nscale8((uint8_t)(intensity * 255.0f)); setVoxel(x, y, z, finalColor); }
+                const float turn = z * 0.5f - 4 * globalAngle;
+                layerSin[z] = sinf(turn); layerCos[z] = cosf(turn);
+                layerColor[z] = ColorFromPalette(pal, uint8_t(int(colorPhase) + z * 8), 255, LINEARBLEND);
+            }
+            for (int x = 0; x < RNDR_X; x++) {
+                for (int y = 0; y < RNDR_Y; y++) {
+                    const float dx = x - RNDR_CX, dy = y - RNDR_CY, distance = sqrtf(dx * dx + dy * dy);
+                    // Sine and cosine of four times this column's angle.
+                    const float c1 = distance > 0 ? dx / distance : 1, s1 = distance > 0 ? dy / distance : 0;
+                    const float c2 = c1 * c1 - s1 * s1, s2 = 2 * c1 * s1;
+                    const float c4 = c2 * c2 - s2 * s2, s4 = 2 * c2 * s2;
+                    for (int z = 0; z < RNDR_Z; z++) {
+                        const float fromWall = fabsf(distance - funnelRadius[z]);
+                        if (fromWall >= wallThickness) continue;
+                        const float arms = (s4 * layerCos[z] + c4 * layerSin[z] + 1.0f) * 0.5f;
+                        const float intensity = (1.0f - fromWall / wallThickness) * (0.2f + 0.8f * arms);
+                        CRGB color = layerColor[z];
+                        color.nscale8(uint8_t(constrain(intensity, 0.0f, 1.0f) * 255.0f));
+                        setVoxel(x, y, z, color);
                     }
                 }
             }
-            for(int i = 0; i < numDebris; i++) {
-                dZ[i] += dSpeed[i] * (deltaMs / 1000.0f); if (dZ[i] >= RNDR_Z) { dZ[i] = 0; dAng[i] = random16(0, TWO_PI * 100) / 100.0f; }
-                int z = (int)dZ[i]; float zPercent = (float)z / (float)(RNDR_Z > 1 ? RNDR_Z - 1 : 1), maxRadius = (RNDR_X - 1) / 2.0f, baseRadius = 0.5f + pow(zPercent, 1.5f) * (maxRadius - 0.5f), radius = baseRadius * dRadOffset[i];
-                dAng[i] += (currentRevs * TWO_PI * 1.3f) * (deltaMs / 1000.0f);
-                float px = RNDR_CX + (cos(dAng[i]) * radius), py = RNDR_CY + (sin(dAng[i]) * radius);
-                if (px >= 0 && px < RNDR_X && py >= 0 && py < RNDR_Y) { CRGB debrisColor = ColorFromPalette(pal, (uint8_t)(colorPhase + (i * 15)), 255, LINEARBLEND); debrisColor |= CRGB(100, 100, 100); CRGB existing = getVoxel((int)px, (int)py, z); setVoxel((int)px, (int)py, z, existing + debrisColor); }
+            for (int i = 0; i < numDebris; i++) {
+                dZ[i] += dSpeed[i] * seconds;
+                if (dZ[i] >= RNDR_Z) { dZ[i] = 0; dAng[i] = random16(0, TWO_PI * 100) / 100.0f; }
+                const int z = int(dZ[i]);
+                const float radius = funnelRadius[z] * dRadOffset[i];
+                dAng[i] = fmodf(dAng[i] + currentRevs * TWO_PI * 1.3f * seconds, TWO_PI);
+                const float px = RNDR_CX + cosf(dAng[i]) * radius, py = RNDR_CY + sinf(dAng[i]) * radius;
+                if (px >= 0 && px < RNDR_X && py >= 0 && py < RNDR_Y) {
+                    CRGB color = ColorFromPalette(pal, uint8_t(int(colorPhase) + i * 15), 255, LINEARBLEND);
+                    color |= CRGB(100, 100, 100);
+                    const CRGB existing = getVoxel(int(px), int(py), z);
+                    setVoxel(int(px), int(py), z, existing + color);
+                }
             }
-            showCube(); if (speedMs > 0) delay(speedMs); else yield();
+            showCube(); yield();
         }
     }
 
@@ -567,7 +611,7 @@ public:
         }
     }
 
-    static void animateAtomicOrbits(uint32_t durationMs, uint32_t stepMs = 20) {
+    static void animateAtomicOrbits(uint32_t durationMs) {
         using GeometryEngine::Point3;
         constexpr uint32_t ringTraceMs = 340, holdMs = 600;
         constexpr unsigned rings = 4;
@@ -598,7 +642,7 @@ public:
             GeometryEngine::drawSphere(center.x, center.y, center.z, radius * 0.29f,
                                        RENDER_SOLID, nucleus, 0, 0, 0, false);
             showCube();
-            delay(stepMs);
+            yield();
         }
     }
 };
