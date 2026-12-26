@@ -11,6 +11,7 @@
 //     the deck, FastLED and the LED arrays.
 
 #include <stdint.h>
+#include "Games/PianoLogic.h"
 #include "GamepadState.h"
 
 #if CUBINA_WEB_REMOTE
@@ -84,6 +85,8 @@ namespace WebRemote {
 
     // Shape Fun: the next shape picked on the page (0-9, ShapeType order).
     bool takeShape(uint8_t &kind);
+    // Piano: the keys now down on the page, and those struck since last time.
+    void takeKeys(PianoLogic::Held &down, PianoLogic::Held &hit);
     // Breakout: lights the finger moved the paddle since the last call.
     bool takeNudge(float &x, float &y);
     // Tetris 3D: the page's Watch was tapped since the last call.

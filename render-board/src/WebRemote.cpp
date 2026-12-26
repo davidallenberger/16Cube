@@ -112,6 +112,7 @@ namespace {
     constexpr uint8_t kShapes = 8;
     uint8_t shapes[kShapes];
     uint8_t shapeHead = 0, shapeCount = 0;
+    PianoLogic::Inbox piano;
     // The longest: a message from the message page (MessageLogic.h).
     using WebRemote::kMaxMessage;
     bool watchAsked = false;
@@ -289,7 +290,7 @@ namespace {
     }
 
     // /pad messages: pad:<bits>:<x>:<y>, play:<number>, exit, use,
-    // turn:<axis>:<layer>:<0|1>, shape:<0-9>, watch, msg:..., now:..., msgstop,
+    // turn:<axis>:<layer>:<0|1>, shape:<0-9>, keys:... (PianoLogic.h), watch, msg:..., now:..., msgstop,
     // time:<seconds since 1970>, and ping:<page time>, whose answer carries the state the page shows (so
     // this socket never sends anything the page did not ask for).
     void handlePad(AsyncWebSocketClient *client, const char *msg) {
@@ -309,6 +310,12 @@ namespace {
                 nudgeY = constrain(nudgeY + y / 100.0f, -32.0f, 32.0f);
                 playUsed = true;
             }
+            portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "keys:", 5)) {
+            PianoLogic::Held held;
+            if (!PianoLogic::parse(msg, held)) return;
+            portENTER_CRITICAL(&lock);
+            if (touch.claim(id, now)) { piano.update(held); playUsed |= held.any(); }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "shape:", 6)) {
             const int kind = atoi(msg + 6);
@@ -358,7 +365,7 @@ namespace {
         } else if (!strncmp(msg, "play:", 5)) {
             const int index = atoi(msg + 5);
             portENTER_CRITICAL(&lock);
-            if (index >= firstGame && index < firstGame + gameCount && touch.claim(id, now)) { playRequest = index; show.guest(now); }
+            if (index >= firstGame && index < firstGame + gameCount && touch.claim(id, now)) { playRequest = index; piano.clear(); show.guest(now); }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "turn:", 5)) {
             unsigned axis = 9, layer = 9, dir = 9;
@@ -417,6 +424,7 @@ namespace {
         } else if (type == WS_EVT_DISCONNECT) {
             portENTER_CRITICAL(&lock);
             if (touch.ownedBy(client->id(), millis())) typing.ended(false, queueToSave);
+            if (touch.ownedBy(client->id(), millis())) piano.clear();
             touch.drop(client->id());
             portEXIT_CRITICAL(&lock);
             Serial.printf("WebRemote: game pad %u closed\n", unsigned(client->id()));
@@ -1235,6 +1243,14 @@ namespace WebRemote {
         portENTER_CRITICAL(&lock);
         messageUp = up;
         if (!up) messageStop = false;
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void takeKeys(PianoLogic::Held &down, PianoLogic::Held &hit) {
+        const uint32_t now = millis();
+        portENTER_CRITICAL(&lock);
+        if (!touch.owned(now)) piano.clear();
+        piano.take(down, hit);
         portEXIT_CRITICAL(&lock);
     }
 

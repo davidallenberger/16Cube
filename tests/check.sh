@@ -144,6 +144,10 @@ ASAN_OPTIONS=detect_leaks=0 "$work/face_games_test"
     -o "$work/message_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/message_test"
 
+"$CXX" -std=c++11 -Wall -Wextra -fsanitize=address,undefined -g -O1 tests/piano_test.cpp \
+    -o "$work/piano_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/piano_test"
+
 # Saving what people send, on a pretend flash, and the owner page's PIN.
 "$CXX" -std=c++11 -Wall -Wextra -fsanitize=address,undefined -g -O1 tests/saved_messages_test.cpp \
     -o "$work/saved_messages_test"

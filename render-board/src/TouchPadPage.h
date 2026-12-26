@@ -76,6 +76,17 @@ h1{font-size:26px;margin:0 0 6px}
 #looks button{padding:6px;aspect-ratio:1;font-size:15px}
 #looks button.on{border-color:#fff;box-shadow:0 0 0 2px #7fa0ff}
 #looks img{width:100%;image-rendering:pixelated;display:block}
+/* Piano (owner, 2026-12-26). */
+#piano{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+#pbar{display:flex;align-items:center;gap:10px}
+#pbar span{min-width:96px;text-align:center;font-weight:600}
+#pbar i{flex:1}
+#pbar button{padding:9px 18px}
+#pbar button.on{background:#3b4a8a}
+#pkeys{flex:1;min-height:0;position:relative;touch-action:none;background:#000;border-radius:0 0 12px 12px;overflow:hidden;border-top:6px solid #7a1022}
+#pkeys div{position:absolute;top:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;border-radius:0 0 8px 8px}
+#pkeys .wh{height:100%;background:linear-gradient(#e4e4e4,#fff 12%);border:1px solid #8a8a8a;border-top:0;color:#555;font-size:18px;padding-bottom:14px}
+#pkeys .bl{height:62%;background:linear-gradient(#111,#333 88%,#111);border:1px solid #000;border-top:0;box-shadow:2px 4px 6px #0007;z-index:1}
 /* Message (owner, 2026-12-20). The whole page scrolls (2026-12-21). */
 #compose{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 330px;align-content:start;gap:10px;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 /* Room to scroll everything above the on-screen keyboard. */
@@ -173,7 +184,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div id="zones"><div id="move">
 <div class="ar" style="left:50%;top:12%">▲</div><div class="ar" style="left:50%;top:88%">▼</div>
 <div class="ar" style="left:90%;top:50%">▶</div><div class="ar" style="left:10%;top:50%">◀</div>
-<div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><div id="board" hidden><div id="grid"></div><div id="side"><div><span id="bname"></span><big id="bcount"></big><span id="bbest"></span></div><div id="bnote"></div><div id="looks"></div></div></div><div id="compose" hidden><canvas id="mprev"></canvas>
+<div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><div id="piano" hidden><div id="pbar"><button id="pdown">◀ Lower</button><span id="prange"></span><button id="pup">Higher ▶</button><i></i><button id="poct"></button><button id="pnames">Note names</button><button id="psound">Tablet sound</button></div><div id="pkeys"></div></div><div id="board" hidden><div id="grid"></div><div id="side"><div><span id="bname"></span><big id="bcount"></big><span id="bbest"></span></div><div id="bnote"></div><div id="looks"></div></div></div><div id="compose" hidden><canvas id="mprev"></canvas>
 <div id="mrow"><div id="medit" contenteditable="true" inputmode="none" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><button id="mclear">Clear</button><button id="msend">Start over</button></div>
 <div id="mpics"></div><div id="mopts"><label for="mspeed">Speed <span id="mpct"></span></label><input type="range" id="mspeed" min="50" max="400" step="10">Text<div id="mink"></div>Size<div id="msize"></div>Background<div id="mbg"></div>Colors<div id="mpal"></div>Try one<div id="mex"></div></div>
 <div id="minfo"></div></div><canvas id="cube" hidden></canvas></div></div>
@@ -200,6 +211,7 @@ const GAMES={
  'Breakout 3D':{mv:'paddle',b:[['Launch',A],['Zoom thru',X],['Watch',Y]]},
  // Shape Fun (owner, 2026-12-20): tap a shape, it lands on the cube and fades.
  'Shape Fun':{mv:'shapes',b:[]},
+ 'Piano':{mv:'piano',b:[]},
  'Frogger':{mv:'swipe',hint:'Swipe to hop. One hop for each swipe.',b:[]},
  'Pacman':{mv:'swipe',b:[]},
  'Rubiks':{mv:'cube',b:[]},
@@ -211,7 +223,7 @@ const GAMES={
 const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Frogger','Pacman','Shape Fun'];
 // Menu order: six across, Message first (owner, 2026-12-21), then the 2D
 // games and Rubik's.
-const MENU=['Text Message','Tetris 2D','Breakout 2D','Snake 2D','Frogger','Pacman','Rubiks','15 Puzzle','2048','Tetris 3D','Breakout 3D','Snake 3D','Shape Fun'];
+const MENU=['Text Message','Tetris 2D','Breakout 2D','Snake 2D','Frogger','Pacman','Rubiks','15 Puzzle','2048','Tetris 3D','Breakout 3D','Snake 3D','Shape Fun','Piano'];
 const OTHER={mv:'arrows',b:[['X',X],['Y',Y],['A',A],['B',B]]};
 let ws,st=null,heard=0,openedAt=0,playing=0,launchedAt=0,names=[],cfg=OTHER,mode='swipe',rtt=[],tileKey='';
 let steps=[],trail=[],dropped=false,dir=0,sx=0,sy=0,last='',queued=false;const down=new Map(),keys=new Set();
@@ -233,14 +245,14 @@ function push(force){
  if(m!=last||force){last=m;send(m)}
 }
 function soon(){if(!queued){queued=true;setTimeout(()=>{queued=false;push()},16)}}
-function letGo(){dir=sx=sy=0;steps=[];down.clear();keys.clear();moveId=null;$('knob').hidden=true;
+function letGo(){dir=sx=sy=0;steps=[];down.clear();keys.clear();moveId=null;$('knob').hidden=true;Keys.off();
  document.querySelectorAll('.down').forEach(e=>e.classList.remove('down'));arrows()}
 function nameOf(i){return names[i-st.first]||''}
 function begin(i,launch){
  letGo();playing=i;last='';launchedAt=now();if(launch)send('play:'+i);
  const n=nameOf(i);cfg=GAMES[n]||OTHER;$('title').textContent=n;
- const solid=cfg.mv=='cube',sh=cfg.mv=='shapes',ms=cfg.mv=='message',bd=cfg.mv=='board';$('move').hidden=solid||sh||ms||bd;$('board').hidden=!bd;if(bd)Tiles.open();$('compose').hidden=!ms;$('restart').hidden=ms;$('watch').hidden=!cfg.watch;if(ms)M.open();$('shapes').hidden=!sh;if(sh)shapeGrid();$('cube').hidden=!solid;if(solid)R.reset();
- mode=solid||cfg.mv=='shapes'||cfg.mv=='message'||bd||cfg.mv=='paddle'||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
+ const solid=cfg.mv=='cube',sh=cfg.mv=='shapes',ms=cfg.mv=='message',bd=cfg.mv=='board',pn=cfg.mv=='piano';$('move').hidden=solid||sh||ms||bd||pn;$('piano').hidden=!pn;if(pn)Keys.open();$('board').hidden=!bd;if(bd)Tiles.open();$('compose').hidden=!ms;$('restart').hidden=ms||pn;$('watch').hidden=!cfg.watch;if(ms)M.open();$('shapes').hidden=!sh;if(sh)shapeGrid();$('cube').hidden=!solid;if(solid)R.reset();
+ mode=solid||cfg.mv=='shapes'||cfg.mv=='message'||bd||pn||cfg.mv=='paddle'||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
  const box=$('btns');box.innerHTML='';box.hidden=!cfg.b.length;box.className=cfg.mv=='slide'?'col':cfg.mv=='paddle'?'side':cfg.b.length>2?'four':cfg.b.length>1?'two':'one';
  cfg.b.forEach(([label,bit])=>{
   const d=document.createElement('div');d.textContent=label;box.append(d);
@@ -255,7 +267,7 @@ function wide(){const d=document.documentElement;
  if(d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}
 function buzz(){if(navigator.vibrate)navigator.vibrate(12)}
 function showMode(){
- $('mode').hidden=mode=='message'||mode=='board'||mode=='stick'||mode=='paddle'||mode=='slide'||mode=='shapes';document.querySelectorAll('.ar').forEach((e,i)=>e.hidden=mode=='slide'&&!cfg.deep&&i<1);$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
+ $('mode').hidden=mode=='piano'||mode=='message'||mode=='board'||mode=='stick'||mode=='paddle'||mode=='slide'||mode=='shapes';document.querySelectorAll('.ar').forEach((e,i)=>e.hidden=mode=='slide'&&!cfg.deep&&i<1);$('mode').textContent=mode=='cube'?'Reset view':mode=='swipe'?'Swipe':'Arrows';
  $('hint').textContent=mode=='swipe'?cfg.hint||'Swipe anywhere here':mode=='stick'?'Touch and slide':mode=='paddle'?'Drag to move. Swipe fast to go far.':mode=='slide'?(cfg.deep?'Slide to move. Flick down to drop.':'Slide to move. Swipe down to drop.'):'';
 }
 function arrows(){[UP,DOWN,RIGHT,LEFT].forEach((b,i)=>document.querySelectorAll('.ar')[i].classList.toggle('on',!!((dir|[...keys].reduce((a,v)=>a|v,0))&b)))}
@@ -477,6 +489,66 @@ const Tiles=(()=>{
  addEventListener('resize',()=>{if(playing&&cfg.mv=='board'){shown='';grid.dataset.look='';sync()}});
  return{open,sync,tile}
 })();
+// Piano (owner, 2026-12-26). The keys held go to the cube as one line of hex
+// (PianoLogic.h). Several fingers at once; sliding plays every key it meets.
+// The sound is made here, by simple math and not a recording, until the
+// cube has its own audio board.
+const Keys=(()=>{
+ const box=$('pkeys'),FIRST=21,isBlack=n=>[1,3,6,8,10].includes(n%12),NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+ // The cube's colors for the 12 notes (Piano.cpp).
+ const INK=['255,0,0','255,80,0','255,150,0','255,230,0','130,255,0','0,255,0','0,255,130','0,220,255','0,90,255','40,0,255','150,0,255','255,0,140'];
+ const name=n=>NAMES[n%12]+(Math.floor(n/12)-1);
+ let low=48,oct=2,names=localStorage.getItem('piano names')!='0',sound=localStorage.getItem('piano sound')!='0';
+ const touch=new Map(),els={};let last='',sent=0;
+ const high=()=>low+12*oct;
+ function build(){off();box.innerHTML='';for(const k in els)delete els[k];
+  const whites=[];for(let n=low;n<=high();n++)if(!isBlack(n))whites.push(n);const w=100/whites.length;
+  for(let n=low,at=0;n<=high();n++){const d=document.createElement('div'),b=isBlack(n);d.className=b?'bl':'wh';
+   d.style.width=(b?w*.6:w)+'%';d.style.left=(b?at-w*.3:at)+'%';if(!b){at+=w;d.textContent=names?name(n):''}box.append(d);els[n]=d}
+  $('prange').textContent=name(low)+' – '+name(high());$('poct').textContent=oct+' octaves';
+  $('pdown').disabled=low<=24;$('pup').disabled=high()>=108;$('pnames').classList.toggle('on',names);$('psound').classList.toggle('on',sound)}
+ // The key under a finger: black keys lie on top.
+ function at(e){const r=box.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(x<0||x>=r.width||y<-30||y>r.height+30)return null;
+  let hit=null;for(const k in els){const d=els[k],l=d.offsetLeft;if(x>=l&&x<l+d.offsetWidth){if(isBlack(+k)){if(y<d.offsetHeight)return+k}else hit=+k}}return hit}
+ function flush(again){const v=Array(22).fill(0);touch.forEach(n=>{if(n!=null)v[(n-FIRST)>>2]|=1<<((n-FIRST)&3)});
+  const m='keys:'+low+':'+high()+':'+v.map(d=>d.toString(16)).join('');if(m!=last||again){last=m;sent=now();send(m)}}
+ const used=(n,id)=>[...touch].some(([k,v])=>v==n&&k!=id);
+ function set(id,n){const was=touch.get(id);if(was===n)return;
+  if(n===undefined)touch.delete(id);else touch.set(id,n);
+  if(was!=null&&!used(was,id)){lit(was,false);stop(was)}
+  if(n!=null&&!used(n,id)){lit(n,true);start(n)}
+  flush()}
+ function lit(n,on){const d=els[n];if(d)d.style.background=on?'rgb('+INK[n%12]+')':''}
+ function off(){[...touch.keys()].forEach(id=>set(id,undefined))}
+ box.onpointerdown=e=>{e.preventDefault();box.setPointerCapture(e.pointerId);wake();set(e.pointerId,at(e))};
+ box.onpointermove=e=>{if(touch.has(e.pointerId))set(e.pointerId,at(e))};
+ box.onpointerup=box.onpointercancel=box.onlostpointercapture=e=>{wake();if(touch.has(e.pointerId))set(e.pointerId,undefined)};
+ // Held keys are told again, so the cube knows someone is still playing.
+ setInterval(()=>{if(touch.size&&now()-sent>500)flush(true)},250);
+ // ---- Sound: overtones that fade, the high ones first, like a string ----
+ let ctx=null,out=null,wave=null;const voices=new Map(),ringing=[];
+ // Browsers only allow sound after a tap.
+ function wake(){if(!sound)return;if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ctx=new A();
+   out=ctx.createDynamicsCompressor();const g=ctx.createGain();g.gain.value=.5;g.connect(out);out.connect(ctx.destination);out=g;
+   const re=new Float32Array(17),im=new Float32Array(17);for(let i=1;i<17;i++)im[i]=(i==7?.3:1)/Math.pow(i,1.25);wave=ctx.createPeriodicWave(re,im)}
+  if(ctx.state!='running')ctx.resume()}
+ function end(v,t,fade){v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,fade);v.o.forEach(o=>o.stop(t+fade*8))}
+ function start(n){if(!sound||!ctx)return;stop(n);const t=ctx.currentTime,f=440*Math.pow(2,(n-69)/12),fade=Math.max(.25,2.4*Math.pow(2,-(n-40)/18));
+  const g=ctx.createGain(),lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(Math.min(14000,f*9+900),t);lp.frequency.setTargetAtTime(Math.min(9000,f*2.5+200),t,fade*.35);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.34,t+.004);g.gain.setTargetAtTime(.12,t+.004,fade*.2);g.gain.setTargetAtTime(0,t+fade*.5,fade);
+  const o=[-1.5,1.5].map(c=>{const s=ctx.createOscillator();s.setPeriodicWave(wave);s.frequency.value=f;s.detune.value=c;s.connect(lp);s.start(t);return s});
+  lp.connect(g);g.connect(out);const v={o,g};o[0].onended=()=>{g.disconnect();const i=ringing.indexOf(v);if(i>=0)ringing.splice(i,1)};
+  voices.set(n,v);ringing.push(v);if(ringing.length>24)end(ringing.shift(),t,.02)}
+ function stop(n){const v=voices.get(n);if(v){voices.delete(n);end(v,ctx.currentTime,.09)}}
+ const move=d=>{buzz();low=Math.max(24,Math.min(108-12*oct,low+d));build();flush()};
+ $('pdown').onclick=()=>move(-12);$('pup').onclick=()=>move(12);$('poct').onclick=()=>{oct=oct==4?2:oct+1;move(0)};
+ $('pnames').onclick=()=>{names=!names;localStorage.setItem('piano names',names?1:0);build()};
+ $('psound').onclick=()=>{off();sound=!sound;localStorage.setItem('piano sound',sound?1:0);if(sound)wake();build()};
+ const tile='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#15151c"/>'+
+  [0,1,2,3,4].map(i=>'<rect x="'+(6+i*18)+'" y="16" width="16.5" height="70" rx="3" fill="'+['#f00','#fff','#82ff00','#fff','#00dcff'][i]+'"/>').join('')+
+  [0,1,3].map(i=>'<rect x="'+(18+i*18)+'" y="16" width="11" height="42" rx="2" fill="#111"/>').join('')+'</svg>');
+ return{open(){low=48;oct=2;last='';build();wake();flush()},off,tile}
+})();
 // Keyboard, for trying it on a computer.
 const KEYS={ArrowUp:UP,ArrowDown:DOWN,ArrowLeft:LEFT,ArrowRight:RIGHT,z:A,x:B,a:X,s:Y};
 onkeydown=e=>{if(M.keys(e))return;const b=KEYS[e.key];if(b&&playing){e.preventDefault();keys.add(b);arrows();push()}};
@@ -507,6 +579,7 @@ function show(){
   const rank=n=>{const k=MENU.indexOf(n);return k<0?99:k};
   if(st)names.map((n,i)=>[n,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).forEach(([n,i])=>{const b=document.createElement('button');const k=ICONS.indexOf(n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}
    else if((GAMES[n]||{}).mv=='board'){const p=document.createElement('i');p.style.background='url('+Tiles.tile(GAMES[n].kind)+') center/100%';b.append(p)}
+   else if(n=='Piano'){const p=document.createElement('i');p.style.background='url("'+Keys.tile+'") center/100%';b.append(p)}
    else if(n=='Text Message'&&M.icon()){const p=document.createElement('i');p.style.background='#15151c url('+M.icon()+') center/55% no-repeat';p.style.imageRendering='pixelated';b.append(p)}b.append(n);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();begin(st.first+i,true)};g.append(b)})}
 }
 $('resume').onclick=()=>{if(st&&st.game){wide();begin(st.game,false)}};

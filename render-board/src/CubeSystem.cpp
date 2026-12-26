@@ -18,6 +18,7 @@
 #include "Games/ShapeFun.h"
 #include "Games/Message.h"
 #include "Games/Tiles2d.h"
+#include "Games/Piano.h"
 #if CUBINA_WEB_REMOTE
 // Menu timers and remote status pacing use real time (SceneClock.h).
 #undef millis
@@ -126,17 +127,18 @@ static const CubeApp appRegistry[] = {
     {"Text Message", Message::renderIcon, Message::run},
     {"15 Puzzle", Fifteen2d::renderIcon, Fifteen2d::run},
     {"2048", Merge2d::renderIcon, Merge2d::run},
+    {"Piano", Piano::renderIcon, Piano::run},
     {"Diagnostics", renderDiagIcon, runDiagnostics},
     {"Audio", Audio::renderIcon, TestDemo::runAudio},
     {"Depth Occupancy", Depth::renderIcon, Depth::run}
 };
 
-static constexpr int AUDIO_APP = 15;
-static constexpr int DEPTH_APP = 16;
-// Tetris 3D to 2048: what the touch page offers and what pauses.
+static constexpr int AUDIO_APP = 16;
+static constexpr int DEPTH_APP = 17;
+// Tetris 3D to Piano: what the touch page offers and what pauses.
 static constexpr int FIRST_GAME = 1;
-static constexpr int LAST_GAME = 13;
-static constexpr int LAST_MENU = 14;  // Diagnostics
+static constexpr int LAST_GAME = 14;
+static constexpr int LAST_MENU = 15;  // Diagnostics
 
 void CubeSystem::setup() {
     // The render board consumes UART input. Bluetooth pairing and acquisition
