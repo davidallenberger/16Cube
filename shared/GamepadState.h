@@ -4,12 +4,11 @@
 
 // This header is the game-input contract shared by BOTH boards.
 // It deliberately includes no Bluetooth, UART, Arduino, or FreeRTOS headers.
-// Games understand these values; only acquisition knows which hardware
+// Games understand these values; only the producer knows which hardware
 // produced them, and only the UART modules know how they were transported.
 namespace CubinaInput {
 // Directions are independent bits, not mutually exclusive numbers.
 // For example, Up + Right is DpadUp | DpadRight (a diagonal press).
-// Names avoid DPAD_* macros because Bluepad32 owns those names.
 constexpr uint8_t DpadUp = 0x01;
 constexpr uint8_t DpadDown = 0x02;
 constexpr uint8_t DpadRight = 0x04;
@@ -28,7 +27,7 @@ constexpr uint8_t Capture = 0x08;
 // still has a snapshot: connected is false and the other fields are neutral.
 enum ControllerRole { ROLE_NONE = -1, ROLE_MASTER = 0, ROLE_PLAYER_2 = 1 };
 
-// This is the original gamepad model, moved out of BluetoothManager.
+// Filled by the touch pad page; Bluetooth gamepads were removed 2026-12-25.
 // Keep its fields stable: the UART encoder explicitly serializes them.
 // Do not transmit sizeof(GamepadState); C++ padding is not a wire format.
 struct GamepadState {

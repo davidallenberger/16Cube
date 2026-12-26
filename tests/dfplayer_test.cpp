@@ -45,20 +45,19 @@ int main() {
     player.begin(port, 17);
     run(player, port, 1000, 500);
 
-    // Start: card, volume, loop all, skip the test tone; never closer than 100 ms.
-    player.start(30);
+    // Start: card, volume, loop the folder; never closer than 100 ms.
+    player.start(DfPlayer::Songs, 30);
     std::vector<Sent> s = run(player, port, 5000, 3000);
-    assert(s.size() == 4);
+    assert(s.size() == 3);
     assert(s[0].code == 0x09 && s[0].value == 2);
     assert(s[1].code == 0x06 && s[1].value == 30);
-    assert(s[2].code == 0x11 && s[2].value == 1);
-    assert(s[3].code == 0x01);
+    assert(s[2].code == 0x17 && s[2].value == 1);
     for (size_t i = 1; i < s.size(); ++i) {
         assert(s[i].at - s[i - 1].at >= 100);
     }
 
     // Stop during the start sequence drops what was still waiting.
-    player.start(30);
+    player.start(DfPlayer::Tetris, 30);
     run(player, port, 10000, 1);
     player.stop();
     s = run(player, port, 10001, 3000);

@@ -8,4 +8,4 @@ void setup(){
     UARTSender::begin();
     SignalAcquisition::begin();
 }
-void loop(){delay(1000);} // tasks own all work; no second owner of UART or BP32
+void loop(){delay(1000);} // tasks own all work; no second owner of UART

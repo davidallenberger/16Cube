@@ -463,7 +463,6 @@ https://docs.espressif.com/projects/arduino-esp32/en/latest/migration_guides/2.x
 #include "BoardConfig.h"
 #include "DfPlayer.h"
 #include "RenderReport.h"
-#include "BluetoothManager.h"
 #include "SourceAdapters.h"
 #include "ModeButton.h"
 #include <esp_err.h>
@@ -741,7 +740,7 @@ bool i2sInstalled = false;
 // Beat clock (2026-12-03): tempo, phase and lock (beat F 0.54 -> ~0.80 on the
 // 16-song replay suite, against the TempoTracker it replaced, removed
 // 2026-12-04 with the OLD path). Its ~10 KB live on the heap, allocated once:
-// static DRAM is full (Bluepad32's stack takes most of it). If the
+// static DRAM was full until the gamepad software went (2026-12-25). If the
 // allocation ever fails, the beat stays unknown (inactive).
 BeatTracker *beatTracker = nullptr;
 HitDetector hitDetector;      // Published hits (see HitDetector.h)
@@ -1425,7 +1424,7 @@ namespace {
         }
 
         if (fromPlayer) {
-            player.start(DFPLAYER_VOLUME);
+            player.start(DfPlayer::Songs, DFPLAYER_VOLUME);
         } else if (playerActive) {
             player.stop();
         }
@@ -1721,7 +1720,7 @@ namespace {
         }
         wasTetris = tetris;
         if (tetris && !playerActive) { // Music chosen with the button keeps playing.
-            player.start(DFPLAYER_VOLUME);
+            player.start(DfPlayer::Tetris, DFPLAYER_VOLUME);
             gameMusic = true;
         } else if (!tetris && gameMusic) {
             player.stop();
@@ -1802,8 +1801,6 @@ namespace {
         }
     }
     void task(void *) {
-        // Arduino Bluepad32 synchronizes with its own Core-0 Bluetooth stack;
-        // keep BP32.update and all ControllerPtr access in this Core-1 task.
         for (auto &b : buttons) {
             if (b.pin >= 0) {
                 pinMode(b.pin, INPUT_PULLUP);
@@ -1825,13 +1822,13 @@ namespace {
             serviceAudioDebug();
             pollSerialCommands();
             pollRenderBoard();
-            BluetoothManager::update();
             pollButtons();
             if (CubinaWire::audioMode(selected)) {
                 acquireAudio(false); // Mic or the sole physical PCM1808 input.
             } else if (selected == Mode::Game) {
-                CommandState::publishGamepads(BluetoothManager::getState(ROLE_MASTER),
-                                              BluetoothManager::getState(ROLE_PLAYER_2));
+                // No gamepads since 2026-12-25: the touch pad page plays the
+                // games. Neutral pads still tell the render board Game is live.
+                CommandState::publishGamepads(GamepadState(), GamepadState());
             } else if (selected == Mode::Depth && uint32_t(millis() - lastDepthRead) >= 33) {
                 static uint8_t bits[CubinaWire::DEPTH_BYTES];
                 lastDepthRead = millis();
@@ -1844,8 +1841,6 @@ namespace {
     }
 } // namespace
 void SignalAcquisition::begin() {
-    // Register BP32 callbacks once in Arduino setup; update runs in the task.
-    BluetoothManager::setup();
     BaseType_t ok = xTaskCreatePinnedToCore(task, "SignalAcquisition", 16384, nullptr, 1, nullptr,
                                             COMMAND_ACQUISITION_CORE);
     configASSERT(ok == pdPASS);

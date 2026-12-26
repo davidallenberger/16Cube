@@ -68,7 +68,8 @@ A count delta is not a request to render every missed historical event.
 Gamepad snapshots include held state and latched presses between updates.
 `gamepad()` includes one-frame taps; `heldGamepad()` excludes synthetic taps
 and is used for Home duration. `shared/GamepadState.h` defines the portable
-buttons/axes contract, avoiding Bluepad32 objects on the render board.
+buttons/axes contract. The touch pad page fills it; the command board sends
+neutral pads (Bluetooth gamepads were removed 2026-12-25).
 
 ## Capture and spectrum
 
@@ -244,8 +245,9 @@ They may coexist, but excessive smoothing can hide the audio response.
 The wired buttons choose Animation, DFPlayer, PCM1808 ADC, and Game.
 The DFPlayer uses the button once wired for the INMP441 mic (2026-12-23; the
 mic is still available with the serial command `mode mic`). The first press
-starts the songs on its card at full volume, and later presses skip to the
-next song. Its sound arrives at the PCM1808, so the render board sees the ADC
+starts the songs in the card's folder `01` at full volume, and later presses
+skip to the next song. Folder `02` holds only the Tetris theme, so it never
+turns up among the songs; the test sounds are in `mp3`. Its sound arrives at the PCM1808, so the render board sees the ADC
 mode. While it runs, the ADC button advances the visual; Animation or Game
 stops it. There is no relay yet, so the player and the line input share one
 jack. The player has its own profile, `dfp-pcm1808`.

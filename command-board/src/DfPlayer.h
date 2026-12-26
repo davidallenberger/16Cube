@@ -11,20 +11,22 @@
 class DfPlayer {
   public:
     static constexpr uint8_t FrameBytes = 10;
+    // The card's folders. Each start loops one folder, so the game music can
+    // never turn up among the songs. The test sounds are in "mp3".
+    enum Folder : uint8_t { Songs = 1, Tetris = 2 };
 
     void begin(HardwareSerial &serial, int txPin) {
         port = &serial;
         port->begin(9600, SERIAL_8N1, -1, txPin);
     }
 
-    // Play every song on the card, over and over. The full setup is sent each
+    // Play every file in one folder, over and over. The full setup is sent each
     // time because the player may have been powered up after this board.
-    void start(uint8_t volume) {
+    void start(Folder folder, uint8_t volume) {
         clear();
         push(0x09, 2, 300);  // Source: the microSD card.
         setVolume(volume);
-        push(0x11, 1, 700);  // Loop all songs; needs time to open the first.
-        push(0x01, 0);       // The card's first file is the wiring test tone.
+        push(0x17, folder, 700); // Loop the folder; needs time to open it.
     }
     void next() { push(0x01, 0); }
     void setVolume(uint8_t volume) { push(0x06, volume > 30 ? 30 : volume); }

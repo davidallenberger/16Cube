@@ -17,7 +17,7 @@ CXX=${CXX:-g++}
 if [[ "$(uname -s)" == Darwin ]]; then strip_unused=(-Wl,-dead_strip); else strip_unused=(-Wl,--gc-sections); fi
 # The real FFT header must be found before the test stub of the same name.
 "$CXX" -std=c++11 -O2 -I "$fft" -I "$root/tests/stubs" -I "$root/shared" -I "$root/command-board/src" \
-    -DCOMMAND_ENABLE_GAMEPAD_BLUETOOTH=0 -ffunction-sections -fdata-sections "${strip_unused[@]}" \
+    -ffunction-sections -fdata-sections "${strip_unused[@]}" \
     "$root/tools/audio_replay/audio_replay.cpp" "$fft/arduinoFFT.cpp" \
     -o "$root/tools/audio_replay/audio_replay"
 echo "Built tools/audio_replay/audio_replay"

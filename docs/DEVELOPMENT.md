@@ -21,14 +21,9 @@ before the first FastLED include in CubeCore.h. Build-wide FastLED flags must
 also reach FastLED's own compilation units; keep DMA configuration in the
 PlatformIO build flags.
 
-Command pins the Tasmota `platform-espressif32` 2024.06.00 release (pinned
-2026-12-04; the bare `espressif32` it had matched only because that platform
-was already installed here), FastLED 3.6.0, arduinoFFT 2.0.4, and the
-Bluepad32 Arduino framework 4.0.2 from the upstream `main.zip`. That branch
-has stayed on commit `e010351` since 2025-03-21; `platformio.ini` says how to
-pin the commit if it ever moves. Switching projects can cause PlatformIO to
-download the appropriate framework/esptool packages again; it is not evidence
-of a firmware edit. Check the resolved versions with
+Command pins the same `espressif32@6.5.0` as the render board (2026-12-25; the
+Bluetooth gamepads needed Bluepad32's own Arduino core before that), FastLED
+3.6.0 and arduinoFFT 2.0.4. Check the resolved versions with
 `~/.platformio/penv/bin/pio pkg list -d command-board`.
 
 New Mac: see [Rebuilding on a new Mac](../tools/audio_replay/README.md#rebuilding-on-a-new-mac-2026-12-04)
@@ -89,7 +84,6 @@ the inter-board binary link uses 921600. Never write diagnostic text to Serial2.
 | Audio timing/order | TestDemo.h `AudioPlaybackSettings` | Descending, 30000 ms; 0 means hold |
 | Effect gains | Audio.h `Audio::Controls` | Artistic response on render |
 | Source calibration | SignalAcquisition.cpp `ui*` controls | Mic/ADC scaling, gates, smoothing, detector sensitivity |
-| Gamepad Bluetooth | Command BoardConfig.h, default enabled | Compile-time Bluepad32 inclusion |
 
 Header fallback values are not always the actual project build values. In
 particular the receiver and imported-palette headers default off while the

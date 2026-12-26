@@ -414,7 +414,7 @@ What git holds and what it does not:
 | Piece | Where | If the Mac dies |
 |---|---|---|
 | Firmware, tools, tests, docs | git | Clone. |
-| Board toolchains | PlatformIO, pinned in each `platformio.ini` | Fetched on the first build. The command board's Bluepad32 core is a `main.zip` whose head has been commit `e010351` since 2025-03-21; the ini says how to pin it if `main` moves. |
+| Board toolchains | PlatformIO, pinned in each `platformio.ini` | Fetched on the first build. |
 | Suite references (beat_this beats and bars) | `references/*.ref.json`, git | Nothing to do: scoring needs no neural network. |
 | Baseline | `rhythm_baseline.json`, git | Nothing to do. |
 | **The 28 songs** | `reference_songs/`, git-ignored (213 MB) | **Restore from your own backup.** `reference_songs.sha256` proves they are the same files. |

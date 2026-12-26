@@ -108,7 +108,6 @@ checkpoint notes up to this date are in the
 | Tempo in silence | Verify the beat clock no longer wakes briefly with no music. |
 | Full-size installation | Verify topology, UART pins, brightness/power and looks on the physical BurnCube. |
 | Full-value colors on the BurnCube | Consider how Cube Division Beat Full Value (palette colors lifted to full value) actually looks on the Burning Man cube before turning it on; the card is off (owner, 2026-12-02). |
-| Dependencies | Pin the command board's Bluepad32 dependency. |
 | Depth / SD / DJ | Hooks exist; adapters return no data. |
 | Games | Touch game pad on the guest page (http://192.168.4.1), beside Animations ([WEB_REMOTE.md](ideas/WEB_REMOTE.md)), played on the desktop cube. Second round (fixes, Rubik's by flicking, Frogger, Pacman) and Shape Fun (tap a shape, it lands and fades) built; 15 Puzzle and 2048 built 2026-12-21; Draw 3D removed 2026-12-20 ([GAMES.md](ideas/GAMES.md)). |
 

@@ -26,7 +26,7 @@ flowchart LR
 
 | Owner | Work | Important boundary |
 | --- | --- | --- |
-| Command acquisition task, Core 1 | Buttons, source setup, PCM reads/analysis, Bluepad32 polling, publishing | Sole owner of acquisition and gamepad controller objects |
+| Command acquisition task, Core 1 | Buttons, source setup, PCM reads/analysis, DFPlayer, publishing | Sole owner of acquisition |
 | Command sender task, Core 0 | Snapshot copies, bounded packet scheduling, encoding, Serial2 writes | Never holds state mutex during UART transmission |
 | Render receiver task, Core 0 | Serial2 setup/read, parser, packet validation, input caches and pending events | Never renders, selects apps, advances musical time, or exits an app |
 | Render Arduino/animation task, Core 1 | Frame snapshots, application dispatch, effects, geometry, all FastLED calls | Sole owner of playback and shared scratch arena |
@@ -117,7 +117,7 @@ of 60 fully rendered frames per second.
 | Layer | Files |
 | --- | --- |
 | Capture and analysis | `command-board/src/SignalAcquisition.cpp`, `AudioAnalysis.h`, `HitDetector.h`, `BeatTracker.h`, `StrongBeatTracker.h`, `PhraseTracker.h`, `VoiceTracker.h`, `AudioFeatures.h` |
-| Command state / input | `CommandState.*`, `ModeButton.h`, `BluetoothManager.*`, `SourceAdapters.*` |
+| Command state / input | `CommandState.*`, `ModeButton.h`, `DfPlayer.h`, `SourceAdapters.*` |
 | Transport | `shared/SharedProtocol.h`, `shared/GamepadState.h`, `UARTSender.*`, render `UARTReceiver.*` |
 | Application lifecycle | Render `main.cpp`, `CubeSystem.*`, `AppMemory.*` |
 | Playback | Render `TestDemo.*`, `TestDemoAudio.cpp` |

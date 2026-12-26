@@ -1,9 +1,4 @@
 #pragma once
-// Numeric #if switches: 0 completely removes Bluepad32 headers/radio code.
-#ifndef COMMAND_ENABLE_GAMEPAD_BLUETOOTH
-#define COMMAND_ENABLE_GAMEPAD_BLUETOOTH 1
-#endif
-// Enable only with a compatible Bluepad32 Arduino-ESP32 2.x toolchain.
 #define COMMAND_UART_RX 14
 #define COMMAND_UART_TX 27
 #define COMMAND_DFPLAYER_TX 17 // Labelled TX2; goes to the DFPlayer's RX.

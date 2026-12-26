@@ -16,10 +16,10 @@ The audio session **audits the result against the "Done when" lists**.
   in `appRegistry[]` in `render-board/src/CubeSystem.cpp`. Each has a `run()`
   and a `renderIcon()`.
 - **Input path:**
-  - Bluetooth gamepads connect to the **command board** (Bluepad32).
-  - The state travels as `GamepadState` (`shared/GamepadState.h`: d-pad, two
-    axes, A/B/X/Y, shoulders, System/Select/Start) over UART to the render
-    board.
+  - The touch pad page (below) is the only controller; Bluetooth gamepads were
+    removed 2026-12-25.
+  - The state is a `GamepadState` (`shared/GamepadState.h`: d-pad, two
+    axes, A/B/X/Y, shoulders, System/Select/Start).
   - Games read it with `RemoteInputs::gamepad()`, as Snake and Tetris do.
 - **Exit:** holding System/Home for 500 ms in Game mode throws `AppExit::Home`
   ([SYSTEM.md](../architecture/SYSTEM.md)).

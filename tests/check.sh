@@ -48,7 +48,7 @@ stage() {
 stage "$command_src" "$command_include" "$work/command" \
     main.cpp BoardConfig.h CommandState.cpp CommandState.h \
     SignalAcquisition.cpp SignalAcquisition.h AudioAnalysis.h BeatTracker.h HitDetector.h AudioFeatures.h StrongBeatTracker.h PhraseTracker.h VoiceTracker.h UARTSender.cpp UARTSender.h SendTiming.h \
-    BluetoothManager.cpp BluetoothManager.h SourceAdapters.cpp SourceAdapters.h ModeButton.h DfPlayer.h
+    SourceAdapters.cpp SourceAdapters.h ModeButton.h DfPlayer.h
 stage "$render_src" "$render_include" "$work/render" \
     CubeCore.cpp CubeCore.h CubeSystem.cpp CubeSystem.h \
     TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h TouchPad.h ShowMode.h AudioFrame.h AudioFrameClock.h PhraseSteps.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h JuliaRenderer.h BpmRenderer.h
@@ -85,10 +85,7 @@ common=(-DCUBINA_ENABLE_UART_RECEIVER=1 -std=c++11 -I "$root/tests/stubs" -I "$r
 "$CXX" "${common[@]}" -Wall -Wextra -pedantic -fsanitize=address,undefined -g \
     tests/protocol_test.cpp -o "$work/protocol_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/protocol_test"
-for bt in 0 1; do
-    "$CXX" "${common[@]}" -fsyntax-only -DCOMMAND_ENABLE_GAMEPAD_BLUETOOTH=$bt \
-        -I "$work/command" "$work/command/"*.cpp
-done
+"$CXX" "${common[@]}" -fsyntax-only -I "$work/command" "$work/command/"*.cpp
 "$CXX" "${common[@]}" -fsyntax-only -I "$work/render" "$work/render/"*.cpp
 echo 'Host syntax checks passed (API stubs, not a firmware/toolchain build).'
 "$CXX" "${common[@]}" -pthread -I "$work/command" tests/state_test.cpp -o "$work/state_test"
@@ -195,17 +192,13 @@ ASAN_OPTIONS=detect_leaks=0 "$work/render_report_test"
 "$CXX" "${common[@]}" -I "$work/command" tests/beat_tracker_test.cpp -o "$work/beat_tracker_test"
 "$work/beat_tracker_test"
 
-"$CXX" "${common[@]}" -DCOMMAND_ENABLE_GAMEPAD_BLUETOOTH=1 \
-    -I "$work/command" tests/gamepad_mapping_test.cpp -o "$work/gamepad_mapping_test"
-"$work/gamepad_mapping_test"
-
 # The numerical reference FFT is only for host verification, never firmware.
 # -O1 (2026-11-30): this test plays minutes of simulated audio through the
 # whole pipeline; unoptimized under the sanitizers it took ~70 s, most of
 # the suite. -O1 keeps both sanitizers fully working.
 "$CXX" -I "$root/tests/audio_stubs" "${common[@]}" -I "$work/command" \
     -I "$root/tests/stubs" -ffunction-sections -fdata-sections "${discard_unused[@]}" \
-    -DCOMMAND_ENABLE_GAMEPAD_BLUETOOTH=0 -fsanitize=address,undefined -g -O1 \
+    -fsanitize=address,undefined -g -O1 \
     tests/audio_analysis_test.cpp -o "$work/audio_analysis_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/audio_analysis_test"
 

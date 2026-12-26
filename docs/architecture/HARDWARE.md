@@ -143,7 +143,7 @@ DFPlayer during Tetris (trial, 2026-12-25). Serial `link` shows its state. UART2
 The ADC uses standard I2S (`PCM1808_LEFT_JUSTIFIED=false`), 31,250 Hz frames,
 2 MHz BCK, and the separate 8 MHz SCKI clock. “Bluetooth” in wire audio mode
 means an external audio receiver feeding PCM1808, not Bluetooth audio decoded
-by this firmware. Bluepad32 on the command board is for controllers.
+by this firmware.
 
 ## USB identity and hub sockets
 
