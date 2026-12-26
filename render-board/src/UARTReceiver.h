@@ -16,6 +16,7 @@
 
 #include <Arduino.h>
 #include "SharedProtocol.h"
+#include "RenderReport.h"
 #include "AudioFrame.h"
 
 // Render-side access to the latest validated command-board data.
@@ -72,6 +73,10 @@ namespace RemoteInputs {
     // one's Bluetooth pad by gamepad(). Works with the receiver compiled out.
     void setTouchPad(const GamepadState &touch);
 #endif
+
+    // What the render board is doing, repeated to the command board over the
+    // return wire (RenderReport.h). Does nothing when the receiver is off.
+    void setActivity(RenderReport::Activity activity);
 
     // Copy a fresh 512-byte occupancy grid into the caller's buffer.
     // Returns false if there is no fresh grid for the current mode.

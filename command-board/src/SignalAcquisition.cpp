@@ -461,6 +461,8 @@ https://docs.espressif.com/projects/arduino-esp32/en/latest/migration_guides/2.x
 #include "VoiceTracker.h"
 #include "CommandState.h"
 #include "BoardConfig.h"
+#include "DfPlayer.h"
+#include "RenderReport.h"
 #include "BluetoothManager.h"
 #include "SourceAdapters.h"
 #include "ModeButton.h"
@@ -1379,6 +1381,7 @@ static void acquireAudio(bool sd) {
 
 namespace {
     using CommandButtons::ModeButton;
+    constexpr uint8_t DFPLAYER_VOLUME = 30; // Of 30. Strongest signal, no overload (2026-12-23).
     using CubinaWire::Mode;
     ModeButton buttons[] = {
         ModeButton(COMMAND_BTN_ANIMATION), ModeButton(COMMAND_BTN_MIC),
@@ -1389,7 +1392,14 @@ namespace {
     uint32_t lastDepthRead = 0;
     extern char activeProfile[];
     void activateSourceProfile();
-    void demand(Mode m) {
+    DfPlayer player;
+    bool playerActive = false; // The line input is carrying the DFPlayer.
+    bool gameMusic = false;    // The player was started by a game, not a button.
+    RenderReport::Receiver renderReport;
+    // fromPlayer: the line input with the DFPlayer started. There is no relay
+    // yet, so both are the same PCM1808 input; only the profile and the
+    // player's start/stop differ. The render board sees the ADC mode.
+    void demand(Mode m, bool fromPlayer = false) {
         // Only the two physical audio inputs are exposed by this build.
         // AudioBluetooth is the existing wire value 2 for the PCM1808 path;
         // it does not imply an ESP32 Bluetooth audio connection or a relay.
@@ -1405,7 +1415,7 @@ namespace {
         audioDebugSent = 0;
         audioDebugLength = 0;
 
-        if (m == selected && CubinaWire::audioMode(m) && i2sReady) {
+        if (m == selected && fromPlayer == playerActive && CubinaWire::audioMode(m) && i2sReady) {
             // Next visual: keep the I2S driver, clocks, DMA, filter history,
             // and live measurements intact. Only a real source change needs
             // the teardown/reinstall below. A failed setup still gets retried.
@@ -1414,6 +1424,13 @@ namespace {
             return;
         }
 
+        if (fromPlayer) {
+            player.start(DFPLAYER_VOLUME);
+        } else if (playerActive) {
+            player.stop();
+        }
+        playerActive = fromPlayer;
+        gameMusic = gameMusic && !fromPlayer; // A button took the music over.
         selected = m;
         CommandState::selectMode(m);
         // Close/reset the old audio source before switching anything external.
@@ -1427,7 +1444,7 @@ namespace {
             ready = ready && configureI2SForMode(currentMode);
         }
         CommandState::setReady(ready && !CubinaWire::audioMode(m) && m != Mode::Depth);
-        Serial.printf("Demand mode: %s (%u)\r\n", modeName(m), unsigned(m));
+        Serial.printf("Demand mode: %s (%u)%s\r\n", modeName(m), unsigned(m), playerActive ? " from DFPlayer" : "");
     }
     // ---- Calibration profiles and commands over USB serial ----
     //
@@ -1441,7 +1458,7 @@ namespace {
     // copy its values into compiledDefaults() below.
     //
     // One command per line; every reply starts with "CAL ":
-    //   ping | mode adc|mic|anim | ab new|old | debug on|off | get
+    //   ping | link | mode adc|mic|player|anim | player next|volume N | ab new|old | debug on|off | get
     //   set gate|corr_hz|agc_ref|kick_min VALUE | measure SECONDS
     //   profile | profile use NAME | save | load | defaults | forget
     constexpr const char *AssignmentNamespace = "cubina-audio";
@@ -1459,7 +1476,11 @@ namespace {
                    : CalibrationValues{0.0002f, 235.0f, 0.0055f, 0.0003f};
     }
     const char *defaultProfileName(bool mic) {
-        return mic ? "mic-inmp441" : "bt-pcm1808";
+        return mic ? "mic-inmp441" : playerActive ? "dfp-pcm1808" : "bt-pcm1808";
+    }
+    // Where the profile assigned to the selected source is remembered.
+    const char *sourceKey() {
+        return micSource() ? "mic" : playerActive ? "dfp" : "adc";
     }
     CalibrationValues currentCalibration() {
         return {micSource() ? uiNoiseFloorRMSMic : uiNoiseFloorRMSADC, uiInputCorrectionHz,
@@ -1504,7 +1525,7 @@ namespace {
     }
     // Called by demand() before an audio input is configured.
     void activateSourceProfile() {
-        const char *key = micSource() ? "mic" : "adc";
+        const char *key = sourceKey();
         char name[ProfileNameBytes] = "";
         Preferences prefs;
         if (prefs.begin(AssignmentNamespace, true)) {
@@ -1519,7 +1540,7 @@ namespace {
     void assignProfile(const char *name) {
         Preferences prefs;
         if (prefs.begin(AssignmentNamespace, false)) {
-            prefs.putString(micSource() ? "mic" : "adc", name);
+            prefs.putString(sourceKey(), name);
             prefs.end();
         }
     }
@@ -1569,13 +1590,20 @@ namespace {
         const float value = fields >= 3 ? float(atof(third)) : 0.0f;
         const auto is = [](const char *a, const char *b) { return strcmp(a, b) == 0; };
         const bool audioInput = CubinaWire::audioMode(selected) && activeProfile[0];
-        if (is(command, "ping")) {
+        if (is(command, "link")) {
+            breakAudioDebugLine();
+            Serial.printf("CAL OK link %s, %lu messages, activity %u\r\n",
+                          renderReport.linked(millis()) ? "connected" : "silent",
+                          (unsigned long)renderReport.accepted, unsigned(renderReport.activity(millis())));
+        } else if (is(command, "ping")) {
             reply("OK", "ping");
         } else if (is(command, "mode")) {
             if (is(argument, "adc")) {
                 demand(Mode::AudioBluetooth);
             } else if (is(argument, "mic")) {
                 demand(Mode::AudioMic);
+            } else if (is(argument, "player")) {
+                demand(Mode::AudioBluetooth, true);
             } else if (is(argument, "anim")) {
                 demand(Mode::Animation);
             } else {
@@ -1583,6 +1611,12 @@ namespace {
                 return;
             }
             reply("OK mode", argument);
+        } else if (is(command, "player") && playerActive && is(argument, "next")) {
+            player.next();
+            reply("OK player", argument);
+        } else if (is(command, "player") && playerActive && is(argument, "volume") && fields == 3) {
+            player.setVolume(uint8_t(constrain(value, 0.0f, 30.0f)));
+            reply("OK player volume", third);
         } else if (is(command, "phrase") && (is(argument, "on") || is(argument, "off"))) {
             // Beat in 8-beat phrase: sent (on) or unknown (off: the cube counts
             // 8-beat cycles from an arbitrary beat, as before 2026-12-04).
@@ -1663,6 +1697,39 @@ namespace {
             reply("ERR unknown", line);
         }
     }
+    // Background music for Tetris (trial, 2026-12-25). The render board reports
+    // the game over the return wire; a reboot or lost wire ends the music too.
+    void pollRenderBoard() {
+        while (Serial2.available() > 0) {
+            const int b = Serial2.read();
+            if (b < 0) {
+                break;
+            }
+            renderReport.feed(uint8_t(b), millis());
+        }
+        static bool wasLinked = false;
+        static bool wasTetris = false;
+        const bool linked = renderReport.linked(millis());
+        if (linked != wasLinked) {
+            wasLinked = linked;
+            breakAudioDebugLine();
+            Serial.printf("Render board return wire: %s\r\n", linked ? "connected" : "silent");
+        }
+        const bool tetris = renderReport.activity(millis()) == RenderReport::Activity::Tetris;
+        if (tetris == wasTetris) {
+            return;
+        }
+        wasTetris = tetris;
+        if (tetris && !playerActive) { // Music chosen with the button keeps playing.
+            player.start(DFPLAYER_VOLUME);
+            gameMusic = true;
+        } else if (!tetris && gameMusic) {
+            player.stop();
+            gameMusic = false;
+        }
+        breakAudioDebugLine();
+        Serial.printf("Tetris %s, game music %s\r\n", tetris ? "started" : "ended", gameMusic ? "on" : "off");
+    }
     void pollSerialCommands() {
         static char line[64];
         static size_t length = 0;
@@ -1693,10 +1760,21 @@ namespace {
                     demand(Mode::Animation);
                     break;
                 case 1:
-                    demand(Mode::AudioMic);
+                    // The Mic button runs the DFPlayer (owner, 2026-12-23):
+                    // first press starts it, later presses skip to the next
+                    // song. The I2S mic is still on serial: "mode mic".
+                    if (playerActive) {
+                        player.next();
+                        breakAudioDebugLine();
+                        Serial.printf("DFPlayer: next song\r\n");
+                    } else {
+                        demand(Mode::AudioBluetooth, true);
+                    }
                     break;
                 case 2:
-                    demand(Mode::AudioBluetooth);
+                    // While the DFPlayer runs, this is "next visual" and the
+                    // song keeps playing. Animation or Game stops the player.
+                    demand(Mode::AudioBluetooth, playerActive);
                     break;
                 case 3:
                     // TEMPORARY: in an audio mode, Game steps back one routine so
@@ -1739,10 +1817,14 @@ namespace {
         FastLED.setBrightness(100);
         FastLED.clear();
         FastLED.show();
+        player.begin(Serial1, COMMAND_DFPLAYER_TX);
+        player.stop(); // It keeps playing on its own if only this board restarted.
         demand(Mode::Animation);
         for (;;) {
+            player.service(millis());
             serviceAudioDebug();
             pollSerialCommands();
+            pollRenderBoard();
             BluetoothManager::update();
             pollButtons();
             if (CubinaWire::audioMode(selected)) {

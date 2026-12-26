@@ -241,7 +241,14 @@ They may coexist, but excessive smoothing can hide the audio response.
 
 ## Implemented sources and placeholders
 
-The wired buttons choose Animation, INMP441 Mic, PCM1808 ADC, and Game.
+The wired buttons choose Animation, DFPlayer, PCM1808 ADC, and Game.
+The DFPlayer uses the button once wired for the INMP441 mic (2026-12-23; the
+mic is still available with the serial command `mode mic`). The first press
+starts the songs on its card at full volume, and later presses skip to the
+next song. Its sound arrives at the PCM1808, so the render board sees the ADC
+mode. While it runs, the ADC button advances the visual; Animation or Game
+stops it. There is no relay yet, so the player and the line input share one
+jack. The player has its own profile, `dfp-pcm1808`.
 Repeating a working active audio source calls `repeatModeDemand()` without
 tearing down I2S. The Depth-labelled button currently toggles playback Hold.
 SD and DJ demands are mapped to the wired ADC path by the current acquisition

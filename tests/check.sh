@@ -48,7 +48,7 @@ stage() {
 stage "$command_src" "$command_include" "$work/command" \
     main.cpp BoardConfig.h CommandState.cpp CommandState.h \
     SignalAcquisition.cpp SignalAcquisition.h AudioAnalysis.h BeatTracker.h HitDetector.h AudioFeatures.h StrongBeatTracker.h PhraseTracker.h VoiceTracker.h UARTSender.cpp UARTSender.h SendTiming.h \
-    BluetoothManager.cpp BluetoothManager.h SourceAdapters.cpp SourceAdapters.h ModeButton.h
+    BluetoothManager.cpp BluetoothManager.h SourceAdapters.cpp SourceAdapters.h ModeButton.h DfPlayer.h
 stage "$render_src" "$render_include" "$work/render" \
     CubeCore.cpp CubeCore.h CubeSystem.cpp CubeSystem.h \
     TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h TouchPad.h ShowMode.h AudioFrame.h AudioFrameClock.h PhraseSteps.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h JuliaRenderer.h BpmRenderer.h
@@ -176,6 +176,15 @@ mv "$work/render/CubeCore.saved.h" "$work/render/CubeCore.h"
 
 "$CXX" "${common[@]}" -I "$work/command" tests/mode_button_test.cpp -o "$work/mode_button_test"
 "$work/mode_button_test"
+
+"$CXX" "${common[@]}" -Wall -Wextra -pedantic -fsanitize=address,undefined -g -I "$work/command" \
+    tests/dfplayer_test.cpp -o "$work/dfplayer_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/dfplayer_test"
+
+# Return wire: the render board's activity report, damaged and lost bytes.
+"$CXX" "${common[@]}" -Wall -Wextra -fsanitize=address,undefined -g \
+    tests/render_report_test.cpp -o "$work/render_report_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/render_report_test"
 
 "$CXX" "${common[@]}" -I "$work/command" tests/beat_tracker_test.cpp -o "$work/beat_tracker_test"
 "$work/beat_tracker_test"

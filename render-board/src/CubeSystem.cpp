@@ -526,8 +526,13 @@ void CubeSystem::handleApp() {
         startedFromPage = false;
 #endif
         Serial.printf("Launching %s\n", appRegistry[selectedMenuIndex].name);
-        appRegistry[selectedMenuIndex].run();
+        const auto app = appRegistry[selectedMenuIndex].run;
+        const bool tetris = app == Tetris::run || app == Tetris2d::run;
+        RemoteInputs::setActivity(tetris ? RenderReport::Activity::Tetris
+                                         : RenderReport::Activity::Other);
+        app();
     } catch (AppExit exit) {
+        RemoteInputs::setActivity(RenderReport::Activity::Other);
         // The app stack has unwound, including scene and game locals.
 #if CUBINA_CHECK_SPACERS
         SpacerCheck::endScene(true);
@@ -539,6 +544,7 @@ void CubeSystem::handleApp() {
         return;
     }
 
+    RemoteInputs::setActivity(RenderReport::Activity::Other);
     teleportArmed = false;
     changeState(SYS_STATE_MENU);
 }

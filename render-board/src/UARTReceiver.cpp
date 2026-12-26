@@ -272,6 +272,25 @@ void accept(const Packet &p) {
     xSemaphoreGive(mutex);
 }
 
+// Written by the animation task, sent by the receiver task (the UART's owner).
+volatile uint8_t activityToReport = 0;
+
+void sendReport() {
+    static uint8_t count = 0;
+    static uint8_t sent = 0;
+    static uint32_t sentMs = 0;
+    const uint8_t activity = activityToReport;
+    if (UART_TX_PIN < 0 ||
+        (activity == sent && uint32_t(millis() - sentMs) < RenderReport::PERIOD_MS)) {
+        return;
+    }
+    uint8_t frame[RenderReport::BYTES];
+    RenderReport::encode(RenderReport::Activity(activity), ++count, frame);
+    Serial2.write(frame, sizeof(frame));
+    sent = activity;
+    sentMs = millis();
+}
+
 void task(void *) {
     // This task is pinned to Core 0. Install the UART driver HERE, rather
     // than in begin(), which CubeSystem calls from the animation task.
@@ -310,6 +329,8 @@ void task(void *) {
         lastRejected = parser.rejected;
         xSemaphoreGive(mutex);
 
+        sendReport();
+
         // Give the scheduler/watchdog a turn, even on an idle wire.
         vTaskDelay(1);
     }
@@ -332,6 +353,10 @@ void RemoteInputs::begin() {
     BaseType_t ok = xTaskCreatePinnedToCore(
         task, "UARTReceiver", 6144, nullptr, 2, nullptr, 0);
     configASSERT(ok == pdPASS);
+}
+
+void RemoteInputs::setActivity(RenderReport::Activity activity) {
+    activityToReport = uint8_t(activity);
 }
 
 RemoteInputs::Control RemoteInputs::control() {
@@ -492,6 +517,9 @@ RemoteInputs::Stats RemoteInputs::stats() {
 // These accessors do no serial I/O, locking, clock updates or task work.
 namespace RemoteInputs {
     void begin() {
+    }
+
+    void setActivity(RenderReport::Activity) {
     }
 
     Control control() {

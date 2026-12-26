@@ -125,6 +125,7 @@ Current definitions are in
 | UART2 TX / RX | 27 / 14 |
 | Animation / Mic / ADC / Game buttons | 18 / 19 / 32 / 25 |
 | Depth-labelled button | 33; currently playback Hold |
+| DFPlayer commands (TX2 → player RX) | 17 |
 | INMP441 data | 21 |
 | PCM1808 data | 5 |
 | Shared I2S WS / BCK | 23 / 22 |
@@ -134,7 +135,10 @@ Current definitions are in
 Desktop render UART RX/TX defaults are 27/14 on the **other board**. Wire
 command TX27 → render RX27 and share ground; pin numbers repeat because
 these are separate ESP32s. If using a return connection, render TX14 goes to
-command RX14. UART2 runs 921,600 baud; USB diagnostics run 115,200.
+command RX14. The return connection carries only
+[`RenderReport.h`](../../shared/RenderReport.h): what the render board is doing
+(Tetris or not), repeated four times a second; the command board plays the
+DFPlayer during Tetris (trial, 2026-12-25). Serial `link` shows its state. UART2 runs 921,600 baud; USB diagnostics run 115,200.
 
 The ADC uses standard I2S (`PCM1808_LEFT_JUSTIFIED=false`), 31,250 Hz frames,
 2 MHz BCK, and the separate 8 MHz SCKI clock. “Bluetooth” in wire audio mode
