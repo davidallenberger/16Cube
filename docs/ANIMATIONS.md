@@ -25,7 +25,8 @@ audition has its own per-palette Next stepping.
 | Disabled | Fractal Sculpture | Surfaces.h / GeometryEngine.h | Disabled after rough-sphere feedback; retained callable for comparison. |
 | Disabled | Palette Audition | TestDemo.cpp / Shapes.h | 49 Linear Flow full-box samples when enabled. |
 | Disabled | Spring Sculpture | SpringSculpture.h / GeometryEngine.h | Original single spring retained; audition ended by owner. Other spring cards removed. |
-| 1 | Box | Shapes.h | Nine-brush full-volume texture rotation. No wait between frames since 2026-12-23 (owner: Clouds looked jerky); the still Sphere too. Same color speed. |
+| 1 | Box | Shapes.h | Nine-brush full-volume texture rotation. No wait between frames since 2026-12-23 (owner: Clouds looked jerky); the still Sphere too. Same color speed. Soap reads three of its four noises from a grid (2026-12-26). |
+| Trial | Waving Cell Deep | Boxes.h | Right after Box, whose last paint is Waving Cell (owner 2026-12-26). For the BurnCube, where the usual one is hard to see: two strong colors, chosen from Cones' six pairs plus purple and orange, all at full value, and a choice of shift from front to back: Calm (a quarter of the usual, so the layers mostly agree) or Full (the usual). Nothing goes dark. |
 | 2 | Sphere | Shapes.h | Static or expanding sphere with textured coverage; expansion stops at the faces (radius 7.5, owner 2026-12-17). |
 | 3 | Tetrahedron | Shapes.h / GeometryEngine.h | Expansion rolls equally: classic, merkaba-like companions, or alternating four/eight corner fill. Normal solid/wireframe choice; tumbling unchanged. BurnCube only: expansion at 125% (owner 2026-12-20). |
 | 4 | Octahedron | Shapes.h | Spinning solid; two contrasting halves are available through shape color hooks. BurnCube only: spin at 125% (owner 2026-12-20). |
@@ -48,38 +49,38 @@ audition has its own per-palette Next stepping.
 | 21 | Aurora | Surfaces.h | Two wispy curtains; validate on large cube. |
 | 22 | Vert Streamer | Streamers.h | Four independently painted wandering stream heads. On the clock since 2026-12-23; frames between two steps draw the path part of the way. |
 | 23 | What The Helix | Streamers.h | Helical rope with non-solid material, drawn as the true curve and anti-aliased between layers too (Smooth promoted, owner 2026-12-20). |
-| 24 | DNA (was DNA Spiral) | Streamers.h | Two intertwined strands with rungs, full-value Rainbow, softened up and down as What The Helix; the missing rung glides with the strands. The strands run on the outermost lights around a rounded square, to fill the corners (about 252 of 256 columns, 3% cut off by the faces). (DNA Spiral Smooth promoted, original deleted, owner 2026-12-21.) BurnCube only: 125% speed, colors too. |
+| 24 | DNA (was DNA Spiral) | Streamers.h | Two intertwined strands with rungs, full-value Rainbow, softened up and down as What The Helix; the missing rung glides with the strands. The strands run on the outermost lights around a rounded square, to fill the corners (about 252 of 256 columns, 3% cut off by the faces). (DNA Spiral Smooth promoted, original deleted, owner 2026-12-21.) BurnCube only: 125% speed, colors too. Faster drawing 2026-12-26, same picture. |
 | 25 | Fibonacci (was Fibonacci Scaffold) | Surfaces.h / GeometryEngine.h | Fourfold scaffold with an 8-plane trail. Spiral variant disabled; implementation retained. |
-| 26 | Lissajous (was Chunchun (Liss)) | Streamers.h | Flock following a Lissajous path, also drawing the lights a bird passes between frames, each at full brightness (Smooth promoted, original and Thick deleted, owner 2026-12-21). Smooth was anti-aliased and flickered: a bird's total light varied by about 37% as it swelled from one light to eight and back between lights. Neighboring birds' colors are blended, so a light no longer jumps color as one bird follows another. |
+| 26 | Pretzel (was Lissajous, Chunchun (Liss)) | Streamers.h | Flock following a Lissajous path, also drawing the lights a bird passes between frames, each at full brightness (Smooth promoted, original and Thick deleted, owner 2026-12-21). Smooth was anti-aliased and flickered: a bird's total light varied by about 37% as it swelled from one light to eight and back between lights. Neighboring birds' colors are blended, so a light no longer jumps color as one bird follows another. |
 | 27 | Birds (was Chunchun (Serp)) | Streamers.h | Original serpentine volumetric flock path. Twice the frames since 2026-12-23, so its trails have fewer gaps and more light. |
 | 28 | PS Ghost Rider | Streamers.h | Travelling head with emitted spiral/diverging particle tail. |
 | 29 | Hula | Streamers.h | Rotating swept hoop/streamer presentation; non-solid palette treatment. BurnCube only: 150% speed, colors too (owner 2026-12-21). |
 | 30 | Floating Rings | Streamers.h / GeometryEngine.h | Finished: three equal near-full-size toruses continuously rotate and wander with gentle rainbow color evolution; no audio. Tube radius 0.8 bulb, was 0.525 (0.8 promoted, owner 2026-12-21): 1.7x the light. |
 | 31 | Pipes | Streamers.h | Independent vertical pipe motion with its own coloring. |
-| 32 | Recursive Cube | Surfaces.h / GeometryEngine.h | Eight synchronized crisp rainbow mice; immediate start and deeper recursive rectangles. |
+| 32 | Waffles (was Recursive Cube) | Surfaces.h / GeometryEngine.h | Eight synchronized crisp rainbow mice; immediate start and deeper recursive rectangles. Faster drawing 2026-12-26, same picture. Its own 40 ms frame wait removed. |
 | 33 | Wild Mouse | Streamers.h | Wandering heads with solid or independently selected palette materials. |
 | 34 | PS Spray | Streamers.h | Disabled (owner 2026-12-17: a mess at both cube sizes). Position and aim randomized on entry. |
 | 35 | Comets | Streamers.h | Volume-scaled 3D heads with fading rainbow trails. |
 | 36 | Drift Rose 3D | Streamers.h | Non-audio shared irregular petal/rose geometry; full-value Rainbow and a partial (0.35) brightness boost for each anti-aliased point, 1.75x the light (Brighter promoted, owner 2026-12-21). A full boost flickered. The audio Drift Rose Volume is unchanged. |
 | 37 | Vector Arms | Streamers.h | Vector-driven arms with its preserved color treatment. |
 | 38 | Plasma Arms | Streamers.h | Rainbow plasma-field arm presentation. |
-| 39 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; full disc tumbling slowly in 3D, sized each frame to fill the cube (owner 2026-12-17; was a +/-45 degree rock). BurnCube only: 125% speed (owner 2026-12-21). |
+| 39 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; full disc tumbling slowly in 3D, sized each frame to fill the cube (owner 2026-12-17; was a +/-45 degree rock). Each star's nearest light is at full brightness and full-value color, as Black Hole: about 1.7 to 2 times the light (tried and dropped 2026-12-21; promoted after seeing Galaxy on the BurnCube, owner 2026-12-26). BurnCube only: 125% speed (owner 2026-12-21). |
 | 40 | Black Hole | Swirls.h | Orbital stars around the center, distinct from PS Galaxy: they glide between lights at full color (`SoftPoint.h`); full-value Rainbow; the center stays one crisp light (Smooth promoted, original deleted, owner 2026-12-21). |
 | 41 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
 | 42 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |
 | 43 | Tornado | Swirls.h | Spinning funnel/helix geometry with selected palette. Drew about 10 frames a second until 2026-12-23, too few to follow its arms. |
 | 44 | Atomic Orbits | Swirls.h | Four rainbow-traced orbits, central cycling sphere, shared tumble/ellipse renderer. |
 | 45 | Ribbons (was Coprime Weave) | Surfaces.h / GeometryEngine.h | Three broad ribbons with 2.5/3.5/5.5-second periods and shared tumble. |
-| 46 | Pinwheel Arms (was Prime Symmetry) | Surfaces.h / GeometryEngine.h | Interacting 3/5/7-arm figures in orthogonal planes. |
+| 46 | Pinwheel Arms (was Prime Symmetry) | Surfaces.h / GeometryEngine.h | Interacting 3/5/7-arm figures in orthogonal planes. Faster drawing 2026-12-26, same picture. Its own 40 ms frame wait removed. |
 | 47 | Growing Pinwheel (was Pinwheel Arms) | Swirls.h | Progressive 4 → 6 → 8 → 10 arms with transitions. |
 | 48 | Atom Smasher | Explosions.h | Incoming particles meet and launch a destruction burst. |
 | 49 | Fireworks | Explosions.h | Random selection across the implemented burst families. |
 | 50 | PS Impact | Explosions.h | Falling colored meteor, kinetic tail, and floor splash. |
 | 51 | Scatter-Gather (was Vapor Burst / Reform) | SculptureBurst.h / ParticleEngine.h / GeometryEngine.h | Complete: 170 independent ballistic sparks explode and reform; full-value rainbow, 2.4s motion / 0.6s hold. |
-| 52 | Flying Box | Boxes.h | Moving box with newly selected materials during its lifecycle. |
-| 53 | Voronoi | Shapes.h / TextureEngine.h | Original fractured crystal treatment at 1×; fixed full-value Rainbow colors. |
+| 52 | Flying Boxes | Boxes.h | Moving box with newly selected materials during its lifecycle. |
+| 53 | Voronoi | Boxes.h / TextureEngine.h | Original fractured crystal treatment at 1×; fixed full-value Rainbow colors. Faster drawing 2026-12-26, same picture. |
 | 54 | Kaleidoscope | Kaleidoscope.h / GeometryEngine.h | 50/50 hexagon/star or hexagon/diamond on entry; six interleaved outward-expanding contours, 1.25-voxel boundary blend. Slow on purpose (0.8 layers a second); the shape math is worked out once per run. |
-| 55 | Lattice (was Box: XOR Lattice; renamed by owner 2026-12-21) | Shapes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. |
+| 55 | Lattice (was Box: XOR Lattice; renamed by owner 2026-12-21) | Boxes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. Faster drawing 2026-12-26, same picture. |
 | 56 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes, on the clock since 2026-12-23, moving faces anti-aliased (owner idea, chosen over crisp on the desktop 2026-12-23, for both cubes; go back to crisp if it bothers on the BurnCube). |
 | 57 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. No wait between frames since 2026-12-23 (owner). |
 | 58 | Bouncing Balls | Balls.h | Strand-oriented bouncing scene, one ball per floor column; not the same as Bouncing Ball. Each ball is colored by a still Spatial Gradient of the palette at full value (owner, 2026-12-18; before, all balls shared one palette color). |
@@ -298,7 +299,7 @@ Sculpture is a centered, five-iteration power-eight Mandelbulb with a shared
 object as its orientation and contour colors change. The power calculation
 uses algebraic angle doubling instead of repeated trigonometric calls.
 
-`Surfaces::FractalSettings` exposes frame interval (40 ms target), color period,
+`Surfaces::FractalSettings` exposes shortest frame (16 ms, so no wait of its own), color period,
 cavern speed multiplier/travel rate, and sculpture tumble rate. Serial reports the selected
 look, cycle, motion rate, lit count, draw time, and frame work time. Slow
 frames skip additional waiting; these are target rates, not hardware timing
@@ -389,7 +390,7 @@ dropped: it stair-stepped while turning.
 
 The field director prints the look, palette period, tumble rate and frame work
 time. The sweep director prints the pattern, chosen face, sweep duration, and
-rotation per plane. Target frame interval remains 40 ms.
+rotation per plane. It has no frame wait of its own (since 2026-12-26).
 Actual hardware timing and whether the recursive hierarchy reads clearly from
 several sides still need auditioning. Tests cover both canvas sizes, finite
 bounded drawing, changing geometry/colors, scale-loop continuity, and the
@@ -401,7 +402,7 @@ fractal and playback checks.
 
 These two auditions use full-brightness Rainbow material with an 18-second
 color lap; fractional geometry coverage supplies edge smoothing. They share a
-40ms target frame loop, duration/Next handling, and existing geometry coverage.
+frame loop without a wait of its own, duration/Next handling, and existing geometry coverage.
 They add no framebuffer or particle pool. Serial prints the actual motion
 periods, arm speed, and target timing for each selection.
 
@@ -429,7 +430,7 @@ at Pinwheel's original deck location. Descending playback is **Atomic Orbits →
 Coprime Weave → Prime Symmetry → Pinwheel Arms → Atom Smasher**. The comparison card uses `comparison=true`, leaving
 Pinwheel's original behavior available by default. Comparison mode uses a
 3.5-second main spin, the same 10/16/6-degree tumble, an 18-second hue cycle,
-and a 40ms target frame interval. Its material is full-brightness at all radii,
+and no frame wait of its own. Its material is full-brightness at all radii,
 with the same SDF stroke coverage and strongest whole-hue overlap as the other
 auditions. Radial dimming, additive Wu accumulation and persistent frame fading
 remain in normal mode. Arm-layout transition fades remain in both modes.

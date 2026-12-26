@@ -56,6 +56,34 @@ namespace TextureDetail {
         return uint8_t(3 * (255 - noise));
     }
 
+    // The last three of Soap's four noises repeat: the first depends on x and y
+    // only, and the next two vary smoothly on a flat sheet. So on a big surface
+    // they are worked out once, on a grid, and read from there (2026-12-26:
+    // Box with Soap took 51 ms a frame). Only the last noise is per light.
+    // Small objects, each on its own clock, never fill enough of it to pay:
+    // the first 512 lights in a row on one clock use the plain way.
+    struct SoapSheets {
+        static constexpr int shift = 13, step = 1 << shift;    // 1/8 of a noise cell.
+        static constexpr int below = 10, cells = 41;           // From -81,920 to +245,760.
+        static constexpr unsigned plainLights = 512;
+        uint32_t phase = 0;
+        unsigned lights = 0;
+        bool ready = false;
+        uint16_t first[RNDR_X][RNDR_Y], second[RNDR_X][cells], third[cells][cells];
+
+        // Whether to use the sheets for this light. Render task only.
+        bool use(uint32_t now) {
+            if (now != phase || !lights) { phase = now; lights = 0; ready = false; }
+            if (lights < plainLights) { ++lights; return false; }
+            if (!ready) {
+                memset(first, 0, sizeof(first)); memset(second, 0, sizeof(second)); memset(third, 0, sizeof(third));
+                ready = true;
+            }
+            return true;
+        }
+    };
+    inline SoapSheets &soapSheets() { static SoapSheets sheets; return sheets; }
+
     // Sample the displaced dye field directly so independently timed brushes
     // can coexist without the standalone Soap animation's history buffer.
     inline uint8_t soapIndex(uint8_t x, uint8_t y, uint8_t z, uint32_t phase) {
@@ -64,6 +92,38 @@ namespace TextureDetail {
         int32_t sx = x * (160000 / RNDR_X);
         int32_t sy = y * (160000 / RNDR_Y);
         int32_t sz = z * (160000 / RNDR_Z);
+        SoapSheets &sheets = soapSheets();
+        if (sheets.use(phase)) {
+            const auto noise = [&](int32_t nx, int32_t ny, int32_t nz) {
+                return inoise16(seed + phase + uint32_t(nx), seed + 0x2356B1u + phase + uint32_t(ny),
+                                seed + 0x61798Du + phase + uint32_t(nz));
+            };
+            constexpr int32_t base = SoapSheets::below * SoapSheets::step;
+            // Each grid value is worked out the first time it is needed; 0 = not yet.
+            uint16_t &flat = sheets.first[x][y];
+            if (!flat) flat = noise(sx, sy, 0);
+            sz += (int32_t(flat >> 8) - 128) * displacement;
+            const int zc = (sz + base) >> SoapSheets::shift;
+            const int32_t zf = (sz + base) & (SoapSheets::step - 1);
+            const auto second = [&](int c) -> int32_t {
+                uint16_t &v = sheets.second[x][c];
+                if (!v) v = noise(sx, 0, c * SoapSheets::step - base);
+                return v;
+            };
+            const int32_t a = second(zc), b = second(zc + 1);
+            sy += (((a + (((b - a) * zf) >> SoapSheets::shift)) >> 8) - 128) * displacement;
+            const int yc = (sy + base) >> SoapSheets::shift;
+            const int32_t yf = (sy + base) & (SoapSheets::step - 1);
+            const auto third = [&](int cy, int cz) -> int32_t {
+                uint16_t &v = sheets.third[cy][cz];
+                if (!v) v = noise(0, cy * SoapSheets::step - base, cz * SoapSheets::step - base);
+                return v;
+            };
+            const int32_t p = third(yc, zc), q = third(yc, zc + 1), r = third(yc + 1, zc), s = third(yc + 1, zc + 1);
+            const int32_t low = p + (((q - p) * zf) >> SoapSheets::shift), high = r + (((s - r) * zf) >> SoapSheets::shift);
+            sx += (((low + (((high - low) * yf) >> SoapSheets::shift)) >> 8) - 128) * displacement;
+            return soapPalettePosition(soapNoise(seed, phase, sx, sy, sz));
+        }
         // Trace backwards through the three axis shifts, sampling each lane
         // at its edge as in the history-based version.
         sz += (int32_t(soapNoise(seed, phase, sx, sy, 0)) - 128) * displacement;
@@ -72,7 +132,8 @@ namespace TextureDetail {
         return soapPalettePosition(soapNoise(seed, phase, sx, sy, sz));
     }
 
-    inline uint8_t wavingCellIndex(uint8_t x, uint8_t y, uint8_t z, float elapsedMs) {
+    // calmDepth divides how much the pattern shifts from front to back.
+    inline uint8_t wavingCellIndex(uint8_t x, uint8_t y, uint8_t z, float elapsedMs, int calmDepth = 1) {
 #ifdef HARDWARE_BURNCUBE
         const int column = y, depth = x;
         constexpr int depthSize = RNDR_X;
@@ -84,8 +145,8 @@ namespace TextureDetail {
         const uint32_t time = uint32_t(elapsedMs * (129.0f / 32.0f));
         const uint8_t depthTime = uint32_t(elapsedMs / 19.0f);
         const int depthPhase = 220 * depth / (depthSize - 1);
-        const int depthWave = (int(sin8(uint8_t(depthPhase + depthTime))) - int(sin8(depthTime))) / 2;
-        const int anchorShift = (int(cos8(uint8_t(depthPhase))) - 255) / 8;
+        const int depthWave = (int(sin8(uint8_t(depthPhase + depthTime))) - int(sin8(depthTime))) / (2 * calmDepth);
+        const int anchorShift = (int(cos8(uint8_t(depthPhase))) - 255) / (8 * calmDepth);
         const uint8_t bend = sin8(uint8_t((((uint32_t(row) << 8) + time) * 9) >> 8));
         const uint8_t anchor = cos8(uint8_t(row * 17 + anchorShift));
         const uint8_t wave = sin8(uint8_t(column * 17 + bend + depthWave));

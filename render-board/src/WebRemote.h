@@ -113,6 +113,12 @@ namespace WebRemote {
     // at most one short flash write for the saved messages.
     void saveMessages();
 
+    // Render task, once per frame: the owner page's frames a second.
+    void countFrame();
+
+    // Render task: a page command that came over USB (CUBINA_HEALTH_LOG builds).
+    void usbCommand(const char *msg);
+
     // Render task: the game now running (0 = none) and whether it waits.
     void publishPlay(int index, bool paused);
 

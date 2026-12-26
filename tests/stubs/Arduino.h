@@ -12,6 +12,7 @@ template <typename T> inline T constrain(T value, T lower, T upper) {
     return std::min(upper, std::max(lower, value));
 }
 #define INPUT_PULLUP 2
+#define IRAM_ATTR  // fast RAM: only on the board
 #define LOW 0
 #define SERIAL_8N1 0
 #define ESP_INTR_FLAG_LEVEL1 1

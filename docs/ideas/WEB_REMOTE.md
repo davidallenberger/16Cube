@@ -210,6 +210,10 @@ The page shows, updated four times a second:
 - Speed as a % and in the card's own unit, scaled. For example
   `50 ms/step × 1/2 → 25 ms/step` at 200 %, `0.30 RPS → 0.60 RPS`,
   `Spd 32 → 64`, or `Self-Timed`.
+- Frames a second and the longest gap between two frames in the last second
+  (2026-12-26), red under 20. A card can be slow in one build and fine in
+  another (`tools/fastled_i2s_iram.py`), so check this before judging how a
+  card looks, or one cube against the other.
 - Free heap and its low-water mark, so memory can be watched without serial.
   Serial is unusable on the BurnCube after boot.
 

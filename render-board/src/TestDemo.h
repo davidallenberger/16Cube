@@ -17,7 +17,6 @@ namespace TestDemo {
         static constexpr float tumblePhaseRate=20.0f;
         static constexpr uint32_t spinMs=3500;
         static constexpr uint32_t colorCycleMs=18000;
-        static constexpr uint32_t frameMs=40;
     };
     // Temporary debug latch, owned by the render task. Holding keeps motion
     // and live audio running; only a routine's automatic exit is suppressed.

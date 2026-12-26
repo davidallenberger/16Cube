@@ -61,6 +61,7 @@ unsigned fakeRandom=0;
 uint8_t random8(uint8_t maximum) { lastRandomMaximum=maximum;largestRandomMaximum=max(largestRandomMaximum,unsigned(maximum));return (fakeRandom++)%maximum; }
 alignas(16) uint8_t arena[8192];
 uint8_t* SharedAppMemory=arena;
+constexpr size_t SHARED_APP_MEMORY_BYTES=8192;
 uint64_t nowMs=0;
 uint32_t millis() { return uint32_t(nowMs); }
 void delay(uint32_t ms) { nowMs+=ms; }
@@ -275,12 +276,12 @@ int main() {
     }
     // The played mouse director starts immediately with eight crisp heads.
     reset(false);branching=true;nowMs=0;
-    Surfaces::animateRecursiveCube(40);
+    Surfaces::animateRecursiveCube(16); // One frame: no wait beyond 60 a second.
     assert(frames==1 && minLit==8 && maxLit==8);
     // Exercise the real director and deeper paths on both canvas sizes.
     reset(false);branching=true;nowMs=0;
     Surfaces::animateRecursiveCube(9000);
-    assert(frames==225 && geometryChanges && colorChanges);
+    assert(frames==563 && geometryChanges && colorChanges);
     // The repeated-scale fields must not jump when the scale phase wraps.
     {
         const float units=1.0f/min(RNDR_CX,min(RNDR_CY,RNDR_CZ));
@@ -494,8 +495,8 @@ int main() {
     Surfaces::animateFractalSculpture(1);
     assert(frames==3);
     reset(true);nowMs=0;
-    Surfaces::animateFractalCavern(80);
-    assert(frames==2);
+    Surfaces::animateFractalCavern(80); // No wait beyond 60 a second.
+    assert(frames==5);
 }
 '''
 
@@ -536,7 +537,7 @@ def main():
     assert ids[mouse-1:mouse+3]==['CONCEPT_SCENE_PS_SPRAY','CONCEPT_SCENE_WILD_MOUSE','CONCEPT_SCENE_RECURSIVE_CUBE','CONCEPT_SCENE_PIPES']
     dna=ids.index('CONCEPT_SCENE_DNA_SPIRAL')
     assert ids[dna-1]=='CONCEPT_SCENE_FIBONACCI'
-    assert len(ids)==len(set(ids))==88
+    assert len(ids)==len(set(ids))==89
     julia=ids.index('CONCEPT_SCENE_JULIA')
     assert ids[julia-1]=='CONCEPT_SCENE_FRACTAL_CAVERN' # descending playback
     assert '/* Fractal Cavern */ { true, 1 }' in demo

@@ -10,12 +10,18 @@ namespace StreamerGeometry {
         return sqrtf(targetArea) / 2.0f;
     }
 
+    // remainderf(x, period) without the slow library call, for angles.
+    inline float nearestTurn(float x, float period) {
+        const float turns = x / period;
+        return x - period * float(int(turns + (turns < 0 ? -0.5f : 0.5f)));
+    }
+
     // Distance from a light to a vertical helix, in all three directions.
     // The light is at distance r from the axis; miss = its angle minus the
     // helix's angle at the light's own height; twist = radians per layer.
     // Anything about 3 lights away or more returns 3.
     inline float helixDistance(float r, float radius, float miss, float twist) {
-        miss = remainderf(miss, 2.0f * float(M_PI));
+        miss = nearestTurn(miss, 2.0f * float(M_PI));
         const float pull = r * radius;
         // How far up or down the nearest point of the curve is: exact for a
         // straight line, then one Newton step for the bend.
@@ -43,9 +49,11 @@ namespace StreamerGeometry {
     // reach = dnaReach() at the light's angle.
     inline float dnaLevel(float r, float radius, float reach, float miss, float twist, float rungHeight) {
         constexpr float strandCore = 1.15f, rungCore = 1.25f; // Fade to black over the last light; a thicker strand closes the gaps between turns.
-        const float strand = strandCore - reach * helixDistance(r / reach, radius, remainderf(miss, float(M_PI)), twist);
+        miss = nearestTurn(miss, float(M_PI)); // To the nearer strand.
+        const float strand = strandCore - reach * helixDistance(r / reach, radius, miss, twist);
         float rung = 0.0f;
-        if (r <= radius * reach) rung = fminf(1.0f, rungCore - r * fabsf(sinf(miss))) *
+        // |sin| is at least 0.63 of its angle here, so most lights are plainly too far from a rung.
+        if (r <= radius * reach && r * fabsf(miss) * 0.63f < rungCore) rung = fminf(1.0f, rungCore - r * fabsf(sinf(miss))) *
                                 fminf(1.0f, fabsf(remainderf(rungHeight, 4.0f)));
         return fmaxf(0.0f, fminf(1.0f, fmaxf(strand, rung)));
     }

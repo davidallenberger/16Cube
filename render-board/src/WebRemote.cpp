@@ -84,6 +84,7 @@ namespace {
         uint8_t ceiling = 0, setBrightness = 0, appliedBrightness = 0;
         float litAmps = 0, darkAmps = 0;
         bool held = false, ambient = true;
+        uint16_t fps10 = 0, gapMs = 0;  // frames a second x 10, longest gap; the last second
         uint32_t cardSerial = 0;
     } status;
 
@@ -482,12 +483,12 @@ namespace {
             "\"held\":%d,\"holdReq\":%d,\"ambient\":%d,\"mode\":%d,\"strip\":\"%s\","
             "\"ceil\":%u,\"briSet\":%u,\"briApplied\":%u,\"briPct\":%u,"
             "\"supply\":\"" CUBINA_SUPPLY_TEXT "\",\"lit\":%.1f,\"dark\":%.1f,\"spd\":%u,"
-            "\"heap\":%u,\"heapMin\":%u,\"heapBlock\":%u,\"clients\":%u}",
+            "\"fps\":%.1f,\"gap\":%u,\"heap\":%u,\"heapMin\":%u,\"heapBlock\":%u,\"clients\":%u}",
             s.shaderPos, s.shaderCount, s.colorPos, s.colorCount,
             s.step, s.total, long(leftMs), (unsigned long)s.cardDurationMs,
             (unsigned long)s.cardSerial, s.held, hold, s.ambient, int(mode), s.strip,
             s.ceiling, s.setBrightness, s.appliedBrightness, bri,
-            s.litAmps, s.darkAmps, spd,
+            s.litAmps, s.darkAmps, spd, s.fps10 / 10.0f, unsigned(s.gapMs),
             unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
             unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
             unsigned(ws.count()));
@@ -597,6 +598,7 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div id="list" hidden></div>
 <h1 id="name">—</h1>
 <div class="sub" id="step"></div>
+<div class="sub" id="fps"></div>
 <div class="look"><button id="s0">◀</button><span id="shader"></span><button id="s1">▶</button></div>
 <div class="look"><button id="c0">◀</button><span id="color"></span><button id="c1">▶</button></div>
 <div class="sub" id="detail"></div>
@@ -667,6 +669,9 @@ function scaled(s,p){
 function show(){
  $('name').textContent=paint(st.name);
  $('step').textContent=st.ambient?('Animation '+st.step+' / '+st.total):'Not playing animations';
+ // Under about 20 a second, motion looks jerky.
+ $('fps').textContent=st.fps?Math.round(st.fps)+' frames a second · longest gap '+st.gap+' ms':'';
+ $('fps').style.color=st.fps&&st.fps<20?'#f55':'';
  $('mode').textContent=st.mode==2?'':'Guest mode: '+(st.mode?'someone is using the guest page.':'random play.')+' Tap anything to take over.';
  review();messages();
  look('s','shader','Paintbrush: '+paint(st.shader,st.color),st.sp,st.sn);
@@ -1042,6 +1047,24 @@ namespace WebRemote {
                       CUBINA_WIFI_SSID, CUBINA_WIFI_CHANNEL,
                       WiFi.softAPIP().toString().c_str(), unsigned(ESP.getFreeHeap()));
     }
+
+    void countFrame() {
+        static uint32_t since = 0, last = 0, frames = 0, longest = 0;
+        const uint32_t now = micros();
+        if (uint32_t(now - last) > longest) longest = now - last;
+        last = now;
+        ++frames;
+        const uint32_t span = now - since;
+        if (span < 1000000) return;
+        portENTER_CRITICAL(&lock);
+        status.fps10 = uint16_t(uint64_t(frames) * 10000000 / span);
+        status.gapMs = uint16_t(longest / 1000 > 9999 ? 9999 : longest / 1000);
+        portEXIT_CRITICAL(&lock);
+        since = now;
+        frames = longest = 0;
+    }
+
+    void usbCommand(const char *msg) { handleCommand(msg, true); }
 
     void saveMessages() {
         static ToSave next;
