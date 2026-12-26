@@ -159,7 +159,7 @@ namespace {
         bool erase(uint32_t at, uint32_t n) { return esp_partition_erase_range(part, at, n) == ESP_OK; }
     } savedFlash;
     SavedMessages::Log<SavedFlash> savedLog(savedFlash);  // changed by the render task only
-    static_assert(MessageLogic::MAX_WIRE - 12 <= int(SavedMessages::MAX_BODY), "the longest message fits");
+    static_assert(MessageLogic::MAX_WIRE - MessageLogic::MAX_HEAD <= int(SavedMessages::MAX_BODY), "the longest message fits");
     // Under lock: what the pages asked for, waiting for the render task.
     SavedMessages::Typing typing;
     struct ToSave { uint32_t time; char body[SavedMessages::MAX_BODY + 1]; };
@@ -335,6 +335,10 @@ namespace {
                 messageStop = false;
                 playUsed = true;
                 const char *body = savedLog.saving() ? SavedMessages::bodyOf(msg) : nullptr;
+                if (!body || !strcmp(body, MessageLogic::STARTER)) {
+                    typing.ended(true, queueToSave);  // nothing written, or taken down
+                    body = nullptr;
+                }
                 if (body && msg[0] == 'm') typing.sent(body, now, queueToSave);
                 else if (body) typing.typed(body, now, queueToSave);
             }
@@ -1031,7 +1035,7 @@ namespace WebRemote {
         });
         // The message page's preview art (pictures, font, colors, palettes),
         // read straight from flash.
-        server.on("/art4.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
+        server.on("/art5.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
             AsyncWebServerResponse *r = request->beginResponse(
                 "application/octet-stream", Message::artSize(),
                 [](uint8_t *buffer, size_t room, size_t from) -> size_t { return Message::art(buffer, room, from); });

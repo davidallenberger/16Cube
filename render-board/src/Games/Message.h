@@ -14,7 +14,7 @@ class Message {
     static bool showing();  // a message is up now
     static void renderIcon(TextureState &tex);
     // The picture art, font, picture colors and palettes, for the page's
-    // preview: served at /art4.bin straight from flash.
+    // preview: served at /art5.bin straight from flash.
     static size_t artSize();
     static size_t art(uint8_t *buffer, size_t room, size_t from);
 };
