@@ -247,7 +247,8 @@ The DFPlayer uses the button once wired for the INMP441 mic (2026-12-23; the
 mic is still available with the serial command `mode mic`). The first press
 starts the songs in the card's folder `01` at full volume, and later presses
 skip to the next song. Folder `02` holds only the Tetris theme, so it never
-turns up among the songs; the test sounds are in `mp3`. Its sound arrives at the PCM1808, so the render board sees the ADC
+turns up among the songs; the test sounds are in `mp3`. Tetris always takes over
+the player, even mid-song; afterward the songs start again if they were on. Its sound arrives at the PCM1808, so the render board sees the ADC
 mode. While it runs, the ADC button advances the visual; Animation or Game
 stops it. There is no relay yet, so the player and the line input share one
 jack. The player has its own profile, `dfp-pcm1808`.

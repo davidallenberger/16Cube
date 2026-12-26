@@ -1393,7 +1393,7 @@ namespace {
     void activateSourceProfile();
     DfPlayer player;
     bool playerActive = false; // The line input is carrying the DFPlayer.
-    bool gameMusic = false;    // The player was started by a game, not a button.
+    bool gameMusic = false;    // The player is on a game's music, not the songs.
     RenderReport::Receiver renderReport;
     // fromPlayer: the line input with the DFPlayer started. There is no relay
     // yet, so both are the same PCM1808 input; only the profile and the
@@ -1610,7 +1610,7 @@ namespace {
                 return;
             }
             reply("OK mode", argument);
-        } else if (is(command, "player") && playerActive && is(argument, "next")) {
+        } else if (is(command, "player") && playerActive && !gameMusic && is(argument, "next")) {
             player.next();
             reply("OK player", argument);
         } else if (is(command, "player") && playerActive && is(argument, "volume") && fields == 3) {
@@ -1719,11 +1719,17 @@ namespace {
             return;
         }
         wasTetris = tetris;
-        if (tetris && !playerActive) { // Music chosen with the button keeps playing.
+        // A game with music always plays it, even over a song (owner,
+        // 2026-12-25). Afterward the songs start again if they were on.
+        if (tetris) {
             player.start(DfPlayer::Tetris, DFPLAYER_VOLUME);
             gameMusic = true;
-        } else if (!tetris && gameMusic) {
-            player.stop();
+        } else if (gameMusic) {
+            if (playerActive) {
+                player.start(DfPlayer::Songs, DFPLAYER_VOLUME);
+            } else {
+                player.stop();
+            }
             gameMusic = false;
         }
         breakAudioDebugLine();
@@ -1762,7 +1768,9 @@ namespace {
                     // The Mic button runs the DFPlayer (owner, 2026-12-23):
                     // first press starts it, later presses skip to the next
                     // song. The I2S mic is still on serial: "mode mic".
-                    if (playerActive) {
+                    // In a game it goes back to the songs' visuals, which ends
+                    // the game and so its music.
+                    if (playerActive && !gameMusic) {
                         player.next();
                         breakAudioDebugLine();
                         Serial.printf("DFPlayer: next song\r\n");
