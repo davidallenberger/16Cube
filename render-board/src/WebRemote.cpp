@@ -14,6 +14,9 @@
 #include "ShowMode.h"
 #include "TestDemo.h"
 #include "Games/Message.h"
+#include "Games/MessageLogic.h"
+#include "SavedMessages.h"
+#include "CubeSecrets.h"  // tools/cube_secrets.py, in the ignored build folder
 #include "CubeCore.h"
 #include <Arduino.h>
 #include <WiFi.h>
@@ -21,6 +24,8 @@
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
 #include <esp_heap_caps.h>
+#include <esp_ota_ops.h>
+#include <esp_partition.h>
 #include <new>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -122,6 +127,63 @@ namespace {
     // Breakout: how far the finger moved, in lights, not yet taken.
     float nudgeX = 0, nudgeY = 0;  // the longest is a ping
 
+    // ---- Saved messages and the PIN (SavedMessages.h) ----
+    // Flash must never be written, erased or read with the usual calls while
+    // a frame is going out: each stops the flash cache, and with it the LED
+    // refill. So reading goes through mapped memory, writing happens on the
+    // render task between frames (saveMessages), erasing before the LEDs start.
+    struct SavedFlash {
+        const esp_partition_t *part = nullptr;
+        const uint8_t *data = nullptr;
+        uint32_t size = 0;
+        bool open() {
+            // The data partition of huge_app.csv, unused otherwise and
+            // blanked by every upload (tools/blank_saved_messages.py).
+            part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, nullptr);
+            if (!part || part->address != 0x310000 || part->size != 0xE0000) return false;
+            const void *mapped = nullptr;
+            spi_flash_mmap_handle_t handle;
+            if (esp_partition_mmap(part, 0, part->size, SPI_FLASH_MMAP_DATA, &mapped, &handle) != ESP_OK) return false;
+            data = static_cast<const uint8_t *>(mapped);
+            size = part->size;
+            return true;
+        }
+        bool write(uint32_t at, const void *bytes, uint32_t n) { return esp_partition_write(part, at, bytes, n) == ESP_OK; }
+        bool erase(uint32_t at, uint32_t n) { return esp_partition_erase_range(part, at, n) == ESP_OK; }
+    } savedFlash;
+    SavedMessages::Log<SavedFlash> savedLog(savedFlash);  // changed by the render task only
+    static_assert(MessageLogic::MAX_WIRE - 12 <= int(SavedMessages::MAX_BODY), "the longest message fits");
+    // Under lock: what the pages asked for, waiting for the render task.
+    SavedMessages::Typing typing;
+    struct ToSave { uint32_t time; char body[SavedMessages::MAX_BODY + 1]; };
+    constexpr uint8_t kToSave = 4;
+    ToSave toSave[kToSave];
+    uint8_t toSaveHead = 0, toSaveCount = 0;
+    int8_t askedSaving = -1;      // 0 off, 1 on
+    bool askedClear = false;
+    bool saveFailed = false;      // since the last switch or clearing
+    uint32_t clockSec = 0, clockMs = 0;  // the time a page last told us
+    SavedMessages::PinGate gate;
+
+    // Under lock.
+    void queueToSave(const char *body) {
+        if (!savedLog.saving()) return;
+        if (toSaveCount == kToSave) { saveFailed = true; return; }
+        ToSave &m = toSave[(toSaveHead + toSaveCount++) % kToSave];
+        m.time = clockSec ? clockSec + uint32_t(millis() - clockMs) / 1000 : 0;
+        SavedMessages::copyBody(m.body, sizeof(m.body), body);
+    }
+
+    // The cookie the owner's page sends with every request.
+    bool ownerPass(AsyncWebServerRequest *request) {
+        if (!request->hasHeader("Cookie")) return false;
+        const String &cookies = request->getHeader("Cookie")->value();
+        portENTER_CRITICAL(&lock);
+        const bool ok = gate.allowed(cookies.c_str(), millis());
+        portEXIT_CRITICAL(&lock);
+        return ok;
+    }
+
     void copyText(char *dst, size_t size, const char *src) {
         strncpy(dst, src ? src : "", size - 1);
         dst[size - 1] = 0;
@@ -145,7 +207,7 @@ namespace {
 
     // Commands are short text: next, prev, remix, go:<card>, random,
     // hold:0|1, spd:25..400, use; only the owner's page: manage, guest,
-    // bri:0..100. Every value is clamped here AND again where it is used.
+    // bri:0..100, save:0|1, clearsaved. Every value is clamped here AND again where it is used.
     void handleCommand(const char *msg, bool owner) {
         const uint32_t now = millis();
         if (!owner && !strcmp(msg, "use")) {
@@ -196,6 +258,10 @@ namespace {
         }
         else if (!strncmp(msg, "hold:", 5)) {
             portENTER_CRITICAL(&lock); show.setHold(msg[5] == '1'); portEXIT_CRITICAL(&lock);
+        } else if (owner && !strncmp(msg, "save:", 5)) {
+            portENTER_CRITICAL(&lock); askedSaving = msg[5] == '1'; portEXIT_CRITICAL(&lock);
+        } else if (owner && !strcmp(msg, "clearsaved")) {
+            portENTER_CRITICAL(&lock); askedClear = true; toSaveCount = 0; typing.forget(); portEXIT_CRITICAL(&lock);
         } else if (owner && !strncmp(msg, "bri:", 4)) {
             const long v = constrain(atol(msg + 4), 0L, 100L);
             portENTER_CRITICAL(&lock); reqBrightness = uint8_t(v); portEXIT_CRITICAL(&lock);
@@ -223,8 +289,8 @@ namespace {
     }
 
     // /pad messages: pad:<bits>:<x>:<y>, play:<number>, exit, use,
-    // turn:<axis>:<layer>:<0|1>, shape:<0-9>, watch, msg:..., now:..., msgstop, and
-    // ping:<page time>, whose answer carries the state the page shows (so
+    // turn:<axis>:<layer>:<0|1>, shape:<0-9>, watch, msg:..., now:..., msgstop,
+    // time:<seconds since 1970>, and ping:<page time>, whose answer carries the state the page shows (so
     // this socket never sends anything the page did not ask for).
     void handlePad(AsyncWebSocketClient *client, const char *msg) {
         const uint32_t now = millis();
@@ -261,6 +327,9 @@ namespace {
                 copyText(message, sizeof(message), msg);
                 messageStop = false;
                 playUsed = true;
+                const char *body = savedLog.saving() ? SavedMessages::bodyOf(msg) : nullptr;
+                if (body && msg[0] == 'm') typing.sent(body, now, queueToSave);
+                else if (body) typing.typed(body, now, queueToSave);
             }
             portEXIT_CRITICAL(&lock);
         } else if (!strcmp(msg, "watch")) {
@@ -284,7 +353,7 @@ namespace {
             portEXIT_CRITICAL(&lock);
         } else if (!strcmp(msg, "msgstop")) {
             portENTER_CRITICAL(&lock);
-            if (touch.claim(id, now)) { messageStop = messageUp; playUsed = true; message[0] = 0; }
+            if (touch.claim(id, now)) { messageStop = messageUp; playUsed = true; message[0] = 0; typing.ended(true, queueToSave); }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "play:", 5)) {
             const int index = atoi(msg + 5);
@@ -304,8 +373,13 @@ namespace {
             portENTER_CRITICAL(&lock); playUsed |= touch.ownedBy(id, now); portEXIT_CRITICAL(&lock);
         } else if (!strcmp(msg, "exit")) {
             portENTER_CRITICAL(&lock);
-            if (touch.claim(id, now)) { touch.release(); playRequest = 0; startShow(false); }
+            if (touch.claim(id, now)) { touch.release(); playRequest = 0; startShow(false); typing.ended(true, queueToSave); }
             portEXIT_CRITICAL(&lock);
+        } else if (!strncmp(msg, "time:", 5)) {
+            // Seconds since 1970, for the saved messages.
+            const uint32_t sec = strtoul(msg + 5, nullptr, 10);
+            if (sec < 1700000000UL) return;
+            portENTER_CRITICAL(&lock); clockSec = sec; clockMs = now; portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "ping:", 5)) {
             const unsigned long stamp = strtoul(msg + 5, nullptr, 10);
             portENTER_CRITICAL(&lock);
@@ -341,7 +415,10 @@ namespace {
             client->client()->setNoDelay(true);
             Serial.printf("WebRemote: game pad %u opened\n", unsigned(client->id()));
         } else if (type == WS_EVT_DISCONNECT) {
-            portENTER_CRITICAL(&lock); touch.drop(client->id()); portEXIT_CRITICAL(&lock);
+            portENTER_CRITICAL(&lock);
+            if (touch.ownedBy(client->id(), millis())) typing.ended(false, queueToSave);
+            touch.drop(client->id());
+            portEXIT_CRITICAL(&lock);
             Serial.printf("WebRemote: game pad %u closed\n", unsigned(client->id()));
         }
         if (type != WS_EVT_DATA) return;
@@ -435,7 +512,7 @@ namespace {
 
     // Core 0: captive DNS, status four times a second, socket cleanup.
     void statusTask(void *) {
-        static char buf[2048];
+        static char buf[2304];
         uint32_t lastSend = 0;
         for (;;) {
             dns.processNextRequest();
@@ -446,10 +523,25 @@ namespace {
                 padWs.cleanupClients(3);
                 guestWs.cleanupClients(3);
                 if ((ws.count() || guestWs.count()) && ESP.getFreeHeap() >= kStatusHeap) {
-                    const size_t n = buildStatus(buf, sizeof(buf));
-                    if (ws.count() && ws.availableForWriteAll()) ws.textAll(buf, n);
+                    size_t n = buildStatus(buf, sizeof(buf));
                     if (guestWs.count() && guestWs.availableForWriteAll()) guestWs.textAll(buf, n);
+                    // Only the owner hears about the saved messages.
+                    if (n && buf[n - 1] == '}' && n + 80 < sizeof(buf)) {
+                        portENTER_CRITICAL(&lock);
+                        const bool failed = saveFailed;
+                        portEXIT_CRITICAL(&lock);
+                        n += snprintf(buf + n - 1, sizeof(buf) - n + 1,
+                                      ",\"saved\":{\"ok\":%d,\"on\":%d,\"n\":%u,\"full\":%d,\"failed\":%d}}",
+                                      savedLog.ready(), savedLog.saving(), unsigned(savedLog.count()),
+                                      savedLog.full(), failed) - 1;
+                    }
+                    if (ws.count() && ws.availableForWriteAll()) ws.textAll(buf, n);
                 }
+                // An owner's page never outlives the last pass.
+                portENTER_CRITICAL(&lock);
+                const bool pass = gate.anyLeft(now);
+                portEXIT_CRITICAL(&lock);
+                if (!pass && ws.count()) ws.closeAll();
             }
             // With a page open: memory and links, for finding a slow leak.
             static uint32_t lastLog = 0;
@@ -491,6 +583,8 @@ input[type=range]{width:100%;height:36px}
 #list button{display:block;width:100%;text-align:left;font-size:17px;padding:11px 14px;margin:4px 0;border-radius:9px}
 #list b{display:inline-block;width:34px;color:#9a9aa8;font-weight:400}#list button.on{background:#3d5afe}#list button.on b{color:#fff}
 [hidden]{display:none!important}
+#msglist div{padding:7px 0;border-top:1px solid #2a2a38;overflow-wrap:anywhere}#msglist small{display:block;color:#9a9aa8}
+#msgsave.on{background:#3d5afe}
 #conn{position:fixed;top:8px;right:10px;font-size:12px;color:#888}
 #conn.bad{color:#f55}
 textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid #333;border-radius:8px;font:12px ui-monospace,Menlo,monospace}
@@ -539,6 +633,15 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <textarea id="saved" readonly></textarea>
 <div class="row"><button class="small" id="copy">Copy</button><button class="small" id="clear">Clear</button></div>
 </div>
+<div class="card">
+<label><span>Messages people send</span><span id="msgn"></span></label>
+<div class="row"><button class="small" id="msgsave">…</button><button class="small" id="msgview">Read</button></div>
+<div class="sub" id="msgnote"></div>
+<div id="msgbox" hidden><div id="msglist"></div>
+<div class="row"><button class="small" id="msgmore">Show more</button></div>
+<div class="row"><button class="small" id="msgfile">Download</button><button class="small" id="msgclear">Delete all</button></div></div>
+</div>
+<div class="row"><button class="small" id="lock">Lock this page</button></div>
 <div class="sub" id="heap"></div>
 </main><script src="/names.js"></script><script>
 let opened=false,cards=null,seenStep=0,varKey='',ws,st={},lastSend=0;const drag={bri:0,spd:0};
@@ -546,7 +649,9 @@ const $=id=>document.getElementById(id);
 function connect(){
  ws=new WebSocket('ws://'+location.host+'/ws');
  ws.onopen=()=>{check();if(!opened){opened=true;send('manage')}$('conn').textContent='live';$('conn').className=''};
- ws.onclose=()=>{$('conn').textContent='reconnecting…';$('conn').className='bad';setTimeout(connect,1000)};
+ ws.onclose=()=>{$('conn').textContent='reconnecting…';$('conn').className='bad';setTimeout(connect,1000);
+  // The pass may have run out: the page then asks for the PIN again.
+  fetch('/pass',{cache:'no-store'}).then(r=>{if(r.status==401)location.reload()}).catch(()=>{})};
  ws.onmessage=e=>{st=JSON.parse(e.data);show()};
 }
 function send(m){if(ws&&ws.readyState==1)ws.send(m)}
@@ -563,7 +668,7 @@ function show(){
  $('name').textContent=paint(st.name);
  $('step').textContent=st.ambient?('Animation '+st.step+' / '+st.total):'Not playing animations';
  $('mode').textContent=st.mode==2?'':'Guest mode: '+(st.mode?'someone is using the guest page.':'random play.')+' Tap anything to take over.';
- review();
+ review();messages();
  look('s','shader','Paintbrush: '+paint(st.shader,st.color),st.sp,st.sn);
  look('c','color','Color: '+st.color,st.cp,st.cn);
  $('detail').textContent=st.detail;
@@ -641,6 +746,30 @@ $('remix').onclick=()=>send('remix');
 $('hold').onclick=()=>send('hold:'+(st.holdReq?0:1));
 [50,100].forEach(p=>{$('b'+p).onclick=()=>{$('bri').value=p;$('briv').textContent=p+'%';send('bri:'+p)}});
 [100,125,150,200,250,300,400].forEach(p=>{$('s'+p).onclick=()=>{st.spd=p;show();send('spd:'+p)}});
+// Messages people sent: the cube has them oldest first, a line each, after a
+// line of picture names.
+let msgs=[],shown=0;
+const when=t=>t?new Date(t*1000).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'time unknown';
+function messages(){const m=st.saved;if(!m)return;
+ $('msgn').textContent=m.n+' of 3000';
+ $('msgsave').textContent='Saving '+(m.on?'On':'Off');$('msgsave').className='small'+(m.on?' on':'');$('msgsave').disabled=!m.ok;
+ $('msgnote').textContent=!m.ok?'Saving is not available: the storage did not start.':
+  m.full?'Full: new messages are not saved. Download, delete all, then switch the cube off and on.':
+  m.failed?'At least one message could not be saved.':'Flashing the cube deletes them all, so download first.'}
+function more(){for(const [t,x] of msgs.slice(shown,shown+100)){const d=document.createElement('div'),s=document.createElement('small');s.textContent=when(t);d.append(s,x);$('msglist').append(d)}
+ shown=Math.min(shown+100,msgs.length);$('msgmore').hidden=shown>=msgs.length}
+function fetchMessages(){return fetch('/saved',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(text=>{
+ const lines=text.split('\n'),pics=lines.shift().split('|');
+ msgs=lines.filter(l=>l).map(l=>{const i=l.indexOf('\t');return[+l.slice(0,i),l.slice(i+1).replace(/`C?[RL]?(\d+)`/g,(_,k)=>'['+(pics[k]||'picture')+']')]}).reverse();
+ $('msglist').textContent=msgs.length?'':'Nothing saved.';shown=0;more()})}
+const failed=()=>{$('msglist').textContent='Could not read them. Try again.'};
+$('msgsave').onclick=()=>send('save:'+(st.saved&&st.saved.on?0:1));
+$('msgview').onclick=()=>{const b=$('msgbox');b.hidden=!b.hidden;$('msgview').textContent=b.hidden?'Read':'Close';if(!b.hidden){$('msglist').textContent='Reading…';fetchMessages().catch(failed)}};
+$('msgmore').onclick=more;
+$('msgfile').onclick=()=>fetchMessages().then(()=>{const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([msgs.map(([t,x])=>when(t)+'\t'+x+'\n').join('')],{type:'text/plain'}));a.download='cubina-messages.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}).catch(failed);
+$('msgclear').onclick=()=>{if(confirm('Delete all saved messages? This cannot be undone.')){send('clearsaved');msgs=[];shown=0;$('msglist').textContent='Deleted.';$('msgmore').hidden=true}};
+$('lock').onclick=()=>fetch('/lock',{method:'POST'}).finally(()=>location.href='/');
 function loadSaved(){$('saved').value=localStorage.getItem('cubinaSpeeds')||''}
 function cardLabel(){
  const picks=(st.variants||[]).filter(v=>v.sel>=0).map(v=>v.options.split('|')[v.sel].replace(/ \d+%$/,'')).filter(p=>!st.name.includes(p));
@@ -700,18 +829,120 @@ loadSaved();connect();
         request->send(r);
     }
 
+    // Shown at /admin until the right PIN is given. The %s is a short note.
+    const char PIN_PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cubina</title><style>
+body{margin:0;background:#0b0b0f;color:#e8e8ee;font:18px -apple-system,system-ui,sans-serif}
+main{max-width:320px;margin:15vh auto 0;padding:14px;text-align:center}
+input,button{box-sizing:border-box;width:100%%;font-size:28px;padding:14px;margin:8px 0;border:0;border-radius:12px;color:#fff;background:#24243a;text-align:center}
+button{font-size:20px;background:#3d5afe}p{color:#ff8a80;min-height:1.4em}
+</style></head><body><main><h1>Owner PIN</h1><form method="post" action="/admin">
+<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" autofocus aria-label="PIN">
+<button>Open</button></form><p>%s</p></main></body></html>)HTML";
+
+    void sendPinPage(AsyncWebServerRequest *request, int code, const char *note) {
+        char page[sizeof(PIN_PAGE) + 80];
+        snprintf(page, sizeof(page), PIN_PAGE, note);
+        AsyncWebServerResponse *r = request->beginResponse(code, "text/html", page);
+        r->addHeader("Cache-Control", "no-store");
+        request->send(r);
+    }
+
     void sendPage(AsyncWebServerRequest *request) {
+        if (!ownerPass(request)) {
+            logRequest("PIN page", request);
+            sendPinPage(request, 200, "");
+            return;
+        }
         logRequest("page", request);
-        request->send(200, "text/html", reinterpret_cast<const uint8_t *>(PAGE), strlen(PAGE));
+        AsyncWebServerResponse *r = request->beginResponse(200, "text/html", reinterpret_cast<const uint8_t *>(PAGE), strlen(PAGE));
+        r->addHeader("Cache-Control", "no-store");
+        request->send(r);
+    }
+
+    void takePin(AsyncWebServerRequest *request) {
+        const uint32_t now = millis();
+        const uint32_t random[4] = {esp_random(), esp_random(), esp_random(), esp_random()};
+        const AsyncWebParameter *given = request->getParam("pin", true);
+        char pass[SavedMessages::PinGate::LENGTH + 1] = "", cookie[128];
+        portENTER_CRITICAL(&lock);
+        const bool ok = given && gate.tryPin(given->value().c_str(), CUBINA_OWNER_PIN, now);
+        if (ok) SavedMessages::copyBody(pass, sizeof(pass), gate.give(random, now));
+        const uint32_t wait = gate.wait(now);
+        portEXIT_CRITICAL(&lock);
+        logRequest(ok ? "right PIN" : "wrong PIN", request);
+        if (!ok) {
+            char note[64] = "That is not it.";
+            if (wait) snprintf(note, sizeof(note), "Too many tries. Wait %lu:%02lu.",
+                               (unsigned long)(wait / 60), (unsigned long)(wait % 60));
+            sendPinPage(request, wait ? 429 : 403, note);
+            return;
+        }
+        snprintf(cookie, sizeof(cookie), "cubina=%s; Path=/; Max-Age=43200; HttpOnly; SameSite=Strict", pass);
+        AsyncWebServerResponse *r = request->beginResponse(303);
+        r->addHeader("Location", "/admin");
+        r->addHeader("Set-Cookie", cookie);
+        r->addHeader("Cache-Control", "no-store");
+        request->send(r);
+    }
+
+    // The saved messages, oldest first: a line of picture names, then
+    // "<seconds since 1970>\t<text>" a line each.
+    void sendSaved(AsyncWebServerRequest *request) {
+        if (!ownerPass(request)) { request->send(401); return; }
+        struct { uint32_t at, end; int picture; char line[SavedMessages::MAX_BODY + 16]; size_t length, sent; } s;
+        s.at = savedLog.first();
+        s.end = savedLog.ready() ? savedLog.end() : s.at;
+        s.picture = 0;
+        s.length = s.sent = 0;
+        AsyncWebServerResponse *r = request->beginChunkedResponse("text/plain; charset=utf-8",
+            [s](uint8_t *out, size_t room, size_t) mutable -> size_t {
+                size_t n = 0;
+                while (n < room) {
+                    if (s.sent == s.length) {
+                        s.sent = 0;
+                        uint32_t time;
+                        const char *body;
+                        size_t length;
+                        if (s.picture < MessageLogic::PICTURE_COUNT) {
+                            const char *name = MessageLogic::PICTURES[s.picture++].name;
+                            s.length = size_t(snprintf(s.line, sizeof(s.line), "%s%c", name,
+                                                       s.picture == MessageLogic::PICTURE_COUNT ? '\n' : '|'));
+                        } else if (s.at < s.end && savedLog.next(s.at, s.end, time, body, length)) {
+                            s.length = size_t(snprintf(s.line, sizeof(s.line), "%lu\t%.*s\n", (unsigned long)time, int(length), body));
+                        } else {
+                            s.length = 0;
+                            break;
+                        }
+                    }
+                    const size_t take = min(room - n, s.length - s.sent);
+                    memcpy(out + n, s.line + s.sent, take);
+                    n += take;
+                    s.sent += take;
+                }
+                return n;
+            });
+        r->addHeader("Cache-Control", "no-store");
+        request->send(r);
     }
 }
 
 namespace WebRemote {
     void begin() {
+        static_assert(sizeof(CUBINA_OWNER_PIN) == 7, "the PIN is 6 digits");
+        static_assert(sizeof(CUBINA_WIFI_PASSWORD) > 12, "the Wi-Fi has a password");
+        // Before the LEDs start: the only time saved messages are erased,
+        // among them any that another build saved.
+        char build[SavedMessages::Log<SavedFlash>::BUILD];
+        memcpy(build, esp_ota_get_app_description()->app_elf_sha256, sizeof(build));
+        if (!savedFlash.open() || !savedLog.begin(build)) Serial.println("WebRemote: saving messages is not available");
+        else Serial.printf("WebRemote: %u saved messages, saving %s\n", unsigned(savedLog.count()),
+                           savedLog.saving() ? "on" : "off");
         // RAM-only Wi-Fi settings: no flash writes later (see header).
         WiFi.persistent(false);
         WiFi.mode(WIFI_AP);
-        if (!WiFi.softAP(CUBINA_WIFI_SSID, nullptr, CUBINA_WIFI_CHANNEL, 0, 4)) {
+        if (!WiFi.softAP(CUBINA_WIFI_SSID, CUBINA_WIFI_PASSWORD, CUBINA_WIFI_CHANNEL, 0, 4)) {
             Serial.println("WebRemote: softAP failed; remote off");
             WiFi.mode(WIFI_OFF);
             return;
@@ -731,6 +962,7 @@ namespace WebRemote {
         std::set_new_handler(waitForMemory);
         dns.start(53, "*", WiFi.softAPIP());
         ws.onEvent(onWsEvent);
+        ws.handleHandshake(ownerPass);  // no pass, no owner's link
         server.addHandler(&ws);
         guestWs.onEvent(onWsEvent);
         server.addHandler(&guestWs);
@@ -768,6 +1000,16 @@ namespace WebRemote {
             request->send(r);
         });
         server.on("/admin", HTTP_GET, sendPage);
+        server.on("/admin", HTTP_POST, takePin);
+        server.on("/pass", HTTP_GET, [](AsyncWebServerRequest *request) { request->send(ownerPass(request) ? 204 : 401); });
+        server.on("/saved", HTTP_GET, sendSaved);
+        server.on("/lock", HTTP_POST, [](AsyncWebServerRequest *request) {
+            if (!ownerPass(request)) { request->send(401); return; }
+            const String &cookies = request->getHeader("Cookie")->value();
+            portENTER_CRITICAL(&lock); gate.giveUp(cookies.c_str(), millis()); portEXIT_CRITICAL(&lock);
+            ws.closeAll();  // a page that still has a pass comes back by itself
+            request->send(204);
+        });
         // Phones test for internet when they join and leave a network that
         // fails (Android after a few seconds). Answer each check the way
         // the real service does, so the phone stays on Cubina.
@@ -796,9 +1038,38 @@ namespace WebRemote {
         server.begin();
         xTaskCreatePinnedToCore(statusTask, "WebRemote", 4096, nullptr, 1, nullptr, 0);
         running = true;
-        Serial.printf("WebRemote: \"%s\" open, channel %d, http://%s (owner: /admin)  heap %u\n",
+        Serial.printf("WebRemote: \"%s\" on, channel %d, http://%s (owner: /admin)  heap %u\n",
                       CUBINA_WIFI_SSID, CUBINA_WIFI_CHANNEL,
                       WiFi.softAPIP().toString().c_str(), unsigned(ESP.getFreeHeap()));
+    }
+
+    void saveMessages() {
+        static ToSave next;
+        bool clear, any;
+        portENTER_CRITICAL(&lock);
+        const int8_t saving = askedSaving;
+        askedSaving = -1;
+        clear = saving < 0 && askedClear;
+        if (clear) askedClear = false;
+        if (saving == 0) { toSaveCount = 0; typing.forget(); }
+        if (saving >= 0 || clear) saveFailed = false;
+        typing.rest(millis(), queueToSave);
+        any = saving < 0 && !clear && toSaveCount;
+        if (any) {
+            next = toSave[toSaveHead];
+            toSaveHead = (toSaveHead + 1) % kToSave;
+            --toSaveCount;
+        }
+        portEXIT_CRITICAL(&lock);
+        if (saving < 0 && !clear && !any) return;
+        const uint32_t start = micros();
+        const bool ok = saving >= 0 ? savedLog.setSaving(saving == 1) : clear ? savedLog.clear() : savedLog.add(next.time, next.body);
+        const uint32_t took = micros() - start;
+        if (!ok) { portENTER_CRITICAL(&lock); saveFailed = true; portEXIT_CRITICAL(&lock); }
+        // The text itself stays out of the log.
+        Serial.printf("WebRemote: %s %s, %lu us, %u saved\n",
+                      saving >= 0 ? (saving ? "saving on" : "saving off") : clear ? "saved messages cleared" : "message saved",
+                      ok ? "ok" : "FAILED", (unsigned long)took, unsigned(savedLog.count()));
     }
 
     Controls takeControls(bool takeAction) {

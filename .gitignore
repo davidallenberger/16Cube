@@ -62,3 +62,6 @@ build/
 # Generated reports and caches
 tools/render_replay/reports/
 tests/__pycache__/
+
+# The owner PIN and Wi-Fi password. Never commit this file.
+render-board/cube_secrets.ini

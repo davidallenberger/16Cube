@@ -147,6 +147,12 @@ ASAN_OPTIONS=detect_leaks=0 "$work/face_games_test"
     -o "$work/message_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/message_test"
 
+# Saving what people send, on a pretend flash, and the owner page's PIN.
+"$CXX" -std=c++11 -Wall -Wextra -fsanitize=address,undefined -g -O1 tests/saved_messages_test.cpp \
+    -o "$work/saved_messages_test"
+ASAN_OPTIONS=detect_leaks=0 "$work/saved_messages_test"
+python3 tests/cube_secrets_test.py
+
 # Exercise the real physical LED arrays/mapping, rather than setVoxel stubs.
 # Check both supported canvases using only a temporary header copy; the real
 # project's hardware selection stays untouched.

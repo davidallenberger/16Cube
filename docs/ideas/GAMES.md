@@ -65,7 +65,9 @@ owner prefers it by far to a separate controller. The second round below
   on Arrows; a button at the top switches Swipe and Arrows. Crossing hops up
   on a tap.
 - **Rubik's:** the page draws the same puzzle in 3D. Flick a sticker and its
-  layer turns that way (middle layers too); drag beside it to look around.
+  layer turns that way (middle layers too); drag beside it to look around,
+  in every direction including forward and backward (owner, 2026-12-23); the
+  light cube turns to the side that faces you.
   The cube sends its stickers back, so the two cannot drift apart. The turning
   rule exists twice, in `RubiksTurn.h` and `TouchPadPage.h`: change both.
 - **Memory:** the first version restarted the cube when a status message for
@@ -104,8 +106,9 @@ owner prefers it by far to a separate controller. The second round below
 | Exit returns to the show | |
 | Box card looks clean while the page is open | |
 
-**Before an event:** Wi-Fi password, a PIN for admin, and the BurnCube's left
-and right checked from the stand's side.
+**Before an event:** the BurnCube's left and right checked from the stand's
+side. (The Wi-Fi password and the PIN for admin are in since 2026-12-23:
+[WEB_REMOTE.md](WEB_REMOTE.md).)
 
 ## Shape Fun (branch `touch-games`, 2026-12-20)
 

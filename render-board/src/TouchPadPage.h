@@ -111,7 +111,6 @@ h1{font-size:26px;margin:0 0 6px}
 #tiles .hero{grid-column:span 2;grid-row:span 2;display:flex;flex-direction:column;font-size:28px;font-weight:700;border-color:#7a4cff}
 #tiles .hero i{flex:1;aspect-ratio:auto;min-height:0;background:#000 center/contain no-repeat}
 #tiles .hero small{font-size:16px;font-weight:400;color:#9a9aa8}
-#home{display:inline-block;padding:0 40px 0 0;touch-action:none}
 /* Animations: the list, and the page for one. */
 #anim{height:100%;display:flex;flex-direction:column}
 #abar{display:flex;align-items:center;gap:10px;padding:10px 14px}
@@ -154,7 +153,7 @@ h1{font-size:26px;margin:0 0 6px}
 /* Horizontal only (owner, 2026-12-18). */
 @media (orientation:portrait){#turn{display:flex}}
 </style></head><body>
-<div id="pick"><h1 id="home">Cubina</h1><div class="sub" id="state">Connecting…</div>
+<div id="pick"><h1>Cubina</h1><div class="sub" id="state">Connecting…</div>
 <div id="again" hidden><button id="resume">Resume</button><button id="end">End game</button></div>
 <div id="tiles"></div></div>
 <div id="anim" hidden>
@@ -219,7 +218,8 @@ let steps=[],trail=[],dropped=false,dir=0,sx=0,sy=0,last='',queued=false;const d
 const now=()=>Math.round(performance.now());
 function connect(){
  openedAt=now();const w=ws=new WebSocket('ws://'+location.host+'/pad');
- w.onopen=()=>{heard=now();last='';ping()};
+ // The cube has no clock: each new link tells it the time.
+ w.onopen=()=>{heard=now();last='';send('time:'+Math.floor(Date.now()/1000));ping()};
  w.onmessage=e=>{if(w!=ws)return;heard=now();st=JSON.parse(e.data);if(playing&&cfg.mv=='cube')R.sync();rtt.push(heard-st.t);if(rtt.length>40)rtt.shift();show()};
  w.onclose=()=>{if(w==ws){ws=null;setTimeout(connect,400)}};
 }
@@ -339,7 +339,7 @@ mv.onpointerup=mv.onpointercancel=mv.onlostpointercapture=e=>{if(e.pointerId!==m
 const R=(()=>{
  const cv=$('cube'),g=cv.getContext('2d'),N=[[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[-1,0,0],[1,0,0]],
   INK={W:'#fff',Y:'#ffd500',G:'#00b84a',B:'#1a5cff',O:'#ff7a00',R:'#e8102a'},DIST=9;
- let S=[],yaw,pitch,anim=null,queue=[],sentAt=0,faces=[],hold=null,w=0,h=0,used=0;
+ let S=[],M,anim=null,queue=[],sentAt=0,faces=[],hold=null,w=0,h=0,used=0;
  const ready=()=>S.length==54;
  function spin(v,a,d){const b=(a+1)%3,c=(a+2)%3,r=[...v];r[b]=-d*v[c];r[c]=d*v[b];return r}
  function swing(v,a,t){const b=(a+1)%3,c=(a+2)%3,r=[...v],C=Math.cos(t),s=Math.sin(t);r[b]=v[b]*C-v[c]*s;r[c]=v[b]*s+v[c]*C;return r}
@@ -348,7 +348,10 @@ const R=(()=>{
  function text(){const m={};S.forEach(s=>m[s.p+'|'+s.n]=s.c);let t='';each((p,n)=>t+=m[p+'|'+n]);return t}
  // The light cube's x, y, z as seen by the player: right, up, toward them.
  const seen=v=>st&&st.burn?[v[1],v[2],-v[0]]:[-v[0],v[2],-v[1]];
- function eye(v){let[x,y,z]=seen(v),C=Math.cos(yaw),s=Math.sin(yaw);[x,z]=[x*C+z*s,z*C-x*s];C=Math.cos(pitch);s=Math.sin(pitch);[y,z]=[y*C-z*s,y*s+z*C];return[x,y,z]}
+ // The view: M's rows are the player's right, up and toward them.
+ const mul=(A,B)=>A.map(r=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+ const about=(a,t)=>[0,1,2].map(i=>swing([0,1,2].map(j=>+(i==j)),a,-t));
+ function eye(v){const u=seen(v);return M.map(r=>r[0]*u[0]+r[1]*u[1]+r[2]*u[2])}
  function flat(e){const k=DIST/(DIST-e[2])*Math.min(w,h)/5.4;return[w/2+e[0]*k,h/2-e[1]*k]}
  function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;w=r.width;h=r.height;cv.width=w*d;cv.height=h*d;g.setTransform(d,0,0,d,0,0)}
  function draw(){
@@ -389,20 +392,34 @@ const R=(()=>{
  cv.onpointermove=e=>{if(!hold||e.pointerId!=hold.id||hold.done)return;const[x,y]=at(e),dx=x-hold.x,dy=y-hold.y;
   if(hold.busy){if(!anim){hold.busy=false;hold.s=hit(hold.x,hold.y)}return}
   if(hold.s){if(Math.hypot(dx,dy)>=18){hold.done=true;flick(hold.s,dx,dy)}return}
-  yaw+=dx*.009;pitch=Math.max(-1.3,Math.min(1.3,pitch+dy*.009));hold.x=x;hold.y=y;follow();draw();if(now()-used>5000){used=now();send('use')}};
- cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{if(hold&&e.pointerId==hold.id)hold=null};
+  M=mul(about(0,dy*.009),mul(M,about(1,dx*.009)));hold.x=x;hold.y=y;follow();draw();if(now()-used>5000){used=now();send('use')}};
+ cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{if(hold&&e.pointerId==hold.id){hold=null;level()}};
  addEventListener('resize',()=>draw());
- // The light cube shows the side that faces you here (owner, 2026-12-20):
- // turn the view past half way, plus a little so it cannot flip back and
- // forth, and the whole puzzle turns a quarter on the cube while this view
- // turns back by the same quarter, so what you see here does not move.
+ // The light cube shows the side that faces you here (owner, 2026-12-20), and
+ // the view goes all the way around in every direction (owner, 2026-12-23).
+ // When another side faces you more, by enough that it cannot flip back and
+ // forth, the whole puzzle turns on the cube, and this view turns back by the
+ // same quarters, so what you see here does not move.
+ const MORE=1.185,most=(r,not)=>{let k=-1;r.forEach((v,i)=>{if(i!=not&&(k<0||Math.abs(v)>Math.abs(r[k])))k=i});return k};
+ // M after the puzzle turns a quarter about a.
+ function back(m,a,d){const P=[[],[],[]];[0,1,2].forEach(i=>{const e=[0,0,0];e[i]=1;const f=seen(spin(e,a,d)),t=seen(e),j=f.findIndex(v=>v);for(let k=0;k<3;k++)P[k][j]=t[k]*f[j]+0});return mul(m,P)}
  function follow(){
-  if(!ready()||anim||queue.length||Math.abs(yaw)<.87)return;
-  const k=Math.sign(yaw),ny=yaw-k*Math.PI/2,lay=(v,y)=>{const[x,,z]=seen(v);return[x*Math.cos(y)+z*Math.sin(y),z*Math.cos(y)-x*Math.sin(y)]};
-  const a=lay([1,0,0],yaw),d=[1,-1].find(d=>{const b=lay(spin([1,0,0],2,d),ny);return Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])<1e-6});
-  S.forEach(s=>{s.p=spin(s.p,2,d);s.n=spin(s.n,2,d)});yaw=ny;sentAt=now();send('turn:2:3:'+(d>0?1:0));
+  if(!ready()||anim||queue.length||st.turns>6)return;
+  const f=most(M[2]),up=most(M[1],f),front=Math.abs(M[2][f]),top=Math.abs(M[1][up]);
+  if(front<=MORE*M[2][2]&&top<=MORE*M[1][1])return;
+  // The fewest quarter turns that bring that side to the front, right way up.
+  let ways=[{m:M,t:[]}],best=null;
+  for(let n=0;n<4&&!best;n++){ways=ways.flatMap(w=>[0,1,2].flatMap(a=>[1,-1].map(d=>({m:back(w.m,a,d),t:[...w.t,[a,d]]}))));
+   best=ways.filter(w=>w.m[2][2]>front-1e-6&&w.m[1][1]*MORE>=top).sort((p,q)=>q.m[1][1]-p.m[1][1])[0]}
+  if(!best)return;
+  best.t.forEach(([a,d])=>{S.forEach(s=>{s.p=spin(s.p,a,d).map(v=>v+0);s.n=spin(s.n,a,d).map(v=>v+0)});send('turn:'+a+':3:'+(d>0?1:0))});
+  M=best.m;sentAt=now();
  }
- function view(){yaw=-.55;pitch=.5;draw()}
+ // Let go: the view rolls level, so the top edge is never left at a slant.
+ let rolling=0;
+ function level(){clearTimeout(rolling);if(hold)return;const r=Math.atan2(M[0][1],M[1][1]);if(Math.abs(r)<1e-3)return;
+  M=mul(about(2,Math.abs(r)<.02?r:r*.22),M);draw();rolling=setTimeout(level,16)}
+ function view(){clearTimeout(rolling);M=mul(about(0,.5),about(1,-.55));draw()}
  view();
  return{draw,view,text,turn,reset(){S=[];queue=[];anim=null;sentAt=now();view()},
   // Take the cube's stickers only when they include every turn sent.
@@ -782,8 +799,6 @@ const An=(()=>{
  return{count:()=>cards?cards.length:0,load,
   start(){if(st&&st.game)send('exit');open=true;used=now();s=null;$('pick').hidden=true;$('anim').hidden=false;card(false);load();link()}}
 })();
-// The owner's page: hold the name for three seconds (owner, 2026-12-21).
-{let t=0;const h=$('home'),stop=()=>clearTimeout(t);h.onpointerdown=()=>{stop();t=setTimeout(()=>{buzz();location.href='/admin'},3000)};h.onpointerup=h.onpointercancel=h.onpointerleave=stop}
 An.load();
 connect();
 </script></body></html>)HTML";
