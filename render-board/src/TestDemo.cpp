@@ -16,6 +16,7 @@
 #include "TextureEngine.h"
 #include "Games/Tetris.h"
 #include "Shapes.h"
+#include "SmoothSolids.h"
 #include "Surfaces.h"
 #include "Kaleidoscope.h"
 #include "ShapeMorph.h"
@@ -215,6 +216,7 @@ namespace {
         CONCEPT_SCENE_SPRING_SCULPTURE,
         CONCEPT_SCENE_VAPOR_BURST,
         CONCEPT_SCENE_WAVING_CELL_DEEP, // Trial (owner, 2026-12-26).
+        CONCEPT_SCENE_CYLINDER_SMOOTH, CONCEPT_SCENE_HEMISPHERES_SMOOTH, // Trials (owner, 2026-12-26).
         CONCEPT_COUNT
     };
 
@@ -315,7 +317,9 @@ namespace {
         CONCEPT_SCENE_SHAPE_MORPH, // Descending: immediately after the Shapes group.
         // Shapes
         CONCEPT_SHAPE_HOURGLASS,
+        CONCEPT_SCENE_HEMISPHERES_SMOOTH, // Descending: each right after its original (trials).
         CONCEPT_SHAPE_HEMISPHERES,
+        CONCEPT_SCENE_CYLINDER_SMOOTH,
         CONCEPT_SHAPE_CYLINDER,
         CONCEPT_SHAPE_MERKABA,
         CONCEPT_SHAPE_OCTAHEDRON,
@@ -424,6 +428,7 @@ namespace {
         /* Spring Sculpture */ { false, 1 }, // Retained; owner ended audition.
         /* Scatter-Gather */ { true, 1 },
         /* Waving Cell Deep */ { true, 1 }, // Trial (owner, 2026-12-26).
+        /* Cylinder Smooth */ { true, 1 }, /* Hemispheres Smooth */ { true, 1 }, // Trials (owner, 2026-12-26).
     };
 
     static const char* sceneNames[] = {
@@ -449,7 +454,7 @@ namespace {
         "Plasma Arms", "Aurora", "Palette Audition", "Current Automated Palette Review", "Fractal Cavern", "Fractal Sculpture",
         "Waffles", "Fibonacci", "Ribbons", "Pinwheel Arms",
         "Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Scatter-Gather",
-        "Waving Cell Deep"
+        "Waving Cell Deep", "Cylinder Smooth", "Hemispheres Smooth"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -1087,6 +1092,8 @@ namespace {
             case CONCEPT_SCENE_PS_BOX: displayColor = "C9 New (ID 53) per ball / 250ms fade"; break;
             case CONCEPT_SCENE_PS_WATERFALL: displayColor = "Ocean (ID 9) / four face copies"; break;
             case CONCEPT_SCENE_PS_GHOST_RIDER: displayColor = "Rainbow (ID 11) / age and hue cycle / white head"; break;
+            case CONCEPT_SCENE_CYLINDER_SMOOTH:
+            case CONCEPT_SCENE_HEMISPHERES_SMOOTH: displayShader = "Solid, one-light edge"; displayColor = "Two colors (choice follows)"; break;
             case CONCEPT_SCENE_WAVING_CELL_DEEP: displayShader = "Waving Cell"; displayColor = "Two colors (choice follows)"; break;
             case CONCEPT_SCENE_PS_GALAXY: displayColor = "Rainbow (ID 11) / spiral color sweep, full value"; break;
             case CONCEPT_SCENE_PS_SPRAY: displayColor = "Party (ID 6) / hue advances at emission"; break;
@@ -1224,6 +1231,12 @@ namespace {
                                          remoteEffectRoll(0, Boxes::wavingCellPairs));
                 WebRemote::publishVariant(1, "Front to back", "Calm 50%|Full shift 50%", wavingCellFullShift ? 1 : 0);
             }
+            else if (concept == CONCEPT_SCENE_CYLINDER_SMOOTH || concept == CONCEPT_SCENE_HEMISPHERES_SMOOTH) {
+                uint8_t pairs;
+                PaletteUtils::shapeColorPairs(pairs);
+                WebRemote::publishVariant(0, "Colors", "Red / green|Red / blue|Gold / blue|Yellow / fuchsia|Green / purple|Cyan / pink",
+                                         remoteEffectRoll(0, pairs));
+            }
             else if (concept == CONCEPT_SCENE_KALEIDOSCOPE)
                 WebRemote::publishVariant(0, "Version", "Hexagon and star 50%|Hexagon and diamond 50%", remoteEffectRoll(0, 2));
             else if (concept == CONCEPT_SCENE_HINGE_DANCE)
@@ -1326,6 +1339,14 @@ namespace {
                     Kaleidoscope::animate(durationMs,random8(2)==0?Kaleidoscope::Look::HexagonStar:Kaleidoscope::Look::HexagonDiamond);break;
                 case CONCEPT_SCENE_BRUSH_VORONOI:
                     Boxes::animateBrush(durationMs,TextureStudies::Brush::Voronoi,pal);break;
+                case CONCEPT_SCENE_CYLINDER_SMOOTH:
+                case CONCEPT_SCENE_HEMISPHERES_SMOOTH: {
+                    uint8_t pairs;
+                    PaletteUtils::shapeColorPairs(pairs);
+                    SmoothSolids::animateTumbling(concept == CONCEPT_SCENE_CYLINDER_SMOOTH ? SmoothSolids::Solid::Cylinder : SmoothSolids::Solid::Hemispheres,
+                                                  durationMs, RATE_TUMBLE, random8(pairs));
+                    break;
+                }
                 case CONCEPT_SCENE_WAVING_CELL_DEEP: Boxes::animateWavingCellDeep(durationMs, random8(Boxes::wavingCellPairs), wavingCellFullShift); break;
                 case CONCEPT_SCENE_FRACTAL_CAVERN: Surfaces::animateFractalCavern(durationMs); break;
                 case CONCEPT_SCENE_FRACTAL_SCULPTURE: Surfaces::animateFractalSculpture(durationMs); break;
