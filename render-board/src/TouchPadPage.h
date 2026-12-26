@@ -527,8 +527,8 @@ const Tiles=(()=>{
 })();
 // Piano (owner, 2026-12-26). The keys held go to the cube as one line of hex
 // (PianoLogic.h). Several fingers at once; sliding plays every key it meets.
-// The sound is made here, by simple math and not a recording, until the
-// cube has its own audio board.
+// The sound is made here until the command board has its own DAC; then the
+// recordings move there with all other audio (owner, 2026-12-26).
 const Keys=(()=>{
  const box=$('pkeys'),FIRST=21,isBlack=n=>[1,3,6,8,10].includes(n%12),NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
  // The cube's colors for the 12 notes (Piano.cpp).
@@ -561,21 +561,29 @@ const Keys=(()=>{
  box.onpointerup=box.onpointercancel=box.onlostpointercapture=e=>{wake();if(touch.has(e.pointerId))set(e.pointerId,undefined)};
  // Held keys are told again, so the cube knows someone is still playing.
  setInterval(()=>{if(touch.size&&now()-sent>500)flush(true)},250);
- // ---- Sound: overtones that fade, the high ones first, like a string ----
- let ctx=null,out=null,wave=null;const voices=new Map(),ringing=[];
+ // ---- Sound: a real upright piano (tools/pack_piano.py, public domain) ----
+ // 15 recorded notes; the ones between play the nearest, faster or slower.
+ let ctx=null,out=null,notes=null,busy=false;const voices=new Map(),ringing=[];
  // Browsers only allow sound after a tap.
  function wake(){if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ctx=new A();
-   out=ctx.createDynamicsCompressor();const g=ctx.createGain();g.gain.value=.5;g.connect(out);out.connect(ctx.destination);out=g;
-   const re=new Float32Array(17),im=new Float32Array(17);for(let i=1;i<17;i++)im[i]=(i==7?.3:1)/Math.pow(i,1.25);wave=ctx.createPeriodicWave(re,im)}
-  if(ctx.state!='running')ctx.resume()}
- function end(v,t,fade){v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,fade);v.o.forEach(o=>o.stop(t+fade*8))}
- function start(n){if(!Snd.on()||!ctx)return;stop(n);const t=ctx.currentTime,f=440*Math.pow(2,(n-69)/12),fade=Math.max(.25,2.4*Math.pow(2,-(n-40)/18));
-  const g=ctx.createGain(),lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(Math.min(14000,f*9+900),t);lp.frequency.setTargetAtTime(Math.min(9000,f*2.5+200),t,fade*.35);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.34,t+.004);g.gain.setTargetAtTime(.12,t+.004,fade*.2);g.gain.setTargetAtTime(0,t+fade*.5,fade);
-  const o=[-1.5,1.5].map(c=>{const s=ctx.createOscillator();s.setPeriodicWave(wave);s.frequency.value=f;s.detune.value=c;s.connect(lp);s.start(t);return s});
-  lp.connect(g);g.connect(out);const v={o,g};o[0].onended=()=>{g.disconnect();const i=ringing.indexOf(v);if(i>=0)ringing.splice(i,1)};
+   const c=ctx.createDynamicsCompressor();out=ctx.createGain();out.gain.value=.6;out.connect(c);c.connect(ctx.destination)}
+  if(ctx.state!='running')ctx.resume();load()}
+ async function load(){if(notes||busy)return;busy=true;
+  try{const b=await(await fetch('/piano1.bin')).arrayBuffer(),n=new DataView(b).getUint32(0,true),x=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));
+   // MP3 begins with a little silence: from skips it, or every key feels late.
+   notes=await Promise.all(x.notes.map(async s=>{const a=b.slice(4+n+s.at,4+n+s.at+s.size);s.buf=await new Promise((y,z)=>ctx.decodeAudioData(a,y,z));
+    const d=s.buf.getChannelData(0);let k=0;while(k<d.length&&Math.abs(d[k])<.01)k++;s.from=Math.max(0,k/s.buf.sampleRate-.001);return s}))}
+  catch(e){setTimeout(()=>{busy=false;if(playing&&cfg.mv=='piano')load()},3000);return}busy=false}
+ function end(v,t,fade){v.g.gain.setTargetAtTime(0,t,fade);v.o.stop(t+fade*8)}
+ function start(n){if(!Snd.on()||!ctx||!notes)return;stop(n);
+  const t=ctx.currentTime,s=notes.reduce((a,b)=>Math.abs(b.n-n)<Math.abs(a.n-n)?b:a),o=ctx.createBufferSource(),g=ctx.createGain();
+  o.buffer=s.buf;o.playbackRate.value=Math.pow(2,(n-s.n-s.off/100)/12);o.connect(g);
+  // Low notes a little to the left, high ones to the right, as for the player.
+  let e=g;if(ctx.createStereoPanner){e=ctx.createStereoPanner();e.pan.value=Math.max(-.5,Math.min(.5,(n-60)/60));g.connect(e)}e.connect(out);
+  const v={o,g};o.onended=()=>{e.disconnect();const i=ringing.indexOf(v);if(i>=0)ringing.splice(i,1)};o.start(t,s.from);
   voices.set(n,v);ringing.push(v);if(ringing.length>24)end(ringing.shift(),t,.02)}
- function stop(n){const v=voices.get(n);if(v){voices.delete(n);end(v,ctx.currentTime,.09)}}
+ // Letting go: the damper takes a moment to silence the string.
+ function stop(n){const v=voices.get(n);if(v){voices.delete(n);end(v,ctx.currentTime,.11)}}
  const move=d=>{buzz();low=Math.max(24,Math.min(108-12*oct,low+d));build();flush()};
  $('pdown').onclick=()=>move(-12);$('pup').onclick=()=>move(12);$('poct').onclick=()=>{oct=oct==4?2:oct+1;move(0)};
  $('pnames').onclick=()=>{names=!names;localStorage.setItem('piano names',names?1:0);build()};

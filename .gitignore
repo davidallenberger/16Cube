@@ -68,3 +68,5 @@ render-board/cube_secrets.ini
 
 # Game sounds: some are recordings that are not ours to publish.
 render-board/web/game_sounds.bin
+# The piano is public domain (tools/pack_piano.py).
+!render-board/web/piano.bin

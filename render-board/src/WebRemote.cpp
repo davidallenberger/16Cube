@@ -57,6 +57,9 @@ extern const uint8_t gameIconsEnd[] asm("_binary_web_game_icons_jpg_end");
 // web/game_sounds.bin, the same way (tools/pack_game_sounds.py). May be empty.
 extern const uint8_t gameSoundsStart[] asm("_binary_web_game_sounds_bin_start");
 extern const uint8_t gameSoundsEnd[] asm("_binary_web_game_sounds_bin_end");
+// web/piano.bin: the piano's recordings (tools/pack_piano.py).
+extern const uint8_t pianoStart[] asm("_binary_web_piano_bin_start");
+extern const uint8_t pianoEnd[] asm("_binary_web_piano_bin_end");
 
 namespace {
     portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
@@ -1038,6 +1041,12 @@ namespace WebRemote {
         server.on("/sounds.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
             AsyncWebServerResponse *r = request->beginResponse(200, "application/octet-stream", gameSoundsStart,
                                                                size_t(gameSoundsEnd - gameSoundsStart));
+            r->addHeader("Cache-Control", "max-age=31536000");
+            request->send(r);
+        });
+        server.on("/piano1.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
+            AsyncWebServerResponse *r = request->beginResponse(200, "application/octet-stream", pianoStart,
+                                                               size_t(pianoEnd - pianoStart));
             r->addHeader("Cache-Control", "max-age=31536000");
             request->send(r);
         });

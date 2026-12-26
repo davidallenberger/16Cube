@@ -7,6 +7,14 @@ research rounds (originals in [history/ideas](../history/ideas/)) and updated
 with what the cube work since then has settled. Each new routine starts as one
 trial card next to the closest existing card and is judged on the cube.
 
+## When the audio output board (DAC) arrives
+
+**Move all audio to the command board** (owner, 2026-12-26: "don't forget
+please"). Today the tablet's browser plays the piano (`TouchPadPage.h`, Keys)
+and the game sounds (Snd), from recordings in the render board's flash. Then
+the command board plays both and mixes them with the music, and the recordings
+leave the render board's flash, which is nearly full.
+
 ## Settled first (2026-11-29)
 
 1. **Base audio data is done.** Use volume and spectrum (section-scaled),
