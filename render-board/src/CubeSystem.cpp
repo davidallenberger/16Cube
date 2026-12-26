@@ -1,4 +1,5 @@
 #include "CubeSystem.h"
+#include "GameSound.h"
 #include "AppMemory.h"
 #include "SpacerCheck.h"
 #include "TestDemo.h"
@@ -532,6 +533,7 @@ void CubeSystem::handleApp() {
         const bool tetris = app == Tetris::run || app == Tetris2d::run;
         RemoteInputs::setActivity(tetris ? RenderReport::Activity::Tetris
                                          : RenderReport::Activity::Other);
+        const GameSound::Session sound(selectedMenuIndex >= FIRST_GAME && selectedMenuIndex <= LAST_GAME);
         app();
     } catch (AppExit exit) {
         RemoteInputs::setActivity(RenderReport::Activity::Other);

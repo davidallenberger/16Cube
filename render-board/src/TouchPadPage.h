@@ -168,7 +168,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div class="opt"><span>Speed <b id="aspdv"></b></span><input type="range" id="aspd" min="25" max="400" step="5" value="100"></div></div></div>
 </div>
 <div id="pad" hidden>
-<div id="bar"><button id="exit">Exit</button><button id="restart">New game</button><button id="watch" hidden>Watch</button><div id="title"></div>
+<div id="bar"><button id="exit">Exit</button><button id="restart">New game</button><button id="watch" hidden>Watch</button><button id="snd" hidden></button><div id="title"></div>
 <button id="mode"></button><div id="link"></div></div>
 <div id="zones"><div id="move">
 <div class="ar" style="left:50%;top:12%">▲</div><div class="ar" style="left:50%;top:88%">▼</div>
@@ -220,9 +220,45 @@ function connect(){
  openedAt=now();const w=ws=new WebSocket('ws://'+location.host+'/pad');
  // The cube has no clock: each new link tells it the time.
  w.onopen=()=>{heard=now();last='';send('time:'+Math.floor(Date.now()/1000));ping()};
- w.onmessage=e=>{if(w!=ws)return;heard=now();st=JSON.parse(e.data);if(playing&&cfg.mv=='cube')R.sync();rtt.push(heard-st.t);if(rtt.length>40)rtt.shift();show()};
+ w.onmessage=e=>{if(w!=ws)return;heard=now();if(e.data[0]!='{'){Snd.hear(e.data);return}st=JSON.parse(e.data);Snd.sync();if(playing&&cfg.mv=='cube')R.sync();rtt.push(heard-st.t);if(rtt.length>40)rtt.shift();show()};
  w.onclose=()=>{if(w==ws){ws=null;setTimeout(connect,400)}};
 }
+// Game sounds (owner, 2026-12-26). The cube says what to play (GameSound.h):
+// s3 once, l7 over and over (l0 stops it), x silence. A tune is played alone:
+// the loop waits for its end and a second tune follows it; l0 cuts it short.
+// They play here until the command board has its own DAC.
+const Snd=(()=>{
+ let ac=null,out,list=null,got=0,busy=false,tuneEnd=0,bg=null,bgId=0,seen=0,live=new Set(),tunes=[],last={},late=0,on=localStorage.getItem('sound')!='off';
+ function make(){if(ac)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();
+  out=ac.createGain();out.gain.value=on?1:0;const c=ac.createDynamicsCompressor();out.connect(c);c.connect(ac.destination)}
+ // The pack: how long the index is, the index, then an MP3 for each sound.
+ // MP3 begins with a little silence: from skips it.
+ async function load(id){busy=true;
+  try{const b=await(await fetch('/sounds.bin?v='+id)).arrayBuffer(),n=new DataView(b).getUint32(0,true),x=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));
+   make();if(!ac)return;
+   list=await Promise.all(x.sounds.map(async s=>{const a=b.slice(4+n+s.at,4+n+s.at+s.size);s.buf=await new Promise((y,z)=>ac.decodeAudioData(a,y,z));const d=s.buf.getChannelData(0);let k=0;while(k<d.length&&Math.abs(d[k])<.003)k++;s.from=s.loop?0:k/s.buf.sampleRate;return s}));got=id;
+   if(late&&playing)play(late);late=0;const g=bgId;bgId=0;if(playing)loop(g);
+  }catch(e){setTimeout(()=>busy=false,5000);return}
+  busy=false}
+ function start(s,at){const n=ac.createBufferSource();n.buffer=s.buf;n.connect(out);live.add(n);n.onended=()=>live.delete(n);
+  if(s.loop){n.loop=true;n.loopStart=s.loop[0];n.loopEnd=s.loop[1];n.start(at,s.loop[0])}else n.start(at,s.from);return n}
+ function play(i){if(!list){late=i;return}const s=list[i-1],t=ac.currentTime;if(!s)return;
+  if(s.tune){const at=Math.max(t,tuneEnd);tunes.push(start(s,at));tuneEnd=at+s.tune;return}
+  if(t-(last[i]||-1)<.03)return;last[i]=t;start(s,t)}
+ function stop(n){try{n.stop()}catch(e){}}
+ function loop(i){if(i==bgId)return;bgId=i;if(bg){stop(bg);bg=null}
+  if(!list||!i||!list[i-1])return;const s=list[i-1];if(!s.loop)s.loop=[0,s.buf.duration];bg=start(s,Math.max(ac.currentTime,tuneEnd))}
+ function cut(){loop(0);tunes.forEach(stop);tunes=[];tuneEnd=0}
+ function quiet(){live.forEach(stop);live.clear();bg=null;tunes=[];bgId=seen=late=tuneEnd=0}
+ function label(){$('snd').textContent=on?'Sound on':'Sound off'}
+ return{quiet,wake(){make();if(ac&&ac.state!='running')ac.resume()},
+  hear(m){if(playing)m.split(',').forEach(c=>{const i=+c.slice(1);c[0]=='s'?play(i):c[0]!='l'?quiet():i?loop(i):cut()})},
+  // Every state names the loop; twice the same means one was missed.
+  sync(){if(st.snd&&st.snd!=got&&!busy)load(st.snd);$('snd').hidden=!st.snd;label();
+   if(playing&&st.game==playing&&now()-launchedAt>1500){if(st.loop==seen&&seen!=bgId)loop(seen);seen=st.loop}},
+  hold(h){h=h||document.hidden;if(ac&&list){if(h&&ac.state=='running')ac.suspend();if(!h&&ac.state=='suspended')ac.resume()}},
+  toggle(){on=!on;localStorage.setItem('sound',on?'on':'off');if(out)out.gain.value=on?1:0;label()}}
+})();
 const live=()=>ws&&ws.readyState==1;
 function send(m){if(live())ws.send(m)}
 function ping(){if(!document.hidden)send('ping:'+now())}
@@ -237,7 +273,7 @@ function letGo(){dir=sx=sy=0;steps=[];down.clear();keys.clear();moveId=null;$('k
  document.querySelectorAll('.down').forEach(e=>e.classList.remove('down'));arrows()}
 function nameOf(i){return names[i-st.first]||''}
 function begin(i,launch){
- letGo();playing=i;last='';launchedAt=now();if(launch)send('play:'+i);
+ Snd.wake();Snd.quiet();letGo();playing=i;last='';launchedAt=now();if(launch)send('play:'+i);
  const n=nameOf(i);cfg=GAMES[n]||OTHER;$('title').textContent=n;
  const solid=cfg.mv=='cube',sh=cfg.mv=='shapes',ms=cfg.mv=='message',bd=cfg.mv=='board';$('move').hidden=solid||sh||ms||bd;$('board').hidden=!bd;if(bd)Tiles.open();$('compose').hidden=!ms;$('restart').hidden=ms;$('watch').hidden=!cfg.watch;if(ms)M.open();$('shapes').hidden=!sh;if(sh)shapeGrid();$('cube').hidden=!solid;if(solid)R.reset();
  mode=solid||cfg.mv=='shapes'||cfg.mv=='message'||bd||cfg.mv=='paddle'||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
@@ -249,7 +285,7 @@ function begin(i,launch){
  });
  showMode();$('pick').hidden=true;$('pad').hidden=false;push(true);show();if(solid)R.draw();
 }
-function leave(){letGo();playing=0;$('pad').hidden=true;$('pick').hidden=false;show()}
+function leave(){Snd.quiet();letGo();playing=0;$('pad').hidden=true;$('pick').hidden=false;show()}
 // Full screen and locked sideways where the browser allows it (not iPhone).
 function wide(){const d=document.documentElement;
  if(d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}
@@ -493,7 +529,7 @@ function show(){
   const s=[...rtt].sort((a,b)=>a-b);
   $('link').textContent=s.length?s[s.length>>1]+' ms · max '+s[s.length-1]:'';
   const t=quiet?'Connection lost. Game paused.':st&&st.paused&&now()-launchedAt>1500?'Game paused':'';
-  $('stop').hidden=!t;$('stop').textContent=t;if(cfg.mv=='message')M.status();if(cfg.mv=='board')Tiles.sync();return;
+  Snd.hold(!!t);$('stop').hidden=!t;$('stop').textContent=t;if(cfg.mv=='message')M.status();if(cfg.mv=='board')Tiles.sync();return;
  }
  $('stop').hidden=true;
  const busy=st&&st.busy,on=st&&st.game;
@@ -511,11 +547,12 @@ function show(){
 }
 $('resume').onclick=()=>{if(st&&st.game){wide();begin(st.game,false)}};
 $('end').onclick=()=>send('exit');
+$('snd').onclick=()=>{Snd.wake();Snd.toggle()};
 $('exit').onclick=()=>{send('exit');leave()};
 $('watch').onclick=()=>{buzz();letGo();push();send('watch')};
 $('restart').onclick=()=>begin(playing,true);
 $('mode').onclick=()=>{if(mode=='cube'){R.view();return}mode=mode=='swipe'?'arrows':'swipe';localStorage.setItem('move '+$('title').textContent,mode);letGo();push();showMode()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden){letGo();if(playing)send('pad:0:0:0')}else push(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){Snd.hold(true);letGo();if(playing)send('pad:0:0:0')}else push(true)});
 setInterval(()=>push(true),100);
 // Slide steps go out as short presses, spaced so the cube sees each one.
 setInterval(()=>{if(!playing||mode!='slide')return;slide();if(dir)dir=0;else if(steps.length)dir=steps.shift();else return;arrows();push()},60);

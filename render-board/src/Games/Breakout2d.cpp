@@ -1,4 +1,5 @@
 #include "Breakout2d.h"
+#include "GameSound.h"
 #include "UARTReceiver.h"
 #if CUBINA_WEB_REMOTE
 #include "WebRemote.h"
@@ -236,6 +237,7 @@ void Breakout2d::updatePhysics() {
             
             ballZ = 1.0f;
             velZ = -velZ; 
+            GameSound::play(GameSound::BreakoutPaddle);
 
             // Apply hit-offset momentum AND randomness to BOTH modes
             float hitOffsetX = (ballX + 0.5f) - (paddleX + PADDLE / 2.0f); 
@@ -247,6 +249,7 @@ void Breakout2d::updatePhysics() {
     
     // Instant Death threshold
     if (ballZ < 0.2f) {
+        GameSound::play(GameSound::BreakoutLost);
         resetBall(); 
         return;
     }
@@ -259,6 +262,7 @@ void Breakout2d::updatePhysics() {
         if (bricks[currX][currZ]) {
             bricks[currX][currZ] = false; 
             bricksRemaining--;
+            GameSound::play(GameSound::BreakoutBrick);
 
             if (explosionCount < 64) {
                 explosions[explosionCount++] = {(int8_t)currX, (int8_t)currZ, (uint32_t)millis()};
@@ -276,6 +280,7 @@ void Breakout2d::updatePhysics() {
             if (bricksRemaining <= 0) {
                 playWinAnimation();
                 resetLevel();
+                GameSound::play(GameSound::BreakoutStart);
                 return; 
             }
         }
@@ -390,6 +395,7 @@ void Breakout2d::run() {
     if (!runSubMenu()) return; 
 
     resetLevel();
+    GameSound::play(GameSound::BreakoutStart);
     uint32_t lastFrame = 0;
     const uint32_t FRAME_DELAY = 16; 
 

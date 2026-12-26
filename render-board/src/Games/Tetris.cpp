@@ -1,4 +1,5 @@
 #include "TestDemo.h"
+#include "GameSound.h"
 #include "Tetris.h"
 #include "UARTReceiver.h"
 #if CUBINA_WEB_REMOTE
@@ -854,12 +855,14 @@ bool Tetris::lockAndCheck() {
     #else
     if (lowestZ >= 13) {
     #endif
+        GameSound::play(GameSound::TetrisOver);
         animateGameOver();
         clearAll();
         isActive = false;
         return true; 
     } else {
         lockPiece(); 
+        GameSound::play(GameSound::TetrisLand);  // silent on animation cards
         checkPlanes(); 
         isActive = false; 
         return false;
@@ -882,6 +885,7 @@ void Tetris::checkPlanes() {
 
             if (full) {
                 animateClearPlane(z, z); 
+                GameSound::play(GameSound::TetrisRows);
                 shiftPlanesDown(z, 1);
                 z--; 
             }
@@ -900,6 +904,7 @@ void Tetris::checkPlanes() {
 
             if (full) {
                 animateClearPlane(physicalZ, physicalZ + 1);
+                GameSound::play(GameSound::TetrisRows);
                 shiftPlanesDown(physicalZ, 2);
                 logicalZ--; 
             }
@@ -997,6 +1002,7 @@ void Tetris::animateGameOver() {
     }
 }
 void Tetris::run() {
+    GameSound::background(GameSound::TetrisMusic);
     Tetris game; 
     game.play(); // System blocks here while the stack instance runs
 }

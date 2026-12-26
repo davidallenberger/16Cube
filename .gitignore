@@ -65,3 +65,6 @@ tests/__pycache__/
 
 # The owner PIN and Wi-Fi password. Never commit this file.
 render-board/cube_secrets.ini
+
+# Game sounds: some are recordings that are not ours to publish.
+render-board/web/game_sounds.bin

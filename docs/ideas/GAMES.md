@@ -143,6 +143,24 @@ Replaces Draw 3D, which the owner found too painful to use ("throw out").
 - Code: `Games/TileLogic.h` (rules, `tests/face_games_test.cpp`),
   `Games/Tiles2d.cpp` (drawing), `Tiles` in `TouchPadPage.h`.
 
+## Game sounds (branch `game-sounds`, 2026-12-26)
+
+A game says what happened: `GameSound::play(id)` once, `background(id)` over
+and over (`GameSound.h`). For now the player's browser plays them, sent on the
+pad's WebSocket within about 10 ms (`SoundQueue.h`, `Snd` in `TouchPadPage.h`).
+Later the command board mixes them with the music for its own DAC; the games
+stay as they are. Tetris music also
+plays on the DFPlayer when one is connected; drop one of the two then.
+
+- Opening tunes under 7 seconds play (owner): Pac-Man 4.2 s, Frogger 6.8 s,
+  Breakout 2.8 s at each round. The background waits for the tune's end.
+- Snake and Shape Fun have no sounds yet.
+- The recordings are not in git (arcade games, a borrowed Rubik's clip).
+  `tools/pack_game_sounds.py` packs them from `~/mame` and `~/cubina-sounds`
+  into `render-board/web/game_sounds.bin`, which git ignores and the build puts
+  in flash. Without it the build works and the games are silent: copy the file
+  to any other checkout that flashes a cube.
+
 ## G0. Prove the existing games still work on the two-board setup
 
 Before anything new, run each current game with the owner on the real

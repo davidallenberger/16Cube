@@ -8,6 +8,7 @@
 #undef delay
 
 #include "TouchPad.h"
+#include "SoundQueue.h"
 #include "TouchPadPage.h"
 #include "PageNames.h"
 #include "AnimationArt.h"
@@ -53,6 +54,9 @@ static constexpr int kBurn = 0;
 // web/game_icons.jpg, put in flash by the build (platformio.ini).
 extern const uint8_t gameIconsStart[] asm("_binary_web_game_icons_jpg_start");
 extern const uint8_t gameIconsEnd[] asm("_binary_web_game_icons_jpg_end");
+// web/game_sounds.bin, the same way (tools/pack_game_sounds.py). May be empty.
+extern const uint8_t gameSoundsStart[] asm("_binary_web_game_sounds_bin_start");
+extern const uint8_t gameSoundsEnd[] asm("_binary_web_game_sounds_bin_end");
 
 namespace {
     portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
@@ -97,6 +101,8 @@ namespace {
 
     // ---- Touch games (all under lock) ----
     TouchPad touch;
+    SoundQueue sounds;            // for the player's page
+    uint32_t soundPack = 0;       // names the pack, so pages may keep it; 0 = none
     int playRequest = -1;         // the latest tap wins
     int playIndex = 0;
     bool playPaused = false;
@@ -389,6 +395,7 @@ namespace {
             const bool paused = playPaused;
             const int waiting = turnCount + turning;
             const bool msgUp = messageUp;
+            const int loop = mine ? sounds.current() : 0;
             char cube[55];
             memcpy(cube, stickers, sizeof(cube));
             char tiles[WebRemote::kMaxBoard + 1];
@@ -398,9 +405,9 @@ namespace {
             int n = snprintf(buf, sizeof(buf),
                 "{\"t\":%lu,\"game\":%d,\"paused\":%d,\"mine\":%d,\"busy\":%d,\"first\":%d,"
                 "\"burn\":%d,\"turns\":%d,\"cube\":\"%s\","
-                "\"w\":%d,\"d\":%d,\"h\":%d,\"msg\":%d,\"board\":\"%s\",\"games\":\"",
+                "\"w\":%d,\"d\":%d,\"h\":%d,\"msg\":%d,\"loop\":%d,\"snd\":%lu,\"board\":\"%s\",\"games\":\"",
                 stamp, index, paused, mine, busy, first, kBurn, waiting, cube,
-                RNDR_X, RNDR_Y, RNDR_Z, msgUp, tiles);
+                RNDR_X, RNDR_Y, RNDR_Z, msgUp, loop, (unsigned long)soundPack, tiles);
             // Names are set once at boot and never contain quotes.
             for (int i = 0; i < games && n < int(sizeof(buf)) - 40; ++i) {
                 n += snprintf(buf + n, sizeof(buf) - n, "%s%.24s", i ? "|" : "", gameNames[i]);
@@ -511,12 +518,25 @@ namespace {
     // Below this, status messages are skipped: they are only for show.
     constexpr uint32_t kStatusHeap = 40000;
 
-    // Core 0: captive DNS, status four times a second, socket cleanup.
+    // What the game wants heard, to the player's page at once. Other pages
+    // stay quiet.
+    void sendSounds() {
+        char text[SoundQueue::TEXT];
+        portENTER_CRITICAL(&lock);
+        const bool any = sounds.take(text, sizeof(text)), owned = touch.owned(millis());
+        const uint32_t player = touch.player();
+        portEXIT_CRITICAL(&lock);
+        if (any && owned && soundPack && ESP.getFreeHeap() >= kStatusHeap && padWs.availableForWrite(player))
+            padWs.text(player, text);
+    }
+
+    // Core 0: captive DNS, sounds, status four times a second, socket cleanup.
     void statusTask(void *) {
         static char buf[2304];
         uint32_t lastSend = 0;
         for (;;) {
             dns.processNextRequest();
+            sendSounds();
             const uint32_t now = millis();
             if (uint32_t(now - lastSend) >= 250) {
                 lastSend = now;
@@ -995,6 +1015,20 @@ namespace WebRemote {
             r->addHeader("Cache-Control", "max-age=31536000");
             request->send(r);
         });
+        // The game sounds. The page asks with the pack's number (state "snd"),
+        // so it may keep them until they change.
+        const size_t packed = size_t(gameSoundsEnd - gameSoundsStart);
+        if (packed > 1000) {  // an empty pack is only its index
+            soundPack = 2166136261u;
+            for (size_t i = 0; i < packed; i += 7) soundPack = (soundPack ^ gameSoundsStart[i]) * 16777619u;
+            soundPack |= 1;
+        }
+        server.on("/sounds.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
+            AsyncWebServerResponse *r = request->beginResponse(200, "application/octet-stream", gameSoundsStart,
+                                                               size_t(gameSoundsEnd - gameSoundsStart));
+            r->addHeader("Cache-Control", "max-age=31536000");
+            request->send(r);
+        });
         // The message page's preview art (pictures, font, colors, palettes),
         // read straight from flash.
         server.on("/art4.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
@@ -1374,5 +1408,12 @@ namespace WebRemote {
         status.ambient = ambient;
         portEXIT_CRITICAL(&lock);
     }
+}
+
+// Render task. The status task sends them within about 10 ms.
+namespace GameSound {
+    void play(Id id) { portENTER_CRITICAL(&lock); sounds.play(id); portEXIT_CRITICAL(&lock); }
+    void background(Id id) { portENTER_CRITICAL(&lock); sounds.background(id); portEXIT_CRITICAL(&lock); }
+    void game(bool on) { portENTER_CRITICAL(&lock); sounds.game(on); portEXIT_CRITICAL(&lock); }
 }
 #endif

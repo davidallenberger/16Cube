@@ -1,4 +1,5 @@
 #include "Tetris2d.h"
+#include "GameSound.h"
 #include "UARTReceiver.h"
 
 // Standard 2D bounding-box matrices (4x4)
@@ -18,6 +19,7 @@ static const CRGB COLORS_2D[7] = {
 };
 
 void Tetris2d::run() {
+    GameSound::background(GameSound::TetrisMusic);
     Tetris2d game; // Instantiates cleanly on the stack
     game.play(); // Blocks here until game over / exit
 }
@@ -187,6 +189,7 @@ void Tetris2d::rotateMatrix(bool clockwise) {
 }
 
 void Tetris2d::lockPiece() {
+    GameSound::play(GameSound::TetrisLand);
     for (int r = 0; r < 4; r++) {
         for (int c = 0; c < 4; c++) {
             if (activeMatrix[r][c]) {
@@ -208,6 +211,7 @@ void Tetris2d::checkLines() {
         
         if (full) {
             animateClearLine(y);
+            GameSound::play(GameSound::TetrisRows);
             // Shift everything down
             for (int shiftY = y; shiftY < H - 1; shiftY++) {
                 for (int x = 0; x < W; x++) {
@@ -231,6 +235,7 @@ void Tetris2d::animateClearLine(uint8_t line) {
 }
 
 void Tetris2d::animateGameOver() {
+    GameSound::play(GameSound::TetrisOver);
     for (int y = 0; y < H; y++) {
         for (int x = 0; x < W; x++) {
             if (board[x][y]) drawMirrored(x, y, CRGB::Red);

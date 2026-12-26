@@ -339,6 +339,11 @@ static void testMerge() {
             static const Dir ORDER[4] = {DOWN, LEFT, RIGHT, UP};
             if (!g.slide(ORDER[stuck], to)) { ++stuck; continue; }
             CHECK(sum() == before);
+            // The sound's guess at the biggest merge, against where tiles went.
+            int merged = 0;
+            for (int c = 0; c < CELLS; ++c)
+                if (old.cell[c] && g.cell[to[c]] > old.cell[c] && g.cell[to[c]] > merged) merged = g.cell[to[c]];
+            CHECK(biggestMerge(old.cell, g.cell) == merged);
             for (int c = 0; c < CELLS; ++c)
                 if (old.cell[c]) CHECK(g.cell[to[c]] == old.cell[c] || g.cell[to[c]] == old.cell[c] + 1);
             const int added = g.spawn(uint32_t(std::rand()));

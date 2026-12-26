@@ -145,6 +145,20 @@ class Merge {
     }
 };
 
+// The biggest tile made by one slide (2 is a 4), or 0. Counting up from the
+// smallest: tiles there were, plus those just made from the value below, less
+// those there are now, are the ones that merged.
+inline int biggestMerge(const uint8_t before[CELLS], const uint8_t after[CELLS]) {
+    int biggest = 0, made = 0;
+    for (int v = 1; v < 24; ++v) {
+        int had = 0, has = 0;
+        for (int c = 0; c < CELLS; ++c) { had += before[c] == v; has += after[c] == v; }
+        made = (had + made - has) / 2;
+        if (made > 0) biggest = v + 1;
+    }
+    return biggest;
+}
+
 // ---- What the page sends (move:N) ----
 // 0-15 the tile tapped, 16-19 a swipe (Dir), 32 the numbers, 33 on a picture.
 constexpr uint8_t SWIPE = 16, LOOK = 32;
