@@ -7,6 +7,7 @@
 #undef micros
 #undef delay
 #include "RemoteLimits.h"
+#include "WebRemote.h"
 #endif
 
 // ========================================================
@@ -153,9 +154,11 @@ struct MappedPixel {
   bool     ok;
 };
 
+// mapXYZ, setVoxel and getVoxel run for every light of every frame, so they
+// live in fast RAM; the build checks it (tools/fastled_i2s_iram.py says why).
 #ifdef HARDWARE_BURNCUBE
 // --- BURN CUBE MAPPING (table above) ---
-static inline MappedPixel mapXYZ(uint8_t x, uint8_t y, uint8_t z) {
+static inline IRAM_ATTR MappedPixel mapXYZ(uint8_t x, uint8_t y, uint8_t z) {
   MappedPixel m{0, 0, false};
   if (x >= RNDR_X || y >= RNDR_Y || z >= RNDR_Z) return m;
 
@@ -174,7 +177,7 @@ static inline MappedPixel mapXYZ(uint8_t x, uint8_t y, uint8_t z) {
 
 #else
 // --- DESKTOP MAPPING (ALGEBRAICALLY OPTIMIZED) ---
-static inline MappedPixel mapXYZ(uint8_t x, uint8_t y, uint8_t z) {
+static inline IRAM_ATTR MappedPixel mapXYZ(uint8_t x, uint8_t y, uint8_t z) {
   MappedPixel m{0, 0, false};
   if (x >= CUBE_SIZE || y >= CUBE_SIZE || z >= CUBE_SIZE) return m;
 
@@ -363,11 +366,67 @@ static void logHealth() {
                   (unsigned)uxTaskGetStackHighWaterMark(nullptr),
                   uart ? int(uxTaskGetStackHighWaterMark(uart)) : -1, intact ? "OK" : "CORRUPT");
 }
+
+// Where the time goes (2026-12-26, tools/cube_survey.py). A line typed over
+// USB is a command:
+//   time:1, time:0   one TIME line a second, on or off (off at power-on)
+//   manage, go:<n>, next, guest   as on the owner page; guest = random play
+// A frame is: draw (the card's own work, with any wait of its own), idle (the
+// 60 a second limit) and send (FastLED). worst = the longest frame.
+static struct FrameTimes {
+    bool on = false;
+    uint32_t since = 0, end = 0, frames = 0, draw = 0, idle = 0, send = 0, worst = 0;
+} frameTimes;
+
+static void readUsb() {
+    static char line[16];
+    static uint8_t used = 0;
+    while (Serial.available() > 0) {
+        const char c = char(Serial.read());
+        if (c != '\n' && c != '\r') {
+            if (used < sizeof(line)) line[used++] = c;  // too long: dropped below
+            continue;
+        }
+        const bool whole = used && used < sizeof(line);
+        if (whole) line[used] = 0;
+        used = 0;
+        if (!whole) continue;
+        if (!strncmp(line, "time:", 5)) {
+            frameTimes = FrameTimes();
+            frameTimes.on = line[5] == '1';
+            frameTimes.since = frameTimes.end = micros();
+        }
+#if CUBINA_WEB_REMOTE
+        else if (!strncmp(line, "go:", 3) || !strcmp(line, "manage") || !strcmp(line, "next") ||
+                 !strcmp(line, "guest")) WebRemote::usbCommand(line);
+#endif
+    }
+}
+
+static void addFrameTime(uint32_t drawn, uint32_t sending) {
+    FrameTimes &t = frameTimes;
+    const uint32_t now = micros();
+    ++t.frames;
+    t.draw += drawn - t.end;
+    t.idle += sending - drawn;
+    t.send += now - sending;
+    if (uint32_t(now - t.end) > t.worst) t.worst = now - t.end;
+    t.end = now;
+    const uint32_t span = now - t.since;
+    if (span < 1000000) return;
+    const float each = 1000.0f * t.frames;
+    Serial.printf("TIME fps=%.1f draw=%.1f idle=%.1f send=%.1f worst=%.1f\n",
+                  t.frames * 1e6f / span, t.draw / each, t.idle / each, t.send / each, t.worst / 1000.0f);
+    t.frames = t.draw = t.idle = t.send = t.worst = 0;
+    t.since = now;
+}
 #endif
 
 void showCube () {
 #if CUBINA_HEALTH_LOG
+    const uint32_t drawn = micros();
     logHealth();
+    readUsb();
 #endif
     // This function runs on the animation task. Before showing another frame,
     // act on remote mode demands and the held gamepad Home button.
@@ -409,6 +468,9 @@ void showCube () {
 #endif
     lastShow = micros ();
     FastLED.show ();
+#if CUBINA_HEALTH_LOG
+    if (frameTimes.on) addFrameTime(drawn, lastShow);
+#endif
 }
 
 
@@ -483,7 +545,7 @@ void seedAllRng() {
   randomSeed(seed); 
 }
 
-void setVoxel(uint8_t x, uint8_t y, uint8_t z, const CRGB& c) {
+IRAM_ATTR void setVoxel(uint8_t x, uint8_t y, uint8_t z, const CRGB& c) {
   if (x >= RNDR_X || y >= RNDR_Y || z >= RNDR_Z) return;
 
   MappedPixel m = mapXYZ(x, y, z);
@@ -501,7 +563,7 @@ void setVoxel(uint8_t x, uint8_t y, uint8_t z, const CRGB& c) {
 #endif
 }
 
-CRGB getVoxel(uint8_t x, uint8_t y, uint8_t z) {
+IRAM_ATTR CRGB getVoxel(uint8_t x, uint8_t y, uint8_t z) {
   if (x >= RNDR_X || y >= RNDR_Y || z >= RNDR_Z) return CRGB::Black;
 
   MappedPixel m = mapXYZ(x, y, z);

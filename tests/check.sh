@@ -51,7 +51,7 @@ stage "$command_src" "$command_include" "$work/command" \
     SourceAdapters.cpp SourceAdapters.h ModeButton.h DfPlayer.h
 stage "$render_src" "$render_include" "$work/render" \
     CubeCore.cpp CubeCore.h CubeSystem.cpp CubeSystem.h \
-    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h TouchPad.h ShowMode.h AudioFrame.h AudioFrameClock.h PhraseSteps.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h JuliaRenderer.h BpmRenderer.h
+    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h TouchPad.h SoundQueue.h GameSound.h ShowMode.h AudioFrame.h AudioFrameClock.h PhraseSteps.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h JuliaRenderer.h BpmRenderer.h
 # Stub Drift Rose for the host audio checks. The firmware build compiles
 # the actual Streamers effects.
 cat > "$work/render/Streamers.h" <<'EOF'
@@ -153,6 +153,7 @@ ASAN_OPTIONS=detect_leaks=0 "$work/piano_test"
     -o "$work/saved_messages_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/saved_messages_test"
 python3 tests/cube_secrets_test.py
+python3 tests/game_sounds_test.py
 
 # Exercise the real physical LED arrays/mapping, rather than setVoxel stubs.
 # Check both supported canvases using only a temporary header copy; the real

@@ -174,8 +174,8 @@ static void testTyping() {
     { Typing t; type(t, "not kept", ms); t.forget(); t.ended(true, save); expect({}); }
 
     CHECK(!std::strcmp(bodyOf("msg:1:0:0:0:Hi: you"), "Hi: you"));
-    CHECK(!std::strcmp(bodyOf("now:1:9:7:6:`CR42`"), "`CR42`"));
-    for (const char *bad : {"msg:1:0:0:0:", "msg:1:0:0:", "msg:", "pad:1:0:0:0:x", "msg:1:0:0:0:a\tb", "msg:1:0:0:0:a\nb", "msg:1:0:0:0:\xC3\xA9"})
+    CHECK(!std::strcmp(bodyOf("now:1:15:7:6:`CR42`"), "`CR42`"));
+    for (const char *bad : {"msg:1:0:0:0:", "msg:1:0:0:hi", "msg:1:115:0:0:hi", "msg:1::0:0:hi", "msg:1:0:0:", "msg:", "pad:1:0:0:0:x", "msg:1:0:0:0:a\tb", "msg:1:0:0:0:a\nb", "msg:1:0:0:0:\xC3\xA9"})
         CHECK(!bodyOf(bad));
     CHECK(bodyOf(("msg:1:0:0:0:" + std::string(MAX_BODY, 'a')).c_str()));
     CHECK(!bodyOf(("msg:1:0:0:0:" + std::string(MAX_BODY + 1, 'a')).c_str()));

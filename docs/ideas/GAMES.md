@@ -143,6 +143,24 @@ Replaces Draw 3D, which the owner found too painful to use ("throw out").
 - Code: `Games/TileLogic.h` (rules, `tests/face_games_test.cpp`),
   `Games/Tiles2d.cpp` (drawing), `Tiles` in `TouchPadPage.h`.
 
+## Game sounds (branch `game-sounds`, 2026-12-26)
+
+A game says what happened: `GameSound::play(id)` once, `background(id)` over
+and over (`GameSound.h`). For now the player's browser plays them, sent on the
+pad's WebSocket within about 10 ms (`SoundQueue.h`, `Snd` in `TouchPadPage.h`).
+Later the command board mixes them with the music for its own DAC; the games
+stay as they are. Tetris music also
+plays on the DFPlayer when one is connected; drop one of the two then.
+
+- Opening tunes under 7 seconds play (owner): Pac-Man 4.2 s, Frogger 6.8 s,
+  Breakout 2.8 s at each round. The background waits for the tune's end.
+- Snake and Shape Fun have no sounds yet.
+- The recordings are not in git (arcade games, a borrowed Rubik's clip).
+  `tools/pack_game_sounds.py` packs them from `~/mame` and `~/cubina-sounds`
+  into `render-board/web/game_sounds.bin`, which git ignores and the build puts
+  in flash. Without it the build works and the games are silent: copy the file
+  to any other checkout that flashes a cube.
+
 ## G0. Prove the existing games still work on the two-board setup
 
 Before anything new, run each current game with the owner on the real
@@ -362,3 +380,6 @@ G0 first, then G3 in 2D, G1, G2, and G3 in 3D if wanted.
 | 2026-12-21 | Text Message | Owner: the default background colors should be the first, the rainbow | It was, but the page brought back the last look used. Now every visit starts with white text, Full size, Flow in rainbow, 100 % speed |
 | 2026-12-21 | Text Message | Owner: leave the last message, someone can clear it | The tablet keeps the last text and pictures until Clear, also after the page is loaded again, and shows them when Text Message opens. The look still starts at the usual one. Each device keeps its own |
 | 2026-12-26 | Piano | Owner: a piano across the tablet; later the audio output board blends the sounds | New app, last in the menu. 2, 3 or 4 octaves, several fingers, note names. Each note sends a bar up all four sides, low notes left, one color per note name. The tablet makes a simple computed tone for now. Nothing taken from digitalpiano.app: its sound is the Salamander Grand Piano (Alexander Holm, CC BY 3.0); the FreePats Upright Piano KW is public domain (CC0) and small enough for a board |
+| 2026-12-26 | Text Message | Owner: a space sometimes sends the cursor to the start | A space at the end did it: the browser adds a special space there, the page swapped it for a plain one, and that moved the cursor. The line now keeps plain spaces, and the cursor is put back after any such swap |
+| 2026-12-26 | Text Message | Owner: background off by default for legibility; CUBINA with Ms. Pac-Man when nothing is written; white after the other colors; the same color choices for the text as for the background; the background should change with no text | Off is first and the default. With nothing written, Ms. Pac-Man, CUBINA, Ms. Pac-Man goes around until the first letter or picture (never saved). Text colors: the backgrounds' seven palettes at full value, flowing through the letters, Rainbow by default, then the plain colors with white last. A background shows without text. Hiphotic makes its own rainbow, so its palettes are greyed out |
+| 2026-12-26 | Text Message | Owner: no other moving text styles after all, they are overkill and clutter; an empty cube looks dead | Text only flows. With nothing written and no background, a dim rainbow moves through the top and bottom layers until something is typed |

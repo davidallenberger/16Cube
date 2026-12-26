@@ -181,15 +181,15 @@ it works, and the owner page shows the same name under "In code".
 
 | Name starts with | Means | Faster is | BurnCube scale | Cards |
 | --- | --- | --- | --- | --- |
-| `RATE_` | distance per second, on the clock | bigger | `RATE_SCALE` 0.5 | tumbling, spinning, Sine Wave, Cyclone, Tornado, Hula, Wobbling Dish, Lava Lamp, DNA, Drift Rose, Pinwheel Arms (page: Growing Pinwheel), Vector Arms, Breathing, Birds, Lissajous, PS Galaxy, Saddle, Moving Boxes, Rain, Random Fall |
-| `MOVE_MS_` | time one step of a move takes, on the clock | smaller | `MOVE_TIME_SCALE` 2 | growing shapes, Hinge Dance, What The Helix, Vert Streamer, Splat, Bounce, Pipes, Wild Mouse, Flying Box |
+| `RATE_` | distance per second, on the clock | bigger | `RATE_SCALE` 0.5 | tumbling, spinning, Sine Wave, Cyclone, Tornado, Hula, Wobbling Dish, Lava Lamp, DNA, Drift Rose, Pinwheel Arms (page: Growing Pinwheel), Vector Arms, Breathing, Birds, Pretzel, PS Galaxy, Saddle, Moving Boxes, Rain, Random Fall |
+| `MOVE_MS_` | time one step of a move takes, on the clock | smaller | `MOVE_TIME_SCALE` 2 | growing shapes, Hinge Dance, What The Helix, Vert Streamer, Splat, Bounce, Pipes, Wild Mouse, Flying Boxes |
 | `FRAME_WAIT_MS_` | pause after every frame; one light per frame | smaller | own number | text and icons |
 | `FRAME_STEP_` | change per frame | bigger | `RATE_SCALE` 0.5 | Color Twinkles |
 
 Exceptions: Wobbling Dish and PS Galaxy do not take the 0.5; text has its own
 wait per cube (95 and 150 ms); `perCube()` gives a setting its own number on
 each cube (Moving Boxes, Vert Streamer, Splat, Bounce, Pipes, Wild Mouse,
-Flying Box). `burnCubePercent()` adds the speed-ups
+Flying Boxes). `burnCubePercent()` adds the speed-ups
 asked for on the BurnCube only. Cards without a setting
 there, such as the particle cards, keep their own time and play at the same
 speed on both cubes unless their own code says otherwise.
@@ -201,9 +201,10 @@ the clock, `frameMs` is the shortest frame allowed.
 only takes frames away. `showCube()` already limits every card to 60 frames a
 second and gives the spare time to other tasks. The waits came out on
 2026-12-23, and the cards that took one step per frame moved to the clock at the
-speed they had (`tests/clock_motion_test.py`, `tests/frame_rate_test.py`). Some
-slower-drawing cards still have a frame cap (`frameMs`, 24 to 40 ms), which does
-not set their speed.
+speed they had (`tests/clock_motion_test.py`, `tests/frame_rate_test.py`). Three
+cards on `AmbientMotion::run` still have a 25 ms frame cap, which does not set
+their speed: Shape Morph, Kaleidoscope and Scatter-Gather. The last 40 ms waits in the animation deck (Fibonacci, Growing Pinwheel,
+Julia 3D, Fractal Cavern, Waffles, Pinwheel Arms, Ribbons) came out on 2026-12-26.
 
 Three things go wrong when a card gets more frames, unless they are timed too:
 

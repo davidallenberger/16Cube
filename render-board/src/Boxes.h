@@ -80,7 +80,7 @@ public:
 
             // Ask the engine for a guaranteed good aesthetic pairing
             TexturePlan plan = PaletteUtils::getRandomTexturePlan(false, rMode != RENDER_WIREFRAME);
-            PaletteUtils::logTexture("Flying Box", plan);
+            PaletteUtils::logTexture("Flying Boxes", plan);
             TextureState tex(plan.sMode, plan.palette, 1.0f);
 
             animateFastCornerPulse(rMode, tex, travel, moveMs);
@@ -189,6 +189,126 @@ public:
                 tex[i].advance(deltaMs);
             }
 
+            showCube();
+            yield();
+        }
+    }
+
+    // One frame of each: the same picture as sampling every light on its own
+    // (TextureStudies::BoxBrush::sample), with the shared work done once.
+    // Lattice is made of whole blocks, so each block's color is worked out once.
+    static void drawLattice(const TextureStudies::BoxBrush &texture, const CRGBPalette16 &palette) {
+        const float block = max(2.0f, min(RNDR_X, min(RNDR_Y, RNDR_Z)) / 4.0f); // As in sample().
+        const auto place = [block](float p) { return int(floorf(p / block)); };
+        CRGB line[RNDR_X];
+        for (int z0 = 0, z1; z0 < RNDR_Z; z0 = z1) {
+            for (z1 = z0 + 1; z1 < RNDR_Z && place(z1 - RNDR_CZ) == place(z0 - RNDR_CZ);) ++z1;
+            for (int y0 = 0, y1; y0 < RNDR_Y; y0 = y1) {
+                for (y1 = y0 + 1; y1 < RNDR_Y && place(y1 - RNDR_CY) == place(y0 - RNDR_CY);) ++y1;
+                for (int x = 0; x < RNDR_X; ++x)
+                    line[x] = x && place(x - RNDR_CX) == place(x - 1 - RNDR_CX) ? line[x - 1]
+                        : texture.sample(x - RNDR_CX, y0 - RNDR_CY, z0 - RNDR_CZ, palette);
+                for (int z = z0; z < z1; ++z)
+                    for (int y = y0; y < y1; ++y)
+                        for (int x = 0; x < RNDR_X; ++x) setVoxel(x, y, z, line[x]);
+            }
+        }
+    }
+
+    // Voronoi: most lights are well inside one cell and simply take its color.
+    // Only those near a border between two cells need the blend.
+    static void drawVoronoi(const TextureStudies::BoxBrush &texture, const CRGBPalette16 &palette) {
+        constexpr unsigned cells = 8;
+        texture.prepareColors(palette);
+        float acrossX[RNDR_X][cells], border[cells][cells];
+        for (unsigned i = 0; i < cells; ++i) {
+            for (int x = 0; x < RNDR_X; ++x) {
+                const float d = x - texture.seeds[i][0];
+                acrossX[x][i] = d * d;
+            }
+            for (unsigned j = 0; j < cells; ++j) {
+                const float dx = texture.seeds[i][0] - texture.seeds[j][0], dy = texture.seeds[i][1] - texture.seeds[j][1],
+                            dz = texture.seeds[i][2] - texture.seeds[j][2];
+                // A hair wide, so rounding never skips a light that needs the blend.
+                border[i][j] = 2.01f * texture.settings.cellBlendVoxels * max(0.001f, sqrtf(dx * dx + dy * dy + dz * dz)) + 0.01f;
+            }
+        }
+        for (int z = 0; z < RNDR_Z; ++z) {
+            for (int y = 0; y < RNDR_Y; ++y) {
+                float rest[cells];
+                for (unsigned i = 0; i < cells; ++i) {
+                    const float dy = y - texture.seeds[i][1], dz = z - texture.seeds[i][2];
+                    rest[i] = dy * dy + dz * dz;
+                }
+                for (int x = 0; x < RNDR_X; ++x) {
+                    const float *across = acrossX[x];
+                    float first = 1e9f, second = 1e9f;
+                    unsigned closest = 0, runner = 0;
+                    for (unsigned i = 0; i < cells; ++i) {
+                        const float d = across[i] + rest[i];
+                        if (d < first) { second = first; runner = closest; first = d; closest = i; }
+                        else if (d < second) { second = d; runner = i; }
+                    }
+                    setVoxel(x, y, z, second - first > border[closest][runner] ? texture.cellColors[closest]
+                             : texture.sample(x - RNDR_CX, y - RNDR_CY, z - RNDR_CZ, palette));
+                }
+            }
+        }
+    }
+
+    // The Lattice and Voronoi cards. Seconds since the start drive the
+    // pattern, and a long gap counts as 0.1 s, so it never jumps.
+    static void animateBrush(uint32_t durationMs, TextureStudies::Brush brush, const CRGBPalette16 &palette) {
+        TextureStudies::Settings settings;
+        settings.fracturedVoronoi = brush == TextureStudies::Brush::Voronoi;
+        durationMs = max(durationMs, uint32_t(18000));
+        const uint32_t started = millis();
+        uint32_t lastFrame = micros();
+        float time = 0;
+        while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
+            const uint32_t now = micros();
+            time += min(0.1f, uint32_t(now - lastFrame) * 0.000001f);
+            lastFrame = now;
+            const TextureStudies::BoxBrush texture(brush, time, settings);
+            clearAll();
+            if (brush == TextureStudies::Brush::Voronoi) drawVoronoi(texture, palette);
+            else drawLattice(texture, palette);
+            showCube();
+            yield();
+        }
+    }
+
+    // Waving Cell Deep's colors: the Cones' six pairs (owner, 2026-12-26), then
+    // purple and orange. All at full value.
+    static constexpr uint8_t wavingCellPairs = 7;
+    static PaletteUtils::ShapeColorPair wavingCellPair(uint8_t index) {
+        uint8_t count;
+        const PaletteUtils::ShapeColorPair *pairs = PaletteUtils::shapeColorPairs(count);
+        if (index < count) return pairs[index];
+        return {"Purple / Orange", CRGB(90, 0, 255), CRGB(255, 120, 0)};
+    }
+
+    // Trial (owner, 2026-12-26): Waving Cell in two strongly different colors
+    // for the BurnCube, where the usual one is hard to see. Nothing goes dark.
+    // Calm: a quarter of the usual shift from front to back, so the layers seen
+    // through each other mostly agree. Full: the usual shift, so the two colors
+    // can be judged on their own.
+    static void animateWavingCellDeep(uint32_t durationMs, uint8_t pairIndex, bool fullShift) {
+        const int calmDepth = fullShift ? 1 : 4;
+        const PaletteUtils::ShapeColorPair pair = wavingCellPair(pairIndex);
+        const CRGB one = PaletteUtils::fullValue(pair.c1), two = PaletteUtils::fullValue(pair.c2);
+        Serial.printf("Waving Cell Deep | Color: %s | #%02X%02X%02X / #%02X%02X%02X | Front to back: %s\n", pair.name,
+                      one.r, one.g, one.b, two.r, two.g, two.b, fullShift ? "Full" : "Calm");
+        CRGBPalette16 palette;
+        for (uint8_t i = 0; i < 16; ++i) palette[i] = i < 8 ? one : two;
+        const uint32_t started = millis();
+        while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
+            const float elapsedMs = float(uint32_t(millis() - started));
+            clearAll();
+            for (uint8_t x = 0; x < RNDR_X; ++x)
+                for (uint8_t y = 0; y < RNDR_Y; ++y)
+                    for (uint8_t z = 0; z < RNDR_Z; ++z)
+                        setVoxel(x, y, z, ColorFromPalette(palette, TextureDetail::wavingCellIndex(x, y, z, elapsedMs, calmDepth), 255, LINEARBLEND));
             showCube();
             yield();
         }

@@ -1,4 +1,5 @@
 #include "PelletChase2d.h"
+#include "GameSound.h"
 #include "PelletLogic.h"
 #include "Face2D.h"
 #include "AppMemory.h"
@@ -72,6 +73,14 @@ namespace {
             delay(170);
         }
     }
+    // The siren climbs as the dots run out; the chasers' states come first.
+    GameSound::Id background(const Logic &game) {
+        if (game.waiting()) return GameSound::None;
+        for (const Logic::Chaser &c : game.chasers) if (c.state == Logic::EYES) return GameSound::PacEyes;
+        if (game.scareLeft()) return GameSound::PacPower;
+        const int step = game.total ? (game.total - game.left) * 5 / game.total : 0;
+        return GameSound::Id(GameSound::PacSiren1 + (step > 4 ? 4 : step));
+    }
     void showRing(int cu, int cz, const CRGB &color) {
         for (int r = 0; r <= Face2D::W / 2 + 3; ++r) {
             clearAll();
@@ -91,6 +100,7 @@ void PelletChase2d::run() {
     Logic game(SharedAppMemory);
     int level = 1, lives = LIVES;
     game.startLevel(level, millis(), random(1, 0x7fffffff));
+    GameSound::play(GameSound::PacOpening);
     showLives(game, lives);
     game.startLife(millis());
 
@@ -100,7 +110,13 @@ void PelletChase2d::run() {
         const Face2D::Dir dir = Face2D::steer(pad);
         game.turn(dir.du, dir.dz);
         const uint32_t now = millis();
+        const int dots = game.left;
         const Logic::Event event = game.tick(now);
+        if (game.left < dots) GameSound::play(GameSound::PacWaka);
+        if (event == Logic::Event::Caught) GameSound::play(GameSound::PacEatGhost);
+        const bool over = event == Logic::Event::Won || event == Logic::Event::Lost;
+        GameSound::background(over ? GameSound::None : background(game));
+        if (event == Logic::Event::Lost) GameSound::play(GameSound::PacDeath);
 
         clearAll();
         draw(game, true);
@@ -121,6 +137,7 @@ void PelletChase2d::run() {
                 level = 1;
                 lives = LIVES;
                 game.startLevel(level, millis(), random(1, 0x7fffffff));
+                GameSound::play(GameSound::PacOpening);
             } else {
                 game.startLife(millis());
             }

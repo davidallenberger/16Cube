@@ -72,6 +72,7 @@ class TouchPad {
     }
 
     bool owned(uint32_t now) const { return hasOwner && uint32_t(now - heardMs) <= LEASE_MS; }
+    uint32_t player() const { return owner; }  // while owned()
     bool ownedBy(uint32_t client, uint32_t now) const { return owned(now) && owner == client; }
 
     // Render task, once per frame: held buttons plus latched taps.

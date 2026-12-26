@@ -27,7 +27,7 @@ int main() {
     CHECK(ok("msg:1:0:0:0:`R27` CUBINA `L27``R31``32`", &t, &cols));
     CHECK(t == "`R(77.78.79.80)` CUBINA `L(77.78.79.80)``R93``94`");
     CHECK(cols == 16 * 4 + 8 * 16);
-    CHECK(ok("msg:0:9:7:6:I `C7` YOU", &t, &cols) && t == "I `C21` YOU" && cols == 6 * 12 + 16);
+    CHECK(ok("msg:0:15:7:6:I `C7` YOU", &t, &cols) && t == "I `C21` YOU" && cols == 6 * 12 + 16);
     CHECK(ok("msg:1:0:0:0:`CL0`", &t) && t == "`CL(1.2.3)`");
     // Refused: Hebrew, raw frame numbers or frame lists, unknown pictures,
     // the Star of David by any route, non-ASCII, bad settings, empty.
@@ -41,11 +41,22 @@ int main() {
     CHECK(!ok("msg:1:0:0:0:`3"));
     CHECK(!ok("msg:1:0:0:0:caf\xc3\xa9"));
     CHECK(!ok("msg:2:0:0:0:HI"));
-    CHECK(!ok("msg:1:10:0:0:HI"));
+    CHECK(!ok("msg:1:16:0:0:HI"));
     CHECK(!ok("msg:1:0:8:0:HI"));
     CHECK(!ok("msg:1:0:0:7:HI"));
     CHECK(!ok("msg:1:0:0:0:"));
     CHECK(!ok("nope"));
+    // With no text, only a background (owner, 2026-12-26).
+    {
+        MessageLogic::Settings s;
+        CHECK(MessageLogic::parseLook("now:1:9:3:2:", s) && s.background == 3 && s.palette == 2 && s.color == 9);
+        CHECK(!MessageLogic::parseLook("now:1:9:3:2:HI", s) && !MessageLogic::parseLook("msg:1:9:3:2:", s));
+        CHECK(!MessageLogic::parseLook("now:1:9:8:0:", s) && !ok("now:1:9:3:2:"));
+        // The usual look: flowing rainbow, no background.
+        const MessageLogic::Settings usual;
+        CHECK(usual.color == MessageLogic::TEXT_COLORS && usual.background == MessageLogic::OFF);
+        CHECK(ok((std::string("now:1:9:7:0:") + MessageLogic::STARTER).c_str(), &t) && t == "`(4.5.6)` CUBINA `(4.5.6)`");
+    }
     // No picture of the page's list is the Star of David (frame 29) or Hebrew.
     for (int i = 0; i < MessageLogic::PICTURE_COUNT; ++i) {
         const MessageLogic::Picture &p = MessageLogic::PICTURES[i];
@@ -97,6 +108,11 @@ int main() {
     std::stringstream ss;
     ss << f.rdbuf();
     const std::string page = ss.str();
+    // Same plain colors, white last, and the same backgrounds and palettes as Message.cpp.
+    CHECK(page.find("const INK=[[255,0,0],[255,110,0],[255,230,0],[0,255,40],[0,220,255],[0,40,255],[150,0,255],[255,0,140],[255,255,255]];") != std::string::npos);
+    CHECK(page.find("const BGS=['Flow','Clouds','Hiphotic','Waves','Lava lamp','Glitter','Soap','Off'];") != std::string::npos);
+    CHECK(page.find("const PALS=['Rainbow','Party','Ocean','Lava','Forest','Heat','Cloud'];") != std::string::npos);
+    CHECK(page.find("white-space:pre;") != std::string::npos);  // a space stays a space
     const size_t a = page.find("const PICS=["), b = page.find("]];", a);
     CHECK(a != std::string::npos && b != std::string::npos);
     std::string list = page.substr(a, b - a);

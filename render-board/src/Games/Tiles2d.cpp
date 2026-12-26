@@ -1,4 +1,5 @@
 #include "Tiles2d.h"
+#include "GameSound.h"
 #include "Face2D.h"
 #include "Icons.h"
 #include "TileLogic.h"
@@ -130,6 +131,7 @@ namespace {
             showCube();
             delay(10);
         }
+        GameSound::play(GameSound::FifteenShuffle);
         for (int k = 0; k < MIX || game.solved(); ++k) {
             game.mix(uint32_t(random(0x7FFFFFFF)));
             clearAll();
@@ -159,6 +161,12 @@ namespace {
     }
     void drawMerge(const uint8_t *cell, int skip = -1) {
         for (int c = 0; c < CELLS; ++c) if (cell[c] && c != skip) mergeTile(cell[c], c % SIDE * CW, c / SIDE * CH);
+    }
+    // The biggest pair that became one, or just tiles moving.
+    GameSound::Id mergeSound(const uint8_t *before, const uint8_t *after) {
+        const int v = biggestMerge(before, after);
+        if (v < 2) return GameSound::MergeMove;
+        return GameSound::Id(GameSound::Merge4 + (v > 13 ? 11 : v - 2));
     }
     // Lights to travel so far, of a whole distance.
     int part(int distance, uint32_t elapsed) { return distance * int(elapsed) / int(GLIDE_MS); }
@@ -197,7 +205,10 @@ void Fifteen2d::run() {
         uint8_t before[CELLS];
         memcpy(before, game.cell, sizeof(before));
         const int gap = game.gap;
-        if (!done && game.slide(tile, dir)) {
+        const bool slid = !done && game.slide(tile, dir);
+        if (!done && !slid && tile >= 0 && tile != gap) GameSound::play(GameSound::FifteenStuck);
+        if (slid) {
+            GameSound::play(GameSound::oneOf(GameSound::FifteenSlide1, 5, uint32_t(random(0x7FFFFFFF))));
             done = game.solved();
             publish('f', fifteenIcon(), game.cell, game.moves, done ? DONE : PLAYING);
             const uint32_t from = millis();
@@ -217,6 +228,7 @@ void Fifteen2d::run() {
             }
             if (done) {
                 Serial.printf("[15 Puzzle] solved in %u moves\n", unsigned(game.moves));
+                GameSound::play(GameSound::FifteenSolved);
                 celebrate([&] { drawFifteen(game.cell, true); });
                 dropMoves();
             }
@@ -266,6 +278,7 @@ void Merge2d::run() {
         if (go && !over && game.slide(dir, to)) {
             uint8_t slid[CELLS];
             memcpy(slid, game.cell, sizeof(slid));
+            GameSound::play(mergeSound(before, slid));
             const int added = game.spawn(uint32_t(random(0x7FFFFFFF)));
             over = game.over();
             publish('m', 0, game.cell, game.score, over ? DONE : PLAYING);
@@ -297,6 +310,7 @@ void Merge2d::run() {
             }
             if (over) {
                 Serial.printf("[2048] no moves left, score %lu\n", (unsigned long)game.score);
+                GameSound::play(GameSound::MergeOver);
                 // The board drains from the top, then comes back to be seen.
                 for (int gone = 0; gone <= Face2D::H; ++gone) {
                     clearAll();

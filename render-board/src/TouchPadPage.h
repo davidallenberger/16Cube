@@ -95,7 +95,7 @@ h1{font-size:26px;margin:0 0 6px}
 /* Stays in sight while the rest scrolls. */
 #mrow{grid-column:1/3;position:sticky;top:0;z-index:2;background:#0b0b0f;padding:6px 0;min-width:0;display:flex;gap:10px;align-items:stretch}
 #medit{flex:1;min-width:0;min-height:58px;padding:10px 14px;font-size:26px;line-height:38px;background:#15151c;border:1px solid #3a3a48;border-radius:14px;
- outline:none;-webkit-user-select:text;user-select:text;white-space:nowrap;overflow-x:auto;overflow-y:hidden}
+ outline:none;-webkit-user-select:text;user-select:text;white-space:pre;overflow-x:auto;overflow-y:hidden}
 #medit:empty::before{content:'Tap ABC to type, or tap pictures';color:#5d5d6c}
 #medit .pic{display:inline-block;position:relative;vertical-align:middle;margin:0 2px;-webkit-user-select:none;user-select:none}
 .pic img,#mpics img,#mex img{width:32px;height:32px;image-rendering:pixelated;vertical-align:middle;pointer-events:none}
@@ -179,14 +179,14 @@ h1{font-size:26px;margin:0 0 6px}
 <div class="opt"><span>Speed <b id="aspdv"></b></span><input type="range" id="aspd" min="25" max="400" step="5" value="100"></div></div></div>
 </div>
 <div id="pad" hidden>
-<div id="bar"><button id="exit">Exit</button><button id="restart">New game</button><button id="watch" hidden>Watch</button><div id="title"></div>
+<div id="bar"><button id="exit">Exit</button><button id="restart">New game</button><button id="watch" hidden>Watch</button><button id="snd" hidden></button><div id="title"></div>
 <button id="mode"></button><div id="link"></div></div>
 <div id="zones"><div id="move">
 <div class="ar" style="left:50%;top:12%">▲</div><div class="ar" style="left:50%;top:88%">▼</div>
 <div class="ar" style="left:90%;top:50%">▶</div><div class="ar" style="left:10%;top:50%">◀</div>
-<div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><div id="piano" hidden><div id="pbar"><button id="pdown">◀ Lower</button><span id="prange"></span><button id="pup">Higher ▶</button><i></i><button id="poct"></button><button id="pnames">Note names</button><button id="psound">Tablet sound</button></div><div id="pkeys"></div></div><div id="board" hidden><div id="grid"></div><div id="side"><div><span id="bname"></span><big id="bcount"></big><span id="bbest"></span></div><div id="bnote"></div><div id="looks"></div></div></div><div id="compose" hidden><canvas id="mprev"></canvas>
+<div id="hint"></div><div id="knob" hidden></div></div><div id="btns"></div><div id="shapes" hidden></div><div id="piano" hidden><div id="pbar"><button id="pdown">◀ Lower</button><span id="prange"></span><button id="pup">Higher ▶</button><i></i><button id="poct"></button><button id="pnames">Note names</button></div><div id="pkeys"></div></div><div id="board" hidden><div id="grid"></div><div id="side"><div><span id="bname"></span><big id="bcount"></big><span id="bbest"></span></div><div id="bnote"></div><div id="looks"></div></div></div><div id="compose" hidden><canvas id="mprev"></canvas>
 <div id="mrow"><div id="medit" contenteditable="true" inputmode="none" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><button id="mclear">Clear</button><button id="msend">Start over</button></div>
-<div id="mpics"></div><div id="mopts"><label for="mspeed">Speed <span id="mpct"></span></label><input type="range" id="mspeed" min="50" max="400" step="10">Text<div id="mink"></div>Size<div id="msize"></div>Background<div id="mbg"></div>Colors<div id="mpal"></div>Try one<div id="mex"></div></div>
+<div id="mpics"></div><div id="mopts"><label for="mspeed">Speed <span id="mpct"></span></label><input type="range" id="mspeed" min="50" max="400" step="10">Text<div id="mink"></div>Size<div id="msize"></div>Background<div id="mbg"></div>Background colors<div id="mpal"></div>Try one<div id="mex"></div></div>
 <div id="minfo"></div></div><canvas id="cube" hidden></canvas></div></div>
 <div id="stop" hidden></div><div id="mhold" hidden></div>
 <div id="turn">Turn the screen sideways</div>
@@ -232,9 +232,45 @@ function connect(){
  openedAt=now();const w=ws=new WebSocket('ws://'+location.host+'/pad');
  // The cube has no clock: each new link tells it the time.
  w.onopen=()=>{heard=now();last='';send('time:'+Math.floor(Date.now()/1000));ping()};
- w.onmessage=e=>{if(w!=ws)return;heard=now();st=JSON.parse(e.data);if(playing&&cfg.mv=='cube')R.sync();rtt.push(heard-st.t);if(rtt.length>40)rtt.shift();show()};
+ w.onmessage=e=>{if(w!=ws)return;heard=now();if(e.data[0]!='{'){Snd.hear(e.data);return}st=JSON.parse(e.data);Snd.sync();if(playing&&cfg.mv=='cube')R.sync();rtt.push(heard-st.t);if(rtt.length>40)rtt.shift();show()};
  w.onclose=()=>{if(w==ws){ws=null;setTimeout(connect,400)}};
 }
+// Game sounds (owner, 2026-12-26). The cube says what to play (GameSound.h):
+// s3 once, l7 over and over (l0 stops it), x silence. A tune is played alone:
+// the loop waits for its end and a second tune follows it; l0 cuts it short.
+// They play here until the command board has its own DAC.
+const Snd=(()=>{
+ let ac=null,out,list=null,got=0,busy=false,tuneEnd=0,bg=null,bgId=0,seen=0,live=new Set(),tunes=[],last={},late=0,on=localStorage.getItem('sound')!='off';
+ function make(){if(ac)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();
+  out=ac.createGain();out.gain.value=on?1:0;const c=ac.createDynamicsCompressor();out.connect(c);c.connect(ac.destination)}
+ // The pack: how long the index is, the index, then an MP3 for each sound.
+ // MP3 begins with a little silence: from skips it.
+ async function load(id){busy=true;
+  try{const b=await(await fetch('/sounds.bin?v='+id)).arrayBuffer(),n=new DataView(b).getUint32(0,true),x=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));
+   make();if(!ac)return;
+   list=await Promise.all(x.sounds.map(async s=>{const a=b.slice(4+n+s.at,4+n+s.at+s.size);s.buf=await new Promise((y,z)=>ac.decodeAudioData(a,y,z));const d=s.buf.getChannelData(0);let k=0;while(k<d.length&&Math.abs(d[k])<.003)k++;s.from=s.loop?0:k/s.buf.sampleRate;return s}));got=id;
+   if(late&&playing)play(late);late=0;const g=bgId;bgId=0;if(playing)loop(g);
+  }catch(e){setTimeout(()=>busy=false,5000);return}
+  busy=false}
+ function start(s,at){const n=ac.createBufferSource();n.buffer=s.buf;n.connect(out);live.add(n);n.onended=()=>live.delete(n);
+  if(s.loop){n.loop=true;n.loopStart=s.loop[0];n.loopEnd=s.loop[1];n.start(at,s.loop[0])}else n.start(at,s.from);return n}
+ function play(i){if(!list){late=i;return}const s=list[i-1],t=ac.currentTime;if(!s)return;
+  if(s.tune){const at=Math.max(t,tuneEnd);tunes.push(start(s,at));tuneEnd=at+s.tune;return}
+  if(t-(last[i]||-1)<.03)return;last[i]=t;start(s,t)}
+ function stop(n){try{n.stop()}catch(e){}}
+ function loop(i){if(i==bgId)return;bgId=i;if(bg){stop(bg);bg=null}
+  if(!list||!i||!list[i-1])return;const s=list[i-1];if(!s.loop)s.loop=[0,s.buf.duration];bg=start(s,Math.max(ac.currentTime,tuneEnd))}
+ function cut(){loop(0);tunes.forEach(stop);tunes=[];tuneEnd=0}
+ function quiet(){live.forEach(stop);live.clear();bg=null;tunes=[];bgId=seen=late=tuneEnd=0}
+ function label(){$('snd').textContent=on?'Sound on':'Sound off'}
+ return{quiet,on:()=>on,wake(){make();if(ac&&ac.state!='running')ac.resume()},
+  hear(m){if(playing)m.split(',').forEach(c=>{const i=+c.slice(1);c[0]=='s'?play(i):c[0]!='l'?quiet():i?loop(i):cut()})},
+  // Every state names the loop; twice the same means one was missed.
+  sync(){if(st.snd&&st.snd!=got&&!busy)load(st.snd);$('snd').hidden=!st.snd&&!(playing&&cfg.mv=='piano');label();
+   if(playing&&st.game==playing&&now()-launchedAt>1500){if(st.loop==seen&&seen!=bgId)loop(seen);seen=st.loop}},
+  hold(h){h=h||document.hidden;if(ac&&list){if(h&&ac.state=='running')ac.suspend();if(!h&&ac.state=='suspended')ac.resume()}},
+  toggle(){on=!on;localStorage.setItem('sound',on?'on':'off');if(out)out.gain.value=on?1:0;label()}}
+})();
 const live=()=>ws&&ws.readyState==1;
 function send(m){if(live())ws.send(m)}
 function ping(){if(!document.hidden)send('ping:'+now())}
@@ -249,7 +285,7 @@ function letGo(){dir=sx=sy=0;steps=[];down.clear();keys.clear();moveId=null;$('k
  document.querySelectorAll('.down').forEach(e=>e.classList.remove('down'));arrows()}
 function nameOf(i){return names[i-st.first]||''}
 function begin(i,launch){
- letGo();playing=i;last='';launchedAt=now();if(launch)send('play:'+i);
+ Snd.wake();Snd.quiet();letGo();playing=i;last='';launchedAt=now();if(launch)send('play:'+i);
  const n=nameOf(i);cfg=GAMES[n]||OTHER;$('title').textContent=n;
  const solid=cfg.mv=='cube',sh=cfg.mv=='shapes',ms=cfg.mv=='message',bd=cfg.mv=='board',pn=cfg.mv=='piano';$('move').hidden=solid||sh||ms||bd||pn;$('piano').hidden=!pn;if(pn)Keys.open();$('board').hidden=!bd;if(bd)Tiles.open();$('compose').hidden=!ms;$('restart').hidden=ms||pn;$('watch').hidden=!cfg.watch;if(ms)M.open();$('shapes').hidden=!sh;if(sh)shapeGrid();$('cube').hidden=!solid;if(solid)R.reset();
  mode=solid||cfg.mv=='shapes'||cfg.mv=='message'||bd||pn||cfg.mv=='paddle'||cfg.mv=='stick'||cfg.mv=='slide'?cfg.mv:localStorage.getItem('move '+n)||cfg.mv;
@@ -261,7 +297,7 @@ function begin(i,launch){
  });
  showMode();$('pick').hidden=true;$('pad').hidden=false;push(true);show();if(solid)R.draw();
 }
-function leave(){letGo();playing=0;$('pad').hidden=true;$('pick').hidden=false;show()}
+function leave(){Snd.quiet();letGo();playing=0;$('pad').hidden=true;$('pick').hidden=false;show()}
 // Full screen and locked sideways where the browser allows it (not iPhone).
 function wide(){const d=document.documentElement;
  if(d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}
@@ -498,7 +534,7 @@ const Keys=(()=>{
  // The cube's colors for the 12 notes (Piano.cpp).
  const INK=['255,0,0','255,80,0','255,150,0','255,230,0','130,255,0','0,255,0','0,255,130','0,220,255','0,90,255','40,0,255','150,0,255','255,0,140'];
  const name=n=>NAMES[n%12]+(Math.floor(n/12)-1);
- let low=48,oct=2,names=localStorage.getItem('piano names')!='0',sound=localStorage.getItem('piano sound')!='0';
+ let low=48,oct=2,names=localStorage.getItem('piano names')!='0';
  const touch=new Map(),els={};let last='',sent=0;
  const high=()=>low+12*oct;
  function build(){off();box.innerHTML='';for(const k in els)delete els[k];
@@ -506,7 +542,7 @@ const Keys=(()=>{
   for(let n=low,at=0;n<=high();n++){const d=document.createElement('div'),b=isBlack(n);d.className=b?'bl':'wh';
    d.style.width=(b?w*.6:w)+'%';d.style.left=(b?at-w*.3:at)+'%';if(!b){at+=w;d.textContent=names?name(n):''}box.append(d);els[n]=d}
   $('prange').textContent=name(low)+' – '+name(high());$('poct').textContent=oct+' octaves';
-  $('pdown').disabled=low<=24;$('pup').disabled=high()>=108;$('pnames').classList.toggle('on',names);$('psound').classList.toggle('on',sound)}
+  $('pdown').disabled=low<=24;$('pup').disabled=high()>=108;$('pnames').classList.toggle('on',names)}
  // The key under a finger: black keys lie on top.
  function at(e){const r=box.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(x<0||x>=r.width||y<-30||y>r.height+30)return null;
   let hit=null;for(const k in els){const d=els[k],l=d.offsetLeft;if(x>=l&&x<l+d.offsetWidth){if(isBlack(+k)){if(y<d.offsetHeight)return+k}else hit=+k}}return hit}
@@ -528,12 +564,12 @@ const Keys=(()=>{
  // ---- Sound: overtones that fade, the high ones first, like a string ----
  let ctx=null,out=null,wave=null;const voices=new Map(),ringing=[];
  // Browsers only allow sound after a tap.
- function wake(){if(!sound)return;if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ctx=new A();
+ function wake(){if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ctx=new A();
    out=ctx.createDynamicsCompressor();const g=ctx.createGain();g.gain.value=.5;g.connect(out);out.connect(ctx.destination);out=g;
    const re=new Float32Array(17),im=new Float32Array(17);for(let i=1;i<17;i++)im[i]=(i==7?.3:1)/Math.pow(i,1.25);wave=ctx.createPeriodicWave(re,im)}
   if(ctx.state!='running')ctx.resume()}
  function end(v,t,fade){v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,fade);v.o.forEach(o=>o.stop(t+fade*8))}
- function start(n){if(!sound||!ctx)return;stop(n);const t=ctx.currentTime,f=440*Math.pow(2,(n-69)/12),fade=Math.max(.25,2.4*Math.pow(2,-(n-40)/18));
+ function start(n){if(!Snd.on()||!ctx)return;stop(n);const t=ctx.currentTime,f=440*Math.pow(2,(n-69)/12),fade=Math.max(.25,2.4*Math.pow(2,-(n-40)/18));
   const g=ctx.createGain(),lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(Math.min(14000,f*9+900),t);lp.frequency.setTargetAtTime(Math.min(9000,f*2.5+200),t,fade*.35);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.34,t+.004);g.gain.setTargetAtTime(.12,t+.004,fade*.2);g.gain.setTargetAtTime(0,t+fade*.5,fade);
   const o=[-1.5,1.5].map(c=>{const s=ctx.createOscillator();s.setPeriodicWave(wave);s.frequency.value=f;s.detune.value=c;s.connect(lp);s.start(t);return s});
@@ -543,7 +579,6 @@ const Keys=(()=>{
  const move=d=>{buzz();low=Math.max(24,Math.min(108-12*oct,low+d));build();flush()};
  $('pdown').onclick=()=>move(-12);$('pup').onclick=()=>move(12);$('poct').onclick=()=>{oct=oct==4?2:oct+1;move(0)};
  $('pnames').onclick=()=>{names=!names;localStorage.setItem('piano names',names?1:0);build()};
- $('psound').onclick=()=>{off();sound=!sound;localStorage.setItem('piano sound',sound?1:0);if(sound)wake();build()};
  const tile='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#15151c"/>'+
   [0,1,2,3,4].map(i=>'<rect x="'+(6+i*18)+'" y="16" width="16.5" height="70" rx="3" fill="'+['#f00','#fff','#82ff00','#fff','#00dcff'][i]+'"/>').join('')+
   [0,1,3].map(i=>'<rect x="'+(18+i*18)+'" y="16" width="11" height="42" rx="2" fill="#111"/>').join('')+'</svg>');
@@ -565,7 +600,7 @@ function show(){
   const s=[...rtt].sort((a,b)=>a-b);
   $('link').textContent=s.length?s[s.length>>1]+' ms · max '+s[s.length-1]:'';
   const t=quiet?'Connection lost. Game paused.':st&&st.paused&&now()-launchedAt>1500?'Game paused':'';
-  $('stop').hidden=!t;$('stop').textContent=t;if(cfg.mv=='message')M.status();if(cfg.mv=='board')Tiles.sync();return;
+  Snd.hold(!!t);$('stop').hidden=!t;$('stop').textContent=t;if(cfg.mv=='message')M.status();if(cfg.mv=='board')Tiles.sync();return;
  }
  $('stop').hidden=true;
  const busy=st&&st.busy,on=st&&st.game;
@@ -584,11 +619,12 @@ function show(){
 }
 $('resume').onclick=()=>{if(st&&st.game){wide();begin(st.game,false)}};
 $('end').onclick=()=>send('exit');
+$('snd').onclick=()=>{Snd.wake();Keys.off();Snd.toggle()};
 $('exit').onclick=()=>{send('exit');leave()};
 $('watch').onclick=()=>{buzz();letGo();push();send('watch')};
 $('restart').onclick=()=>begin(playing,true);
 $('mode').onclick=()=>{if(mode=='cube'){R.view();return}mode=mode=='swipe'?'arrows':'swipe';localStorage.setItem('move '+$('title').textContent,mode);letGo();push();showMode()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden){letGo();if(playing)send('pad:0:0:0')}else push(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){Snd.hold(true);letGo();if(playing)send('pad:0:0:0')}else push(true)});
 setInterval(()=>push(true),100);
 // Slide steps go out as short presses, spaced so the cube sees each one.
 setInterval(()=>{if(!playing||mode!='slide')return;slide();if(dir)dir=0;else if(steps.length)dir=steps.shift();else return;arrows();push()},60);
@@ -601,7 +637,7 @@ setInterval(()=>{ping();show();
 // it back to its beginning. Hold a
 // picture for its turn and shimmer choices. The preview draws the band of
 // lights around the cube the way the cube's scroller does (Letters.cpp),
-// from the cube's own pictures and font (/art4.bin).
+// from the cube's own pictures and font (/art5.bin).
 const M=(()=>{
  // Same order as MessageLogic.h: name, first frame, frames, and the frame
  // the page shows when it is not the first.
@@ -613,15 +649,17 @@ const M=(()=>{
   ['Butterfly',85,4],['Pinwheel',89,4],['Eggplant',93,1],['Peach',94,1],
   ['Fire',73,1],['Party popper',74,1],['Poop',75,1],['Party face',76,1],['Tears of joy',95,1],['Rolling laugh',96,1],
   ['Smiling eyes',97,1],['Smiling with hearts',98,1],['Heart eyes',99,1],['Blowing a kiss',100,1],['Winking',101,1],['Star-struck',102,1]];
- const INK=[[255,255,255],[255,0,0],[255,110,0],[255,230,0],[0,255,40],[0,220,255],[0,40,255],[150,0,255],[255,0,140]];
+ const INK=[[255,0,0],[255,110,0],[255,230,0],[0,255,40],[0,220,255],[0,40,255],[150,0,255],[255,0,140],[255,255,255]];
  const BGS=['Flow','Clouds','Hiphotic','Waves','Lava lamp','Glitter','Soap','Off'];
+ // Text colors: INK, then PALS flowing through the letters.
+ const OFF=BGS.length-1,HIP=2,LOOK={size:1,color:INK.length,bg:OFF,pal:0,speed:100};
  const PALS=['Rainbow','Party','Ocean','Lava','Forest','Heat','Cloud'];
  const MAX_TEXT=40; // letters and pictures together (owner, 2026-12-21)
  const EXAMPLES=[['I ',[7,'C'],' YOU'],[[1,''],' CUBINA ',[1,'']],[[0,''],[3,''],[2,''],[4,''],[5,'']],['PEACE ',[9,'C'],' LOVE']];
  const ed=$('medit'),cv=$('mprev'),g=cv.getContext('2d'),hold=$('mhold');
- let art=null,cache={},set={size:1,color:0,bg:0,pal:0,speed:100},pieces=[],good='',range=null,menu=null,timer=0,shown=false;
+ let art=null,cache={},set={...LOOK},starter=0,pieces=[],good='',range=null,menu=null,timer=0,shown=false;
  function load(){if(art)return Promise.resolve(art);
-  return fetch('/art4.bin').then(r=>r.arrayBuffer()).then(b=>{const u=new Uint8Array(b),n=u[1],nc=u[2],np=u[3];let o=4;
+  return fetch('/art5.bin').then(r=>r.arrayBuffer()).then(b=>{const u=new Uint8Array(b),n=u[1],nc=u[2],np=u[3];let o=4;
    const pics=u.subarray(o,o+=n*256),cols=[];for(let i=0;i<nc;i++,o+=3)cols.push([u[o],u[o+1],u[o+2]]);
    const font=u.subarray(o,o+=95*8),pals=[];for(let i=0;i<np;i++){const p=[];for(let k=0;k<16;k++,o+=3)p.push([u[o],u[o+1],u[o+2]]);pals.push(p)}
    return art={pics,cols,font,pals}})}
@@ -641,36 +679,46 @@ const M=(()=>{
   else if(c.nodeName!='BR')walk(c)})})(ed);return out}
  const FIX={'‘':"'",'’':"'",'“':'"','”':'"','–':'-','—':'-','…':'...','\u00a0':' '};
  // Only plain letters, numbers and punctuation; nothing else gets in.
- function clean(n){n.childNodes.forEach(c=>{if(c.nodeType==3){const t=[...c.data].map(ch=>FIX[ch]!=null?FIX[ch]:ch.charCodeAt(0)>=32&&ch.charCodeAt(0)<127&&ch!='`'?ch:'').join('');if(t!=c.data)c.data=t}
+ // Changing the text sends the browser's cursor to its start (owner, 2026-12-26:
+ // a space did that), so it is put back after the same letters.
+ const plain=t=>[...t].map(ch=>FIX[ch]!=null?FIX[ch]:ch.charCodeAt(0)>=32&&ch.charCodeAt(0)<127&&ch!='`'?ch:'').join('');
+ function clean(n){n.childNodes.forEach(c=>{if(c.nodeType==3){const t=plain(c.data);if(t==c.data)return;
+   const s=getSelection(),at=s.rangeCount&&s.anchorNode==c?plain(c.data.slice(0,s.anchorOffset)).length:-1;c.data=t;if(at>=0)s.collapse(c,at)}
   else if(!(c.classList&&c.classList.contains('pic')))clean(c)})}
  function count(ps){let letters=0,pics=0,cols=0;const w=set.size?16:12;ps.forEach(p=>{if(typeof p=='string'){letters++;cols+=w}else{pics++;cols+=16}});return{letters,pics,cols}}
  const fits=c=>c.letters+c.pics<=MAX_TEXT;
  function changed(){clean(ed);const ps=read(),c=count(ps);
   if(!fits(c)){ed.innerHTML=good;ed.querySelectorAll('.pic').forEach(s=>s.firstChild.src=face(s.dataset.i));caretEnd();buzz();note('That is as long as a message can be.');return}
-  good=ed.innerHTML;pieces=ps;localStorage.setItem('last message',JSON.stringify(ps));follow();info();showNow()}
+  good=ed.innerHTML;pieces=ps;if(!starter)localStorage.setItem('last message',JSON.stringify(ps));follow();info();showNow()}
  // The last message stays until someone clears it, also after the page is
  // loaded again (owner, 2026-12-21).
  function restore(){if(read().length)return;let ps=[];try{ps=JSON.parse(localStorage.getItem('last message'))||[]}catch(e){}
-  if(Array.isArray(ps))ps.forEach(p=>{if(typeof p=='string')ed.append(p);else if(p&&PICS[p.i])ed.append(chip(p.i,/^C?[LR]?$/.test(p.m)?p.m:''))});ed.normalize()}
+  if(Array.isArray(ps))ps.forEach(p=>{if(typeof p=='string')ed.append(p);else if(p&&PICS[p.i])ed.append(chip(p.i,/^C?[LR]?$/.test(p.m)?p.m:''))});ed.normalize();if(!read().length)unwritten()}
+ // Nothing written: Ms. Pac-Man, CUBINA, Ms. Pac-Man (owner, 2026-12-26).
+ // The first letter or picture takes its place.
+ function fill(x){ed.innerHTML='';x.forEach(p=>typeof p=='string'?ed.append(p):ed.append(chip(p[0],p[1])))}
+ function unwritten(){starter=1;fill(EXAMPLES[1])}
+ function writing(){if(!starter)return;starter=0;ed.innerHTML='';range=null}
  function caretEnd(){const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);range=r.cloneRange();select(r)}
  // Only ABC opens the on-screen keyboard (owner, 2026-12-21): with input mode
  // none, a tap on the line just moves the cursor. The browser takes a new
  // mode when the line gains focus. A real keyboard works either way.
  let typing=false;
  function keyboard(on){const at=range&&range.cloneRange();ed.blur();if(!on)return;
-  typing=true;ed.inputMode='text';ed.focus();if(at&&ed.contains(at.startContainer)){range=at;select(at.cloneRange())}else caretEnd();look()}
+  if(starter){writing();changed();starter=2}typing=true;ed.inputMode='text';ed.focus();if(at&&ed.contains(at.startContainer)){range=at;select(at.cloneRange())}else caretEnd();look()}
  function look(){$('compose').classList.toggle('typing',typing);const k=$('mabc');if(k)k.classList.toggle('on',typing);fit()}
  function select(r){if(document.activeElement!=ed)return;const s=getSelection();s.removeAllRanges();s.addRange(r)}
- function insert(i,m){cursor();const s=chip(i,m);
+ function insert(i,m){writing();cursor();const s=chip(i,m);
   if(range&&ed.contains(range.startContainer)){range.deleteContents();range.insertNode(s);range.setStartAfter(s);range.collapse(true)}
   else{ed.append(s);range=null}
   if(range)select(range.cloneRange());else caretEnd();changed()}
  // Where the cursor is, while the keyboard is open; range remembers it after.
  function cursor(){const s=getSelection();if(document.activeElement==ed&&s.rangeCount&&ed.contains(s.getRangeAt(0).startContainer))range=s.getRangeAt(0).cloneRange()}
  document.addEventListener('selectionchange',cursor);
- ed.addEventListener('beforeinput',e=>{if(e.inputType=='insertParagraph'||e.inputType=='insertLineBreak'){e.preventDefault();ed.blur()}});
+ ed.addEventListener('beforeinput',e=>{if(e.inputType=='insertParagraph'||e.inputType=='insertLineBreak'){e.preventDefault();ed.blur()}else if(starter==1&&/^insert/.test(e.inputType))writing()});
  ed.addEventListener('focus',look);
- ed.addEventListener('blur',()=>{const s=getSelection();if(s.rangeCount&&ed.contains(s.getRangeAt(0).startContainer))range=s.getRangeAt(0).cloneRange();typing=false;ed.inputMode='none';look()});
+ ed.addEventListener('blur',()=>{const s=getSelection();if(s.rangeCount&&ed.contains(s.getRangeAt(0).startContainer))range=s.getRangeAt(0).cloneRange();typing=false;ed.inputMode='none';look();
+  if(starter==2&&!read().length){unwritten();changed()}});
  // The keyboard covers the page rather than shrinking it: fit the page into
  // what is still visible.
  let covered=false;
@@ -680,7 +728,7 @@ const M=(()=>{
   p.style.height=up?v.height+'px':'';p.style.transform=up?'translateY('+v.offsetTop+'px)':'';
   if(up&&e&&e.type=='resize')$('compose').scrollTop=Math.max($('compose').scrollTop,$('mprev').offsetHeight)}
  if(window.visualViewport){visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit)}
- ed.addEventListener('input',changed);
+ ed.addEventListener('input',()=>{starter=0;changed()});
  ed.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData.getData('text/plain')||'').replace(/\s+/g,' '))});
  // The hold menu: three choices above a picture.
  function openMenu(el,opts){closeMenu();hold.innerHTML='';opts.forEach(([label,on,act])=>{const b=document.createElement('button');b.textContent=label;b.classList.toggle('on',!!on);
@@ -692,9 +740,9 @@ const M=(()=>{
  function trayMenu(d,i){openMenu(d,[['⟲ Left',0,()=>{insert(i,'L');closeMenu()}],['🌈 Shimmer',0,()=>{insert(i,'C');closeMenu()}],['⟳ Right',0,()=>{insert(i,'R');closeMenu()}]])}
  // A picture already in the message: change its turn and shimmer, or remove it.
  function chipMenu(s){const m=s.dataset.m,turn=m.replace('C',''),c=m.includes('C');
-  const put=(cc,t)=>{setMode(s,(cc?'C':'')+t);changed();chipMenu(s)};
+  const put=(cc,t)=>{starter=0;setMode(s,(cc?'C':'')+t);changed();chipMenu(s)};
   openMenu(s,[['⟲ Left',turn=='L',()=>put(c,turn=='L'?'':'L')],['🌈 Shimmer',c,()=>put(!c,turn)],['⟳ Right',turn=='R',()=>put(c,turn=='R'?'':'R')],
-   ['✕',0,()=>{s.remove();closeMenu();changed()}]])}
+   ['✕',0,()=>{starter=0;s.remove();closeMenu();changed()}]])}
  ed.addEventListener('pointerdown',e=>{const s=e.target.closest&&e.target.closest('.pic');if(s){e.preventDefault();chipMenu(s)}});
  function tray(){const t=$('mpics');if(t.childElementCount)return;
   const k=document.createElement('div');k.id='mabc';k.className='abc';k.textContent='ABC';k.title='Keyboard';t.append(k);
@@ -703,23 +751,26 @@ const M=(()=>{
    d.onpointerdown=e=>{e.preventDefault();d.classList.add('down');clearTimeout(timer);shown=false;timer=setTimeout(()=>{shown=true;buzz();trayMenu(d,i)},450)};
    d.onpointerup=e=>{d.classList.remove('down');clearTimeout(timer);if(!shown){insert(i,'');buzz()}};
    d.onpointerleave=d.onpointercancel=()=>{d.classList.remove('down');clearTimeout(timer)}})}
- function swatch(box,list,key,paint){const b=$(box);b.innerHTML='';list.forEach((v,i)=>{const d=document.createElement('button');paint(d,v,i);d.classList.toggle('on',set[key]==i);
+ function swatch(box,list,key,paint,from=0){const b=$(box);b.innerHTML='';list.forEach((v,k)=>{const i=(k+from)%list.length,d=document.createElement('button');paint(d,list[i],i);d.classList.toggle('on',set[key]==i);
   d.onclick=()=>{set[key]=i;options();changed()};b.append(d)})}
  const grad=p=>'linear-gradient(90deg,'+p.map(c=>'rgb('+c+')').join(',')+')';
  function options(){
-  swatch('mink',[...INK,'rainbow'],'color',(d,v)=>{d.className='sw';d.style.background=v=='rainbow'?grad(art.pals[0]):'rgb('+v+')';d.title=v=='rainbow'?'Rainbow shimmer':''});
+  // Flowing colors first, then the plain ones, white last.
+  swatch('mink',[...INK,...PALS],'color',(d,v,i)=>{const k=i-INK.length;d.className=k<0?'sw':'sw wide';d.style.background=k<0?'rgb('+v+')':grad(art.pals[PALS.length+k]);if(k>=0)d.title=v},INK.length);
   swatch('msize',['Big','Full'],'size',(d,v)=>d.textContent=v);
-  swatch('mbg',BGS,'bg',(d,v)=>d.textContent=v);
-  swatch('mpal',PALS,'pal',(d,v,i)=>{d.className='sw wide';d.style.background=grad(art.pals[i]);d.title=v;d.disabled=set.bg==BGS.length-1});
+  swatch('mbg',BGS,'bg',(d,v)=>d.textContent=v,OFF);
+  // Hiphotic makes its own rainbow.
+  swatch('mpal',PALS,'pal',(d,v,i)=>{d.className='sw wide';d.style.background=grad(art.pals[i]);d.title=v;d.disabled=set.bg==OFF||set.bg==HIP});
   $('mex').innerHTML='';EXAMPLES.forEach(x=>{const b=document.createElement('button');
    x.forEach(p=>{if(typeof p=='string')b.append(p);else{const im=document.createElement('img');im.src=face(p[0]);b.append(im)}});
-   b.onclick=()=>{ed.innerHTML='';x.forEach(p=>typeof p=='string'?ed.append(p):ed.append(chip(p[0],p[1])));caretEnd();changed()};$('mex').append(b)})}
+   b.onclick=()=>{starter=0;fill(x);caretEnd();changed()};$('mex').append(b)})}
  // On the cube while it is typed (owner, 2026-12-21): every change goes up,
- // at most eight a second, and an empty line takes the message down.
+ // at most eight a second, and an empty line takes the message
+ // down and leaves the background.
  const wire=k=>k+':'+[set.size,set.color,set.bg,set.pal].join(':')+':'+pieces.map(p=>typeof p=='string'?p:'`'+p.m+p.i+'`').join('');
  let up='',upAt=0,wait=0,pos=0;
  function showNow(){if(!wait)wait=setTimeout(()=>{wait=0;flush()},Math.max(0,120-(now()-upAt)))}
- function flush(){if(!live())return;const w=count(pieces).cols?wire('now'):'';if(w==up)return;up=w;upAt=now();send(w||'msgstop')}
+ function flush(){if(!live())return;const w=wire('now');if(w==up)return;up=w;upAt=now();send(w)}
  // The preview keeps its place like the cube does (MessageLogic.h livePosition).
  let shape='',total=0;
  function follow(){const c=count(pieces).cols,t=c+gap(),k=set.size+pieces.map(p=>typeof p=='string'?p:'`'+p.i+p.m).join('');if(k==shape)return;
@@ -739,29 +790,31 @@ const M=(()=>{
  let flash=0;function note(t){$('minfo').textContent=t;flash=now()+2500}
  function info(){if(now()<flash)return;const c=count(pieces),busy=st&&st.msg;
   // The cube lost it (a dropped link, say): put it up again.
-  if(up&&!busy&&live()&&st&&st.game==playing&&now()-upAt>2000){up='';flush()}
+  if(up&&c.cols&&!busy&&live()&&st&&st.game==playing&&now()-upAt>2000){up='';flush()}
   $('msend').disabled=!c.cols||!live();
   $('minfo').textContent=!c.cols?'Tap ABC to type, or tap a picture: it shows on the cube as you go. Hold a picture to make it turn or shimmer.':
    'On the cube now, '+secs()+' s each time around, until you clear it or a minute after the last touch · '+(c.letters+c.pics)+' of '+MAX_TEXT+' letters and pictures'}
  $('msend').onclick=()=>{if(!pieces.length)return;closeMenu();buzz();ed.blur();
   send(wire('msg'));up=wire('now');upAt=now();pos=0};
- $('mclear').onclick=()=>{closeMenu();buzz();ed.innerHTML='';range=null;changed()};
+ $('mclear').onclick=()=>{closeMenu();buzz();starter=0;ed.innerHTML='';range=null;changed()};
  // ---- Preview ----
  const w0=()=>st?st.w:16,d0=()=>st?st.d:16,perim=()=>2*(w0()+d0())-4;
  function around(p){const a=w0()-1,b=d0()-1;return p<a?[p,0]:p<a+b?[a,p-a]:p<2*a+b?[a-(p-a-b),b]:[0,b-(p-2*a-b)]}
  function pal(i,v){const p=art.pals[i];v=((v%256)+256)%256;const k=v/16|0,f=v/16-k,a=p[k],b=p[(k+1)%16];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
  function hsv(h){const s=h/256*6,k=s|0,f=s-k,q=255*(1-f),t=255*f;return[[255,t,0],[q,255,0],[0,255,t],[0,q,255],[t,0,255],[255,0,q]][k%6]}
  // Close to the cube's shaders, not exact.
- function back(u,w,h,t){const S=Math.sin;let v;
-  switch(set.bg){case 0:v=(11*u+7*w+13*h)*3+t*60;break;
+ function field(mode,pals,u,w,h,t){const S=Math.sin;let v;
+  switch(mode){case 0:v=(11*u+7*w+13*h)*3+t*60;break;
    case 1:v=128+60*S(u*.45+t*.6)+50*S(h*.38-t*.5)+40*S((w+h)*.3+t*.4);break;
-   case 2:v=128+127*S(u*.33+t)*Math.cos(h*.29-t*.8+w*.2);break;
+   case 2:return hsv((((128+127*S(u*.33+t)*Math.cos(h*.29-t*.8+w*.2))%256)+256)%256);
    case 3:v=128+127*S(Math.hypot(u-7.5,h-7.5,w-7.5)*.9-t*2);break;
    case 4:{const b=[[8+6*S(t*.5),8+6*S(t*.7),8+6*S(t*.3)],[8+6*S(t*.4+2),8+6*S(t*.6+1),8+6*S(t*.5+3)]];v=b.reduce((a,c)=>a+600/(1+(u-c[0])**2+(w-c[1])**2+(h-c[2])**2),0);break}
-   case 5:{const r=Math.sin((u*12.9898+w*78.233+h*37.719+Math.floor(t*5)*4.13)*43758.5453);v=(r-Math.floor(r))*256;if(v<180)return[0,0,0];break}
+   case 5:v=u*71+w*31+h*113+t*200;break;
    case 6:v=128+90*S(u*.25+S(h*.3+t)*2)+60*S(w*.3-t*.7);break;
    default:return[0,0,0]}
-  return pal(set.pal,v).map(c=>c*64/255)}
+  return pal(pals,v)}
+ // With no text and no background, the cube's dim rainbow, top and bottom.
+ const back=(u,w,h,t)=>(set.bg==OFF&&!pieces.length&&h%15==0?field(0,0,u,w,h,t):field(set.bg,set.pal,u,w,h,t)).map(c=>c*64/255);
  let was=0;
  function draw(){if(cv.hidden||!art)return;requestAnimationFrame(draw);
   const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;if(cv.width!=Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
@@ -775,7 +828,7 @@ const M=(()=>{
    for(let h=0;h<16;h++){let c=back(u,w,h,t);const vh=15-h;
     if(it){const lx=mc-it.x;
      if(it.c!=null){if(vh>=off&&vh<off+H){const fy=Math.min(7,Math.floor((vh-off)/sc)),fx=Math.min(7,Math.floor(lx/sc));
-       if(art.font[(it.c-32)*8+fy]&(1<<(7-fx)))c=set.color==INK.length?pal(0,(11*u+7*w+13*h)*3+t*60):INK[set.color]}}
+       if(art.font[(it.c-32)*8+fy]&(1<<(7-fx)))c=set.color<INK.length?INK[set.color]:field(0,PALS.length+set.color-INK.length,u,w,h,t)}}
      else{const id=it.f+anim%it.n;let ix=lx,iy=vh;if(id>=1&&id<=6)ix=15-ix;
       if(/[RL]/.test(it.m)){const ph=it.m.includes('L')?16-anim%16:anim%16,a=ph%16*Math.PI/8,dx=ix-7.5,dy=iy-7.5;
        ix=Math.max(0,Math.min(15,Math.trunc(7.5+Math.round(dx*Math.cos(a)-dy*Math.sin(a)))));iy=Math.max(0,Math.min(15,Math.trunc(7.5+Math.round(dx*Math.sin(a)+dy*Math.cos(a)))))}
@@ -785,9 +838,10 @@ const M=(()=>{
   g.fillStyle='#3a3a48';for(let k=1;k<4;k++){const x=ox+(P-k*P/4)*sz;g.fillRect(x-1,oy,2,16*sz)}}
  return{
   open(){load().then(()=>{tray();
-   // Always starts with the usual look: white, Full, Flow in rainbow, 100 %
-   // (owner, 2026-12-21), not what the last person picked.
-   Object.assign(set,{size:1,color:0,bg:0,pal:0,speed:100});
+   // Always starts with the usual look, not what the last person picked
+   // (owner, 2026-12-21): Flow in rainbow, Full, no background, 100 %
+   // (2026-12-26, so it is easy to read).
+   Object.assign(set,LOOK);starter=0;
    speedText();up='';tell();restore();options();changed();draw()}).catch(()=>note('Could not load the pictures from the cube.'))},
   status:info,load,icon:()=>art&&icon(21),pic:id=>art&&icon(id),
   keys:e=>e.target==ed||ed.contains(e.target)};

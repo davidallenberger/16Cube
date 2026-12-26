@@ -3,6 +3,8 @@
 // the BurnCube).
 #include "UARTReceiver.cpp"
 #include "ShowMode.h"
+#include "SoundQueue.h"
+#include <string>
 #include <cstdio>
 #include <cstdlib>
 
@@ -66,6 +68,34 @@ static void testPad() {
     pad.release();
     CHECK(say(pad, 4, "pad:4:0:0", 0xFFFFFFF0u));
     CHECK(pad.takeFrame(0x20).dpad == CubinaInput::DpadRight);
+}
+
+// Sounds on their way to the page.
+static void testSounds() {
+    SoundQueue q;
+    char text[SoundQueue::TEXT];
+    const auto next = [&] { return q.take(text, sizeof(text)) ? std::string(text) : std::string("-"); };
+    // Outside a game (animation cards share code with games): nothing.
+    q.play(3); q.background(4);
+    CHECK(next() == "-" && !q.current());
+    q.game(true);
+    q.play(3); q.background(4); q.background(4); q.play(0);
+    CHECK(next() == "x0,s3,l4" && q.current() == 4 && next() == "-");
+    q.background(0); q.play(5); q.background(4);
+    CHECK(next() == "l0,s5,l4");
+    // Leaving drops what is still waiting and stops the loop.
+    q.play(6);
+    q.game(false);
+    CHECK(next() == "x0" && !q.current());
+    // Full: the rest is dropped, and the longest text fits.
+    q.game(true);
+    for (int i = 0; i < 40; ++i) q.play(200);
+    std::string want = "x0";
+    for (int i = 1; i < SoundQueue::SIZE; ++i) want += ",s200";
+    CHECK(next() == want);
+    CHECK(GameSound::Count - 1 < 1000 && GameSound::None == 0);
+    CHECK(GameSound::Merge8192 - GameSound::Merge4 == 11 && GameSound::PacSiren5 - GameSound::PacSiren1 == 4);
+    CHECK(GameSound::RubiksTurn10 - GameSound::RubiksTurn1 == 9 && GameSound::FifteenSlide5 - GameSound::FifteenSlide1 == 4);
 }
 
 static void testMergeAndReceiver() {
@@ -177,11 +207,11 @@ static void testShuffle() {
     ShuffleDeal deal;
     uint8_t current = 255, first[2] = {0, 0};
     for (int round = 0; round < 500; ++round) {
-        bool seen[77] = {};
-        for (int i = 0; i < 77; ++i) {
-            const uint8_t card = deal.next(77, 71, current, testRandom);
-            CHECK(card < 77 && card != current && !seen[card]);
-            CHECK((card < 71) == (i < 71));  // animations, then words and icons
+        bool seen[80] = {};
+        for (int i = 0; i < 80; ++i) {
+            const uint8_t card = deal.next(80, 74, current, testRandom);
+            CHECK(card < 80 && card != current && !seen[card]);
+            CHECK((card < 74) == (i < 74));  // animations, then words and icons
             seen[card] = true;
             current = card;
             if (!i && round < 2) first[round] = card;
@@ -190,20 +220,21 @@ static void testShuffle() {
     CHECK(first[0] != first[1]);
     // Guests pick cards in between: still never the one now playing.
     for (int i = 0; i < 100000; ++i) {
-        if (testRandom() % 3 == 0) current = uint8_t(testRandom() % 77);
-        const uint8_t card = deal.next(77, 71, current, testRandom);
-        CHECK(card < 77 && card != current);
+        if (testRandom() % 3 == 0) current = uint8_t(testRandom() % 80);
+        const uint8_t card = deal.next(80, 74, current, testRandom);
+        CHECK(card < 80 && card != current);
         current = card;
     }
 }
 
 int main() {
     testPad();
+    testSounds();
     testMergeAndReceiver();
     testSession();
     testShowMode();
     testShuffle();
     if (failures) return EXIT_FAILURE;
-    std::puts("Touch pad: taps, release on silence, one player, pause and return to the show, random play: OK");
+    std::puts("Touch pad: taps, release on silence, one player, sounds, pause and return to the show, random play: OK");
     return 0;
 }

@@ -16,6 +16,7 @@
 #include "TextureEngine.h"
 #include "Games/Tetris.h"
 #include "Shapes.h"
+#include "SmoothSolids.h"
 #include "Surfaces.h"
 #include "Kaleidoscope.h"
 #include "ShapeMorph.h"
@@ -136,7 +137,6 @@ namespace {
     const uint32_t MOVE_MS_WILD_MOUSE        = (uint32_t)perCube(43, 68);
     const uint32_t MOVE_MS_FLYING_BOX        = (uint32_t)perCube(44, 69);
     // Julia moves on the clock; this only caps its frame rate.
-    const uint32_t FRAME_MS_JULIA            = (uint32_t)perCube(40, 80);
 
     // --- FRAME_STEP_: change per frame. ---
     const uint8_t  FRAME_STEP_COLOR_TWINKLES = (uint8_t)(128 * RATE_SCALE); // Fade per frame, 0-255 effect speed.
@@ -215,6 +215,8 @@ namespace {
         CONCEPT_SCENE_SHAPE_MORPH,
         CONCEPT_SCENE_SPRING_SCULPTURE,
         CONCEPT_SCENE_VAPOR_BURST,
+        CONCEPT_SCENE_WAVING_CELL_DEEP, // Trial (owner, 2026-12-26).
+        CONCEPT_SCENE_CYLINDER_SMOOTH, CONCEPT_SCENE_HEMISPHERES_SMOOTH, // Trials (owner, 2026-12-26).
         CONCEPT_COUNT
     };
 
@@ -315,12 +317,15 @@ namespace {
         CONCEPT_SCENE_SHAPE_MORPH, // Descending: immediately after the Shapes group.
         // Shapes
         CONCEPT_SHAPE_HOURGLASS,
+        CONCEPT_SCENE_HEMISPHERES_SMOOTH, // Descending: each right after its original (trials).
         CONCEPT_SHAPE_HEMISPHERES,
+        CONCEPT_SCENE_CYLINDER_SMOOTH,
         CONCEPT_SHAPE_CYLINDER,
         CONCEPT_SHAPE_MERKABA,
         CONCEPT_SHAPE_OCTAHEDRON,
         CONCEPT_SHAPE_TETRAHEDRON,
         CONCEPT_SHAPE_SPHERE,
+        CONCEPT_SCENE_WAVING_CELL_DEEP, // Descending: right after Box, whose last paint is Waving Cell (trial).
         CONCEPT_SHAPE_BOX,
         CONCEPT_SCENE_PALETTE_AUDITION,
         CONCEPT_SCENE_SPRING_SCULPTURE, // Retained, disabled.
@@ -381,7 +386,7 @@ namespace {
         /* Cyclone      */ { true,  2 }, /* Vert Stream  */ { true,  1 }, /* Tornado      */ { true,  1 },
         /* Hula         */ { true,  1 }, /* Random Fall  */ { true,  1 },
         /* Vert Pipes   */ { true,  1 }, /* Wild Mouse   */ { true,  1 },
-        /* Wobbling Dish*/ { true,  1 }, /* Helix        */ { true,  1 }, /* Flying Box   */ { true,  2 },
+        /* Wobbling Dish*/ { true,  1 }, /* Helix        */ { true,  1 }, /* Flying Boxes */ { true,  2 },
         /* Moving Boxes */ { true,  2 }, /* Rolling Ball */ { true,  1 },
         /* DNA Spiral   */ { true,  1 }, /* Drift Rose   */ { true,  1 }, /* Twinkles */     { true,  1 }, /* Vector Arms  */ { true,  1 },
         /* Chunchun S   */ { true,  1 }, /* Chunchun L   */ { true,  1 }, /* BPM Checker  */ { true,  1 }, /* Bounce Ballsz*/ { true,  1 },
@@ -413,7 +418,7 @@ namespace {
         /* Current Automated Palette Review */ { false, 1 }, // Watch only: every allowed palette x shader, 3 s each.
         /* Fractal Cavern */ { true, 1 },
         /* Fractal Sculpture */ { false, 1 }, // Rejected bulb; preserve for comparison only.
-        /* Recursive Cube */ { true, 1 },
+        /* Waffles */ { true, 1 },
         /* Fibonacci */ { true, 1 },
         /* Ribbons */ { true, 1 },
         /* Pinwheel Arms */ { true, 1 },
@@ -422,14 +427,16 @@ namespace {
         /* Shape Morph */ { true, 1 },
         /* Spring Sculpture */ { false, 1 }, // Retained; owner ended audition.
         /* Scatter-Gather */ { true, 1 },
+        /* Waving Cell Deep */ { true, 1 }, // Trial (owner, 2026-12-26).
+        /* Cylinder Smooth */ { true, 1 }, /* Hemispheres Smooth */ { true, 1 }, // Trials (owner, 2026-12-26).
     };
 
     static const char* sceneNames[] = {
         "Box", "Sphere", "Ovoid", "Tetrahedron", "Octahedron", "Merkaba", "Torus", "Cylinder", "Hemispheres", "Cones",
         "Hinge Dance", "Splat", "Bounce", "Saddle", "Sine Wave", "Rain", "Cyclone", "Vert Streamer", "Tornado", "Hula", 
         "Random Fall", "Pipes", "Wild Mouse", "Wobbling Dish", "What The Helix",
-        "Flying Box", "Moving Boxes", "Rolling Ball", "DNA", "Drift Rose 3D",
-        "Color Twinkles", "Vector Arms", "Birds", "Lissajous", "Breathing", "Bouncing Balls",
+        "Flying Boxes", "Moving Boxes", "Rolling Ball", "DNA", "Drift Rose 3D",
+        "Color Twinkles", "Vector Arms", "Birds", "Pretzel", "Breathing", "Bouncing Balls",
         "Text: FYB", "Icons: CCW", "Icons: CW", "Text: Pizza", "Text: Cubina", "Text: Just Yes", "Text: F Yeah", "Text: Israel", 
         "Rubiks Cube", "Tetris", "Julia 3D", "Atomic Orbits",
         "Tartan / Passing Planes",
@@ -445,8 +452,9 @@ namespace {
         "PS Volcano", "PS Fire", "Growing Pinwheel",
         "Eye of Sauron", "Black Hole", "PS Galaxy", "Bouncing Ball",
         "Plasma Arms", "Aurora", "Palette Audition", "Current Automated Palette Review", "Fractal Cavern", "Fractal Sculpture",
-        "Recursive Cube", "Fibonacci", "Ribbons", "Pinwheel Arms",
-        "Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Scatter-Gather"
+        "Waffles", "Fibonacci", "Ribbons", "Pinwheel Arms",
+        "Lattice", "Voronoi", "Kaleidoscope", "Floating Rings", "Shape Morph", "Spring Sculpture", "Scatter-Gather",
+        "Waving Cell Deep", "Cylinder Smooth", "Hemispheres Smooth"
     };
 
     static_assert(sizeof(SCENE_RULES) / sizeof(SCENE_RULES[0]) == TOTAL_CONCEPTS - NUM_SHAPES,
@@ -1016,10 +1024,12 @@ namespace {
         }
 
         bool rockingSineWave = concept == CONCEPT_SCENE_SINE_WAVE && random8(3) == 0;
+        bool wavingCellFullShift = concept == CONCEPT_SCENE_WAVING_CELL_DEEP && random8(2) == 0;
         const bool tartanOrPassingPlanes = concept == CONCEPT_SCENE_TARTAN_OR_PASSING_PLANES;
         bool useTartan = tartanOrPassingPlanes && random8(2) == 0;
 #if CUBINA_WEB_REMOTE
         if (concept == CONCEPT_SCENE_SINE_WAVE) rockingSineWave = remoteRoll(0, 2, rockingSineWave) == 1;
+        if (concept == CONCEPT_SCENE_WAVING_CELL_DEEP) wavingCellFullShift = remoteRoll(1, 2, wavingCellFullShift) == 1;
         if (tartanOrPassingPlanes) useTartan = remoteRoll(0, 2, useTartan ? 0 : 1) == 0;
 #endif
         const char* sceneName = sceneNames[concept];
@@ -1082,7 +1092,10 @@ namespace {
             case CONCEPT_SCENE_PS_BOX: displayColor = "C9 New (ID 53) per ball / 250ms fade"; break;
             case CONCEPT_SCENE_PS_WATERFALL: displayColor = "Ocean (ID 9) / four face copies"; break;
             case CONCEPT_SCENE_PS_GHOST_RIDER: displayColor = "Rainbow (ID 11) / age and hue cycle / white head"; break;
-            case CONCEPT_SCENE_PS_GALAXY: displayColor = "Rainbow (ID 11) / spiral color sweep"; break;
+            case CONCEPT_SCENE_CYLINDER_SMOOTH:
+            case CONCEPT_SCENE_HEMISPHERES_SMOOTH: displayShader = "Solid, one-light edge"; displayColor = "Two colors (choice follows)"; break;
+            case CONCEPT_SCENE_WAVING_CELL_DEEP: displayShader = "Waving Cell"; displayColor = "Two colors (choice follows)"; break;
+            case CONCEPT_SCENE_PS_GALAXY: displayColor = "Rainbow (ID 11) / spiral color sweep, full value"; break;
             case CONCEPT_SCENE_PS_SPRAY: displayColor = "Party (ID 6) / hue advances at emission"; break;
             case CONCEPT_SCENE_PS_ATTRACTOR: displayColor = "Rainbow (ID 11) / spatial and age wave"; break;
             case CONCEPT_SCENE_PS_VOLCANO: displayColor = "Red / Orange Red / Orange / Yellow by age"; break;
@@ -1213,6 +1226,17 @@ namespace {
             }
             else if (concept == CONCEPT_SCENE_FIREWORKS)
                 WebRemote::publishVariant(0, "Mixed together", "Classic 33%|Loose 33%|Layered 33%", -1, false);
+            else if (concept == CONCEPT_SCENE_WAVING_CELL_DEEP) {
+                WebRemote::publishVariant(0, "Colors", "Red / green|Red / blue|Gold / blue|Yellow / fuchsia|Green / purple|Cyan / pink|Purple / orange",
+                                         remoteEffectRoll(0, Boxes::wavingCellPairs));
+                WebRemote::publishVariant(1, "Front to back", "Calm 50%|Full shift 50%", wavingCellFullShift ? 1 : 0);
+            }
+            else if (concept == CONCEPT_SCENE_CYLINDER_SMOOTH || concept == CONCEPT_SCENE_HEMISPHERES_SMOOTH) {
+                uint8_t pairs;
+                PaletteUtils::shapeColorPairs(pairs);
+                WebRemote::publishVariant(0, "Colors", "Red / green|Red / blue|Gold / blue|Yellow / fuchsia|Green / purple|Cyan / pink",
+                                         remoteEffectRoll(0, pairs));
+            }
             else if (concept == CONCEPT_SCENE_KALEIDOSCOPE)
                 WebRemote::publishVariant(0, "Version", "Hexagon and star 50%|Hexagon and diamond 50%", remoteEffectRoll(0, 2));
             else if (concept == CONCEPT_SCENE_HINGE_DANCE)
@@ -1310,11 +1334,20 @@ namespace {
                 case CONCEPT_SCENE_PLASMA_ARMS:     Streamers::animatePlasmaArms(durationMs); break;
                 case CONCEPT_SCENE_AURORA:    Surfaces::animateAurora(durationMs); break;
                 case CONCEPT_SCENE_BRUSH_XOR:
-                    Shapes::animateBoxBrush(durationMs,TextureStudies::Brush(concept-CONCEPT_SCENE_BRUSH_XOR),pal);break;
+                    Boxes::animateBrush(durationMs,TextureStudies::Brush::XorLattice,pal);break;
                 case CONCEPT_SCENE_KALEIDOSCOPE:
                     Kaleidoscope::animate(durationMs,random8(2)==0?Kaleidoscope::Look::HexagonStar:Kaleidoscope::Look::HexagonDiamond);break;
                 case CONCEPT_SCENE_BRUSH_VORONOI:
-                    Shapes::animateBoxBrush(durationMs,TextureStudies::Brush::Voronoi,pal,true);break;
+                    Boxes::animateBrush(durationMs,TextureStudies::Brush::Voronoi,pal);break;
+                case CONCEPT_SCENE_CYLINDER_SMOOTH:
+                case CONCEPT_SCENE_HEMISPHERES_SMOOTH: {
+                    uint8_t pairs;
+                    PaletteUtils::shapeColorPairs(pairs);
+                    SmoothSolids::animateTumbling(concept == CONCEPT_SCENE_CYLINDER_SMOOTH ? SmoothSolids::Solid::Cylinder : SmoothSolids::Solid::Hemispheres,
+                                                  durationMs, RATE_TUMBLE, random8(pairs));
+                    break;
+                }
+                case CONCEPT_SCENE_WAVING_CELL_DEEP: Boxes::animateWavingCellDeep(durationMs, random8(Boxes::wavingCellPairs), wavingCellFullShift); break;
                 case CONCEPT_SCENE_FRACTAL_CAVERN: Surfaces::animateFractalCavern(durationMs); break;
                 case CONCEPT_SCENE_FRACTAL_SCULPTURE: Surfaces::animateFractalSculpture(durationMs); break;
                 case CONCEPT_SCENE_RECURSIVE_CUBE: Surfaces::animateRecursiveCube(durationMs); break;
@@ -1374,7 +1407,7 @@ namespace {
                     break;
                 }
                 case CONCEPT_SCENE_ATOMIC_ORBITS:    Swirls::animateAtomicOrbits(durationMs); break;
-                case CONCEPT_SCENE_JULIA:          Surfaces::animateJulia(durationMs, FRAME_MS_JULIA); break;
+                case CONCEPT_SCENE_JULIA:          Surfaces::animateJulia(durationMs); break;
                 case CONCEPT_SCENE_RAIN: {
                     uint8_t drops = random8(1, 4);
 #if CUBINA_WEB_REMOTE

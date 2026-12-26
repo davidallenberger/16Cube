@@ -4,12 +4,14 @@
 //
 // The page sends   msg:<size>:<color>:<background>:<palette>:<body>
 //   size        0 Big (1.5x font, 12 lights tall), 1 Full (2x, 16 tall)
-//   color       0..TEXT_COLORS-1, or TEXT_COLORS for the rainbow shimmer
+//   color       0..TEXT_COLORS-1 plain, white last; then the PALETTES, flowing
+//               through the letters (owner, 2026-12-26)
 //   background  0..BACKGROUNDS-1 (the last is Off)
-//   palette     0..PALETTES-1
+//   palette     0..PALETTES-1, the background's
 //   body        ASCII text; a picture is `<turn><number>`, the number from
 //               PICTURES, the turn "" (still), "R" or "L" (clockwise or
 //               counterclockwise), each optionally after "C" (shimmer).
+// "now:" with no body is only a new background, with no text up (parseLook).
 // Anything else is refused, so the cube never shows Hebrew, the Star of
 // David, or frames picked one by one, whatever is sent.
 #include <stddef.h>
@@ -44,35 +46,55 @@ static const Picture PICTURES[] = {
     {"Winking", 101, 1}, {"Star-struck", 102, 1},
 };
 constexpr int PICTURE_COUNT = sizeof(PICTURES) / sizeof(PICTURES[0]);
-constexpr int TEXT_COLORS = 9, RAINBOW = TEXT_COLORS;
-constexpr int BACKGROUNDS = 8, PALETTES = 7;
+constexpr int BACKGROUNDS = 8, PALETTES = 7, OFF = BACKGROUNDS - 1;
+constexpr int TEXT_COLORS = 9;
 // Letters and pictures together, in any mix (owner, 2026-12-21). Forty at
 // Full size go by in about a minute on the desktop cube.
 constexpr int MAX_TEXT = 40;
-// The longest page message ("msg:1:0:0:0:" and 40 of "`CR42`") and the
+// What the page shows when nobody has written anything (owner, 2026-12-26):
+// Ms. Pac-Man, CUBINA, Ms. Pac-Man. Nobody sent it, so it is never saved.
+static const char STARTER[] = "`1` CUBINA `1`";
+// The longest page message ("msg:1:15:7:6:" and 40 of "`CR42`") and the
 // longest text it compiles to (40 of "`CR(100.101.102.103)`").
-constexpr int MAX_WIRE = 12 + MAX_TEXT * 6, MAX_OUT = MAX_TEXT * 21;
+constexpr int MAX_HEAD = 13, MAX_WIRE = MAX_HEAD + MAX_TEXT * 6, MAX_OUT = MAX_TEXT * 21;
 
 struct Settings {
-    uint8_t size = 1, color = 0, background = 0, palette = 0;
+    uint8_t size = 1, color = TEXT_COLORS, background = OFF, palette = 0;
     bool live = false;  // "now:", goes on from where it is, not "msg:", from the start
 };
 
 inline int letterWidth(uint8_t size) { return size ? 16 : 12; }
 
+// The settings in front of the body. The body, or nullptr if anything is off.
+inline const char *parseHead(const char *msg, Settings &s) {
+    const bool live = !strncmp(msg, "now:", 4);
+    if (!live && strncmp(msg, "msg:", 4)) return nullptr;
+    unsigned v[4];
+    int used = 0;
+    if (sscanf(msg + 4, "%1u:%2u:%1u:%1u:%n", &v[0], &v[1], &v[2], &v[3], &used) != 4 || !used) return nullptr;
+    if (v[0] > 1 || v[1] >= unsigned(TEXT_COLORS + PALETTES) || v[2] >= unsigned(BACKGROUNDS) ||
+        v[3] >= unsigned(PALETTES)) return nullptr;
+    s.live = live;
+    s.size = uint8_t(v[0]); s.color = uint8_t(v[1]); s.background = uint8_t(v[2]);
+    s.palette = uint8_t(v[3]);
+    return msg + 4 + used;
+}
+
+// A background with no text over it (owner, 2026-12-26).
+inline bool parseLook(const char *msg, Settings &s) {
+    Settings got;
+    const char *body = parseHead(msg, got);
+    if (!body || *body || !got.live) return false;
+    s = got;
+    return true;
+}
+
 // Turns a page message into the text the scroller reads, with its settings
 // and its width in columns. False, and nothing written, if anything is off.
 inline bool compile(const char *msg, Settings &s, char *out, size_t room, int &columns) {
-    const bool live = !strncmp(msg, "now:", 4);
-    if (!live && strncmp(msg, "msg:", 4)) return false;
-    unsigned v[4];
-    int used = 0;
-    if (sscanf(msg + 4, "%1u:%1u:%1u:%1u:%n", &v[0], &v[1], &v[2], &v[3], &used) != 4 || !used) return false;
-    if (v[0] > 1 || v[1] > unsigned(RAINBOW) || v[2] >= unsigned(BACKGROUNDS) || v[3] >= unsigned(PALETTES)) return false;
     Settings got;
-    got.live = live;
-    got.size = uint8_t(v[0]); got.color = uint8_t(v[1]); got.background = uint8_t(v[2]); got.palette = uint8_t(v[3]);
-    const char *p = msg + 4 + used;
+    const char *p = parseHead(msg, got);
+    if (!p) return false;
     size_t n = 0;
     int count = 0, width = 0;
     auto put = [&](const char *t) {

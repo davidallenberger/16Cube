@@ -1,4 +1,5 @@
 #include "Rubiks.h"
+#include "GameSound.h"
 #include "UARTReceiver.h"
 #include "AppMemory.h"
 #include "RubiksTurn.h"
@@ -446,6 +447,8 @@ bool Rubiks::report() {
 }
 #endif
 
+static void playTurn() { GameSound::play(GameSound::oneOf(GameSound::RubiksTurn1, 10, uint32_t(random(0x7FFFFFFF)))); }
+
 void Rubiks::performScramble(int moves, Move* historyOut, bool superhuman) {
     for (int i = 0; i < moves; i++) {
         #ifdef TARGET_2026_CUBOID
@@ -459,6 +462,7 @@ void Rubiks::performScramble(int moves, Move* historyOut, bool superhuman) {
         if (historyOut != nullptr) historyOut[i] = randomMove;
         
         if (superhuman) {
+            if (i % 4 == 0) playTurn();
             applyLogicalMove(randomMove);
             drawStaticCube();
             showCube();
@@ -579,6 +583,7 @@ void Rubiks::run() {
         WebRemote::Turn turn;
         if (WebRemote::takeTurn(turn)) {
             showLayer = false;
+            if (turn.layer != 3) playTurn();  // 3 turns the whole cube: quiet (owner, 2026-12-26)
             animateTurn(turn.axis, turn.layer, turn.dir, SPEED_SOLVE_90);
             if (report()) playStartBlink();
         }
@@ -658,6 +663,7 @@ void Rubiks::run() {
                 #endif
 
                 if (isValidMove) {
+                    playTurn();
                     animateMove(moveToPlay, speedToPlay);
                     #ifndef TARGET_2026_CUBOID
                         if (report()) playStartBlink();

@@ -1,4 +1,5 @@
 #include "Breakout.h"
+#include "GameSound.h"
 #include "UARTReceiver.h"
 #if CUBINA_WEB_REMOTE
 #include "WebRemote.h"
@@ -282,6 +283,7 @@ void Breakout::updatePhysics() {
             
             ballZ = 1.0f;
             velZ = -velZ; 
+            GameSound::play(GameSound::BreakoutPaddle);
 
             // THE FIX: Apply hit-offset momentum AND randomness to BOTH modes!
             float hitOffsetX = (ballX + 1.0f) - (paddleX + PADDLE / 2.0f); 
@@ -298,6 +300,7 @@ void Breakout::updatePhysics() {
     // THE FIX: Instant Death. If it slips past the paddle, 
     // immediately kill the ball so it doesn't linger or magically bounce.
     if (ballZ < 0.2f) {
+        GameSound::play(GameSound::BreakoutLost);
         resetBall();
         return;
     }
@@ -327,6 +330,7 @@ void Breakout::updatePhysics() {
     }
 
     if (hitBrick) {
+        GameSound::play(GameSound::BreakoutBrick);
         if (currentMode == MODE_CLASSIC) {
             if ((int)ballZ != prevZ) velZ = -velZ; 
             else if ((int)ballX != prevX) velX = -velX; 
@@ -346,6 +350,7 @@ void Breakout::updatePhysics() {
         if (bricksRemaining <= 0) {
             playWinAnimation();
             resetLevel();
+            GameSound::play(GameSound::BreakoutStart);
             return; 
         }
     }
@@ -535,6 +540,7 @@ void Breakout::run() {
     if (!runSubMenu()) return; 
 
     resetLevel();
+    GameSound::play(GameSound::BreakoutStart);
     uint32_t lastFrame = 0;
     const uint32_t FRAME_DELAY = 16; 
 

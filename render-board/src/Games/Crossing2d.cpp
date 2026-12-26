@@ -1,4 +1,5 @@
 #include "Crossing2d.h"
+#include "GameSound.h"
 #include "CrossingLogic.h"
 #include "Face2D.h"
 
@@ -53,6 +54,13 @@ namespace {
             square(game.u, 2 * game.row, frogColor());
     }
 
+    // A new frog: its tune, then the music from the beginning.
+    void playNewFrog() {
+        GameSound::background(GameSound::None);
+        GameSound::play(GameSound::FrogNew);
+        GameSound::background(GameSound::FrogMusic);
+    }
+
     void showLost(const Logic &game, int livesLeft) {
         for (int i = 0; i < 6; ++i) {
             clearAll();
@@ -82,6 +90,8 @@ void Crossing2d::run() {
     Logic game;
     int level = 1, lives = LIVES;
     game.start(level, millis());
+    GameSound::play(GameSound::FrogOpening);
+    GameSound::background(GameSound::FrogMusic);
     Face2D::Dir last = {0, 0};
 
     while (true) {
@@ -91,7 +101,11 @@ void Crossing2d::run() {
         Logic::Event event = game.tick(millis());
         // One hop for each new swipe or press; holding does not repeat.
         const Face2D::Dir dir = Face2D::steer(pad);
-        if (event == Logic::Event::None && dir && !(dir == last)) event = game.hop(dir.du, dir.dz, millis());
+        if (event == Logic::Event::None && dir && !(dir == last)) {
+            const int u = game.u, row = game.row;
+            event = game.hop(dir.du, dir.dz, millis());
+            if (game.u != u || game.row != row) GameSound::play(GameSound::FrogHop);
+        }
         last = dir;
 
         clearAll();
@@ -100,17 +114,24 @@ void Crossing2d::run() {
         showCube();
 
         if (event == Logic::Event::Home) {
+            playNewFrog();
             delay(250);
             game.home();
         } else if (event == Logic::Event::Won) {
+            playNewFrog();
             delay(400);
             showSweep(CRGB(0, 255, 120));
             game.start(++level, millis());
         } else if (event == Logic::Event::Lost) {
+            GameSound::background(GameSound::None);
+            GameSound::play(Logic::kind(game.row) == Logic::ROAD ? GameSound::FrogSquashed : GameSound::FrogSplash);
             showLost(game, --lives);
             if (lives > 0) {
+                playNewFrog();
                 game.home();
             } else {
+                GameSound::play(GameSound::FrogGameOver);
+                GameSound::background(GameSound::FrogMusic);
                 showSweep(CRGB::Red);
                 level = 1;
                 lives = LIVES;

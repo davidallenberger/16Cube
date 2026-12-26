@@ -14,7 +14,7 @@ from the repo root. Details live in each tool's header comment or README.
 | Render env `nouart` | Desktop firmware with the command-board receiver compiled out | Isolates UART from LED faults |
 | Command env `esp32dev` | Command board (audio, buttons, gamepad) | |
 | `tools/select_upload_port.py` | Picks the upload port by USB chip (and hub socket on the desktop) | Runs automatically on upload; stops unless exactly one board matches |
-| `tools/fastled_i2s_iram.py` | Keeps FastLED's LED refill code in IRAM, and fails the build if it isn't | Runs automatically; guards against the 2026-12-02 corruption |
+| `tools/fastled_i2s_iram.py` | Keeps FastLED's LED refill code and the shared drawing code (`setVoxel`, 3D noise, palette lookup) in IRAM, and fails the build if it isn't | Runs automatically; guards against the 2026-12-02 corruption and the 2026-12-26 slow Clouds (5.6 frames a second in one build) |
 
 ## Tests (run before flashing)
 
@@ -33,6 +33,8 @@ from the repo root. Details live in each tool's header comment or README.
 | `tools/audio_replay/calibrate_chain.py` | Solve the chain gain from a capture |
 | `tools/audio_replay/tone_steps.py` | Measure the analog chain's frequency response with test tones |
 | `tools/audio_replay/capture_serial.py` | Record the command board's serial log with Mac timestamps |
+| `tools/cube_log.py` | Read the desktop cube's log (frames a second, memory) over USB **without restarting it**; `--save FILE` keeps a copy |
+| `tools/cube_survey.py` | Play every animation on the desktop cube and time its frames, over USB (about 23 min) |
 | `tools/audio_replay/reference.py` (+ `setup_ref_env.sh`) | Reference beats/downbeats for a song (beat_this or librosa) |
 | `tools/audio_replay/rhythm_suite.py`, `score_rhythm.py` | Tempo/beat regression over the song list, scored against references (slow) |
 | `tools/audio_replay/survey.py` | Screen candidate songs for the suite |

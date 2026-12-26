@@ -8,6 +8,7 @@
 #undef delay
 
 #include "TouchPad.h"
+#include "SoundQueue.h"
 #include "TouchPadPage.h"
 #include "PageNames.h"
 #include "AnimationArt.h"
@@ -53,6 +54,9 @@ static constexpr int kBurn = 0;
 // web/game_icons.jpg, put in flash by the build (platformio.ini).
 extern const uint8_t gameIconsStart[] asm("_binary_web_game_icons_jpg_start");
 extern const uint8_t gameIconsEnd[] asm("_binary_web_game_icons_jpg_end");
+// web/game_sounds.bin, the same way (tools/pack_game_sounds.py). May be empty.
+extern const uint8_t gameSoundsStart[] asm("_binary_web_game_sounds_bin_start");
+extern const uint8_t gameSoundsEnd[] asm("_binary_web_game_sounds_bin_end");
 
 namespace {
     portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
@@ -84,6 +88,7 @@ namespace {
         uint8_t ceiling = 0, setBrightness = 0, appliedBrightness = 0;
         float litAmps = 0, darkAmps = 0;
         bool held = false, ambient = true;
+        uint16_t fps10 = 0, gapMs = 0;  // frames a second x 10, longest gap; the last second
         uint32_t cardSerial = 0;
     } status;
 
@@ -96,6 +101,8 @@ namespace {
 
     // ---- Touch games (all under lock) ----
     TouchPad touch;
+    SoundQueue sounds;            // for the player's page
+    uint32_t soundPack = 0;       // names the pack, so pages may keep it; 0 = none
     int playRequest = -1;         // the latest tap wins
     int playIndex = 0;
     bool playPaused = false;
@@ -153,7 +160,7 @@ namespace {
         bool erase(uint32_t at, uint32_t n) { return esp_partition_erase_range(part, at, n) == ESP_OK; }
     } savedFlash;
     SavedMessages::Log<SavedFlash> savedLog(savedFlash);  // changed by the render task only
-    static_assert(MessageLogic::MAX_WIRE - 12 <= int(SavedMessages::MAX_BODY), "the longest message fits");
+    static_assert(MessageLogic::MAX_WIRE - MessageLogic::MAX_HEAD <= int(SavedMessages::MAX_BODY), "the longest message fits");
     // Under lock: what the pages asked for, waiting for the render task.
     SavedMessages::Typing typing;
     struct ToSave { uint32_t time; char body[SavedMessages::MAX_BODY + 1]; };
@@ -335,6 +342,10 @@ namespace {
                 messageStop = false;
                 playUsed = true;
                 const char *body = savedLog.saving() ? SavedMessages::bodyOf(msg) : nullptr;
+                if (!body || !strcmp(body, MessageLogic::STARTER)) {
+                    typing.ended(true, queueToSave);  // nothing written, or taken down
+                    body = nullptr;
+                }
                 if (body && msg[0] == 'm') typing.sent(body, now, queueToSave);
                 else if (body) typing.typed(body, now, queueToSave);
             }
@@ -395,6 +406,7 @@ namespace {
             const bool paused = playPaused;
             const int waiting = turnCount + turning;
             const bool msgUp = messageUp;
+            const int loop = mine ? sounds.current() : 0;
             char cube[55];
             memcpy(cube, stickers, sizeof(cube));
             char tiles[WebRemote::kMaxBoard + 1];
@@ -404,9 +416,9 @@ namespace {
             int n = snprintf(buf, sizeof(buf),
                 "{\"t\":%lu,\"game\":%d,\"paused\":%d,\"mine\":%d,\"busy\":%d,\"first\":%d,"
                 "\"burn\":%d,\"turns\":%d,\"cube\":\"%s\","
-                "\"w\":%d,\"d\":%d,\"h\":%d,\"msg\":%d,\"board\":\"%s\",\"games\":\"",
+                "\"w\":%d,\"d\":%d,\"h\":%d,\"msg\":%d,\"loop\":%d,\"snd\":%lu,\"board\":\"%s\",\"games\":\"",
                 stamp, index, paused, mine, busy, first, kBurn, waiting, cube,
-                RNDR_X, RNDR_Y, RNDR_Z, msgUp, tiles);
+                RNDR_X, RNDR_Y, RNDR_Z, msgUp, loop, (unsigned long)soundPack, tiles);
             // Names are set once at boot and never contain quotes.
             for (int i = 0; i < games && n < int(sizeof(buf)) - 40; ++i) {
                 n += snprintf(buf + n, sizeof(buf) - n, "%s%.24s", i ? "|" : "", gameNames[i]);
@@ -490,12 +502,12 @@ namespace {
             "\"held\":%d,\"holdReq\":%d,\"ambient\":%d,\"mode\":%d,\"strip\":\"%s\","
             "\"ceil\":%u,\"briSet\":%u,\"briApplied\":%u,\"briPct\":%u,"
             "\"supply\":\"" CUBINA_SUPPLY_TEXT "\",\"lit\":%.1f,\"dark\":%.1f,\"spd\":%u,"
-            "\"heap\":%u,\"heapMin\":%u,\"heapBlock\":%u,\"clients\":%u}",
+            "\"fps\":%.1f,\"gap\":%u,\"heap\":%u,\"heapMin\":%u,\"heapBlock\":%u,\"clients\":%u}",
             s.shaderPos, s.shaderCount, s.colorPos, s.colorCount,
             s.step, s.total, long(leftMs), (unsigned long)s.cardDurationMs,
             (unsigned long)s.cardSerial, s.held, hold, s.ambient, int(mode), s.strip,
             s.ceiling, s.setBrightness, s.appliedBrightness, bri,
-            s.litAmps, s.darkAmps, spd,
+            s.litAmps, s.darkAmps, spd, s.fps10 / 10.0f, unsigned(s.gapMs),
             unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
             unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
             unsigned(ws.count()));
@@ -518,12 +530,25 @@ namespace {
     // Below this, status messages are skipped: they are only for show.
     constexpr uint32_t kStatusHeap = 40000;
 
-    // Core 0: captive DNS, status four times a second, socket cleanup.
+    // What the game wants heard, to the player's page at once. Other pages
+    // stay quiet.
+    void sendSounds() {
+        char text[SoundQueue::TEXT];
+        portENTER_CRITICAL(&lock);
+        const bool any = sounds.take(text, sizeof(text)), owned = touch.owned(millis());
+        const uint32_t player = touch.player();
+        portEXIT_CRITICAL(&lock);
+        if (any && owned && soundPack && ESP.getFreeHeap() >= kStatusHeap && padWs.availableForWrite(player))
+            padWs.text(player, text);
+    }
+
+    // Core 0: captive DNS, sounds, status four times a second, socket cleanup.
     void statusTask(void *) {
         static char buf[2304];
         uint32_t lastSend = 0;
         for (;;) {
             dns.processNextRequest();
+            sendSounds();
             const uint32_t now = millis();
             if (uint32_t(now - lastSend) >= 250) {
                 lastSend = now;
@@ -605,6 +630,7 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div id="list" hidden></div>
 <h1 id="name">—</h1>
 <div class="sub" id="step"></div>
+<div class="sub" id="fps"></div>
 <div class="look"><button id="s0">◀</button><span id="shader"></span><button id="s1">▶</button></div>
 <div class="look"><button id="c0">◀</button><span id="color"></span><button id="c1">▶</button></div>
 <div class="sub" id="detail"></div>
@@ -675,6 +701,9 @@ function scaled(s,p){
 function show(){
  $('name').textContent=paint(st.name);
  $('step').textContent=st.ambient?('Animation '+st.step+' / '+st.total):'Not playing animations';
+ // Under about 20 a second, motion looks jerky.
+ $('fps').textContent=st.fps?Math.round(st.fps)+' frames a second · longest gap '+st.gap+' ms':'';
+ $('fps').style.color=st.fps&&st.fps<20?'#f55':'';
  $('mode').textContent=st.mode==2?'':'Guest mode: '+(st.mode?'someone is using the guest page.':'random play.')+' Tap anything to take over.';
  review();messages();
  look('s','shader','Paintbrush: '+paint(st.shader,st.color),st.sp,st.sn);
@@ -998,9 +1027,23 @@ namespace WebRemote {
             r->addHeader("Cache-Control", "max-age=31536000");
             request->send(r);
         });
+        // The game sounds. The page asks with the pack's number (state "snd"),
+        // so it may keep them until they change.
+        const size_t packed = size_t(gameSoundsEnd - gameSoundsStart);
+        if (packed > 1000) {  // an empty pack is only its index
+            soundPack = 2166136261u;
+            for (size_t i = 0; i < packed; i += 7) soundPack = (soundPack ^ gameSoundsStart[i]) * 16777619u;
+            soundPack |= 1;
+        }
+        server.on("/sounds.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
+            AsyncWebServerResponse *r = request->beginResponse(200, "application/octet-stream", gameSoundsStart,
+                                                               size_t(gameSoundsEnd - gameSoundsStart));
+            r->addHeader("Cache-Control", "max-age=31536000");
+            request->send(r);
+        });
         // The message page's preview art (pictures, font, colors, palettes),
         // read straight from flash.
-        server.on("/art4.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
+        server.on("/art5.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
             AsyncWebServerResponse *r = request->beginResponse(
                 "application/octet-stream", Message::artSize(),
                 [](uint8_t *buffer, size_t room, size_t from) -> size_t { return Message::art(buffer, room, from); });
@@ -1050,6 +1093,24 @@ namespace WebRemote {
                       CUBINA_WIFI_SSID, CUBINA_WIFI_CHANNEL,
                       WiFi.softAPIP().toString().c_str(), unsigned(ESP.getFreeHeap()));
     }
+
+    void countFrame() {
+        static uint32_t since = 0, last = 0, frames = 0, longest = 0;
+        const uint32_t now = micros();
+        if (uint32_t(now - last) > longest) longest = now - last;
+        last = now;
+        ++frames;
+        const uint32_t span = now - since;
+        if (span < 1000000) return;
+        portENTER_CRITICAL(&lock);
+        status.fps10 = uint16_t(uint64_t(frames) * 10000000 / span);
+        status.gapMs = uint16_t(longest / 1000 > 9999 ? 9999 : longest / 1000);
+        portEXIT_CRITICAL(&lock);
+        since = now;
+        frames = longest = 0;
+    }
+
+    void usbCommand(const char *msg) { handleCommand(msg, true); }
 
     void saveMessages() {
         static ToSave next;
@@ -1367,5 +1428,12 @@ namespace WebRemote {
         status.ambient = ambient;
         portEXIT_CRITICAL(&lock);
     }
+}
+
+// Render task. The status task sends them within about 10 ms.
+namespace GameSound {
+    void play(Id id) { portENTER_CRITICAL(&lock); sounds.play(id); portEXIT_CRITICAL(&lock); }
+    void background(Id id) { portENTER_CRITICAL(&lock); sounds.background(id); portEXIT_CRITICAL(&lock); }
+    void game(bool on) { portENTER_CRITICAL(&lock); sounds.game(on); portEXIT_CRITICAL(&lock); }
 }
 #endif

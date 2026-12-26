@@ -145,8 +145,11 @@ public:
                 }
                 auto color = ColorFromPalette(palette, index);
                 if (settings.starfield) color.nscale8(uint8_t(min(255.0f, 84.0f * p.life / p.decay)));
-                if (size == 0) drawParticlePoint(display, color);
-                else if (!settings.starfield || settings.trace) drawSmooth(display, color, false);
+                // Each star's nearest light at full color, as Black Hole (tried
+                // 2026-12-21, wanted after seeing it on the BurnCube, 2026-12-26).
+                if (!settings.starfield) SoftPoint::draw(display.x, display.y, display.z, PaletteUtils::fullValue(color));
+                else if (size == 0) drawParticlePoint(display, color);
+                else if (settings.trace) drawSmooth(display, color, false);
                 else drawBall(display, 0.65f + size / 64.0f, color, false);
             }
         });
@@ -557,7 +560,7 @@ public:
         while (keepRunning ? keepRunning() : TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) {
             const uint32_t now = millis();
             const uint32_t deltaMs = now - lastFrame;
-            if (deltaMs < (comparison ? TestDemo::ArmComparison::frameMs : 15u)) { yield(); continue; }
+            if (deltaMs < 15u) { yield(); continue; }
             lastFrame = now;
             const uint32_t elapsed = now - start;
             const int layout = (elapsed % pinwheelArmsCycleMs) / pinwheelArmHoldMs;

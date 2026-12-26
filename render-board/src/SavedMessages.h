@@ -8,7 +8,7 @@
 
 namespace SavedMessages {
 
-constexpr size_t MAX_BODY = 240;  // MessageLogic::MAX_WIRE without its 12-character head
+constexpr size_t MAX_BODY = 240;  // MessageLogic::MAX_WIRE without its MAX_HEAD
 
 // Plain copy: runs while the caller holds a spinlock, where the printf family
 // (which may take a lock of its own) must not. room includes the final 0.
@@ -23,8 +23,11 @@ inline void copyBody(char *to, size_t room, const char *from) {
 inline const char *bodyOf(const char *msg) {
     if (strncmp(msg, "msg:", 4) && strncmp(msg, "now:", 4)) return nullptr;
     const char *p = msg + 4;
-    for (int i = 0; i < 4; ++i, p += 2)
-        if (p[0] < '0' || p[0] > '9' || p[1] != ':') return nullptr;
+    for (int i = 0; i < 4; ++i) {  // four numbers of one or two digits
+        const char *from = p;
+        while (*p >= '0' && *p <= '9' && p - from < 2) ++p;
+        if (p == from || *p++ != ':') return nullptr;
+    }
     const size_t n = strlen(p);
     if (!n || n > MAX_BODY) return nullptr;
     for (const char *c = p; *c; ++c)

@@ -1,5 +1,6 @@
 #pragma once
 #include "TestDemo.h"
+#include "AppMemory.h"
 #include "CubeCore.h"
 #include "TextureEngine.h"
 #include "GeometryEngine.h"
@@ -333,7 +334,7 @@ public:
     }
 
     // Shared with Audio::animateJulia; normal animation retains timed c motion.
-    static void animateJulia(uint32_t durationMs, uint32_t frameMs = 40,
+    static void animateJulia(uint32_t durationMs, uint32_t frameMs = 16,
                              bool cycleColors = true, bool varyC = true) {
         JuliaRenderer::animateJulia(durationMs, frameMs, cycleColors, varyC);
     }
@@ -341,7 +342,7 @@ public:
     enum class FractalLook { Cavern, Sculpture, RecursiveCube };
 
     struct FractalSettings {
-        uint32_t frameMs = 40;        // Target 25fps; never add a full delay after a slow draw.
+        uint32_t frameMs = 16;        // No wait of its own: showCube() holds 60 a second.
         uint32_t colorCycleMs = 24000; // One continuous rainbow lap, independent of geometry.
         float cavernSpeed = 3.0f;     // Speed up all cavern motion and its palette cycle together.
         float cavernTravelRate = 0.10f; // Radians/s on a closed three-axis sampling path.
@@ -361,7 +362,7 @@ public:
         const bool holdInitialPose = scaffold;
         const float sceneRate = cavern ? constrain(settings.cavernSpeed, 0.05f, 8.0f) : 1.0f;
         const char *name = cavern ? "Fractal Cavern" :
-                           look == FractalLook::RecursiveCube ? "Recursive Cube" : "Fractal Sculpture";
+                           look == FractalLook::RecursiveCube ? "Waffles" : "Fractal Sculpture";
         const float halfSpan = max(1.0f, min(RNDR_CX, min(RNDR_CY, RNDR_CZ)));
         const float unitsPerVoxel = (cavern ? 0.45f : (scaffold ? 1.0f : 1.20f)) / halfSpan;
         // Linear Flow supplies the same cycling color sampler to both fields.
@@ -376,7 +377,7 @@ public:
                       cavern ? "translation X peak vox/s" : "tumble phase degrees/s",
                       double(cavern ? 0.25f * settings.cavernTravelRate * sceneRate / unitsPerVoxel
                                     : settings.sculptureTumbleRate));
-        if (scaffold) Serial.printf("Recursive Cube | scale cycle=%lums | continuous scale handoff\n",
+        if (scaffold) Serial.printf("Waffles | scale cycle=%lums | continuous scale handoff\n",
                                     (unsigned long)settings.scaffoldScaleMs);
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
             const uint32_t now = millis();
@@ -441,7 +442,7 @@ public:
     }
 
     struct RecursiveMouseSettings {
-        uint32_t frameMs=40;
+        uint32_t frameMs=16; // No wait of its own: showCube() holds 60 a second.
         uint32_t colorCycleMs=18000;
         float outerSpeed=36.0f;
         float centerSpeedMultiplier=3.0f;
@@ -484,9 +485,11 @@ public:
         constexpr unsigned tailPositions = RNDR_X*3 < 64 ? RNDR_X*3 : 64;
         const float tailLength = settings.tailLengthMultiplier*float(tailPositions-1);
         const unsigned tailSamples = unsigned(ceilf(tailLength*2));
+        static_assert(6*tailPositions*sizeof(GeometryEngine::Point3) <= SHARED_APP_MEMORY_BYTES, "Waffles' path must fit");
+        auto *path=reinterpret_cast<GeometryEngine::Point3 *>(SharedAppMemory);
         TextureState texture(MODE_LINEAR_FLOW, RainbowColors_p, 1280.0f/settings.colorCycleMs);
         float travel=0;
-        Serial.printf("Recursive Cube | 8 synchronized mice | outer=%.1f center-limit=%.1f vox/s | tail=%.1f vox | levels=%u | no hold\n",
+        Serial.printf("Waffles | 8 synchronized mice | outer=%.1f center-limit=%.1f vox/s | tail=%.1f vox | levels=%u | no hold\n",
                       double(settings.outerSpeed),double(settings.outerSpeed*settings.centerSpeedMultiplier),
                       double(tailLength),GeometryEngine::RecursiveCubePath::levelsForSpan(span));
         while (TestDemo::routineTimeRemaining(uint32_t(millis()-started), durationMs)) {
@@ -495,17 +498,25 @@ public:
             texture.advance(deltaMs);lastFrame=now;
             clearAll();
             travel=settings.advance(travel,span,deltaMs);
-            for(unsigned mouse=0;mouse<8;++mouse) for(unsigned age=0;age<=tailSamples;++age) {
-                const float behind=tailLength*age/tailSamples;
+            // All eight run the same path, mirrored: trace it once.
+            unsigned points=0;
+            for(;points<=tailSamples;++points) {
+                const float behind=tailLength*points/tailSamples;
                 if(behind>travel) break;
-                auto p=GeometryEngine::RecursiveCubePath::point(travel-behind,span);
-                if(mouse&1) p.x=span.x-p.x;
-                if(mouse&2) p.y=span.y-p.y;
-                if(mouse&4) p.z=span.z-p.z;
-                p.x+=offset.x;p.y+=offset.y;p.z+=offset.z;
-                CRGB color=texture.getFlowColor(uint8_t(mouse*32));
-                color.nscale8(uint8_t(255-240*age/tailSamples));
-                GeometryEngine::drawCrispVoxel(p,color);
+                path[points]=GeometryEngine::RecursiveCubePath::point(travel-behind,span);
+            }
+            for(unsigned mouse=0;mouse<8;++mouse) {
+                const CRGB head=texture.getFlowColor(uint8_t(mouse*32));
+                for(unsigned age=0;age<points;++age) {
+                    auto p=path[age];
+                    if(mouse&1) p.x=span.x-p.x;
+                    if(mouse&2) p.y=span.y-p.y;
+                    if(mouse&4) p.z=span.z-p.z;
+                    p.x+=offset.x;p.y+=offset.y;p.z+=offset.z;
+                    CRGB color=head;
+                    color.nscale8(uint8_t(255-240*age/tailSamples));
+                    GeometryEngine::drawCrispVoxel(p,color);
+                }
             }
             showCube();
             const uint32_t spent = uint32_t(millis()-now);
@@ -516,7 +527,7 @@ public:
 
 
     struct FibonacciSweepSettings {
-        uint32_t frameMs=40;
+        uint32_t frameMs=16; // No wait of its own: showCube() holds 60 a second.
         uint32_t sweepMs=8000;
         uint32_t edgeHoldMs=400;
         uint32_t colorCycleMs=18000;
@@ -645,7 +656,7 @@ public:
 
     enum class PrimeStudy { CoprimeWeave, PrimeSymmetry };
     struct PrimeStudySettings {
-        uint32_t frameMs=TestDemo::ArmComparison::frameMs;
+        uint32_t frameMs=16; // No wait of its own: showCube() holds 60 a second.
         uint32_t colorCycleMs=TestDemo::ArmComparison::colorCycleMs;
         float ribbonHalfWidthFraction=.22f;
         float ribbonSpeedMultiplier=2.0f;
@@ -711,12 +722,17 @@ public:
                 const float outerReach=.5f*sqrtf(float(RNDR_X)*RNDR_X+float(RNDR_Y)*RNDR_Y+float(RNDR_Z)*RNDR_Z);
                 const float innerReach=.13f*reach;
                 const unsigned arms[]={3,5,7};
+                // The arms reach past the faces: a piece this far out lights nothing.
+                const auto outside=[](float a,float b,float half) {
+                    constexpr float margin=.24f+1.2f; // drawSdfLine3D's reach.
+                    return min(a,b)>half+margin || max(a,b)<-half-margin;
+                };
                 for (unsigned figure=0;figure<3;++figure) {
                     const uint32_t spinPeriod=max(uint32_t(1),uint32_t(periods[figure]*2000 /
                         max(.01f,settings.primeArmSpeedMultiplier)));
                     const float phase=TWO_PI*float(elapsed % spinPeriod)/spinPeriod;
                     for (unsigned arm=0;arm<arms[figure];++arm) {
-                        const unsigned samples=unsigned(ceilf(outerReach*3));
+                        const unsigned samples=unsigned(ceilf(outerReach)); // The arms bend so little that one piece a light is enough.
                         GeometryEngine::Point3 previous{0,0,0};
                         for (unsigned sample=0;sample<=samples;++sample) {
                             const float t=float(sample)/samples;
@@ -725,7 +741,8 @@ public:
                             const float u=r*cosf(angle),v=r*sinf(angle);
                             auto point=rotation.apply(figure==0 ? GeometryEngine::Point3{u,v,0} :
                                 figure==1 ? GeometryEngine::Point3{0,u,v} : GeometryEngine::Point3{v,0,u});
-                            if (sample) {
+                            if (sample && !outside(previous.x,point.x,RNDR_CX) && !outside(previous.y,point.y,RNDR_CY) &&
+                                !outside(previous.z,point.z,RNDR_CZ)) {
                                 // Full value (owner, 2026-12-03, as Pinwheel
                                 // Arms): lift each Rainbow color so its
                                 // brightest channel is 255 (raw Rainbow peaks

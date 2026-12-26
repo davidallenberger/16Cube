@@ -92,7 +92,7 @@ int main(int argc,char**argv){
  const Case cases[]={
   {"Plane Trails",38,20,.12,[]{Card::animatePlaneTrails(20000);}},
   {"Birds",33,15,.85, /* More frames fill the gaps between its dots. */ []{Card::animateChunchunVolumetric(20000,0,128,32);}},
-  {"Lissajous",33,15,.12,[]{Card::animateChunchunLissajous(20000,0,128);}},
+  {"Pretzel",33,15,.12,[]{Card::animateChunchunLissajous(20000,0,128);}},
   {"Vector Arms",34,15,.12,[]{Card::animateVectorArms(20000,132);}},
   {"Comets",38,20,.12,[]{Card::animateComets(20000);}},
   {"Drift Rose",34,15,.25,[]{Card::animateDriftRose3D(20000,0,200,nullptr,nullptr,0,true);}},
@@ -105,7 +105,7 @@ int main(int argc,char**argv){
   {"Splat",38,19,.03,[]{Card::animateSplat(60000,SPLATMS);}},
   {"Bounce",57,37,.03,[]{Card::animateBounce(60000,BOUNCEMS);}},
   {"Pipes",32,15,.12,[]{Card::animateVerticalPipes(30000,PIPESMS);}},
-  {"Flying Box",44,25,.06,[]{Card::animateFlyingBox(60000,FLYMS);}},
+  {"Flying Boxes",44,25,.06,[]{Card::animateFlyingBox(60000,FLYMS);}},
  };
  for(const Case&c:cases){double base[5]={};
   for(uint32_t ms:check?std::vector<uint32_t>{c.tuned,17,25}:std::vector<uint32_t>{c.tuned-c.wait}){

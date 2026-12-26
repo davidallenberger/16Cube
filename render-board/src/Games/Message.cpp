@@ -15,13 +15,13 @@
 namespace {
     using MessageLogic::Settings;
 
-    // Text colors at full value (rule 19), in the page's order; the
-    // rainbow shimmer comes after them.
+    // Plain text colors at full value (rule 19), white last (owner,
+    // 2026-12-26); after them come the PALETTES, flowing.
     const CRGB TEXT[MessageLogic::TEXT_COLORS] = {
-        CRGB(255, 255, 255), CRGB(255, 0, 0),   CRGB(255, 110, 0), CRGB(255, 230, 0), CRGB(0, 255, 40),
-        CRGB(0, 220, 255),   CRGB(0, 40, 255),  CRGB(150, 0, 255), CRGB(255, 0, 140)};
-    const char *const TEXT_NAMES[MessageLogic::TEXT_COLORS + 1] = {
-        "white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "rainbow shimmer"};
+        CRGB(255, 0, 0),   CRGB(255, 110, 0), CRGB(255, 230, 0), CRGB(0, 255, 40),
+        CRGB(0, 220, 255),   CRGB(0, 40, 255),  CRGB(150, 0, 255), CRGB(255, 0, 140), CRGB(255, 255, 255)};
+    const char *const TEXT_NAMES[MessageLogic::TEXT_COLORS] = {
+        "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "white"};
 
     // Moving backgrounds from our shader family; the last is Off.
     const ShaderMode SHADERS[MessageLogic::BACKGROUNDS] = {
@@ -45,8 +45,18 @@ namespace {
 #endif
 
     CRGBPalette16 backgroundPalette(const Settings &s) {
-        return s.background == MessageLogic::BACKGROUNDS - 1 ? CRGBPalette16(CRGB::Black)
-                                                             : CRGBPalette16(*PALETTES[s.palette]);
+        return s.background == MessageLogic::OFF ? CRGBPalette16(CRGB::Black) : CRGBPalette16(*PALETTES[s.palette]);
+    }
+
+    // Text has to be readable: the same colors at full value, and the next
+    // color in place of black (Lava and Heat have some).
+    CRGBPalette16 textPalette(uint8_t index) {
+        CRGBPalette16 p = *PALETTES[index];
+        for (int i = 15; i >= 0; --i) p[i] = p[i] ? PaletteUtils::fullValue(p[i]) : p[(i + 1) % 16];
+        return p;
+    }
+    const char *paletteName(ShaderMode mode, uint8_t index) {
+        return mode == MODE_SOLID ? "none" : mode == MODE_HIPHOTIC ? "its own" : PALETTE_NAMES[index];
     }
 
     // The sides and the top and bottom, like the scroller between letters.
@@ -68,6 +78,21 @@ namespace {
                 CRGB c = bg.getColor(u, w, h);
                 c.nscale8(keep);
                 setVoxel(u, w, h, c);
+            }
+        }
+    }
+
+    // Nothing written and no background: a dim rainbow moves through the top
+    // and bottom layers, so the cube never looks dead (owner, 2026-12-26).
+    void drawWaiting(TextureState &rainbow) {
+        const uint8_t keep = 255 - DIM_PERCENT * 255 / 100;
+        for (uint8_t x = 0; x < RNDR_X; ++x) {
+            for (uint8_t y = 0; y < RNDR_Y; ++y) {
+                for (uint8_t z : {uint8_t(0), uint8_t(RNDR_Z - 1)}) {
+                    CRGB c = rainbow.getColor(x, y, z);
+                    c.nscale8(keep);
+                    setVoxel(x, y, z, c);
+                }
             }
         }
     }
@@ -176,12 +201,15 @@ namespace {
         static Settings named;
         static bool any = false;
         const bool same = any && s.live && s.size == named.size && s.color == named.color &&
-                          s.background == named.background && s.palette == named.palette;
+                          s.background == named.background && s.palette == named.palette ;
         named = s;
         any = true;
-        if (!same) Serial.printf("[Message] \"%s\" size %s, text %s, background %s, palette %s, until stopped, %lu s around\n",
-                      text, s.size ? "Full" : "Big", TEXT_NAMES[s.color], SHADER_NAMES[s.background],
-                      s.background == MessageLogic::BACKGROUNDS - 1 ? "none" : PALETTE_NAMES[s.palette],
+        const bool plain = s.color < MessageLogic::TEXT_COLORS;
+        const uint8_t flowing = plain ? 0 : s.color - MessageLogic::TEXT_COLORS;
+        if (!same) Serial.printf("[Message] \"%s\" size %s, text %s%s, background %s, palette %s, until stopped, %lu s around\n",
+                      text, s.size ? "Full" : "Big", plain ? "" : "flowing ",
+                      plain ? TEXT_NAMES[s.color] : PALETTE_NAMES[flowing], SHADER_NAMES[s.background],
+                      paletteName(SHADERS[s.background], s.palette),
                       (unsigned long)(runMs / 1000));
         const size_t end = strlen(text);
         memset(text + end, ' ', lead);
@@ -194,8 +222,8 @@ namespace {
         Letters::stepDelay = nextStep;
         Letters::place = &place;
         steppedMs = millis();
-        if (s.color == MessageLogic::RAINBOW) {
-            Letters::scrollTextCycles(text, 0, scale, scale, STEP_MS, CRGBPalette16(RainbowColors_p),
+        if (!plain) {
+            Letters::scrollTextCycles(text, 0, scale, scale, STEP_MS, textPalette(flowing),
                                       MODE_LINEAR_FLOW, bgPal, bgMode, false, DIM_PERCENT, false);
         } else {
             Letters::scrollTextCycles(text, 0, scale, scale, STEP_MS, TEXT[s.color], bgPal, bgMode,
@@ -212,6 +240,7 @@ void Message::run() {
     placeTotal = 0;
     Settings last;  // the background keeps moving between messages
     TextureState bg(SHADERS[last.background], backgroundPalette(last), 1.0f);
+    TextureState waiting(MODE_LINEAR_FLOW, CRGBPalette16(RainbowColors_p), 1.0f);
     uint32_t then = millis();
     publish(false);
     while (true) {
@@ -231,6 +260,18 @@ void Message::run() {
                 bg.phase = place.phase;
                 bg.internalPhase = place.finePhase;
                 place.position = placeTotal = 0;
+            } else if (MessageLogic::parseLook(in, s)) {
+                // No text: only the background, moving on from where it is.
+                publish(false);
+                if (s.background != last.background || s.palette != last.palette)
+                    Serial.printf("[Message] no text, background %s, palette %s\n", SHADER_NAMES[s.background],
+                                  paletteName(SHADERS[s.background], s.palette));
+                const uint32_t phase = bg.phase;
+                const float finePhase = bg.internalPhase;
+                last = s;
+                bg = TextureState(SHADERS[last.background], backgroundPalette(last), 1.0f);
+                bg.phase = phase;
+                bg.internalPhase = finePhase;
             } else {
                 Serial.println("[Message] refused a message that breaks the page's rules");
             }
@@ -238,9 +279,11 @@ void Message::run() {
 #endif
         const uint32_t now = millis();
         bg.advance(now - then);
+        waiting.advance(now - then);
         then = now;
         clearAll();
-        drawBackground(bg);
+        if (last.background == MessageLogic::OFF) drawWaiting(waiting);
+        else drawBackground(bg);
         showCube();
         delay(10);
     }
@@ -258,14 +301,15 @@ void Message::renderIcon(TextureState &) {
 // pictures: 256 color codes each, top row first
 // colors: r, g, b for each code
 // font: the 95 printable characters, 8 rows each
-// palettes: 16 r, g, b entries each, in the page's order
+// palettes: 16 r, g, b entries each, in the page's order: the backgrounds',
+// then the text's
 namespace {
     constexpr size_t HEAD = 4, PICTURES = size_t(NUMBER_OF_ICONS) * ICON_SIZE, COLORS = ICON_COLOR_COUNT * 3,
-                     FONT = 95 * 8, PALETTE_BYTES = MessageLogic::PALETTES * 48;
+                     FONT = 95 * 8, PALETTE_BYTES = 2 * MessageLogic::PALETTES * 48;
 
     uint8_t artByte(size_t i) {
         if (i < HEAD) {
-            const uint8_t head[HEAD] = {1, NUMBER_OF_ICONS, ICON_COLOR_COUNT, MessageLogic::PALETTES};
+            const uint8_t head[HEAD] = {1, NUMBER_OF_ICONS, ICON_COLOR_COUNT, 2 * MessageLogic::PALETTES};
             return head[i];
         }
         i -= HEAD;
@@ -275,7 +319,9 @@ namespace {
         i -= COLORS;
         if (i < FONT) return readableFont[32 * 8 + i];
         i -= FONT;
-        const CRGB c = CRGBPalette16(*PALETTES[i / 48])[int(i % 48 / 3)];
+        const uint8_t n = uint8_t(i / 48);
+        const CRGBPalette16 p = n < MessageLogic::PALETTES ? CRGBPalette16(*PALETTES[n]) : textPalette(n - MessageLogic::PALETTES);
+        const CRGB c = p[int(i % 48 / 3)];
         return c.raw[i % 3];
     }
 }

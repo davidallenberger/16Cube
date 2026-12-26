@@ -1,4 +1,5 @@
 #include "CubeSystem.h"
+#include "GameSound.h"
 #include "AppMemory.h"
 #include "SpacerCheck.h"
 #include "TestDemo.h"
@@ -264,6 +265,7 @@ void CubeSystem::frameCheckpoint() {
     // app must start with the new source's frame, not the preceding source.
     // This also advances the single musical clock once for the drawing pass.
 #if CUBINA_WEB_REMOTE
+    WebRemote::countFrame();
     WebRemote::saveMessages();  // the last frame is out, the next not begun
     RemoteInputs::Control c = RemoteInputs::beginFrame();
     touchCheckpoint(c);  // may wait here while a game is paused, or leave it
@@ -533,6 +535,7 @@ void CubeSystem::handleApp() {
         const bool tetris = app == Tetris::run || app == Tetris2d::run;
         RemoteInputs::setActivity(tetris ? RenderReport::Activity::Tetris
                                          : RenderReport::Activity::Other);
+        const GameSound::Session sound(selectedMenuIndex >= FIRST_GAME && selectedMenuIndex <= LAST_GAME);
         app();
     } catch (AppExit exit) {
         RemoteInputs::setActivity(RenderReport::Activity::Other);
