@@ -1,9 +1,9 @@
 #pragma once
 // Phone web remote (CUBINA_WEB_REMOTE=1 only). docs/ideas/WEB_REMOTE.md.
 //
-// The render board's radio runs an open access point "Cubina". The guest
-// page (games and animations, TouchPadPage.h) is at http://192.168.4.1, the
-// owner's page at http://192.168.4.1/admin. Threads:
+// The render board's radio runs an access point "Cubina" with a password. The
+// guest page (games and animations, TouchPadPage.h) is at http://192.168.4.1,
+// the owner's page, behind a PIN, at http://192.168.4.1/admin. Threads:
 //   - Wi-Fi, the web server and the status sender run on core 0. They only
 //     write the request mailbox and read the status snapshot below.
 //   - The render task (core 1) takes requests once per frame at
@@ -108,6 +108,10 @@ namespace WebRemote {
     void publishBoard(const char *text);
     // The page's speed slider, in percent of the usual text speed.
     uint16_t messageSpeed();
+
+    // Render task, once per frame, when no frame is on its way to the LEDs:
+    // at most one short flash write for the saved messages.
+    void saveMessages();
 
     // Render task: the game now running (0 = none) and whether it waits.
     void publishPlay(int index, bool paused);

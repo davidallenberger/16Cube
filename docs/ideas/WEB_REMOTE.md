@@ -18,7 +18,7 @@ desktop). Env
 
 | | Guest page | Owner's page |
 | --- | --- | --- |
-| Address | http://192.168.4.1 (any unknown address, and the older `/play`, lands here) | http://192.168.4.1/admin, or hold the word **Cubina** on the menu for 3 seconds |
+| Address | http://192.168.4.1 (any unknown address, and the older `/play`, lands here) | http://192.168.4.1/admin, then the PIN |
 | For | One tablet, held sideways: Animations first, then the games | Review and tuning: everything described below |
 | List | Every animation as a tile, by group; **Surprise me** | Every animation by number, in deck order; **Continue from** the last one reviewed on this tablet |
 | Order | Next and Previous follow the deck; Auto-play is random | All of it follows the deck |
@@ -40,7 +40,44 @@ Wi-Fi changes nothing):
   touch while Auto-play is off. With Auto-play on it keeps going in deck
   order (the whole deck takes longer than that on the BurnCube).
 
-There is no password yet, so anyone who knows `/admin` can open it.
+## Wi-Fi password, PIN and saved messages (owner, 2026-12-23)
+
+**Private file.** `render-board/cube_secrets.ini` holds the Wi-Fi password and
+the owner's 6-digit PIN. Git ignores it. The remote envs do not build without
+it. To make a new one:
+
+```ini
+owner_pin = <put pin here>
+wifi_password = <put wifi PW here>
+```
+
+`tools/cube_secrets.py` turns it into a header in the ignored build folder. Do
+not make these build flags: VS Code copies build flags into
+`.vscode/c_cpp_properties.json`, which git tracks. The firmware files under
+`render-board/.pio` contain both values, so do not share those either. Both
+cubes use the same file.
+
+**PIN.** The cube checks it, not the page. The right PIN gives that phone a
+pass (a random cookie) for 12 hours, or until the cube is switched off or
+**Lock this page** is tapped. The page, its live link and the saved messages
+all need the pass. After five wrong tries everyone waits 1 minute, then 2, 4,
+8 and 15 after each further one; phones that already have a pass keep it.
+
+**Saved messages.** Off until switched on under **Messages people send** on the
+owner's page; the switch is remembered through a power loss. Up to 3,000
+messages, text and time only. Read shows the newest first; Download makes a
+text file; Delete all empties the list at once and the storage at the next
+power-up.
+
+- While someone types live, the text is saved once: on Send, on Clear, when
+  they leave, after 20 s without typing, or when most of it is deleted for
+  something new. The last 20 s of typing is lost if the power goes.
+- The cube has no clock. The time comes from the last page that connected.
+- **Every upload deletes them** (`tools/blank_saved_messages.py`), and the cube
+  deletes any it finds from a different build at power-up. Download first.
+- They live in the data partition nothing else uses (`SavedMessages.h`). See
+  the exception to the flash rule in section 3.
+
 
 Names, groups and the one-sentence descriptions are in `CardText.h`: add a
 line there for every new card, and a small drawing in `AnimationArt.h`
@@ -70,7 +107,7 @@ the serial log and saved settings keep the code names:
 ~/.platformio/penv/bin/pio run -d render-board -e burncube_remote -t upload
 ```
 
-Join the open Wi-Fi network **Cubina** and open http://192.168.4.1/admin.
+Join the Wi-Fi network **Cubina** and open http://192.168.4.1/admin.
 It opens with **Auto-play Off**:
 cards change only on Next or Previous. Tap Auto-play to turn it on: the next
 card comes by itself after 30 s on the BurnCube (icons 20 s, messages two
@@ -285,6 +322,11 @@ Rules that follow:
 1. **No flash writes after the LEDs start.** `WiFi.persistent(false)`, no
    NVS, no SPIFFS or LittleFS, no OTA. Brightness and speed live in RAM and
    reset on reboot, to the ceiling and 100 %. That is today's behavior.
+   **One exception (2026-12-23): saved messages.** `WebRemote::saveMessages()`
+   writes at most one record (up to 252 bytes) per frame, on the render task,
+   after the last frame has gone out and before the next one starts. Nothing
+   is erased after the LEDs start. Reading is through mapped memory only:
+   `esp_partition_read` stops the cache just like a write.
 2. **Start Wi-Fi in `setup()` before `initCube()`.** PHY calibration may write
    NVS on first start; it does so before any LED frame is sent.
 3. Keep the tested four DMA buffers. No other driver flags change.
@@ -343,7 +385,7 @@ only records requests.
 
 ## Owner answers (2026-12-17)
 
-- Wi-Fi: **open network** for now (testing at home).
+- Wi-Fi: **open network** for now (testing at home). WPA2 since 2026-12-23.
 - Desktop heap measurement env: Claude's call. It will be added as a
   separate env; the desktop's own `esp32dev` env stays unchanged.
 - Advance: today the BurnCube auto-advances every 15 s because it had no

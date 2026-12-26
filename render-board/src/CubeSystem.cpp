@@ -262,6 +262,7 @@ void CubeSystem::frameCheckpoint() {
     // app must start with the new source's frame, not the preceding source.
     // This also advances the single musical clock once for the drawing pass.
 #if CUBINA_WEB_REMOTE
+    WebRemote::saveMessages();  // the last frame is out, the next not begun
     RemoteInputs::Control c = RemoteInputs::beginFrame();
     touchCheckpoint(c);  // may wait here while a game is paused, or leave it
 #else
