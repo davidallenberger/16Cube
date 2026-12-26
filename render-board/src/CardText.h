@@ -11,7 +11,9 @@ constexpr CardText kCardText[] = {
     {CONCEPT_SHAPE_OCTAHEDRON, "Shapes", "Octahedron", "A spinning diamond in two colors"},
     {CONCEPT_SHAPE_MERKABA, "Shapes", "Merkaba", "Two pyramids locked together in a tumbling star"},
     {CONCEPT_SHAPE_CYLINDER, "Shapes", "Cylinder", "A tumbling drum with caps in another color"},
+    {CONCEPT_SCENE_CYLINDER_SMOOTH, "Shapes", "Cylinder Smooth", "The tumbling drum with a cleaner edge"},
     {CONCEPT_SHAPE_HEMISPHERES, "Shapes", "Hemispheres", "Two half balls that part, meet and tumble"},
+    {CONCEPT_SCENE_HEMISPHERES_SMOOTH, "Shapes", "Hemispheres Smooth", "The tumbling half balls with a cleaner edge"},
     {CONCEPT_SHAPE_HOURGLASS, "Shapes", "Cones", "Two cones joined at the tip, tumbling"},
     {CONCEPT_SCENE_SHAPE_MORPH, "Shapes", "Shape Morph", "One solid shape melts into the next"},
 

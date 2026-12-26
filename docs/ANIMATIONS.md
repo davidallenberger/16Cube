@@ -32,7 +32,9 @@ audition has its own per-palette Next stepping.
 | 4 | Octahedron | Shapes.h | Spinning solid; two contrasting halves are available through shape color hooks. BurnCube only: spin at 125% (owner 2026-12-20). |
 | 5 | Merkaba | Shapes.h | Tumbling interlocking tetrahedra; component contrast schemes. |
 | 6 | Cylinder | Shapes.h | Tumbling body and end caps. |
+| Trial | Cylinder Smooth | SmoothSolids.h | Right after Cylinder (owner 2026-12-26). Same size, turning and colors; the edge fades evenly over one light instead of in three steps over two. Keeps the end color where it touches the outside of the cube, which is intentional. |
 | 7 | Hemispheres | Shapes.h | Opposed hemispheres; expansion or tumble. |
+| Trial | Hemispheres Smooth | SmoothSolids.h | Right after Hemispheres (owner 2026-12-26). Same change of edge; tumbles only. |
 | 8 | Cones (was Opposing Cones) | Shapes.h | Tumbling pinched waist profile (renamed from Hourglass, owner 2026-12-17; code keeps SHAPE_HOURGLASS). |
 | 9 | Shape Morph | ShapeMorph.h / GeometryEngine.h | Complete: five full-size solids, random next shape without immediate repeats; static gradients/solids crossfade during morphs; grows from nothing; 0.5s holds. |
 | 10 | Hinge Dance | Planes.h | Every wall on whole lights (Crisp promoted, Smooth deleted, owner 2026-12-20 on the BurnCube). BurnCube only: 125% speed. 50/50 ordinary-only or folding-enabled run; enabled runs fold on 1/4 of transitions. |
