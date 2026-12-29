@@ -216,7 +216,7 @@ static void sendFrame() {
     packet.session = session;
     packet.sequence = frameIndex + 1;
     packet.modeRevision = 1;
-    packet.mode = CubinaWire::Mode::AudioBluetooth;
+    packet.mode = CubinaWire::Mode::AudioLine;
     packet.flags = CubinaWire::SOURCE_READY;
     packet.capturedMs = 5000 + clockUs / 1000;
     CubinaWire::writeAudio(packet, payload, hops[hopCursor].beats);

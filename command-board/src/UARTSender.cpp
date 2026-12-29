@@ -10,17 +10,13 @@ using namespace CubinaWire;
 
 namespace {
     // A global ceiling for every encoded packet, including mode demands,
-    // gamepad packets and heartbeats. At most one new packet is submitted per
+    // and heartbeats. At most one new packet is submitted per
     // 16,667 us. This is separate from a source's desired update cadence.
     constexpr uint32_t MINIMUM_PACKET_INTERVAL_US = 16667;
 
     uint32_t dataPeriod (Mode mode) {
         if (audioMode (mode)) {
             return SendTiming::AudioPeriodUs;
-        }
-
-        if (mode == Mode::Game) {
-            return SendTiming::GamePeriodUs;
         }
 
         return SendTiming::DepthPeriodUs;
@@ -58,18 +54,6 @@ namespace {
             }
         }
 
-        // A game snapshot must carry the presses consumed by takeForSend(),
-        // even on a mode demand or heartbeat. Otherwise a Status packet
-        // could silently swallow a quick button tap.
-        if (state.mode == Mode::Game && state.ready) {
-            packet.type = Type::Gamepads;
-            packet.length = GAMEPAD_BYTES;
-
-            for (int i = 0; i < 2; ++i) {
-                writePad (packet.payload + 15 * i, state.pads[i]);
-                put32 (packet.payload + 30 + 4 * i, state.presses[i]);
-            }
-        }
         return packet;
     }
 
@@ -84,11 +68,11 @@ namespace {
 
         for (;;) {
             // This first copy only decides whether work is due. It does not
-            // clear button latches or hold a mutex across UART operations.
+            // take the pending attack or hold a mutex across UART operations.
             const CommandSnapshot view = CommandState::snapshot ();
             const uint32_t now = micros ();
 
-            // Check the global limit before taking/clearing event latches.
+            // Check the global limit before taking the pending attack.
             // A new mode demand waits at most the remaining packet interval;
             // it cannot bypass this ceiling by generating extra Status frames.
             if (!packetDeadline.due(now)) {
@@ -98,7 +82,7 @@ namespace {
 
             const bool changed = view.revision != seenRevision;
             const bool carriesData =
-                audioMode (view.mode) || view.mode == Mode::Game || view.mode == Mode::Depth;
+                audioMode (view.mode) || view.mode == Mode::Depth;
             const bool dataDue = carriesData && freshSource (view) && dataDeadline.due (now);
             const bool statusDue = changed || view.playbackHeld != seenHold || statusDeadline.due (now);
 
@@ -109,10 +93,11 @@ namespace {
 
             // Take the latest complete state at transmission time. Acquisition
             // can keep publishing while Serial2.write() runs on this task.
-            // Only this copy operation consumes pending game-button latches.
+            // Only this copy takes the pending attack.
             CommandSnapshot state = CommandState::takeForSend (dataDue);
-            state.ready = state.ready && (state.mode == Mode::Animation ||
-                                          uint32_t (millis () - state.capturedMs) <= 250);
+            // Animation and games need no data from this board, so theirs is never old.
+            const bool sendsData = audioMode (state.mode) || state.mode == Mode::Depth;
+            state.ready = state.ready && (!sendsData || uint32_t (millis () - state.capturedMs) <= 250);
 
             // Acquisition may have changed modes between the two snapshots.
             // Compare the state we will actually send, not the earlier view.

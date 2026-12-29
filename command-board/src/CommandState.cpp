@@ -7,7 +7,6 @@
 namespace {
     SemaphoreHandle_t mutex = nullptr;
     CommandSnapshot state;
-    uint32_t previous[2] = {};
 } // namespace
 void CommandState::begin() {
     mutex = xSemaphoreCreateMutex();
@@ -27,12 +26,6 @@ void CommandState::selectMode(CubinaWire::Mode m) {
     state.stepBack = false;
     state.ready = false;
     state.audio = {};
-    state.pads[0] = GamepadState();
-    state.pads[1] = GamepadState();
-    state.presses[0] = 0;
-    state.presses[1] = 0;
-    previous[0] = 0;
-    previous[1] = 0;
     memset(state.depth, 0, sizeof(state.depth));
     state.capturedMs = millis();
     xSemaphoreGive(mutex);
@@ -67,19 +60,6 @@ void CommandState::publishAudio(const AudioPayload &a, uint32_t b) {
     state.ready = true;
     xSemaphoreGive(mutex);
 }
-void CommandState::publishGamepads(const GamepadState &a, const GamepadState &b) {
-    xSemaphoreTake(mutex, portMAX_DELAY);
-    state.pads[0] = a;
-    state.pads[1] = b;
-    for (int i = 0; i < 2; ++i) {
-        uint32_t now = CubinaWire::buttons(state.pads[i]);
-        state.presses[i] |= now & ~previous[i];
-        previous[i] = now;
-    }
-    state.capturedMs = millis();
-    state.ready = true;
-    xSemaphoreGive(mutex);
-}
 void CommandState::publishDepth(const uint8_t *bits) {
     xSemaphoreTake(mutex, portMAX_DELAY);
     memcpy(state.depth, bits, sizeof(state.depth));
@@ -94,8 +74,6 @@ CommandSnapshot CommandState::takeForSend(bool consumeAudio) {
         state.audio.attackStrength = 0;
         state.audio.attackBands = 0;
     }
-    state.presses[0] = 0;
-    state.presses[1] = 0;
     xSemaphoreGive(mutex);
     return s;
 }

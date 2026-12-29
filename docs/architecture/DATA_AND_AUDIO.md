@@ -4,17 +4,17 @@
 
 ## From input to a display frame
 
-1. `SignalAcquisition` polls debounced buttons and gamepads, configures the
-   active audio source, reads PCM, and computes features. It publishes through
-   `CommandState`, whose mutex protects short state copies.
+1. `SignalAcquisition` polls the debounced buttons and starts the chosen
+   `AudioSource`; `AudioProcessor` reads its samples and computes features. It
+   publishes through `CommandState`, whose mutex protects short state copies.
 2. `UARTSender` takes the latest snapshot, retains short-event information,
    explicitly encodes the packet, and sends it over Serial2.
 3. Render `UARTReceiver` validates bytes and updates private caches, freshness
    times, and pending event latches under its own mutex.
 4. `CubeSystem::frameCheckpoint()` calls `RemoteInputs::beginFrame()` on the
-   render task. It freezes matching control/audio/gamepad state and releases
+   render task. It freezes matching control/audio state and releases
    the mutex before any app escape or drawing.
-5. The renderer reads `RemoteInputs::audio()` and/or gamepad/depth accessors,
+5. The renderer reads `RemoteInputs::audio()`, `gamepad()` (the touch page) or `depth()`,
    updates its state, draws, and calls `showCube()` for output and the next
    checkpoint. Repeated audio reads within the drawing pass are stable.
 
@@ -24,7 +24,8 @@ window. Multiple attacks between frames can coalesce into one visible event.
 ## Wire format and event semantics
 
 [`SharedProtocol.h`](../../shared/SharedProtocol.h) is the only wire-format
-source. Current version is **6** (v4 added the `SPECTRUM_CORRECTED` audio flag, v5 the `PLAYBACK_BACK` flag, v6 six structure bytes). Both boards must run the same version. Packet fields use explicit little-endian
+source. Its `VERSION` comment lists what each version added.
+Both boards must run the same version, so flash them together. Packet fields use explicit little-endian
 serialization; sending `sizeof(AudioPayload)` would include layout-dependent
 padding and is prohibited.
 
@@ -33,19 +34,20 @@ padding and is prohibited.
 | Framing | COBS-encoded bytes followed by a zero delimiter |
 | Integrity | CRC-16/CCITT-FALSE, polynomial 0x1021, initial 0xFFFF |
 | Header | 22 bytes: version, type, mode, flags, payload length, session, mode revision, sequence, captured timestamp |
-| Types | Status, Audio, Gamepads, Depth |
-| Payload lengths | Status 0; Audio 44; Gamepads 38; Depth 512 bytes |
+| Types | Status, Audio, Depth |
+| Payload lengths | Status 0; Audio 49; Depth 512 bytes |
 | Transport | 921,600 baud, UART 8N1 |
 | Scheduling | At most one packet submission per 16,667 µs, including mode/status packets |
-| Desired source cadence | Audio/game 16,667 µs; depth 33,334 µs; status heartbeat 200,000 µs |
+| Desired source cadence | Audio 16,667 µs; depth 33,334 µs; status heartbeat 200,000 µs |
 | Parser recovery | Bounded buffers, overflow discard through delimiter, 50 ms inter-byte timeout |
 | Fresh data | Receiver data expires after 250 ms; link expires after 1,000 ms |
 
-Audio's 44 bytes comprise the original 21 feature bytes (mode, beat,
+Audio's 49 bytes comprise the original 21 feature bytes (mode, beat,
 volumeRaw, volumeSm, average, 16 bands), a 32-bit kick counter, tempo BPM×100,
 phase, confidence/flags, general attack count/strength/band mask, and (v6)
 strong/weak beat with its confidence, section intensity, and presence for
-low/mid/high. In NEW processing, general attacks come from the shared hit
+low/mid/high, (v7) beat in phrase with its confidence, and (v8) voice,
+syllable and section counts. General attacks come from the shared hit
 detector (`HitDetector.h`: adaptive cutoff, no refractory pause) and its
 bass-group hits are also sent as the kick count. The
 session changes on command reboot. Revision changes for each mode demand,
@@ -65,11 +67,9 @@ frame can contain several groups. A dedicated kick and a general bass event
 merge into one `bassKick` boolean; `dedicatedBassKick` remains available.
 A count delta is not a request to render every missed historical event.
 
-Gamepad snapshots include held state and latched presses between updates.
-`gamepad()` includes one-frame taps; `heldGamepad()` excludes synthetic taps
-and is used for Home duration. `shared/GamepadState.h` defines the portable
-buttons/axes contract. The touch pad page fills it; the command board sends
-neutral pads (Bluetooth gamepads were removed 2026-12-25).
+Game mode needs no data from the command board: its status heartbeat says the
+mode is ready. The pad comes from the touch page, straight to the render board
+(`TouchPad.h`, `GamepadState.h`), and includes taps shorter than a frame.
 
 ## Capture and spectrum
 
@@ -93,7 +93,7 @@ For example, band 0 is slot 1 near 61 Hz, band 1 slot 2 near 122 Hz. These are
 FFT measurement ranges, not sharp acoustic filters or musical note detectors.
 Bands run low-to-high in `fftResult[16]`.
 
-Command defaults in `SignalAcquisition.cpp`:
+Command defaults in `AudioTuning.cpp`:
 
 | Control | Default | Meaning |
 | --- | --- | --- |
@@ -114,10 +114,10 @@ gate, the input-correction corner, the AGC reference and the kick floor.
 Each physical input remembers its assigned profile in NVS and loads it when
 selected; unsaved profiles fall back to compiled per-input values (the mic
 uses no correction). `tools/audio_replay/calibrate.py` measures and saves a
-profile over USB serial (`CAL ...` commands, see SignalAcquisition.cpp).
+profile over USB serial (commands listed in `SerialCommands.h`).
 Correct per-profile data is what lets one visual tuning serve every source.
 Expedient phase: profiles live in NVS; when a configuration is final, copy
-its values into the compiled defaults.
+its values into the defaults in `AudioSource.cpp`.
 
 The silence gate listens to the uncorrected input above about 150 Hz. In
 silence the receiver chain emits short ~60 Hz rumble bursts up to about
@@ -254,12 +254,14 @@ stops it. There is no relay yet, so the player and the line input share one
 jack. The player has its own profile, `dfp-pcm1808`.
 Repeating a working active audio source calls `repeatModeDemand()` without
 tearing down I2S. The Depth-labelled button currently toggles playback Hold.
-SD and DJ demands are mapped to the wired ADC path by the current acquisition
-control path; there is no button cycling through hidden sources.
-`SourceAdapters` supplies weak extension hooks for external selection, SD PCM,
-and depth occupancy. Default SD/depth reads return false. Depth's renderer and
-512-byte transport exist, but this is not a working camera pipeline without
-an adapter implementation.
+
+Each source is one entry in `AudioSource.cpp`: its converter (`Pcm1808.h` or
+`Inmp441.h`), gain, noise floor, calibration profile, and how to start and stop
+it. Everything after the converter is the same code for all of them. Another
+source on the line input, such as a DJ deck, is one more entry.
+
+`DepthCamera` is a weak hook that returns no data until a camera is connected.
+Depth's renderer and 512-byte transport exist and wait for it.
 
 For effect inventory see [the catalog](../ANIMATIONS.md) and
 [audio routines](../AUDIO.md); for tuning history see the journals in

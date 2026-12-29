@@ -1,6 +1,6 @@
 # Audio replay
 
-Runs the **unmodified** command-board analysis (`SignalAcquisition.cpp`, the
+Runs the **unmodified** command-board analysis (`AudioProcessor.cpp`, the
 real arduinoFFT) on a WAV file on the Mac and logs every published
 `AudioPayload`. Use it to baseline and A/B audio-processing changes without
 hardware.

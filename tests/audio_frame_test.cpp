@@ -23,7 +23,7 @@ int main() {
     using RemoteInputs::Detail::AudioFrameClock;
     RemoteInputs::begin();
     Packet packet;
-    packet.mode = Mode::AudioBluetooth;
+    packet.mode = Mode::AudioLine;
     packet.flags = SOURCE_READY;
     packet.session = 1;
     packet.modeRevision = 1;
@@ -145,7 +145,7 @@ int main() {
     assert(!RemoteInputs::audio().bassKick && !RemoteInputs::audio().midAttack);
 
     // Source data expires even while heartbeats keep the link alive.
-    packet.mode = Mode::AudioBluetooth;
+    packet.mode = Mode::AudioLine;
     ++packet.modeRevision;
     payload.attackStrength = 0;
     payload.attackBands = 0;

@@ -18,11 +18,10 @@ The audio session **audits the result against the "Done when" lists**.
 - **Input path:**
   - The touch pad page (below) is the only controller; Bluetooth gamepads were
     removed 2026-12-25.
-  - The state is a `GamepadState` (`shared/GamepadState.h`: d-pad, two
+  - The state is a `GamepadState` (`render-board/src/GamepadState.h`: d-pad, two
     axes, A/B/X/Y, shoulders, System/Select/Start).
   - Games read it with `RemoteInputs::gamepad()`, as Snake and Tetris do.
-- **Exit:** holding System/Home for 500 ms in Game mode throws `AppExit::Home`
-  ([SYSTEM.md](../architecture/SYSTEM.md)).
+- **Exit:** the page's Exit button, or any mode button on the command board.
 - **Registry order matters.** `AUDIO_APP` and `DEPTH_APP` are fixed indexes into
   `appRegistry[]`, and the game mode highlights a default entry. If you insert
   games, update those constants and check `tests/mode_button_test.cpp`.
@@ -52,7 +51,7 @@ owner prefers it by far to a separate controller. The second round below
 - **Use:** join Wi-Fi **Cubina**, open http://192.168.4.1, tap a game.
   The control page at `/` is unchanged.
 - **Path:** page -> WebSocket `/pad` -> `TouchPad.h` -> `RemoteInputs::gamepad()`.
-  Most games need no changes, and a Bluetooth pad still works beside it. This also
+  Most games need no changes. This also
   gives the BurnCube its first game input.
 - **Menu:** picture tiles, one sheet in flash (`web/make_game_icons.py`).
 - **Tetris:** slide to move, one step per 34 px. Swipe down drops the piece,
@@ -77,7 +76,7 @@ owner prefers it by far to a separate controller. The second round below
   every 5 s.
 - **One player at a time:** another device sees "Someone else is playing".
 - **Lost pad:** after 0.5 s of silence all buttons release and the game pauses
-  with its last frame lit. Bluetooth pads pause too, in the remote builds.
+  with its last frame lit.
 - **Back to the show:** games started from the page end after 1 minute
   without a touch (3 minutes for Rubik's, 15 Puzzle and 2048, and while the
   cube plays by itself in Watch; owner, 2026-12-21), or 1 minute without a page.

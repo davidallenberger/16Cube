@@ -6,8 +6,8 @@
 #undef delay
 #endif
 #if CUBINA_WEB_REMOTE
-#include "TouchPad.h"
-// Written and read only by the render task, like framePads below.
+#include "GamepadState.h"
+// Written and read only by the render task.
 static GamepadState touchPad;
 #endif
 // Keep this file's line numbers (used in its log calls) as they were.
@@ -59,18 +59,14 @@ static GamepadState touchPad;
  *     receiver never changes it. Frame strengths are private; the public
  *     accessor maps them to simple booleans at the requested sensitivity.
  * frameGeneration/audioClock: render-task-owned source identity and clock.
- * held/framePads/presses: actual gamepad state, frozen gamepad state, and
- *     pending short press masks. A read never consumes a gamepad press.
  * depthBits/haveDepth/lastDepth: latest fixed 512-byte occupancy grid and age.
  * lastPacket: receipt time used for the one-second link timeout.
- * lastGame/haveGame: receipt time and availability of gamepad input.
  * lastSequence/haveSequence: ordering history, with signed wrap comparisons.
  * counters: accepted packets, authority/parser rejections and duplicates.
  *
  * beginFrame() copies the raw audio and drains pending events under the
  * mutex, then updates audioClock after unlocking. The timer/trigonometric
  * work never holds the UART mutex. No heap allocation is introduced here.
- * Gamepad/depth behavior and buffer/task sizes remain unchanged.
  *
  * Events
  * A dedicated kick-counter change maps to bassKick. General attack changes
@@ -86,7 +82,7 @@ static GamepadState touchPad;
  * count still recovers a pending bass event after a missed packet.
  *
  * Safety/limits
- * Source freshness is 250 ms. Status packets do not refresh audio/gamepad/
+ * Source freshness is 250 ms. Status packets do not refresh audio or
  * depth ages. Source resets clear pending events; expired events are dropped.
  * unsigned local elapsed times handle millis() wrap. Sender timestamps are
  * never subtracted from local timestamps. CRC is error detection, not
@@ -129,39 +125,23 @@ bool frameKick = false;
 uint8_t frameStrength[3] = {};
 uint32_t frameGeneration = 0;
 RemoteInputs::Detail::AudioFrameClock audioClock;
-GamepadState held[2];
-GamepadState framePads[2];
-uint32_t presses[2] = {};
 uint8_t depthBits[DEPTH_BYTES] = {};
 uint32_t lastPacket = 0;
-uint32_t lastGame = 0;
 uint32_t lastDepth = 0;
 uint32_t lastSequence = 0;
 bool haveSequence = false;
-bool haveGame = false;
 bool haveDepth = false;
 RemoteInputs::Stats counters;
 constexpr uint32_t DATA_TIMEOUT_MS = 250;
 constexpr uint32_t LINK_TIMEOUT_MS = 1000;
 
-bool gameFresh() {
-    return ctl.mode == Mode::Game && haveGame &&
-           uint32_t(millis() - lastGame) <= DATA_TIMEOUT_MS;
-}
-
 void clearSources() {
     audioValue = {};
     pendingEvents = {};
     ++audioGeneration;
-    haveGame = false;
     haveDepth = false;
     memset(depthBits, 0, sizeof(depthBits));
 
-    for (int i = 0; i < 2; ++i) {
-        held[i] = GamepadState();
-        framePads[i] = GamepadState();
-        presses[i] = 0;
-    }
 }
 
 void accept(const Packet &p) {
@@ -212,7 +192,7 @@ void accept(const Packet &p) {
         // Repeated not-ready heartbeats must not restart the idle clock.
         // The transition clears an existing source once; later packets are
         // already neutral. Session/revision changes were cleared above.
-        if (audioValue.valid || haveGame || haveDepth) {
+        if (audioValue.valid || haveDepth) {
             clearSources();
         }
     } else if (p.type == Type::Audio) {
@@ -252,17 +232,6 @@ void accept(const Packet &p) {
         audioValue.beatCount = nextBeats;
         audioValue.capturedMs = p.capturedMs;
         audioValue.receivedMs = now;
-    } else if (p.type == Type::Gamepads) {
-        for (int i = 0; i < 2; ++i) {
-            held[i] = readPad(p.payload + 15 * i);
-            if (held[i].connected) {
-                presses[i] |= get32(p.payload + 30 + 4 * i);
-            } else {
-                presses[i] = 0;
-            }
-        }
-        lastGame = millis();
-        haveGame = true;
     } else if (p.type == Type::Depth) {
         memcpy(depthBits, p.payload, DEPTH_BYTES);
         lastDepth = millis();
@@ -414,11 +383,6 @@ RemoteInputs::Control RemoteInputs::beginFrame() {
     audioModeSelected = audioMode(ctl.mode);
     fresh = audioModeSelected && ctl.ready && captured.valid &&
         uint32_t(now - captured.receivedMs) <= DATA_TIMEOUT_MS;
-    for (int i = 0; i < 2; ++i) {
-        framePads[i] = gameFresh() ? held[i] : GamepadState();
-        applyPresses(framePads[i], presses[i]);
-        presses[i] = 0;
-    }
     xSemaphoreGive(mutex);
 
     // All math is outside the mutex. No acquisition, UART I/O, LED output,
@@ -445,37 +409,6 @@ RemoteInputs::Control RemoteInputs::beginFrame() {
             : 0;
     }
     return controlSnapshot;
-}
-
-GamepadState RemoteInputs::gamepad(ControllerRole r) {
-    GamepadState s;
-    if (!mutex || (r != ROLE_MASTER && r != ROLE_PLAYER_2)) {
-        return s;
-    }
-
-    xSemaphoreTake(mutex, portMAX_DELAY);
-    if (gameFresh()) {
-        s = framePads[int(r)];
-    }
-    xSemaphoreGive(mutex);
-#if CUBINA_WEB_REMOTE
-    if (r == ROLE_MASTER) s = mergePads(s, touchPad);
-#endif
-    return s;
-}
-
-GamepadState RemoteInputs::heldGamepad(ControllerRole r) {
-    GamepadState s;
-    if (!mutex || (r != ROLE_MASTER && r != ROLE_PLAYER_2)) {
-        return s;
-    }
-
-    xSemaphoreTake(mutex, portMAX_DELAY);
-    if (gameFresh()) {
-        s = held[int(r)];
-    }
-    xSemaphoreGive(mutex);
-    return s;
 }
 
 bool RemoteInputs::depth(uint8_t *bits) {
@@ -542,20 +475,6 @@ namespace RemoteInputs {
         return {};
     }
 
-#if CUBINA_WEB_REMOTE
-    GamepadState gamepad(ControllerRole r) {
-        return r == ROLE_MASTER ? touchPad : GamepadState();
-    }
-#else
-    GamepadState gamepad(ControllerRole) {
-        return {};
-    }
-#endif
-
-    GamepadState heldGamepad(ControllerRole) {
-        return {};
-    }
-
     bool depth(uint8_t *bits) {
         if (bits) {
             memset(bits, 0, CubinaWire::DEPTH_BYTES);
@@ -566,8 +485,16 @@ namespace RemoteInputs {
 
 #endif // CUBINA_ENABLE_UART_RECEIVER
 
+// The touch page is the only pad; it works with the receiver compiled out too.
 #if CUBINA_WEB_REMOTE
 void RemoteInputs::setTouchPad(const GamepadState &touch) {
     touchPad = touch;
+}
+GamepadState RemoteInputs::gamepad(ControllerRole role) {
+    return role == ROLE_MASTER ? touchPad : GamepadState();
+}
+#else
+GamepadState RemoteInputs::gamepad(ControllerRole) {
+    return {};
 }
 #endif

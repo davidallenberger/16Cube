@@ -15,6 +15,7 @@
 #endif
 
 #include <Arduino.h>
+#include "GamepadState.h"
 #include "SharedProtocol.h"
 #include "RenderReport.h"
 #include "AudioFrame.h"
@@ -59,18 +60,11 @@ namespace RemoteInputs {
     Control control();
     Stats stats();
 
-    // Use this for ordinary game input. It includes held buttons plus short
-    // presses latched for this frame. A default neutral state is returned
-    // when the player is disconnected or its received data has expired.
+    // This frame's game pad: held buttons plus taps shorter than a frame. Only
+    // player one has one, from the /play page; otherwise it is not connected.
     GamepadState gamepad(ControllerRole role);
-
-    // Use this when duration matters(for example, holding Home for 500 ms).
-    // It contains actual held state, without synthesized one-frame taps.
-    GamepadState heldGamepad(ControllerRole role);
-
 #if CUBINA_WEB_REMOTE
-    // Render task, once per frame: the /play page's pad, joined with player
-    // one's Bluetooth pad by gamepad(). Works with the receiver compiled out.
+    // Render task, once per frame: hand over the /play page's pad.
     void setTouchPad(const GamepadState &touch);
 #endif
 
@@ -83,8 +77,8 @@ namespace RemoteInputs {
     bool depth(uint8_t* occupancy512);
 
     // Called by the animation task's checkpoint, not by individual games.
-    // Freezes audio (including its musical clock and event booleans) and
-    // gamepad presses for the next drawing pass. Clears only pending events,
+    // Freezes audio (including its musical clock and event booleans) for the
+    // next drawing pass. Clears only pending events,
     // so every read within that frame sees the same results. Returns the
     // matching control snapshot for OS dispatch. No animation calls it.
     Control beginFrame();

@@ -56,8 +56,8 @@ namespace {
     uint32_t appliedSession = 0;
     uint32_t appliedRevision = 0;
 
-    // The command board's last accepted mode. This also determines whether
-    // a held gamepad Home button is allowed to return to the game menu.
+    // The command board's last accepted mode. Leaving a game goes
+    // back to this.
     CubinaWire::Mode demandedMode = CubinaWire::Mode::Animation;
 
 #if CUBINA_WEB_REMOTE
@@ -182,7 +182,7 @@ bool CubeSystem::gameRunning() {
 
 // The touch page's part of the checkpoint: start or leave a game, hand this
 // frame's touch pad to the games, and hold the cube still while the running
-// game has lost its pad (touch or Bluetooth). Waiting here needs no change in
+// game has lost its pad. Waiting here needs no change in
 // any game: the last frame stays lit, and the wait is taken out of scene time.
 void CubeSystem::touchCheckpoint(RemoteInputs::Control &c) {
     const auto go = [](int index, bool fromPage) {
@@ -258,10 +258,10 @@ void CubeSystem::frameCheckpoint() {
     // Animation task: copy those values here, choose the app, and escape from
     // the old app if needed. Only the animation task can exit its running app.
     //
-    // beginFrame() returns control and freezes matching audio/gamepad input
+    // beginFrame() returns control and freezes the matching audio input
     // under the same mutex, then releases it. No receiver mutex is held when
     // the app exits below, and a concurrent packet cannot mix two source demands.
-    // Freeze audio and gamepad input before a possible app escape. The new
+    // Freeze the audio input before a possible app escape. The new
     // app must start with the new source's frame, not the preceding source.
     // This also advances the single musical clock once for the drawing pass.
 #if CUBINA_WEB_REMOTE
@@ -413,38 +413,6 @@ void CubeSystem::frameCheckpoint() {
             throw AppExit::ModeChanged;
         }
     }
-
-    static uint32_t homeStart = 0;
-    static bool homeConsumed = false;
-
-    // Home uses actual held state, rather than a latched momentary press,
-    // because returning to the menu requires holding it for 500 ms.
-    const GamepadState p1 = RemoteInputs::heldGamepad(ROLE_MASTER);
-    const GamepadState p2 = RemoteInputs::heldGamepad(ROLE_PLAYER_2);
-    const bool home = (p1.connected && (p1.miscButtons & CubinaInput::System)) ||
-                      (p2.connected && (p2.miscButtons & CubinaInput::System));
-
-    // Only System/Home starts this timer. Select, Start, and Capture remain
-    // available to games and cannot accidentally send the player to the menu.
-    if (!home) {
-        homeStart = 0;
-        homeConsumed = false;
-    } else if (demandedMode == CubinaWire::Mode::Game) {
-        if (!homeStart) {
-            homeStart = millis();
-        }
-
-        if (!homeConsumed && uint32_t(millis() - homeStart) >= 500) {
-            // Consume before exiting: a continuously held button must not
-            // trigger another escape immediately when the menu appears.
-            homeConsumed = true;
-
-            if (teleportArmed) {
-                teleportArmed = false;
-                throw AppExit::Home;
-            }
-        }
-    }
 }
 
 void CubeSystem::loop() {
@@ -537,16 +505,13 @@ void CubeSystem::handleApp() {
                                          : RenderReport::Activity::Other);
         const GameSound::Session sound(selectedMenuIndex >= FIRST_GAME && selectedMenuIndex <= LAST_GAME);
         app();
-    } catch (AppExit exit) {
+    } catch (AppExit) {
         RemoteInputs::setActivity(RenderReport::Activity::Other);
         // The app stack has unwound, including scene and game locals.
 #if CUBINA_CHECK_SPACERS
         SpacerCheck::endScene(true);
 #endif
         teleportArmed = false;
-        if (exit == AppExit::Home) {
-            changeState(SYS_STATE_MENU);
-        }
         return;
     }
 
@@ -584,8 +549,8 @@ void CubeSystem::drawNumberOnFaces(uint8_t num, TextureState &tex) {
 }
 
 void CubeSystem::handlePairingSandbox() {
-    // The historical name is retained, but this now displays received
-    // controller state. Pairing itself happens only on the command board.
+    // The historical name is retained, but this now shows the
+    // game pad: whether it is there and which buttons are down.
     const GamepadState p1 = RemoteInputs::gamepad(ROLE_MASTER);
     const GamepadState p2 = RemoteInputs::gamepad(ROLE_PLAYER_2);
 

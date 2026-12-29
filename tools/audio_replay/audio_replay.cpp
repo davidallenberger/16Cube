@@ -1,10 +1,11 @@
 // Offline replay of the command board's audio analysis.
 //
-// This compiles the unmodified production SignalAcquisition.cpp (the same way
-// tests/audio_analysis_test.cpp does) against host stubs, links the real
+// This compiles the unmodified production audio code (tests/command_audio.h,
+// as tests/audio_analysis_test.cpp does) against host stubs, links the real
 // arduinoFFT library from the PlatformIO cache, and feeds a 31,250 Hz stereo
-// float wav through the production i2s_read -> acquireAudio() path. Every
-// published AudioPayload is logged, one row per 256-sample hop.
+// float wav through the production i2s_read ->
+// AudioProcessor::processHop() path. Every
+// published AudioPayload is logged, one row per 256-sample lastHop.
 //
 // What this models, and what it does not:
 //   * Spotify-style loudness normalization (integrated BS.1770 loudness to a
@@ -17,7 +18,7 @@
 //   * Not modeled: the Bluetooth codec, the receiver's analog EQ/filtering,
 //     or UART packet coalescing (every hop is logged, not every 60 Hz send).
 
-#include "SignalAcquisition.cpp"
+#include "../../tests/command_audio.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -103,8 +104,6 @@ esp_err_t i2s_read(int, void *data, size_t requested, size_t *received, int) {
     return ESP_OK;
 }
 
-bool SourceAdapters::readSD(int32_t *, size_t) { return false; }
-bool SourceAdapters::select(CubinaWire::Mode) { return true; }
 void CommandState::selectMode(CubinaWire::Mode) {}
 void CommandState::repeatModeDemand(bool) {}
 void CommandState::setReady(bool) {}
@@ -125,13 +124,12 @@ static std::vector<Row> rows;
 // --spectrum out.f32: per hop, the FFT magnitudes the board just computed
 // (positions 0-255, 61 Hz apart), with the new input correction applied per
 // display band as AudioFeatures sees them, then 1 if audible else 0: 257
-// float32 per hop. For host prototypes of spectrum features.
+// float32 per lastHop. For host prototypes of spectrum features.
 static FILE *spectrumFile = nullptr;
 void CommandState::publishAudio(const AudioPayload &audio, uint32_t beats) {
     if (spectrumFile) {
         float row[AudioAnalysis::WindowSamples / 2 + 1];
-        const bool correcting = uiInputCorrectionHz > 0.0f;
-        const float *gain = correcting ? correctionBandGain(uiInputCorrectionHz) : nullptr;
+        const float *gain = lastHop.correction;
         for (unsigned slot = 0; slot < AudioAnalysis::WindowSamples / 2; ++slot) {
             float g = 1.0f;
             if (gain) {
@@ -140,16 +138,16 @@ void CommandState::publishAudio(const AudioPayload &audio, uint32_t beats) {
             }
             row[slot] = vReal[slot] * g;
         }
-        row[AudioAnalysis::WindowSamples / 2] = debugRhythmAudible ? 1.0f : 0.0f;
+        row[AudioAnalysis::WindowSamples / 2] = lastHop.rhythmAudible ? 1.0f : 0.0f;
         std::fwrite(row, sizeof(float), AudioAnalysis::WindowSamples / 2 + 1, spectrumFile);
     }
     rows.push_back({double(cursor) / AudioAnalysis::SampleRate - leadSeconds, audio, beats,
-                    uiAutoGain ? autoGain.gainDb() : 0.0f, debugKickRise, {}});
-    std::copy(debugTempoBands, debugTempoBands + 16, rows.back().tb);
-    rows.back().hit = debugHit;
-    rows.back().audible = debugRhythmAudible;
+                    uiAutoGain ? autoGain.gainDb() : 0.0f, lastHop.kickRise, {}});
+    std::copy(lastHop.bands, lastHop.bands + 16, rows.back().tb);
+    rows.back().hit = lastHop.hit;
+    rows.back().audible = lastHop.rhythmAudible;
     rows.back().features = audioFeatures.latest();
-    rows.back().voice = debugVoice;
+    rows.back().voice = lastHop.voice;
 }
 
 // ---- Wav reading (32-bit float stereo, as written by afconvert LEF32) --------
@@ -392,14 +390,13 @@ int main(int argc, char **argv) {
     }
     noiseRms = std::pow(10.0, noiseDbfs / 20.0);
 
-    // Production defaults, exactly as SignalAcquisition.cpp initializes them.
+    // Production defaults, exactly as AudioTuning.cpp initializes them.
     // (Nothing here overrides a ui* value.)
-    configureI2SForMode(MODE_ADC);
-    currentMode = MODE_ADC;
+    AudioProcessor::start(AudioSources::LineInput);
     clockMsExact += 600;  // Past the 500 ms reset/fade-in drain.
 
     const size_t hops = wavLeft.size() / AudioAnalysis::HopSamples;
-    for (size_t h = 0; h < hops; ++h) acquireAudio(false);
+    for (size_t h = 0; h < hops; ++h) AudioProcessor::processHop();
 
     if (spectrumFile) std::fclose(spectrumFile);
     if (csvPath) {
@@ -443,7 +440,7 @@ int main(int argc, char **argv) {
     }
 
     if (featuresPath) {
-        // One row per hop. Inputs (silence gate, hit groups, pre-AGC loudness and
+        // One row per lastHop. Inputs (silence gate, hit groups, pre-AGC loudness and
         // the corrected rhythm bands and group tonality AudioFeatures saw) are included so a
         // host harness can re-run AudioFeatures with other settings.
         FILE *c = std::fopen(featuresPath, "w");

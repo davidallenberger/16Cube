@@ -8,7 +8,7 @@
 
 constexpr int DFPLAYER_TX_PIN = 17; // ESP32 transmits here, into DFPlayer RX
 constexpr int RENDER_UART_TX_PIN = 27;
-// PCM1808 pins and clocks: same as command-board/src/SignalAcquisition.cpp.
+// PCM1808 pins and clocks: same as command-board/src/Pcm1808.h and I2SInput.h.
 constexpr int ADC_SCKI = 4, ADC_BCK = 22, ADC_WS = 23, ADC_DATA = 5;
 constexpr int SAMPLE_RATE = 31250;
 

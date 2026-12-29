@@ -12,7 +12,7 @@ from the repo root. Details live in each tool's header comment or README.
 | Render env `burncube` | Burning Man cube (Brainboard, 16³, receiver off) | See [HARDWARE.md](architecture/HARDWARE.md) |
 | Render env `wiring` | Endless slow wiring check instead of the show: X/Y/Z sweeps, solid R/G/B, raw outputs | Desktop wiring only; no BurnCube variant yet (steps 1–6 already support BurnCube) |
 | Render env `nouart` | Desktop firmware with the command-board receiver compiled out | Isolates UART from LED faults |
-| Command env `esp32dev` | Command board (audio, buttons, gamepad) | |
+| Command env `esp32dev` | Command board (audio and buttons) | |
 | `tools/select_upload_port.py` | Picks the upload port by USB chip (and hub socket on the desktop) | Runs automatically on upload; stops unless exactly one board matches |
 | `tools/fastled_i2s_iram.py` | Keeps FastLED's LED refill code and the shared drawing code (`setVoxel`, 3D noise, palette lookup) in IRAM, and fails the build if it isn't | Runs automatically; guards against the 2026-12-02 corruption and the 2026-12-26 slow Clouds (5.6 frames a second in one build) |
 
@@ -39,7 +39,7 @@ from the repo root. Details live in each tool's header comment or README.
 | `tools/audio_replay/rhythm_suite.py`, `score_rhythm.py` | Tempo/beat regression over the song list, scored against references (slow) |
 | `tools/audio_replay/survey.py` | Screen candidate songs for the suite |
 | `tools/live/live.py`, `analyze_live.py` | Play songs into the real cube, log both boards, compare with replay |
-| Command-board serial `CAL …` commands | `ping`, `mode adc/mic/anim`, `get`, `set`, `measure`, `profile`, `save`, `load`… (list in `SignalAcquisition.cpp`) |
+| Command-board serial `CAL …` commands | `ping`, `mode adc/mic/anim`, `get`, `set`, `measure`, `profile`, `save`, `load`… (list in `SerialCommands.h`) |
 
 ## Visuals and power (render side, on the Mac)
 

@@ -117,8 +117,11 @@ A transmit pin of −1 is allowed for receive-only render wiring.
 ## Command-board connections
 
 Current definitions are in
-[`BoardConfig.h`](../../command-board/src/BoardConfig.h) and
-[`SignalAcquisition.cpp`](../../command-board/src/SignalAcquisition.cpp).
+[`BoardConfig.h`](../../command-board/src/BoardConfig.h) (UART and buttons),
+[`I2SInput.h`](../../command-board/src/I2SInput.h) (shared audio clocks),
+[`Pcm1808.h`](../../command-board/src/Pcm1808.h),
+[`Inmp441.h`](../../command-board/src/Inmp441.h) and
+[`LevelMeter.cpp`](../../command-board/src/LevelMeter.cpp).
 
 | Function | Command GPIO / setting |
 | --- | --- |

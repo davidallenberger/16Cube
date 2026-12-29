@@ -1,4 +1,4 @@
-#include "SignalAcquisition.cpp"
+#include "command_audio.h"
 #include <cassert>
 #include <utility>
 #include <cstring>
@@ -22,7 +22,6 @@ static unsigned publications = 0;
 static uint32_t publishedBeats = 0;
 static unsigned installs = 0;
 static unsigned uninstalls = 0;
-static unsigned sourceSelections = 0;
 static unsigned modeSelections = 0;
 static unsigned modeRepeats = 0;
 static i2s_config_t lastConfig = {};
@@ -58,7 +57,7 @@ esp_err_t i2s_set_pin (int, const i2s_pin_config_t *pins) {
 
 esp_err_t i2s_read (int, void *data, size_t requested, size_t *received, int) {
     assert (requested ==
-            AudioAnalysis::HopSamples * sizeof (int32_t) * (currentMode == MODE_ADC ? 2 : 1));
+            AudioAnalysis::HopSamples * sizeof (int32_t) * active->converter.channels);
 
     if (readFailure) {
         *received = requested / 2;
@@ -66,7 +65,7 @@ esp_err_t i2s_read (int, void *data, size_t requested, size_t *received, int) {
     }
 
     int32_t *words = static_cast<int32_t *> (data);
-    const size_t channels = currentMode == MODE_ADC ? 2 : 1;
+    const size_t channels = active->converter.channels;
 
     for (size_t i = 0; i < AudioAnalysis::HopSamples; ++i) {
         const double phase = 6.283185307179586 * toneHz * sampleIndex / AudioAnalysis::SampleRate;
@@ -88,13 +87,6 @@ esp_err_t i2s_read (int, void *data, size_t requested, size_t *received, int) {
     return ESP_OK;
 }
 
-bool SourceAdapters::readSD (int32_t *, size_t) {
-    return false;
-}
-bool SourceAdapters::select(CubinaWire::Mode) {
-    ++sourceSelections;
-    return true;
-}
 static CubinaWire::Mode lastSelectedMode = CubinaWire::Mode::Animation;
 void CommandState::selectMode(CubinaWire::Mode mode) {
     ++modeSelections;
@@ -130,9 +122,9 @@ void CommandState::publishAudio (const AudioPayload &audio, uint32_t beats) {
     ++publications;
 }
 
-static void resetSource (SystemMode mode) {
-    assert (configureI2SForMode (mode));
-    currentMode = mode;
+static void resetSource (const AudioSource &source) {
+    AudioProcessor::stop ();
+    assert (AudioProcessor::start (source));
     clockMs += 600;
     sampleIndex = 0;
     publications = 0;
@@ -141,7 +133,7 @@ static void resetSource (SystemMode mode) {
 
 static void hop () {
     clockMs += 8;
-    acquireAudio (false);
+    AudioProcessor::processHop ();
 }
 
 // Unified hit detector (new): silence never hits; a sharp periodic burst in
@@ -191,6 +183,7 @@ static void hitDetectorChecks() {
 }
 
 int main () {
+    using namespace AudioSources;
     hitDetectorChecks();
     // Numerical fixtures use explicit settings, independent of the user's
     // source calibration retained by the installer.
@@ -238,7 +231,7 @@ int main () {
     window.reset ();
     assert (!window.appendHop (l, r, true));
 
-    resetSource (MODE_ADC);
+    resetSource(LineInput);
     toneHz = 16.0 * 31250 / 512;
     hop ();
     assert (publications == 0);
@@ -249,7 +242,7 @@ int main () {
     assert (normalVolume >= 41 && normalVolume <= 43);
 
     // Same waveform power, opposite stereo polarity: volume/spectrum survive.
-    resetSource (MODE_ADC);
+    resetSource(LineInput);
     invertedRight = true;
     hop ();
     hop ();
@@ -262,7 +255,7 @@ int main () {
     invertedRight = false;
 
     // Equal-amplitude coherent bass and midrange produce equal overall RMS.
-    resetSource (MODE_ADC);
+    resetSource(LineInput);
     toneHz = 31250.0 / 512;
     hop ();
     hop ();
@@ -271,7 +264,7 @@ int main () {
 
     // Source differences are calibration only, not a different algorithm.
     uiInputGainMic = uiInputGainADC;
-    resetSource (MODE_I2S_MIC);
+    resetSource(Microphone);
     hop ();
     hop ();
     assert (published.volumeRaw == normalVolume);
@@ -279,9 +272,9 @@ int main () {
 
     // Identical kick-band input on left: the tracker must see each new sample once.
     BassKickDetector reference;
-    reference.begin (SAMPLING_FREQ, KICK_PHASE_LOW_HZ, KICK_PHASE_HIGH_HZ);
+    reference.begin (AudioAnalysis::SampleRate, KICK_PHASE_LOW_HZ, KICK_PHASE_HIGH_HZ);
     for (size_t i = 0; i < sampleIndex; ++i) {
-        const double phase = 6.283185307179586 * toneHz * i / SAMPLING_FREQ;
+        const double phase = 6.283185307179586 * toneHz * i / AudioAnalysis::SampleRate;
         const int32_t value = int32_t (amplitude * std::sin (phase));
         reference.processSample (float (value) / 2147483648.0f);
     }
@@ -300,7 +293,7 @@ int main () {
 
     // Quiet mic has no fabricated VAvg=64 floor.
     amplitude = 0;
-    resetSource (MODE_I2S_MIC);
+    resetSource(Microphone);
     hop ();
     hop ();
     assert (published.volumeRaw == 0 && published.volumeSm == 0 && published.sampleAvg == 0);
@@ -310,7 +303,7 @@ int main () {
 
     // No hidden values above 255 are allowed to hold the envelope at the ceiling.
     amplitude = 500000000;
-    resetSource (MODE_ADC);
+    resetSource(LineInput);
     hop ();
     hop ();
     assert (published.volumeRaw == 255 && volumeSmFloat <= 255);
@@ -330,63 +323,63 @@ int main () {
     // Actual acquisition dispatch: next visual preserves the installed driver
     // and measurements. A real Mic/ADC change still sets the correct input pin.
     using CubinaWire::Mode;
-    resetSource(MODE_ADC);
-    selected = Mode::AudioBluetooth;
+    resetSource(LineInput);
+    listening = &LineInput;
     volumeSmFloat = 73.0f;
     const unsigned initialInstalls = installs;
     const unsigned initialUninstalls = uninstalls;
-    const unsigned initialSelections = sourceSelections;
-    demand(Mode::AudioBluetooth);
+    SignalAcquisition::listenTo(LineInput);
     assert(modeRepeats == 1);
     assert(installs == initialInstalls);
     assert(uninstalls == initialUninstalls);
-    assert(sourceSelections == initialSelections);
     assert(volumeSmFloat == 73.0f);
 
-    demand(Mode::AudioMic);
+    SignalAcquisition::listenTo(Microphone);
     assert(installs == initialInstalls + 1);
-    assert(lastPins.data_in_num == I2S_SD_MIC);
+    assert(lastPins.data_in_num == Inmp441::DATA_PIN);
     assert(lastConfig.channel_format == I2S_CHANNEL_FMT_ONLY_RIGHT);
-    demand(Mode::AudioMic);
+    SignalAcquisition::listenTo(Microphone);
     assert(modeRepeats == 2);
     assert(installs == initialInstalls + 1);
 
-    // Even legacy SD/DJ requests collapse to the single physical PCM input.
-    demand(Mode::AudioSD);
-    assert(selected == Mode::AudioBluetooth);
-    assert(currentMode == MODE_ADC);
-    assert(lastPins.data_in_num == I2S_SD_ADC);
-    assert(lastPins.bck_io_num == I2S_SCK && lastPins.ws_io_num == I2S_WS);
+    // The line input: both PCM1808 channels, on its own data wire.
+    SignalAcquisition::listenTo(LineInput);
+    assert(selected == Mode::AudioLine);
+    assert(lastPins.data_in_num == Pcm1808::DATA_PIN);
+    assert(lastPins.bck_io_num == I2SInput::BIT_CLOCK_PIN && lastPins.ws_io_num == I2SInput::WORD_CLOCK_PIN);
     assert(lastConfig.channel_format == I2S_CHANNEL_FMT_RIGHT_LEFT);
     assert(lastConfig.sample_rate == 31250);
-    assert(lastConfig.communication_format == (PCM1808_LEFT_JUSTIFIED ? I2S_COMM_FORMAT_STAND_MSB : I2S_COMM_FORMAT_STAND_I2S));
-    assert(lastConfig.use_apll == PCM1808_USE_APLL);
-    demand(Mode::AudioDJ);
-    assert(selected == Mode::AudioBluetooth);
-    assert(modeRepeats == 3);
+    assert(lastConfig.communication_format == I2S_COMM_FORMAT_STAND_I2S && !lastConfig.use_apll);
     assert(installs == initialInstalls + 2);
+
+    // The song player is another source on the same input: a real change.
+    SignalAcquisition::listenTo(SongPlayer);
+    assert(MusicPlayer::songsOn() && strcmp(Calibration::profile(), "dfp-pcm1808") == 0);
+    assert(lastPins.data_in_num == Pcm1808::DATA_PIN && installs == initialInstalls + 3);
+    SignalAcquisition::listenTo(LineInput);
+    assert(!MusicPlayer::songsOn() && installs == initialInstalls + 4);
 
     // Repeating after failed setup retries acquisition, rather than claiming
     // that a non-running driver can remain active.
-    i2sReady = false;
-    demand(Mode::AudioBluetooth);
-    assert(i2sReady);
-    assert(installs == initialInstalls + 3);
-    assert(modeSelections == 3);
+    isReady = false;
+    SignalAcquisition::listenTo(LineInput);
+    assert(I2SInput::ready());
+    assert(installs == initialInstalls + 5);
+    assert(modeSelections == 5);
     // Real acquisition path: PCM -> dedicated kick detector + FFT -> shared
     // tracker -> wire payload. No hand-injected tempo or kick events.
-    resetSource(MODE_ADC);
+    resetSource(LineInput);
     toneHz = 70.0;
     invertedRight = true;
     for (unsigned i = 0; i < 1600; ++i) {
-        const double position = double(sampleIndex) / SAMPLING_FREQ * 126.0 / 60.0;
+        const double position = double(sampleIndex) / AudioAnalysis::SampleRate * 126.0 / 60.0;
         const double age = (position - floor(position)) * 60.0 / 126.0;
         amplitude = 500000.0 + 80000000.0 * exp(-age / 0.045);
         hop();
     }
     assert(published.tempoFlags & CubinaWire::TEMPO_LOCKED);
     assert(std::abs(int(published.tempoBpm100) - 12600) < 300);
-    const double position = double(sampleIndex) / SAMPLING_FREQ * 126.0 / 60.0;
+    const double position = double(sampleIndex) / AudioAnalysis::SampleRate * 126.0 / 60.0;
     double error = double(published.tempoPhase) / 65536.0 - (position - floor(position));
     error -= floor(error + 0.5);
     assert(std::abs(error) < 0.10);
@@ -446,7 +439,7 @@ int main () {
         uiInputCorrectionHz = 0.0f;  // AGC alone; the correction is tested separately.
         auto settle = [&](bool agcOn, double level) {
             uiAutoGain = agcOn;
-            resetSource(MODE_ADC);
+            resetSource(LineInput);
             amplitude = level;
             for (unsigned i = 0; i < 1200; ++i) {
                 hop();
@@ -467,10 +460,10 @@ int main () {
         // Hits and tempo must not depend on display gain.
         auto kicks = [&](bool agcOn) {
             uiAutoGain = agcOn;
-            resetSource(MODE_ADC);
+            resetSource(LineInput);
             toneHz = 70.0;
             for (unsigned i = 0; i < 1600; ++i) {
-                const double position = double(sampleIndex) / SAMPLING_FREQ * 126.0 / 60.0;
+                const double position = double(sampleIndex) / AudioAnalysis::SampleRate * 126.0 / 60.0;
                 const double age = (position - floor(position)) * 60.0 / 126.0;
                 amplitude = 500000.0 + 80000000.0 * exp(-age / 0.045);
                 hop();
@@ -492,7 +485,7 @@ int main () {
     {
         // In an audio mode Game asks for the previous routine (no source
         // change); outside audio it still selects Game mode.
-        demand(Mode::AudioBluetooth);
+        SignalAcquisition::listenTo(LineInput);
         const unsigned installsBefore = installs;
         const unsigned selectionsBefore = modeSelections;
         clockMs += 600;
@@ -519,7 +512,7 @@ int main () {
         // restores the original samples, and 0 Hz is an exact pass-through.
         AudioAnalysis::InputCorrection correction;
         correction.configure(235.0f);
-        const float pole = expf(-6.283185307f * 235.0f / float(SAMPLING_FREQ));
+        const float pole = expf(-6.283185307f * 235.0f / float(AudioAnalysis::SampleRate));
         float filtered = 0.0f;
         float worst = 0.0f;
         for (int n = 0; n < 4000; ++n) {
@@ -542,7 +535,7 @@ int main () {
         invertedRight = false;
         auto band = [&](bool corrected, double hz, unsigned index) {
             uiInputCorrectionHz = corrected ? 235.0f : 0.0f;
-            resetSource(MODE_ADC);
+            resetSource(LineInput);
             toneHz = hz;
             moduleLowpassHz = 235.0;
             amplitude = 20000000.0;
@@ -554,7 +547,7 @@ int main () {
         };
         // Tones exactly on FFT slots 6 (366 Hz, band 4) and 105 (6.41 kHz,
         // band 13) so each lands wholly inside one band.
-        const double slotHz = double(SAMPLING_FREQ) / AudioAnalysis::WindowSamples;
+        const double slotHz = double(AudioAnalysis::SampleRate) / AudioAnalysis::WindowSamples;
         const auto oldLow = band(false, 6 * slotHz, 4);
         const auto oldHigh = band(false, 105 * slotHz, 13);
         const auto newLow = band(true, 6 * slotHz, 4);
@@ -570,86 +563,86 @@ int main () {
         // Calibration profiles: each physical input loads its assigned
         // profile; values are set, saved per profile, reloaded after a source
         // change, and fall back to compiled per-input defaults.
-        handleCalibrationCommand("set gate 0.0005");          // Refused: no audio input yet.
-        handleCalibrationCommand("mode adc");
-        assert(selected == Mode::AudioBluetooth && strcmp(activeProfile, "bt-pcm1808") == 0);
+        handle("set gate 0.0005");          // Refused: no audio input yet.
+        handle("mode adc");
+        assert(selected == Mode::AudioLine && strcmp(Calibration::profile(), "bt-pcm1808") == 0);
         assert(uiInputCorrectionHz == 235.0f);                // Compiled ADC default.
-        handleCalibrationCommand("set gate 0.0005");
-        handleCalibrationCommand("set corr_hz 201");
-        handleCalibrationCommand("set agc_ref 0.004");
-        handleCalibrationCommand("set kick_min 0.0004");
+        handle("set gate 0.0005");
+        handle("set corr_hz 201");
+        handle("set agc_ref 0.004");
+        handle("set kick_min 0.0004");
         assert(uiNoiseFloorRMSADC == 0.0005f && uiInputCorrectionHz == 201.0f);
         assert(uiAutoGainSettings.referenceRms == 0.004f && uiKickMinRMS == 0.0004f);
-        handleCalibrationCommand("set gate 5");               // Clamped, not rejected.
+        handle("set gate 5");               // Clamped, not rejected.
         assert(uiNoiseFloorRMSADC == 0.01f);
-        handleCalibrationCommand("set gate 0.0005");
-        handleCalibrationCommand("set nonsense 1");            // Unknown key changes nothing.
+        handle("set gate 0.0005");
+        handle("set nonsense 1");            // Unknown key changes nothing.
         assert(uiNoiseFloorRMSADC == 0.0005f);
-        handleCalibrationCommand("save");
-        handleCalibrationCommand("defaults");
+        handle("save");
+        handle("defaults");
         assert(uiInputCorrectionHz == 235.0f);
-        handleCalibrationCommand("load");
+        handle("load");
         assert(uiNoiseFloorRMSADC == 0.0005f && uiInputCorrectionHz == 201.0f);
 
         // The microphone has its own profile: flat, no PCM1808 correction.
-        handleCalibrationCommand("mode mic");
-        assert(strcmp(activeProfile, "mic-inmp441") == 0 && uiInputCorrectionHz == 0.0f);
+        handle("mode mic");
+        assert(strcmp(Calibration::profile(), "mic-inmp441") == 0 && uiInputCorrectionHz == 0.0f);
         // Back to ADC: its saved profile is restored automatically.
-        handleCalibrationCommand("mode adc");
+        handle("mode adc");
         assert(uiNoiseFloorRMSADC == 0.0005f && uiInputCorrectionHz == 201.0f);
 
         // A second hardware configuration on the same input, e.g. a DJ deck.
-        handleCalibrationCommand("profile use dj-pcm1808");
-        assert(strcmp(activeProfile, "dj-pcm1808") == 0 && uiInputCorrectionHz == 235.0f);
-        handleCalibrationCommand("set gate 0.001");
-        handleCalibrationCommand("save");
-        handleCalibrationCommand("mode anim");
-        handleCalibrationCommand("mode adc");                  // The assignment persists.
-        assert(strcmp(activeProfile, "dj-pcm1808") == 0 && uiNoiseFloorRMSADC == 0.001f);
-        handleCalibrationCommand("profile use Bad Name");      // Rejected: invalid characters.
-        assert(strcmp(activeProfile, "dj-pcm1808") == 0);
-        handleCalibrationCommand("forget");
-        handleCalibrationCommand("load");                      // Nothing stored: compiled values.
+        handle("profile use dj-pcm1808");
+        assert(strcmp(Calibration::profile(), "dj-pcm1808") == 0 && uiInputCorrectionHz == 235.0f);
+        handle("set gate 0.001");
+        handle("save");
+        handle("mode anim");
+        handle("mode adc");                  // The assignment persists.
+        assert(strcmp(Calibration::profile(), "dj-pcm1808") == 0 && uiNoiseFloorRMSADC == 0.001f);
+        handle("profile use Bad Name");      // Rejected: invalid characters.
+        assert(strcmp(Calibration::profile(), "dj-pcm1808") == 0);
+        handle("forget");
+        handle("load");                      // Nothing stored: compiled values.
         assert(uiNoiseFloorRMSADC == 0.0002f);
-        handleCalibrationCommand("profile use bt-pcm1808");
+        handle("profile use bt-pcm1808");
         assert(uiInputCorrectionHz == 201.0f);
 
-        handleCalibrationCommand("measure 0.5");
-        assert(calibrationMeter.busy());
+        handle("measure 0.5");
+        assert(Calibration::meter.busy());
         clockMs += 600;
         toneHz = 1000.0;
         amplitude = 20000000.0;
-        for (unsigned i = 0; i < 70 && calibrationMeter.busy(); ++i) {
+        for (unsigned i = 0; i < 70 && Calibration::meter.busy(); ++i) {
             hop();
         }
-        assert(!calibrationMeter.busy() && calibrationMeter.hops >= 60);
-        assert(calibrationMeter.rmsDb() > -60.0f && calibrationMeter.rmsDb() < -30.0f);
+        assert(!Calibration::meter.busy() && Calibration::meter.hops >= 60);
+        assert(Calibration::meter.rmsDb() > -60.0f && Calibration::meter.rmsDb() < -30.0f);
         // Bands must include the input correction (applied after the FFT),
         // so calibrate.py's flatness check can see it; RMS stays raw. This
         // synthetic tone is unfiltered, so it reads boosted by the 201 Hz
         // inverse (about +30 dB at 6.4 kHz); "set corr_hz 0" reads it as is.
         const auto measureBand = [&](const char *corner) {
-            handleCalibrationCommand(corner);
-            handleCalibrationCommand("measure 0.5");
+            handle(corner);
+            handle("measure 0.5");
             toneHz = 6408.7;
-            for (unsigned i = 0; i < 70 && calibrationMeter.busy(); ++i) {
+            for (unsigned i = 0; i < 70 && Calibration::meter.busy(); ++i) {
                 hop();
             }
-            assert(!calibrationMeter.busy());
-            return std::make_pair(calibrationMeter.bandDb(13), calibrationMeter.rmsDb());
+            assert(!Calibration::meter.busy());
+            return std::make_pair(Calibration::meter.bandDb(13), Calibration::meter.rmsDb());
         };
         const auto oldLevels = measureBand("set corr_hz 0");
         const auto newLevels = measureBand("set corr_hz 201");
         assert(newLevels.first - oldLevels.first > 25.0f && newLevels.first - oldLevels.first < 35.0f);
         assert(std::fabs(newLevels.second - oldLevels.second) < 0.5f);
-        handleCalibrationCommand("forget");
-        handleCalibrationCommand("defaults");
-        handleCalibrationCommand("mode anim");
-        handleCalibrationCommand("measure 1");                 // Refused outside audio.
-        assert(!calibrationMeter.busy());
-        handleCalibrationCommand("debug off");
-        assert(!audioDebugEnabled);
-        handleCalibrationCommand("debug on");
+        handle("forget");
+        handle("defaults");
+        handle("mode anim");
+        handle("measure 1");                 // Refused outside audio.
+        assert(!Calibration::meter.busy());
+        handle("debug off");
+        assert(!AudioDebug::enabled);
+        handle("debug on");
         Preferences::store().clear();
         Preferences::strings().clear();
     }

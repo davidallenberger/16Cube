@@ -4,6 +4,7 @@
 #include "UARTReceiver.cpp"
 #include "ShowMode.h"
 #include "SoundQueue.h"
+#include "TouchPad.h"
 #include <string>
 #include <cstdio>
 #include <cstdlib>
@@ -98,22 +99,17 @@ static void testSounds() {
     CHECK(GameSound::RubiksTurn10 - GameSound::RubiksTurn1 == 9 && GameSound::FifteenSlide5 - GameSound::FifteenSlide1 == 4);
 }
 
-static void testMergeAndReceiver() {
-    GamepadState bt, touch;
-    bt.connected = true; bt.b = true; bt.axisX = 300;
-    CHECK(mergePads(bt, touch).axisX == 300);
-    touch.connected = true; touch.dpad = CubinaInput::DpadLeft;
-    GamepadState m = mergePads(bt, touch);
-    CHECK(m.b && m.dpad == CubinaInput::DpadLeft && m.axisX == 300);
-    touch.axisX = -40;
-    CHECK(mergePads(bt, touch).axisX == -40);
-    CHECK(padInUse(m) && !padInUse(GamepadState()));
+static void testReceiver() {
+    GamepadState touch;
+    touch.connected = true;
+    CHECK(!padInUse(touch) && !padInUse(GamepadState()));
+    touch.dpad = CubinaInput::DpadLeft;
+    CHECK(padInUse(touch));
 
     CHECK(!RemoteInputs::gamepad(ROLE_MASTER).connected);
     RemoteInputs::setTouchPad(touch);
     CHECK(RemoteInputs::gamepad(ROLE_MASTER).dpad == CubinaInput::DpadLeft);
     CHECK(!RemoteInputs::gamepad(ROLE_PLAYER_2).connected);
-    CHECK(!RemoteInputs::heldGamepad(ROLE_MASTER).connected);
     RemoteInputs::setTouchPad(GamepadState());
     CHECK(!RemoteInputs::gamepad(ROLE_MASTER).connected);
 }
@@ -230,7 +226,7 @@ static void testShuffle() {
 int main() {
     testPad();
     testSounds();
-    testMergeAndReceiver();
+    testReceiver();
     testSession();
     testShowMode();
     testShuffle();

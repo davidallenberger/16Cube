@@ -3,9 +3,8 @@
 #include <stddef.h>
 #include <string.h>
 
-// Input meaning lives in GamepadState.h. This file defines packet transport.
-// Both command and render compile against the same input contract.
-#include "GamepadState.h"
+// What the command board sends the render board, and how. Both boards compile
+// this same file.
 
 struct AudioPayload {
     uint8_t mode;
@@ -45,18 +44,17 @@ namespace CubinaWire {
     constexpr uint32_t BAUD = 921600;
     // Any change to the packet: raise this, then update and flash both boards.
     // v3 general attacks, v4 SPECTRUM_CORRECTED, v5 PLAYBACK_BACK, v6 strong/weak
-    // and structure, v7 beat in phrase, v8 voice, syllables, sections.
-    constexpr uint8_t VERSION = 8;
+    // and structure, v7 beat in phrase, v8 voice, syllables, sections,
+    // v9 no gamepads (games are played from the touch page).
+    constexpr uint8_t VERSION = 9;
     enum class Mode : uint8_t {
         Animation = 0,
         AudioMic = 1,
-        AudioBluetooth = 2,
-        AudioSD = 3,
-        AudioDJ = 4,
+        AudioLine = 2, // Anything arriving through the PCM1808.
         Game = 5,
         Depth = 6
     };
-    enum class Type : uint8_t { Status = 0, Audio = 1, Gamepads = 2, Depth = 3 };
+    enum class Type : uint8_t { Status = 0, Audio = 1, Depth = 3 };
     constexpr uint8_t SOURCE_READY = 1;
     constexpr uint8_t PLAYBACK_HOLD = 2; // Temporary Depth-button debug latch.
     // The latest same-mode demand (revision step) asked for the previous
@@ -76,7 +74,6 @@ namespace CubinaWire {
     // The command board restored the ADC module's lost treble, so fftResult
     // is already flat: the renderer must not add its own high-band boost.
     constexpr uint8_t SPECTRUM_CORRECTED = 4;
-    constexpr size_t GAMEPAD_BYTES = 38;
     // Header fields use explicit little-endian encoding. Never transmit sizeof a
     // C++ struct: bool, padding and compiler layout are not wire specifications.
     struct Packet {
@@ -85,7 +82,7 @@ namespace CubinaWire {
         uint8_t flags = 0;
         uint16_t length = 0;
         // session changes when the command board reboots. modeRevision changes
-        // for each mode demand. sequence advances with packets, not button presses.
+        // for each mode demand. sequence advances with every packet.
         // capturedMs is the command board's clock, not the render board's clock.
         uint32_t session = 0;
         uint32_t modeRevision = 0;
@@ -94,10 +91,21 @@ namespace CubinaWire {
         uint8_t payload[MAX_PAYLOAD] = {};
     };
     inline bool audioMode(Mode m) {
-        return m >= Mode::AudioMic && m <= Mode::AudioDJ;
+        return m == Mode::AudioMic || m == Mode::AudioLine;
     }
     inline bool validMode(uint8_t m) {
-        return m <= uint8_t(Mode::Depth);
+        return m <= uint8_t(Mode::AudioLine) || m == uint8_t(Mode::Game) || m == uint8_t(Mode::Depth);
+    }
+    // As both boards print it in their logs.
+    inline const char *modeName(Mode m) {
+        switch (m) {
+        case Mode::Animation: return "Animation";
+        case Mode::AudioMic: return "Mic";
+        case Mode::AudioLine: return "ADC";
+        case Mode::Game: return "Game";
+        case Mode::Depth: return "Depth";
+        }
+        return "Unknown";
     }
     // Integer helpers write the least-significant byte first (little endian).
     // Both boards use these helpers instead of relying on compiler struct layout.
@@ -144,33 +152,7 @@ namespace CubinaWire {
                     ((p.payload[30] & AUDIO_ACTIVE) && get16(p.payload + 25) != 0)) &&
                    (p.payload[38] < 2 || (p.payload[38] == BEAT_IN_PAIR_UNKNOWN && p.payload[39] == 0)) &&
                    (p.payload[44] < 8 || (p.payload[44] == BEAT_IN_PHRASE_UNKNOWN && p.payload[45] == 0)) &&
-                   p.payload[0] == (p.mode == Mode::AudioMic  ? 1
-                                    : p.mode == Mode::AudioSD ? 3
-                                                              : 2);
-        case Type::Gamepads:
-            if (p.mode != Mode::Game || p.length != GAMEPAD_BYTES) {
-                return false;
-            }
-            for (int k = 0; k < 2; ++k) {
-                const uint8_t *q = p.payload + k * 15;
-                if (q[0] > 1 || (q[1] & 0xf0)) {
-                    return false;
-                }
-                for (int i = 6; i < 14; ++i) {
-                    if (q[i] > 1) {
-                        return false;
-                    }
-                }
-                const int32_t x = int16_t(get16(q + 2));
-                const int32_t y = int16_t(get16(q + 4));
-                if (x < -512 || x > 512 || y < -512 || y > 512) {
-                    return false;
-                }
-                if (get32(p.payload + 30 + 4 * k) & 0xfff00000u) {
-                    return false;
-                }
-            }
-            return true;
+                   p.payload[0] == uint8_t(p.mode);
         case Type::Depth:
             return p.mode == Mode::Depth && p.length == DEPTH_BYTES;
         }
@@ -301,71 +283,6 @@ namespace CubinaWire {
             return false;
         }
     };
-    // Compact mask used only to remember short button presses between updates.
-    // Bits 0..7 are A/B/X/Y/L1/L2/R1/R2; bits 8..11 are directions; bits
-    // 12..19 hold miscButtons. Stick positions are continuous, not latched presses.
-    inline uint32_t buttons(const GamepadState &s) {
-        if (!s.connected) {
-            return 0;
-        }
-        return uint32_t(s.a) | uint32_t(s.b) << 1 | uint32_t(s.x) << 2 | uint32_t(s.y) << 3 |
-               uint32_t(s.l1) << 4 | uint32_t(s.l2) << 5 | uint32_t(s.r1) << 6 |
-               uint32_t(s.r2) << 7 | uint32_t(s.dpad & 15) << 8 | uint32_t(s.miscButtons) << 12;
-    }
-    // Merge pending presses into one frame snapshot so a quick press-and-release
-    // between frames is still visible. heldGamepad() never receives this merge.
-    inline void applyPresses(GamepadState &s, uint32_t m) {
-        if (!s.connected) {
-            return;
-        }
-        s.a |= bool(m & 1);
-        s.b |= bool(m & 2);
-        s.x |= bool(m & 4);
-        s.y |= bool(m & 8);
-        s.l1 |= bool(m & 16);
-        s.l2 |= bool(m & 32);
-        s.r1 |= bool(m & 64);
-        s.r2 |= bool(m & 128);
-        s.dpad |= (m >> 8) & 15;
-        s.miscButtons |= (m >> 12) & 255;
-    }
-    // One player occupies exactly 15 bytes on the wire:
-    // 0 connected; 1 directions; 2..3 X; 4..5 Y; 6..13 named buttons; 14 extras.
-    // Direction and extra-button bits retain their GamepadState.h meanings.
-    inline void writePad(uint8_t *q, const GamepadState &s) {
-        q[0] = s.connected;
-        q[1] = s.dpad;
-        put16(q + 2, uint16_t(s.axisX));
-        put16(q + 4, uint16_t(s.axisY));
-        q[6] = s.a;
-        q[7] = s.b;
-        q[8] = s.x;
-        q[9] = s.y;
-        q[10] = s.l1;
-        q[11] = s.l2;
-        q[12] = s.r1;
-        q[13] = s.r2;
-        q[14] = s.miscButtons;
-    }
-    // Inverse of writePad(): byte positions are the sender/receiver binding.
-    // Call only for a packet that has already passed validation.
-    inline GamepadState readPad(const uint8_t *q) {
-        GamepadState s;
-        s.connected = q[0];
-        s.dpad = q[1];
-        s.axisX = int16_t(get16(q + 2));
-        s.axisY = int16_t(get16(q + 4));
-        s.a = q[6];
-        s.b = q[7];
-        s.x = q[8];
-        s.y = q[9];
-        s.l1 = q[10];
-        s.l2 = q[11];
-        s.r1 = q[12];
-        s.r2 = q[13];
-        s.miscButtons = q[14];
-        return s;
-    }
     // Audio keeps the existing 21-byte visualizer payload followed by a 32-bit
     // kick counter, six explicitly encoded tempo bytes, seven attack bytes and
     // (v6) six structure bytes: strong/weak beat, its confidence, intensity, presence x3,

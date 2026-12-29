@@ -1,7 +1,7 @@
 # 16Cube / Cubina
 
 An ESP32 volumetric LED system with ambient animations, audio-reactive art,
-marquee graphics, and games. A command board acquires audio and gamepad input;
+marquee graphics, and games. A command board listens to the music and reads the buttons;
 a separate render board runs the graphics engine and drives the LEDs.
 
 The desktop prototype renders 16×16×16 voxels. A separate Dig-Octa/Burning Man

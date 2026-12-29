@@ -41,7 +41,7 @@ int main(){
     attackPacket.session = 100;
     attackPacket.sequence = 1;
     attackPacket.modeRevision = 1;
-    attackPacket.mode = Mode::AudioBluetooth;
+    attackPacket.mode = Mode::AudioLine;
     attackPacket.flags = SOURCE_READY;
     AudioPayload attackPayload = {};
     attackPayload.mode = 2;
@@ -65,7 +65,7 @@ int main(){
     assert (appRegistry[DEPTH_APP].run == &Depth::run);
 
     using namespace CubinaWire;RemoteInputs::begin();Packet p;
-    p.session=1;p.modeRevision=1;p.sequence=1;p.mode=Mode::AudioBluetooth;p.flags=SOURCE_READY;
+    p.session=1;p.modeRevision=1;p.sequence=1;p.mode=Mode::AudioLine;p.flags=SOURCE_READY;
     AudioPayload a={};a.mode=2;a.volumeRaw=100;
     a.tempoBpm100 = 12800;
     a.tempoPhase = 16384;
@@ -86,7 +86,7 @@ int main(){
     assert(!RemoteInputs::audio().bassKick);
     // Do not accept duplicate/stale data or contradictory same-revision modes.
     accept(p);assert(RemoteInputs::stats().duplicates==1);
-    Packet bad=p;bad.sequence=3;bad.mode=Mode::AudioDJ;accept(bad);assert(RemoteInputs::control().mode==Mode::AudioBluetooth);
+    Packet bad=p;bad.sequence=3;bad.mode=Mode::AudioMic;accept(bad);assert(RemoteInputs::control().mode==Mode::AudioLine);
     // A mode change commits its revision and unwinds app-owned resources.
     bool destroyed = false;
     struct ExitProbe {
@@ -105,11 +105,8 @@ int main(){
     assert(!teleportArmed);assert(CubeSystem::selectedMenuIndex==AUDIO_APP);
     CubeSystem::frameCheckpoint();assert(CubeSystem::currentState==SYS_STATE_RUN_APP);
     p={};p.session=1;p.modeRevision=2;p.sequence=4;p.mode=Mode::Game;p.flags=SOURCE_READY;
-    p.type=Type::Gamepads;p.length=GAMEPAD_BYTES;GamepadState g;g.connected=true;
-    writePad(p.payload,g);writePad(p.payload+15,GamepadState());put32(p.payload+30,1);
     accept(p);CubeSystem::frameCheckpoint();assert(CubeSystem::currentState==SYS_STATE_MENU);
-    assert(RemoteInputs::gamepad(ROLE_MASTER).a);assert(!RemoteInputs::heldGamepad(ROLE_MASTER).a);
-    RemoteInputs::beginFrame();assert(!RemoteInputs::gamepad(ROLE_MASTER).a);
+    assert(RemoteInputs::control().ready);
     // New authoritative depth demand bypasses menu; occupancy clears on switch.
     p={};p.mode=Mode::Depth;p.session=1;p.modeRevision=3;p.sequence=5;accept(p);
     CubeSystem::frameCheckpoint();assert(CubeSystem::selectedMenuIndex==DEPTH_APP);
@@ -121,52 +118,10 @@ int main(){
     p={};p.session=2;p.sequence=1;p.modeRevision=1;p.mode=Mode::Animation;accept(p);
     CubeSystem::frameCheckpoint();assert(CubeSystem::selectedMenuIndex==0);
     clockMs+=1001;assert(!RemoteInputs::control().linked);
-    // Home hold is a one-shot jump, and needs real held input, not tap latches.
-    p={};p.session=2;p.sequence=2;p.modeRevision=2;p.mode=Mode::Game;
-    p.flags=SOURCE_READY;p.type=Type::Gamepads;p.length=GAMEPAD_BYTES;
-    // Holding non-System extra buttons must never escape the game.
-    const uint8_t ordinaryExtras[] = {
-        CubinaInput::Select,
-        CubinaInput::Start,
-        CubinaInput::Capture
-    };
-    for (uint8_t extra : ordinaryExtras) {
-        g.miscButtons = extra;
-        writePad (p.payload, g);
-        writePad (p.payload + 15, GamepadState ());
-        ++p.sequence;
-        accept (p);
-        CubeSystem::frameCheckpoint ();
-        clockMs += 501;
-        ++p.sequence;
-        accept (p);
-        try {
-            teleportArmed = true;
-            CubeSystem::frameCheckpoint ();
-            teleportArmed = false;
-        } catch (AppExit) {
-            assert (false && "Non-System button triggered menu exit");
-        }
-    }
-    g.miscButtons = 0;
-    writePad (p.payload, g);
-    ++p.sequence;
-    accept (p);
-    CubeSystem::frameCheckpoint ();
-    g.miscButtons = CubinaInput::System;
-    ++p.sequence;
-    writePad(p.payload,g);writePad(p.payload+15,GamepadState());
-    accept(p);CubeSystem::frameCheckpoint();clockMs+=501;++p.sequence;accept(p);
-    try {
-        teleportArmed = true;
-        CubeSystem::frameCheckpoint();
-        assert(false);
-    } catch (AppExit exit) {
-        assert(exit == AppExit::Home);
-    }
-    assert(!teleportArmed);
-    teleportArmed=true;CubeSystem::frameCheckpoint(); // held Home must not jump twice
-    teleportArmed=false;
+    // Game mode stays ready on status heartbeats alone.
+    p={};p.session=2;p.sequence=2;p.modeRevision=2;p.mode=Mode::Game;p.flags=SOURCE_READY;
+    accept(p);clockMs+=900;++p.sequence;accept(p);clockMs+=900;
+    assert(RemoteInputs::control().linked&&RemoteInputs::control().ready);
     // Valid rollover and signed revision/sequence comparisons within half-range.
     p.session=3;p.sequence=0xfffffffeu;p.modeRevision=0xfffffffeu;accept(p);
     p.sequence=0xffffffffu;accept(p);p.sequence=0;p.modeRevision=0;accept(p);
@@ -263,11 +218,11 @@ int main(){
     // Changing sources preserves the visualization instead of advancing it.
     ++p.sequence;
     ++p.modeRevision;
-    p.mode = Mode::AudioDJ;
+    p.mode = Mode::AudioLine;
     accept(p);
     CubeSystem::frameCheckpoint();
     assert(audioAdvanceRequests == 1);
-    assert(demandedMode == Mode::AudioDJ);
+    assert(demandedMode == Mode::AudioLine);
 
     // A command-board reboot is a mode demand, not an intentional next press.
     p.session = 11;
@@ -332,7 +287,7 @@ int main(){
     q.session = 12;
     q.sequence = 1;
     q.modeRevision = 1;
-    q.mode = Mode::AudioBluetooth;
+    q.mode = Mode::AudioLine;
     q.flags = SOURCE_READY;
     AudioPayload tempo = {};
     tempo.mode = 2;
@@ -356,7 +311,7 @@ int main(){
     feed(1);
     assert(RemoteInputs::audio().bpm > 126.0f);
     ++q.modeRevision;
-    q.mode = Mode::AudioDJ;
+    q.mode = Mode::AudioMic;
     feed(1);
     assert(RemoteInputs::audio().bpm < 20.0f);
 

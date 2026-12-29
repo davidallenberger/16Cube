@@ -2,10 +2,8 @@
 
 #include <stdint.h>
 
-// This header is the game-input contract shared by both boards.
-// It deliberately includes no Bluetooth, UART, Arduino, or FreeRTOS headers.
-// Games understand these values; only the producer knows which hardware
-// produced them, and only the UART modules know how they were transported.
+// What a game can read from its pad. Games see only these values, not where
+// they came from: today the touch page (TouchPad.h).
 namespace CubinaInput {
 // Directions are independent bits, not mutually exclusive numbers.
 // For example, Up + Right is DpadUp | DpadRight (a diagonal press).
@@ -27,9 +25,7 @@ constexpr uint8_t Capture = 0x08;
 // still has a snapshot: connected is false and the other fields are neutral.
 enum ControllerRole { ROLE_NONE = -1, ROLE_MASTER = 0, ROLE_PLAYER_2 = 1 };
 
-// Filled by the touch pad page; the command board sends it neutral.
-// Keep its fields stable: the UART encoder explicitly serializes them.
-// Do not transmit sizeof(GamepadState); C++ padding is not a wire format.
+// Filled by the touch pad page (TouchPad.h).
 struct GamepadState {
     bool connected;
 

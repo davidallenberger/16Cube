@@ -10,7 +10,8 @@
 // COMMAND_BTN_ADC is the single wired PCM1808/ADC input button.
 // The Mic button runs the DFPlayer: press to start, again for the next song.
 // The ADC button selects the line input; repeating it (or pressing it while the
-// DFPlayer runs) advances the render routine. There is no hold gesture or SD/DJ source cycling.
+// DFPlayer runs) advances the render routine. Holding a button means nothing extra.
+// Audio pins are with their chips: I2SInput.h, Pcm1808.h, Inmp441.h.
 #define COMMAND_ACQUISITION_CORE 1
 #define COMMAND_SENDER_CORE 0
 

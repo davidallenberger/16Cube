@@ -3,11 +3,10 @@
 #include <stdint.h>
 
 // Transmission cadence is independent of audio capture and LED rendering.
-// Audio and games target 60 updates/second. Depth stays at 30 updates/second.
+// Audio targets 60 updates/second. Depth stays at 30 updates/second.
 // Periods are rounded upward to whole microseconds; 16,667 us is almost 60 Hz.
 namespace SendTiming {
     constexpr uint32_t AudioPeriodUs = 16667;
-    constexpr uint32_t GamePeriodUs = 16667;
     constexpr uint32_t DepthPeriodUs = 33334;
     constexpr uint32_t StatusPeriodUs = 200000;
 

@@ -25,7 +25,7 @@ int main() {
         const auto stats = RemoteInputs::stats();
         assert(stats.accepted == 0 && stats.rejected == 0 && stats.duplicates == 0);
         assert(!RemoteInputs::gamepad(ROLE_MASTER).connected);
-        assert(!RemoteInputs::heldGamepad(ROLE_PLAYER_2).connected);
+        assert(!RemoteInputs::gamepad(ROLE_PLAYER_2).connected);
     }
     uint8_t depth[CubinaWire::DEPTH_BYTES + 1];
     memset(depth, 0xA5, sizeof(depth));

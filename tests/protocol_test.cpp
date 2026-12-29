@@ -27,18 +27,13 @@ int main(){
     parser.feed(1,0xfffffff0,q);parser.feed(0,60,q);
     for(auto b:bytes)good+=parser.feed(b,61,q);
     assert(good==2);
-    // Presses + axes encode the existing GamepadState field by field.
-    p={};p.mode=Mode::Game;p.type=Type::Gamepads;p.length=GAMEPAD_BYTES;
-    GamepadState g;g.connected=true;g.axisX=-511;g.axisY=512;g.a=true;g.l2=true;g.dpad=CubinaInput::DpadLeft;g.miscButtons=4;
-    writePad(p.payload,g);writePad(p.payload+15,GamepadState());put32(p.payload+30,buttons(g));
-    bytes=frame(p);assert(decode(bytes.data(),bytes.size()-1,q));auto back=readPad(q.payload);
-    assert(back.axisX==-511&&back.axisY==512&&back.a&&back.l2&&back.dpad==CubinaInput::DpadLeft);
-    auto invalid=p;invalid.payload[6]=2;assert(!encode(invalid,bytes.data(),bytes.size()));
-    g.a=false;applyPresses(g,1);assert(g.a);
+    // Retired numbers stay retired: modes 3 and 4, packet type 2 (gamepads).
+    for(unsigned mode=0;mode<8;++mode){p={};p.mode=Mode(mode);assert(valid(p)==(mode<=2||mode==5||mode==6));}
+    p={};p.mode=Mode::Game;p.type=Type(2);p.length=38;assert(!valid(p));
     uint8_t bits[512]={};setVoxelBit(bits,15,15,15);assert(bits[511]==128);assert(voxel(bits,15,15,15));
     setVoxelBit(bits,15,15,15,false);assert(!voxel(bits,15,15,15));
     // All source modes and all byte values (including embedded zero) round-trip.
-    for(unsigned mode=1;mode<=4;++mode){p={};p.mode=Mode(mode);AudioPayload a={};a.mode=mode==1?1:mode==3?3:2;
+    for(unsigned mode=1;mode<=2;++mode){p={};p.mode=Mode(mode);AudioPayload a={};a.mode=mode;
         a.beat=1;a.volumeRaw=255;for(int i=0;i<16;++i)a.fftResult[i]=i*17;writeAudio(p,a,1234);
         bytes=frame(p);assert(decode(bytes.data(),bytes.size()-1,q));assert(readAudio(q).volumeRaw==255&&get32(q.payload+21)==1234);}
     AudioPayload music = {};
@@ -51,7 +46,7 @@ int main(){
     music.attackStrength = 201;
     music.attackBands = 0x9101;
     p = {};
-    p.mode = Mode::AudioBluetooth;
+    p.mode = Mode::AudioLine;
     writeAudio(p, music, 99);
     bytes = frame(p);
     assert(decode(bytes.data(), bytes.size()-1, q));
@@ -64,7 +59,7 @@ int main(){
     assert(timing.beatInPair == 0 && timing.intensity == 0);
     music.beatInPair = 1; music.pairConfidence = 180; music.intensity = 222;
     music.presence[0] = 1; music.presence[1] = 128; music.presence[2] = 255;
-    p = {}; p.mode = Mode::AudioBluetooth; writeAudio(p, music, 99);
+    p = {}; p.mode = Mode::AudioLine; writeAudio(p, music, 99);
     assert(p.length == 49 && valid(p));
     bytes = frame(p); assert(decode(bytes.data(), bytes.size()-1, q));
     const auto structure = readAudio(q);

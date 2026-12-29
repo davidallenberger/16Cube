@@ -103,20 +103,6 @@ class TouchPad {
     int16_t axisX = 0, axisY = 0;
 };
 
-// Player 1 = Bluetooth pad and touch pad together; either one works.
-inline GamepadState mergePads(GamepadState s, const GamepadState &touch) {
-    if (!touch.connected) return s;
-    s.connected = true;
-    s.dpad |= touch.dpad;
-    s.a |= touch.a; s.b |= touch.b; s.x |= touch.x; s.y |= touch.y;
-    s.l1 |= touch.l1; s.l2 |= touch.l2; s.r1 |= touch.r1; s.r2 |= touch.r2;
-    if (touch.axisX || touch.axisY) {
-        s.axisX = touch.axisX;
-        s.axisY = touch.axisY;
-    }
-    return s;
-}
-
 inline bool padInUse(const GamepadState &p) {
     return p.connected && (p.dpad || p.a || p.b || p.x || p.y || p.l1 || p.l2 || p.r1 || p.r2 ||
                            p.miscButtons || p.axisX > 200 || p.axisX < -200 ||

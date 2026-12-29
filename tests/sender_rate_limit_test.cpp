@@ -66,7 +66,7 @@ CommandSnapshot CommandState::snapshot() {
     state.revision = 1;
     state.ready = true;
     state.capturedMs = millis();
-    state.mode = CubinaWire::Mode::AudioBluetooth;
+    state.mode = CubinaWire::Mode::AudioLine;
     state.audio.mode = 2;
 
     if (scenario == Scenario::Game) {
@@ -77,8 +77,6 @@ CommandSnapshot CommandState::snapshot() {
         state.revision = 1 + uint32_t((clockUs - startedUs) / 2000);
         state.mode = state.revision % 2 ? CubinaWire::Mode::Game : CubinaWire::Mode::Animation;
     }
-    state.pads[0].connected = true;
-    state.presses[0] = 1;
     return state;
 }
 
@@ -120,7 +118,13 @@ static void exercise(Scenario next, uint64_t start = 0) {
     } catch (const Finished &) {
     }
 
-    assert(packets.size() > 10);
+    // Games need only the 200 ms status heartbeat, well inside the render
+    // board's 1 s link timeout; everything else sends far more.
+    if (next == Scenario::Game) {
+        assert(packets.size() >= 9 && packets.size() <= 11);
+    } else {
+        assert(packets.size() > 10);
+    }
     uint64_t lastDepth = 0;
     for (size_t index = 0; index < writtenAt.size(); ++index) {
         if (index) {
@@ -132,8 +136,9 @@ static void exercise(Scenario next, uint64_t start = 0) {
             }
             lastDepth = writtenAt[index];
         }
-        if (packets[index].type == CubinaWire::Type::Gamepads) {
-            assert(CubinaWire::get32(packets[index].payload + 30) == 1);
+        if (next == Scenario::Game) { // Ready for as long as it is Game mode.
+            assert(packets[index].type == CubinaWire::Type::Status);
+            assert(packets[index].flags & CubinaWire::SOURCE_READY);
         }
     }
     if (next == Scenario::BlockedWrite) {
@@ -150,5 +155,5 @@ int main() {
     exercise(Scenario::BlockedWrite);
     exercise(Scenario::Wrap, 0xffff0000ull);
     puts("Production sender task passed: all packets >=16,667 us apart, mode storms, "
-         "game press payloads, depth cadence, blocked writes, and micros wrap.");
+         "game heartbeats, depth cadence, blocked writes, and micros wrap.");
 }

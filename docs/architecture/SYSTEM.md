@@ -5,8 +5,8 @@
 ## The two-board system
 
 The command board is the input computer. The render board is the application
-and display computer. They compile separate firmware and share the packet and
-gamepad definitions in [`shared/`](../../shared/). They communicate over UART2;
+and display computer. They compile separate firmware and share the packet
+definitions in [`shared/`](../../shared/). They communicate over UART2;
 USB serial is a separate human-readable diagnostic/programming interface.
 
 ```mermaid
@@ -64,8 +64,7 @@ sources or rebooting the command board selects/restarts the current visual
 rather than treating it as Next.
 
 Applications run ordinary C++ loops. Mode changes throw `AppExit::ModeChanged`
-on the render task when `teleportArmed` is set; a held gamepad System/Home
-button in Game mode can throw `AppExit::Home` after 500 ms. `handleApp()` catches
+on the render task when `teleportArmed` is set. `handleApp()` catches
 the exception at the launcher boundary. This unwinds local objects. Do not
 restore `setjmp/longjmp`: it bypasses the required C++ cleanup. The legacy
 `teleportArmed` name remains; it is an exception guard, not a jump buffer.
@@ -118,9 +117,12 @@ of 60 fully rendered frames per second.
 
 | Layer | Files |
 | --- | --- |
-| Capture and analysis | `command-board/src/SignalAcquisition.cpp`, `AudioAnalysis.h`, `HitDetector.h`, `BeatTracker.h`, `StrongBeatTracker.h`, `PhraseTracker.h`, `VoiceTracker.h`, `AudioFeatures.h` |
-| Command state / input | `CommandState.*`, `ModeButton.h`, `DfPlayer.h`, `SourceAdapters.*` |
-| Transport | `shared/SharedProtocol.h`, `shared/GamepadState.h`, `UARTSender.*`, render `UARTReceiver.*` |
+| Command task, modes and buttons | `command-board/src/SignalAcquisition.*`, `CommandState.*`, `ModeButton.h`, `RenderLink.*` |
+| Audio sources | `AudioSource.*`, `I2SInput.*`, `Pcm1808.h`, `Inmp441.h`, `MusicPlayer.*`, `DfPlayer.h` |
+| Audio analysis | `AudioProcessor.*`, `AudioTuning.*`, `KickBand.h`, `AudioAnalysis.h`, `HitDetector.h`, `BeatTracker.h`, `StrongBeatTracker.h`, `PhraseTracker.h`, `VoiceTracker.h`, `AudioFeatures.h` |
+| Calibration and diagnostics | `Calibration.*`, `SerialCommands.*`, `AudioDebug.*`, `LevelMeter.*` |
+| Depth camera hook | `DepthCamera.*` |
+| Transport | `shared/SharedProtocol.h`, `shared/RenderReport.h`, `UARTSender.*`, render `UARTReceiver.*` |
 | Application lifecycle | Render `main.cpp`, `CubeSystem.*`, `AppMemory.*` |
 | Playback | Render `TestDemo.*`, `TestDemoAudio.cpp` |
 | Graphics infrastructure | `CubeCore.*`, `GeometryEngine.h`, `TextureEngine.h`, `CuratedPalettes.*`, `ParticleEngine.h`, `ParticleEffectSupport.h` |

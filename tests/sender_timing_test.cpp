@@ -36,17 +36,14 @@ int main () {
     assert (deadline.due (84));
 
     assert (dataPeriod (CubinaWire::Mode::AudioMic) == 16667);
-    assert (dataPeriod (CubinaWire::Mode::AudioBluetooth) == 16667);
-    assert (dataPeriod (CubinaWire::Mode::AudioSD) == 16667);
-    assert (dataPeriod (CubinaWire::Mode::AudioDJ) == 16667);
-    assert (dataPeriod (CubinaWire::Mode::Game) == 16667);
+    assert (dataPeriod (CubinaWire::Mode::AudioLine) == 16667);
     assert (dataPeriod (CubinaWire::Mode::Depth) == 33334);
 
     // Exercise production packet construction and serialization. The wire
     // layout stays compatible; in particular, kick count survives even when
     // the transient beat flag was cleared in a later analysis block.
     CommandSnapshot source;
-    source.mode = CubinaWire::Mode::AudioBluetooth;
+    source.mode = CubinaWire::Mode::AudioLine;
     source.session = 123;
     source.revision = 7;
     source.ready = true;
@@ -84,15 +81,12 @@ int main () {
     assert (packet.mode == source.mode && packet.modeRevision == 7);
 
     source.mode = CubinaWire::Mode::Game;
-    source.pads[0].connected = true;
-    source.presses[0] = 1;
-    packet = makePacket (source, false, true, 44);
-    assert (packet.type == CubinaWire::Type::Gamepads);
-    assert (CubinaWire::get32 (packet.payload + 30) == 1);
+    packet = makePacket (source, true, false, 44); // Games need no data from here.
+    assert (packet.type == CubinaWire::Type::Status && (packet.flags & CubinaWire::SOURCE_READY));
 
     source.capturedMs = 0;
     clockMs = 251;
     assert (!freshSource (source));
     puts ("Sender tests passed: 60 Hz cadence, no catch-up burst, clock wrap, mode periods, packet "
-          "compatibility, kick count, game taps, stale source.");
+          "compatibility, kick count, games by status, stale source.");
 }

@@ -383,35 +383,11 @@ void Audio::debug(const RemoteInputs::AudioFrame &audio, const char *detail, uin
         lastReport = now;
         const RemoteInputs::Control control = RemoteInputs::control();
         const RemoteInputs::Stats stats = RemoteInputs::stats();
-        const char *source = "Unknown";
-        switch (control.mode) {
-        case CubinaWire::Mode::AudioMic:
-            source = "Mic";
-            break;
-        case CubinaWire::Mode::AudioBluetooth:
-            source = "ADC";
-            break;
-        case CubinaWire::Mode::AudioSD:
-            source = "SD";
-            break;
-        case CubinaWire::Mode::AudioDJ:
-            source = "DJ";
-            break;
-        case CubinaWire::Mode::Animation:
-            source = "Animation";
-            break;
-        case CubinaWire::Mode::Game:
-            source = "Game";
-            break;
-        case CubinaWire::Mode::Depth:
-            source = "Depth";
-            break;
-        }
         int n = snprintf(
             text, sizeof(text),
             "Audio: source=%s routine=%s linked=%u VRaw=%u VSm=%u VAvg=%u "
             "BPM=%.1f Bass=%u Mid=%u High=%u RXok=%lu RXbad=%lu Hold=%u %s\r\n",
-            source, TestDemo::currentAudioRoutineName(), unsigned(control.linked),
+            CubinaWire::modeName(control.mode), TestDemo::currentAudioRoutineName(), unsigned(control.linked),
             unsigned(audio.volumeRaw), unsigned(audio.volumeSm), unsigned(audio.volumeAvg),
             double(audio.bpm), unsigned(audio.bassKick), unsigned(audio.midAttack),
             unsigned(audio.highAttack), (unsigned long)stats.accepted,

@@ -83,7 +83,7 @@ the inter-board binary link uses 921600. Never write diagnostic text to Serial2.
 | Ambient manual hold | TestDemo.h `animationHoldUntilNext()=true` | Keeps selected animation until Next; false on the BurnCube and in phone builds, where the page's Auto-play decides |
 | Audio timing/order | TestDemo.h `AudioPlaybackSettings` | Descending, 30000 ms; 0 means hold |
 | Effect gains | Audio.h `Audio::Controls` | Artistic response on render |
-| Source calibration | SignalAcquisition.cpp `ui*` controls | Mic/ADC scaling, gates, smoothing, detector sensitivity |
+| Source calibration | AudioTuning.cpp `ui*` controls | Mic/ADC scaling, gates, smoothing, detector sensitivity |
 
 Header fallback values are not always the actual project build values. In
 particular the receiver and imported-palette headers default off while the

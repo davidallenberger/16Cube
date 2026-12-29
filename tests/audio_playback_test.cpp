@@ -253,7 +253,7 @@ static void receiveFrame() {
     packet.session = session;
     packet.sequence = frame + 1;
     packet.modeRevision = 1;
-    packet.mode = CubinaWire::Mode::AudioBluetooth;
+    packet.mode = CubinaWire::Mode::AudioLine;
     packet.flags = source.valid ? CubinaWire::SOURCE_READY : 0;
     packet.capturedMs = 1000 + frame * 16; // Deliberately unrelated board clock.
     CubinaWire::writeAudio(packet, source.values, source.beatCount);

@@ -7,7 +7,7 @@
 #include "UARTReceiver.h"
 #endif
 
-enum class AppExit { Home, ModeChanged };
+enum class AppExit { ModeChanged };
 extern bool teleportArmed;
 
 // The render engine either displays diagnostics, the menu, or an app.
@@ -46,7 +46,7 @@ class CubeSystem {
   public:
     static void handlePairingSandbox ();
     // Called on the animation task before showing a frame. Reads received
-    // demands, updates per-frame gamepad input, and may escape the current app.
+    // demands, updates the per-frame inputs, and may escape the current app.
     // The UART receiver task must never call this or use engineJumpBuffer.
     static void frameCheckpoint ();
     static void setup ();
