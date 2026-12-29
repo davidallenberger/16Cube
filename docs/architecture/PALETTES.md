@@ -4,16 +4,16 @@
 
 ## Catalog and selection
 
-[`WledPalettes.cpp`](../../render-board/src/WledPalettes.cpp) contains 44 curated
-WLED keepers plus five original FastLED palettes: Party (6), Lava (8), Ocean
+[`CuratedPalettes.cpp`](../../render-board/src/CuratedPalettes.cpp) contains 44 curated
+palettes from WLED plus five original FastLED palettes: Party (6), Lava (8), Ocean
 (9), Forest (10), Rainbow (11). There are **49** catalog entries, not every
 palette distributed by WLED and not hundreds of external gradients. IDs and
 names follow the imported catalog. Imported gradient data retains attribution
 and the [upstream license](../licenses/WLED-EUPL-1.2.txt). Gradient loading
-approximates the expected WLED gamma output; identical appearance on different
+approximates the expected gamma output; identical appearance on different
 hardware is not guaranteed.
 
-`INCLUDE_WLED_PALETTES=1` is set in render `platformio.ini`. In this mode the
+`INCLUDE_CURATED_PALETTES=1` is set in render `platformio.ini`. In this mode the
 general and organic pickers draw equally from the eligible entries of one
 catalog; classic palettes get no extra preference. Their names persist for
 API compatibility. The header fallback is 0, so the build file matters.
@@ -109,7 +109,7 @@ Not every effect uses the general catalog. Fixed Rainbow/ROYGBIV, fire heat,
 paired component colors, ocean water, and per-particle hue policies remain
 intentional. Waverly keeps its own approved Rainbow/Party/native looks.
 Plasma Arms, Vector Arms, Drift Rose, Comets, Pipes, Ghost Rider, DNA,
-and other self-managed effects have their own policies; enabling WLED does
+and other self-managed effects have their own policies; enabling the curated palettes does
 not rewrite their internal palettes. The active dispatch and implementation
 are the source of truth; an opening “Internal” label is not proof of a random
 palette selection.

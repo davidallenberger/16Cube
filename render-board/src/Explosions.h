@@ -83,7 +83,7 @@ class Explosions {
     }
 
 public:
-    // WLED PS Impact, adapted to a volumetric floor splash. The sources
+    // Inspired by WLED's PS Impact (DedeHai), as a floor splash. The sources
     // are invisible, and their newest sparks form the meteor heads.
     static void animatePSImpact(uint32_t durationMs, const PSImpactSettings& settings = {}) {
         using namespace ParticleEngine;

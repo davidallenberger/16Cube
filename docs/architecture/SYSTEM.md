@@ -121,7 +121,7 @@ of 60 fully rendered frames per second.
 | Transport | `shared/SharedProtocol.h`, `shared/GamepadState.h`, `UARTSender.*`, render `UARTReceiver.*` |
 | Application lifecycle | Render `main.cpp`, `CubeSystem.*`, `AppMemory.*` |
 | Playback | Render `TestDemo.*`, `TestDemoAudio.cpp` |
-| Graphics infrastructure | `CubeCore.*`, `GeometryEngine.h`, `TextureEngine.h`, `WledPalettes.*`, `ParticleEngine.h`, `ParticleEffectSupport.h` |
+| Graphics infrastructure | `CubeCore.*`, `GeometryEngine.h`, `TextureEngine.h`, `CuratedPalettes.*`, `ParticleEngine.h`, `ParticleEffectSupport.h` |
 | Effects | `Shapes.h`, `Planes.h`, `Surfaces.h`, `Streamers.h`, `Swirls.h`, `Explosions.h`, `Boxes.h`, `Balls.h`, `Patterns.h`, `Flows.h`, `EyeOfSauron.h` |
 | Audio renderers | `Audio.*`, `AudioShapes.cpp`, `AudioFrame*`, `MidrangeBoost.h`, `BpmRenderer.h`, `JuliaRenderer.h`, `ParticleEffects.*` |
 | Text / icons / games | `Letters.*`, `Icons.*`, `Hebrew.h`, `Games/` |

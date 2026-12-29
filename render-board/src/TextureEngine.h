@@ -1,7 +1,7 @@
 #pragma once
 #include "CubeCore.h"
 
-#include "WledPalettes.h"
+#include "CuratedPalettes.h"
 
 // ==========================================
 // V2 ARCHITECTURE (THE BRUSHES)
@@ -86,6 +86,7 @@ namespace TextureDetail {
 
     // Sample the displaced dye field directly so independently timed brushes
     // can coexist without the standalone Soap animation's history buffer.
+    // Inspired by WLED's Soap (Stepko, blazoncek).
     inline uint8_t soapIndex(uint8_t x, uint8_t y, uint8_t z, uint32_t phase) {
         constexpr uint32_t seed = 0x268000u;
         constexpr int32_t displacement = 600;
@@ -132,6 +133,7 @@ namespace TextureDetail {
         return soapPalettePosition(soapNoise(seed, phase, sx, sy, sz));
     }
 
+    // Inspired by WLED's Waving Cell (Stepko, blazoncek).
     // calmDepth divides how much the pattern shifts from front to back.
     inline uint8_t wavingCellIndex(uint8_t x, uint8_t y, uint8_t z, float elapsedMs, int calmDepth = 1) {
 #ifdef HARDWARE_BURNCUBE
@@ -297,18 +299,18 @@ public:
         return false;
     }
 
-#if INCLUDE_WLED_PALETTES
+#if INCLUDE_CURATED_PALETTES
     // Equal chances across the eligible catalog entries: not dark (unless
     // allowed) and not blocked for `shader` (MODE_LINEAR_FLOW blocks none).
-    static CRGBPalette16 selectWledPalette(bool allowDark, ShaderMode shader = MODE_LINEAR_FLOW) {
-        const auto eligible = [&](const WledPalettes::Entry &entry) {
+    static CRGBPalette16 selectCuratedPalette(bool allowDark, ShaderMode shader = MODE_LINEAR_FLOW) {
+        const auto eligible = [&](const CuratedPalettes::Entry &entry) {
             return (allowDark || !entry.isDarkPalette) && !paletteBlockedFor(shader, entry.id);
         };
         size_t pool = 0;
-        for (const auto &entry : WledPalettes::entries) pool += eligible(entry) ? 1 : 0;
+        for (const auto &entry : CuratedPalettes::entries) pool += eligible(entry) ? 1 : 0;
         size_t choice = random8(uint8_t(pool));
-        const WledPalettes::Entry *picked = &WledPalettes::entries[0];
-        for (const auto &entry : WledPalettes::entries) {
+        const CuratedPalettes::Entry *picked = &CuratedPalettes::entries[0];
+        for (const auto &entry : CuratedPalettes::entries) {
             if (!eligible(entry)) continue;
             if (choice-- == 0) {
                 picked = &entry;
@@ -321,12 +323,13 @@ public:
         description.name = picked->name;
         description.id = picked->id;
         description.isSolid = false;
-        return WledPalettes::load(*picked);
+        return CuratedPalettes::load(*picked);
     }
 #endif
 
     static CRGBPalette16 firePalette() {
-        // PS Fire by DedeHai, adapted from WLED 16.0.1 with its Fire palette.
+        // The Fire palette from WLED's PS Fire (DedeHai); see CuratedPalettes.cpp
+        // for the palette notice.
         static const uint8_t fireGradient[] PROGMEM = {
             0, 0, 0, 0, 46, 77, 0, 0, 96, 177, 0, 0, 108, 196, 38, 9,
             119, 215, 76, 19, 146, 235, 115, 29, 174, 255, 153, 41,
@@ -357,8 +360,8 @@ public:
 
     // `shader`: the shader that will draw the palette, for its block list.
     static CRGBPalette16 getRandomOrganicPalette(bool allowDark = false, ShaderMode shader = MODE_LINEAR_FLOW) {
-#if INCLUDE_WLED_PALETTES
-        return selectWledPalette(allowDark, shader);
+#if INCLUDE_CURATED_PALETTES
+        return selectCuratedPalette(allowDark, shader);
 #else
         return getRandomClassicOrganicPalette();
 #endif
@@ -373,8 +376,8 @@ public:
     }
 
     static CRGBPalette16 getRandomPalette(bool allowDark = false, ShaderMode shader = MODE_LINEAR_FLOW) {
-#if INCLUDE_WLED_PALETTES
-        return selectWledPalette(allowDark, shader);
+#if INCLUDE_CURATED_PALETTES
+        return selectCuratedPalette(allowDark, shader);
 #else
         if (random8(5) == 0) {
             describePalette("Rainbow", 11);
@@ -593,7 +596,7 @@ struct TextureState {
     // --- ADD THE DISTORTION WAVE CACHE ---
     uint32_t dwA, dwA2, dwA3;
     
-    // Axis Caching: 100% WLED math fidelity, 90% fewer CPU cycles
+    // Per-axis values, worked out once a frame instead of once a light.
     uint8_t wR_X[16], wR_Y[16], wR_Z[16];
     uint8_t wG_X[16], wG_Y[16], wG_Z[16];
     uint8_t wB_X[16], wB_Y[16], wB_Z[16];
@@ -642,29 +645,28 @@ struct TextureState {
             }
         }
        else if (mode == MODE_DISTORTION_WAVES) {
-            // EXACT WLED 2D TRANSLATION
-            // SEGMENT.speed/32. If speedMultiplier = 1.0, wledSpeed = 4.
-            uint8_t wledSpeed = (uint8_t)(4.0f * speedMultiplier);
-            uint8_t wledScale = max((int)1, (int)(scale / 32));
+            // Adapted from WLED's Distortion Waves (ldirko, blazoncek) with a
+            // third axis: three warped ripples, each around a wandering center.
+            uint8_t waveSpeed = (uint8_t)(4.0f * speedMultiplier);
+            uint8_t waveScale = max((int)1, (int)(scale / 32));
 
-            // WLED a = strip.now/32. 
             dwA = (uint32_t)(internalPhase / 6.0f); 
             dwA2 = dwA / 2;
             dwA3 = dwA / 3;
 
-            uint32_t xMax = RNDR_X * wledScale;
-            uint32_t yMax = RNDR_Y * wledScale;
-            uint32_t zMax = RNDR_Z * wledScale;
+            uint32_t xMax = RNDR_X * waveScale;
+            uint32_t yMax = RNDR_Y * waveScale;
+            uint32_t zMax = RNDR_Z * waveScale;
 
             // Safe BPM calculation to prevent negative integer wrap-arounds
-            uint8_t s0 = wledSpeed < 10 ? 10 - wledSpeed : 1;
-            uint8_t s1 = wledSpeed < 12 ? 12 - wledSpeed : 1;
-            uint8_t s2 = wledSpeed < 13 ? 13 - wledSpeed : 1;
-            uint8_t s3 = wledSpeed < 14 ? 14 - wledSpeed : 1;
-            uint8_t s4 = wledSpeed < 15 ? 15 - wledSpeed : 1;
-            uint8_t s5 = wledSpeed < 17 ? 17 - wledSpeed : 1;
+            uint8_t s0 = waveSpeed < 10 ? 10 - waveSpeed : 1;
+            uint8_t s1 = waveSpeed < 12 ? 12 - waveSpeed : 1;
+            uint8_t s2 = waveSpeed < 13 ? 13 - waveSpeed : 1;
+            uint8_t s3 = waveSpeed < 14 ? 14 - waveSpeed : 1;
+            uint8_t s4 = waveSpeed < 15 ? 15 - waveSpeed : 1;
+            uint8_t s5 = waveSpeed < 17 ? 17 - waveSpeed : 1;
 
-            // WLED Wandering Focal Points
+            // The three wandering centers.
             int32_t cx0 = beatsin16(s0, 0, xMax); int32_t cy0 = beatsin16(s1, 0, yMax); int32_t cz0 = beatsin16(s0, 0, zMax);
             int32_t cx1 = beatsin16(s2, 0, xMax); int32_t cy1 = beatsin16(s4, 0, yMax); int32_t cz1 = beatsin16(s3, 0, zMax);
             int32_t cx2 = beatsin16(s5, 0, xMax); int32_t cy2 = beatsin16(s3, 0, yMax); int32_t cz2 = beatsin16(s4, 0, zMax);
@@ -672,7 +674,7 @@ struct TextureState {
             // PRE-CALCULATE ALL HEAVY MATH PER AXIS
             // The matrix maxes out at 16, so we only run this loop 16 times!
             for (int i = 0; i < 16; i++) {
-                int32_t si = (i + 1) * wledScale; // WLED xoffs/yoffs equivalent
+                int32_t si = (i + 1) * waveScale;
                 
                 // Pre-square the distances
                 dSq0_X[i] = (si - cx0)*(si - cx0); dSq0_Y[i] = (si - cy0)*(si - cy0); dSq0_Z[i] = (si - cz0)*(si - cz0);
@@ -724,7 +726,8 @@ struct TextureState {
                                     255, LINEARBLEND);
         }
         
-        if (mode == MODE_HIPHOTIC) { 
+        // Inspired by WLED's Hiphotic (ldirko, Andrew Tuline).
+        if (mode == MODE_HIPHOTIC) {
             uint8_t math_val = sin8(hX[x] + hY[y] + hZ[z] + ((phase * 3) / 4));
             return CHSV(math_val, 255, 255);
         }
@@ -788,7 +791,7 @@ struct TextureState {
             uint32_t dSq2 = (dSq2_X[x] + dSq2_Y[y] + dSq2_Z[z]) >> 7;
             uint8_t valueB = cos8(bdistort + ((dwA3 - dSq2) << 1));
 
-            // 3. WLED EXACT BLEND
+            // 3. Average the three ripples.
             uint8_t brightness = ((uint16_t)valueR + valueG + valueB) / 3;
             return ColorFromPalette(palette, brightness, 255, LINEARBLEND);
         }
@@ -797,7 +800,7 @@ struct TextureState {
 };
 
 
-// Stateful Soap brush. The caller owns the scratch space for one field.
+// Stateful Soap brush, inspired by WLED's Soap (Stepko, blazoncek). The caller owns the scratch space for one field.
 // Store palette positions so a full 16-cube fits in the shared arena.
 class SoapTextureState {
 public:

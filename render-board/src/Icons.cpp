@@ -16,7 +16,7 @@ struct IconDrawCommand {
   bool rainbow;
 };
 
-// --- WLED Native Randomizer ---
+// --- Random icon order ---
 static std::string expandRandomString(const std::string& input) {
   std::string result = input;
   size_t start = result.find('{');
@@ -53,7 +53,7 @@ static std::string expandRandomString(const std::string& input) {
   return result; 
 }
 
-// --- WLED String Parser ---
+// --- Icon list parser ---
 static std::string stripToAllowed(const std::string& input) {
   std::string result;
   for (char ch : input) {
@@ -113,7 +113,7 @@ static void rotate16x16(float cosA, float sinA, int& x, int& y) {
   y = constrain((int)(cy + ry), 0, 15);
 }
 
-// --- WLED Palette ---
+// --- Icon palette ---
 static CRGB getPerceptualRainbowColor(uint32_t phase) {
   return CHSV(phase, 255, 255); 
 }

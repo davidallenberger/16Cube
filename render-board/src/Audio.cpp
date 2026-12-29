@@ -256,11 +256,11 @@ void Audio::fireAudio() {
     Flows::animateFire(0, settings);
 }
 
-// Plasmoid by Andrew Tuline, adapted from WLED v16.0.1. Two independently
+// Adapted from WLED's Plasmoid (Andrew Tuline). Two independently
 // drifting strip waves set the fill and brightness. Their phases also color
 // the strip, independently of the volume cutoff.
 void Audio::animatePlasmoidMirrored() {
-    constexpr uint32_t stepMs = 23; // WLED's default 42 Hz effect clock.
+    constexpr uint32_t stepMs = 23; // A 42 Hz effect clock.
     constexpr unsigned sliceSize = unsigned(RNDR_X) * RNDR_Z;
     constexpr unsigned sliceShift = RNDR_X + 1;
     constexpr unsigned voxelCount = sliceSize * RNDR_Y;
@@ -303,7 +303,7 @@ void Audio::animatePlasmoidMirrored() {
             CRGB light[256];
             const unsigned brightnessFloor = min(48u, cutoff);
             for (unsigned i = 0; i < 256; ++i) {
-                // Spatial frequencies at WLED's default speed setting of 128.
+                // How many waves run along each strip.
                 const uint8_t cubicAngle = uint8_t(13 * i + cubicPhase);
                 const uint8_t cosineAngle = uint8_t(117 * i + cosinePhase);
                 const uint8_t score = cubicwave8(cubicAngle) / 2 +
@@ -502,7 +502,7 @@ void Audio::animatePuddleBeat() {
             controls().maxCubeEdge, controls().puddlePeakDensity, true);
 }
 
-// Inspired by Puddles/Puddlepeak by Andrew Tuline, merged by @dedehai.
+// Inspired by WLED's Puddles and Puddlepeak (Andrew Tuline, DedeHai).
 // Both effects share geometry and fading. Ordinary Puddles responds to volume;
 // Puddle Peak responds to the same bass/mid/high events every other animation
 // sees. There is no second detector, baseline, timestamp or rearm algorithm
@@ -994,9 +994,8 @@ void Audio::bpm(BpmSpatialMode mode, float sensitivity) {
     }
 }
 
-// Waverly-inspired geometry, based on Stepko / Andrew Tuline's WLED
-// v16.0.1 mode_2DWaverly. This is a dimension-aware volumetric adaptation:
-// noise has TWO spatial coordinates and one time coordinate; Z is height.
+// Inspired by WLED's Waverly (Stepko, Andrew Tuline), redrawn in 3D:
+// noise has two spatial coordinates and one time coordinate; Z is height.
 // Coloring is deliberately independent so audition entries share the exact
 // same geometry and noise trajectory. The FFT lift is independent of color.
 void Audio::waverly(ShaderMode mode, CRGBPalette16 palette,
@@ -1144,6 +1143,7 @@ namespace {
     }
 }
 
+// Inspired by WLED's Funky Plank (adapted there by Will Tatam).
 void Audio::animateFunkyPlank() {
     constexpr uint32_t rowPeriodMs = 64;
     // Lower bounds. OLD keeps the range seen in the original ADC log. NEW
@@ -1361,6 +1361,7 @@ void Audio::frequencyCubes(bool inward) {
     }
 }
 
+// Inspired by WLED's Freqwave (Andreas Pleschung).
 void Audio::freqwave(FreqwaveShape shape) {
     // Launch on the beat. Fronts advance with elapsed
     // time so beat phase corrections cannot move a front already in flight.

@@ -138,7 +138,7 @@ int main() {
 '''
 
 ORDER = r'''
-#define INCLUDE_WLED_PALETTES 1
+#define INCLUDE_CURATED_PALETTES 1
 #include "TestDemo.h"
 #include <cassert>
 using TestDemo::PlaybackOrder;
@@ -155,14 +155,14 @@ constexpr ConceptType orderedConcepts[] = {2, 1, 4, 3, 0, 5};
 int seqIndex=-1;
 constexpr int CONCEPT_SHAPE_BOX=0;
 constexpr int CONCEPT_SCENE_PALETTE_AUDITION=5;
-namespace WledPalettes { constexpr size_t count=49; }
+namespace CuratedPalettes { constexpr size_t count=49; }
 size_t paletteAuditionIndex=0;
 uint8_t orderedBoxStep=0;
 int select() { __SELECT__ return orderedConcepts[seqIndex]; }
 namespace TestDemo { __STOP__ __ADVANCE__ }
 int main() {
     assert(select()==CONCEPT_SCENE_PALETTE_AUDITION);
-    for (size_t next=1; next<WledPalettes::count; ++next) {
+    for (size_t next=1; next<CuratedPalettes::count; ++next) {
         TestDemo::Detail::advanceAnimation();
         assert(select()==CONCEPT_SCENE_PALETTE_AUDITION);
         assert(paletteAuditionIndex==next);

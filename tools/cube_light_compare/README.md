@@ -1,5 +1,8 @@
 # Cube Light side-by-side (Music Sheet)
 
+The Music Sheet card compared here left the deck and the code on 2026-12-28 (it
+is in git at `67aab65`); Music Sheet Lurch Smooth Calm uses the same waves.
+
 Compares our Music Sheet card (`Audio::wavyBase`, a port of Cube Light's
 wavy-sheet's "Wavy base" preset) with Cube Light's own wavy-sheet code on the same song.
 Built 2026-11-30. Cube Light is MIT (Peter Organisciak); clone it separately,

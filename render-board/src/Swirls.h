@@ -32,6 +32,7 @@ public:
         float discParticleFraction = 0.5f; // Leave dark gaps between the visible spiral arms.
     };
 
+    // Inspired by WLED's PS Galaxy (DedeHai).
     static void animatePSGalaxy(uint32_t durationMs) {
         animatePSGalaxy(durationMs, GalaxySettings{});
     }
@@ -67,12 +68,12 @@ public:
         float elapsedSeconds = 0.0f;
         run(durationMs, settings.trace ? 250 : 0, [&](uint32_t tick) {
             elapsedSeconds += dt * settings.rate;
-            if (wledFrameDue(tick)) {
+            if (effectFrameDue(tick)) {
                 hueFrames += settings.rate;
                 if (hueFrames >= huePeriod) { hueFrames -= huePeriod; hue += 2; }
                 if (settings.starfield && random8() < (10 + (settings.intensity >> 1)) * volumeScale) {
-                    const Point3 v{sample(-7, 7) * wledVelocity, sample(-7, 7) * wledVelocity,
-                                   sample(-7, 7) * wledVelocity};
+                    const Point3 v{sample(-7, 7) * referenceVelocity, sample(-7, 7) * referenceVelocity,
+                                   sample(-7, 7) * referenceVelocity};
                     pool.spawn({true, hue, {center, v}, 1.0f, 0.0f, 1.0f,
                                 42.0f / sample(800, 4000), CRGB::Black, 0});
                 }
@@ -86,8 +87,8 @@ public:
                 const float x = pos.x - center.x, y = pos.y - center.y, z = pos.z - center.z;
                 const float distance = sqrtf(x*x + y*y + z*z);
                 const float expand = (1 + (1 + (settings.speed >> 1)) * distance * 64.0f) * (42.0f / 400000.0f);
-                pos.x += dt * (expand * x + wledVelocity * y);
-                pos.y += dt * (expand * y - wledVelocity * x);
+                pos.x += dt * (expand * x + referenceVelocity * y);
+                pos.y += dt * (expand * y - referenceVelocity * x);
                 pos.z += dt * expand * z;
                 p.active = p.active && pos.x > -1 && pos.x < RNDR_X && pos.y > -1 && pos.y < RNDR_Y &&
                            pos.z > -1 && pos.z < RNDR_Z;
@@ -158,7 +159,7 @@ public:
     // ==========================================
     // BLACK HOLE (Lissajous Orbits)
     // ==========================================
-    // Master Director
+    // Inspired by WLED's Black Hole (Stepko, Andrew Tuline).
     // The stars glide between lights at full color instead of hopping; the center
     // stays one crisp light (Smooth promoted, owner 2026-12-21).
     static void animateBlackHole(uint32_t durationMs, CRGBPalette16 pal, ShaderMode sMode, BlackHoleOrbit orbitStyle = ORBIT_SYNC) {
@@ -254,6 +255,7 @@ public:
         animateBlackHole(durationMs, RainbowColors_p, MODE_LINEAR_FLOW, ORBIT_SYNC);
     }
 
+    // Inspired by WLED's PS Attractor (DedeHai).
     static void animateAttractor(uint32_t durationMs) {
         animateAttractor(durationMs, AttractorSettings{});
     }
@@ -266,8 +268,8 @@ public:
         const float colorScale = 36.0f / max(1.0f, 0.94f * faceDistance);
         const float exclusionRadius = constrain(settings.nozzleExclusionRadius, 0.0f, max(0.0f, faceDistance - 1.0f));
         const float exclusionRadiusSq = exclusionRadius * exclusionRadius;
-        Motion nozzle{{1.0f, center.y, 1.0f}, {-7 * wledVelocity, 0, 0}};
-        Motion attractor{center, {0, 0, -7 * wledVelocity}};
+        Motion nozzle{{1.0f, center.y, 1.0f}, {-7 * referenceVelocity, 0, 0}};
+        Motion attractor{center, {0, 0, -7 * referenceVelocity}};
         Pool pool(population((25 + 165 * settings.particles / 255) * maxParticles / 256));
         const int frictionPeriod = 33 - min(31, int(settings.friction));
         const float bounce = (120 + 135 * settings.collide / 255.0f) / 255.0f;
@@ -280,7 +282,7 @@ public:
             resolveSide(position, normal, extent, Side::Bounce, 1.0f, 1.0f);
             if (normal == incoming) return;
 
-            // WLED transfers speed along the wall at a rough bounce. On a cube,
+            // A rough bounce moves speed along the wall. On a cube,
             // split that transfer between the wall's two tangent directions.
             const float total = fabsf(normal) + fabsf(tangentA) + fabsf(tangentB);
             const float transfer = fabsf(normal) * (200.0f / 255.0f);
@@ -298,23 +300,23 @@ public:
             bounceAxis(p.y, v.y, v.x, v.z, RNDR_Y);
         };
         run(durationMs, 0, [&](uint32_t tick) {
-            const bool emitFrame = wledFrameDue(tick);
+            const bool emitFrame = effectFrameDue(tick);
             bool applyFriction = false;
             if (emitFrame) {
                 if (settings.move && frame % 3 == 0) moveEmitter(attractor);
                 if (frame % 5 == 0) ++hue;
                 applyFriction = frame % frictionPeriod == 0;
-                // At 16³ try one launch per WLED update while a particle slot is free.
+                // At 16³ try one launch per update while a particle slot is free.
                 emission += volumeScale;
                 if (emission >= 1.0f) {
                     emission -= 1.0f;
                     // Rotate the aim in XZ and alternate opposing shots from the same nozzle.
-                    // A smaller spread along Y gives the WLED spray some depth.
+                    // A smaller spread along Y gives the spray some depth.
                     const uint16_t angle = uint16_t((frame + 1) * 256u + ((frame & 1) ? 0x7FFFu : 0u));
                     Point3 v{
-                        (int32_t(cos16(angle)) * 12 / 32600 + int(random8(8)) - 4) * wledVelocity,
-                        sample(-1.0f, 1.0f) * wledVelocity,
-                        (int32_t(sin16(angle)) * 12 / 32600 + int(random8(8)) - 4) * wledVelocity
+                        (int32_t(cos16(angle)) * 12 / 32600 + int(random8(8)) - 4) * referenceVelocity,
+                        sample(-1.0f, 1.0f) * referenceVelocity,
+                        (int32_t(sin16(angle)) * 12 / 32600 + int(random8(8)) - 4) * referenceVelocity
                     };
                     if (settings.tangentAim && exclusionRadius > 0.0f) {
                         // Restrict the final spread-adjusted launch ray, preserving speed.
@@ -380,9 +382,9 @@ public:
                 const Point3 delta{attractor.position.x - pos.x, attractor.position.y - pos.y,
                                    attractor.position.z - pos.z};
                 const float r2 = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
-                // WLED softens the central pull and ages particles quickly in Swallow mode.
-                const float force = settings.mass * wledGravity / max(2.0f, r2);
-                constexpr float limit = 120.0f * wledVelocity;
+                // Soften the central pull; age particles quickly in Swallow mode.
+                const float force = settings.mass * referenceGravity / max(2.0f, r2);
+                constexpr float limit = 120.0f * referenceVelocity;
                 const auto updateVelocity = [&](float speed, float offset) {
                     speed = constrain(speed + force * offset * dt, -limit, limit);
                     // Retain fractional velocity so the drag doesn't drain the orbit into the center.

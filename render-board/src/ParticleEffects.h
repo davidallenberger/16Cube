@@ -14,6 +14,7 @@ namespace ParticleEffects {
         float brightnessGain = 1.0f;
     };
 
+    // Inspired by WLED's PS GEQ (DedeHai).
     inline void animateGeq(uint32_t durationMs, const GeqSettings& settings = {},
                            const CRGBPalette16& palette = RainbowColors_p, bool (*keepDrawing)() = nullptr) {
         using namespace ParticleEffectSupport;
@@ -25,10 +26,10 @@ namespace ParticleEffects {
         const Side xSide = settings.walls ? Side::Bounce : (settings.cylinder ? Side::Wrap : Side::Open);
         const Side ySide = settings.walls ? Side::Bounce : Side::Open;
         const float bounce = settings.bounce / 255.0f;
-        const int gravity = min(31, int(settings.gravity)) << 2; // WLED 3.4 fixed-point force.
+        const int gravity = min(31, int(settings.gravity)) << 2; // 3.4 fixed-point force.
         const int divergence = settings.diverge >> 2;
         const auto lateralSpeed = [divergence](int first, int second) {
-            return ((first % (divergence + 1)) - (second % (divergence + 1))) * wledVelocity;
+            return ((first % (divergence + 1)) - (second % (divergence + 1))) * referenceVelocity;
         };
         const float inputGain = std::isfinite(settings.inputGain) ? constrain(settings.inputGain, 0.0f, 8.0f) : 1.0f;
         const float brightnessGain = std::isfinite(settings.brightnessGain) ? constrain(settings.brightnessGain, 0.0f, 8.0f) : 1.0f;
@@ -105,7 +106,7 @@ namespace ParticleEffects {
         char detail[192] = "PS GEQ measuring first 500 ms";
         uint32_t lastReport = millis();
         run(durationMs, afterimageRetention, [&](uint32_t tick) {
-            if (!wledFrameDue(tick)) return;
+            if (!effectFrameDue(tick)) return;
             const bool launchFrame = geqFrame % batchInterval == 0;
             audio = RemoteInputs::audio();
             compensated = Audio::displaySpectrum(audio, displayBins);
@@ -131,17 +132,17 @@ namespace ParticleEffects {
                 if (nextSlot == pool.size()) { poolBlocked = true; continue; }
                 // Slower copies share gravity and derive their displacement at draw time.
                 const int referenceSpeed = speed + speedSpread(speed);
-                const Point3 velocity{0.0f, 0.0f, referenceSpeed * wledVelocity * verticalScale};
+                const Point3 velocity{0.0f, 0.0f, referenceSpeed * referenceVelocity * verticalScale};
                 pool[nextSlot++] = {{fixedOrigin, velocity}, 0, uint8_t(band), uint8_t(speed), random8(), true};
                 peaks.launch = max(peaks.launch, referenceSpeed);
                 peaks.spawned += nozzlesPerBand;
             }
             peaks.blocked += poolBlocked;
-            // WLED applies gravity before moving. At low forces, save fractional kicks.
+            // Gravity is applied before moving. At low forces, save fractional kicks.
             const int force = gravity >= 16 ? gravity : gravityRemainder + gravity;
             gravityRemainder = gravity < 16 ? force % 16 : 0;
-            const float kick = (force / 16) * wledVelocity * verticalScale;
-            const float terminal = 127 * wledVelocity * verticalScale;
+            const float kick = (force / 16) * referenceVelocity * verticalScale;
+            const float terminal = 127 * referenceVelocity * verticalScale;
             for (int i = 0; i < pool.size(); ++i) {
                 auto& particle = pool[i];
                 if (!particle.active) continue;
@@ -176,7 +177,7 @@ namespace ParticleEffects {
             const auto draw = [&](Point3 p, uint8_t hue, int remainingFrames, float fade, bool falling) {
                 if (remainingFrames <= 0 || p.x <= -1.0f || p.x >= RNDR_X ||
                     p.y <= -1.0f || p.y >= RNDR_Y) return;
-                // WLED fades by remaining lifetime in frames.
+                // Fades by remaining lifetime in frames.
                 float light = remainingFrames * 2.0f;
                 // Keep descending spray visible through the spatial blend,
                 // then fade it over the final eight updates.
@@ -202,7 +203,7 @@ namespace ParticleEffects {
                         const uint16_t variation = uint16_t((particle.variation * 257u ^ (block + 1) * 0x9E37u) * 40503u);
                         const uint16_t speedSeed = uint16_t(variation * 25173u + 13849u);
                         const int speedBelowReference = (uint32_t(speedSeed) * (2 * spread + 1)) >> 16;
-                        const float velocityOffset = speedBelowReference * wledVelocity * verticalScale;
+                        const float velocityOffset = speedBelowReference * referenceVelocity * verticalScale;
                         copy.z -= velocityOffset * ageSeconds;
                         const bool falling = particle.motion.velocity.z < velocityOffset;
                         if (falling != fallingPass) continue;
@@ -241,7 +242,7 @@ namespace ParticleEffects {
                 snprintf(detail, sizeof(detail), "PS GEQ curve=%s gain=%.1f light=%.1f rawPeak=%d drivePeak=%d clips=%u "
                          "launchPeak=%.1f zPeak=%.1f flightPeak=%.1f falling=%u lightPeak=%d spawned=%u poolFullSteps=%u cap=%d",
                          compensated ? "comp" : "raw", double(inputGain), double(brightnessGain), peaks.raw, peaks.driven, peaks.clipped,
-                         double(peaks.launch * wledVelocity * verticalScale), double(peaks.height),
+                         double(peaks.launch * referenceVelocity * verticalScale), double(peaks.height),
                          double(peaks.flightHeight), unsigned(peaks.fallingVisible), peaks.voxel,
                          peaks.spawned, peaks.blocked, pool.size());
                 peaks = {};

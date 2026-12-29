@@ -137,7 +137,7 @@ in one voxel. Physics contact is not exclusive ownership of an LED.
 provides shared sampling, volume-based population scaling, emitter motion,
 spray stepping, and the ordinary fixed-step runner. Its baseline is 60 Hz,
 with at most three steps of newly accrued elapsed time per display iteration.
-The WLED emission-opportunity helper distributes seven opportunities per ten
+The emission-opportunity helper distributes seven opportunities per ten
 60 Hz ticks (~42/s). Some effects deliberately use custom 42 Hz simulation,
 more compact records, or a custom clock; the helper is not a universal timing
 contract imposed on all particle effects.

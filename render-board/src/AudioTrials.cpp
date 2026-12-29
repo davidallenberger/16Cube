@@ -9,8 +9,8 @@
 #include "PhraseSteps.h"
 #include "TestDemo.h"
 #include "TextureEngine.h"
-#if INCLUDE_WLED_PALETTES
-#include "WledPalettes.h"
+#if INCLUDE_CURATED_PALETTES
+#include "CuratedPalettes.h"
 #endif
 #include <math.h>
 #include <string.h>
@@ -104,9 +104,10 @@ namespace {
         void note() { snprintf(text, sizeof(text), "%s", PaletteUtils::getPaletteNameBuffer()); }
     };
 
-    // Cube Light's browser audio inputs (simulator/web/audio.js and the
-    // firmware BeatDetector, MIT), computed here from our spectrum so a port
-    // reacts like the original. Each band is measured against its own moving
+    // From Cube Light by Peter Organisciak (credit and license: see
+    // "Cube Light routines" below): its audio inputs (simulator/web/audio.js
+    // and the firmware BeatDetector), computed here from our spectrum so its
+    // routines react like the originals. Each band is measured against its own moving
     // floor and slowly falling peak, so it reads "how busy is this band
     // compared with its recent normal" (not the true spectral balance). The
     // beat is Cube Light's bass-onset envelope: normalized bass 30% above its
@@ -796,9 +797,9 @@ void Audio::boxMusic(uint8_t look) {
 }
 
 // 1c. Music Sheet Lurch Smooth Calm (trial, owner 2026-12-04: "Music Sheet was never quite the same as the browser
-// version"). Music Sheet's waves (Cube Light's Wavy base, same terms and
-// inputs; the original card is unchanged) redrawn with this deck's
-// lessons. The motion already matched the browser
+// version"). The waves are Peter Organisciak's wavy-sheet pattern with its
+// "Wavy base" preset (Cube Light, credit in 9. below), redrawn with this
+// deck's lessons. The motion already matched the browser
 // (tools/cube_light_compare); what the browser adds is a camera orbit that
 // speeds up on each beat and a glow that hides a soft, thick sheet.
 //   Beat: the waves' clock idles at 0.4x and lurches on each beat (+3x on
@@ -812,10 +813,10 @@ void Audio::boxMusic(uint8_t look) {
 //     one light between the two rows the surface falls between by its
 //     fraction (6.3 -> 70% row 6, 30% row 7). One light thick, crests move
 //     in fractions of a light; steep slopes closed below the blended light.
-//   Colors: Music Sheet's own varied choice (a random shader with a
+//   Colors: a varied choice (a random shader with a
 //     full-pool palette, solid 1 in 8, at 1x texture speed).
-//   Loudness and brightness: Music Sheet's own (volume 0-100 x 0.5, up to
-//     ~1.6x; colors exactly as Music Sheet shows them).
+//   Loudness and brightness: the preset's (volume 0-100 x 0.5, up to
+//     ~1.6x).
 // Kept over Music Sheet Lurch Smooth (owner, 2026-12-04), the jumpier
 // version (song-range loudness x 1.2, up to ~2.5x; colors lifted to full
 // value), removed the same day; `calm` below keeps its numbers. The crisp versions (Music Sheet Lurch and Lurch Calm, one whole light
@@ -964,9 +965,16 @@ void Audio::boxSoap() {
 // field; Rainbow, no audio) removed 2026-12-03 (owner: they view alike;
 // Soap and Distortion Waves stay in the ambient deck). In git.
 
-// 9. Cube Light ports (owner, 2026-12-01; Cube Light is MIT, Peter
-// Organisciak, github.com/organisciak/cube-light @1489fb0). Cube Light runs
-// on a 10^3 cube at ~60 fps; the ports keep its look on our canvas: lengths
+// 9. Cube Light routines
+//
+// Static Cartoons, Audio Rain, Rotating Planes and Music Sheet Lurch Smooth
+// Calm come from Cube Light, the 10x10x10 LED cube by Peter Organisciak, and
+// use its code: https://github.com/organisciak/cube-light
+//
+//   Copyright (c) 2026 Peter Organisciak
+//   MIT License; the full text is in docs/licenses/CUBE-LIGHT-MIT.txt
+//
+// Cube Light runs on a 10^3 cube at ~60 fps; the ports keep its look on our canvas: lengths
 // and speeds scale with the cube's size (16/10), counts with its floor area
 // (rain, one drop per column) or volume (static), and per-frame fades
 // become per-second fades. Its beat is a bass-onset envelope (1 on a beat,
@@ -987,7 +995,7 @@ namespace {
     constexpr float clScale = RNDR_Z / 10.0f; // Lights per Cube Light light, vertically.
 }
 
-// 9a. Static Cartoons: Cube Light's tv-static pattern with its "static
+// 9a. Static Cartoons: Peter Organisciak's tv-static pattern (Cube Light) with its "static
 // cartoons" preset. A black cube; on every beat a burst of glitches (17 on
 // 10^3) flashes at random lights, each a white center with pure red, green
 // and blue arms shooting out along three different axis directions. A
@@ -1015,9 +1023,9 @@ void Audio::staticCartoons() {
     const int beatSpawn = int(lroundf(17.0f * volumeScale));
     TextureState texture(MODE_SPATIAL_GRADIENT, RainbowColors_p); // Never advanced: static.
     // Choices the palette picker can make, plus one for the classic look.
-#if INCLUDE_WLED_PALETTES
+#if INCLUDE_CURATED_PALETTES
     unsigned palettes = 0;
-    for (const auto &entry : WledPalettes::entries)
+    for (const auto &entry : CuratedPalettes::entries)
         if (!entry.isDarkPalette) ++palettes;
 #else
     const unsigned palettes = 5; // Rainbow and the four organic palettes.
@@ -1111,7 +1119,7 @@ void Audio::staticCartoons() {
 // 9b. Audio Rain: the owner's Rain base (Patterns::animateRain: a pool of
 // drops falling down random columns, each drawn as a head plus a dimmer
 // tail light above it, falling through the floor) driven by Cube Light's
-// rain pattern with the owner's settings (its "Space elevator" preset):
+// rain pattern (Peter Organisciak) with the owner's settings (its "Space elevator" preset):
 // spawn 1 drop/s ambient plus a burst of 20 on every beat (per 10x10 floor;
 // no loudness boost); fall speed 12.5 layers/s +-60% per drop, sped up by
 // the tempo (x 1 + bpm/120: double at 120 BPM); trail fade 0.52 per 60 fps
@@ -1656,8 +1664,8 @@ void Audio::tilePlanet() {
 }
 
 // 18. Rotating Planes (owner, 2026-12-01; trial at the head of the deck): a
-// port of Cube Light's rotating-planes pattern (pat_rotating_planes.cpp;
-// MIT, see 9.) with the owner's settings: 4 planes, rotation 0.05 rev/s,
+// port of Peter Organisciak's rotating-planes pattern (Cube Light, see 9.)
+// with the owner's settings: 4 planes, rotation 0.05 rev/s,
 // sweep 0.12, thickness 0.4, audio thickness gain 1.5, level -> speed 2.4,
 // beat -> speed kick 5.9, level -> sweep 2.5, beat -> sweep kick 6.0,
 // rainbow colors (our RainbowColors_p; each plane its own eighth-way hue).

@@ -1,6 +1,6 @@
 # Palette review: ugly-palette quarantine
 
-Owner, 2026-12-03. Random WLED palettes are safe for Linear Flow but risk ugly or illegible results on Distance Field, Noise Field, Distortion Waves and Soap. Mark each cell, then the marks become per-shader quarantine lists in code.
+Owner, 2026-12-03. Random palettes are safe for Linear Flow but risk ugly or illegible results on Distance Field, Noise Field, Distortion Waves and Soap. Mark each cell, then the marks become per-shader quarantine lists in code.
 
 **How to review:** the audio deck opens with **Palette Audition**: a full box, holding until Next. Each Next steps Distance Field → Noise Field → Distortion Waves → Soap, then moves to the next palette (196 steps); Previous steps back. The debug line names the position, ID, palette and shader, e.g. `Palette Audition [03/49] ID 09 Ocean | Noise Field (2/4)`. The card remembers its step if playback leaves it.
 
@@ -8,7 +8,7 @@ Owner, 2026-12-03. Random WLED palettes are safe for Linear Flow but risk ugly o
 
 **Existing curation (for reference):**
 
-- *Dark* (`isDarkPalette`, 2026-11-17, owner-picked): 9 palettes kept out of the default random pool; only filled boxes and flat planes may use them. Palettes rejected in that audition were removed from the catalog then, leaving 44 WLED keepers + 5 FastLED classics = 49.
+- *Dark* (`isDarkPalette`, 2026-11-17, owner-picked): 9 palettes kept out of the default random pool; only filled boxes and flat planes may use them. Palettes rejected in that audition were removed from the catalog then, leaving 44 curated ones + 5 FastLED classics = 49.
 - *Distance list*: the 11 palettes Music Box: Distance Field currently draws from (scored 2026-12-03: contrast, darkness, brightness; Lava and Orangery dropped by eye).
 
 | # | ID | Palette | Dark | In Distance list | Distance Field | Noise Field | Distortion Waves | Soap | Notes |
@@ -75,7 +75,7 @@ shapes and Sine Wave (always Rainbow), Waving Cell (1 Party, 2 Rainbow) and
 Solid (7 named colors on the page; normal rolls use any of 256 hues).
 
 Scatter blocks Rainbow Bands, Autumn and April Night (owner, 2026-12-20, from
-the BurnCube). Generated from the lists in TextureEngine.h and WledPalettes.cpp
+the BurnCube). Generated from the lists in TextureEngine.h and CuratedPalettes.cpp
 on that date; redo it when either changes.
 
 | Catalog # | ID | Palette | Dark | Box: Linear Flow | Box: Scatter | Box: Noise/Distance | Box: Distortion | Box: Soap | Other: Linear Flow | Other: Scatter | Other: Noise/Distance | Other: Distortion | Other: Soap |

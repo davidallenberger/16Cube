@@ -23,6 +23,7 @@ changing a contract, default, deck membership, or wiring configuration.
 | [State and open work](STATE.md) | What is on the cube now and what is unfinished |
 | [Backlog](ideas/BACKLOG.md) | What to build next, what was already tried |
 | [Sources](ideas/SOURCES.md) | Outside projects studied for ideas, and what may be reused |
+| [Credits](CREDITS.md) | Whose work this project uses or was inspired by |
 | [Games](ideas/GAMES.md) | Game ideas (not started) |
 
 [history/](history/README.md) holds the journals, research rounds and the

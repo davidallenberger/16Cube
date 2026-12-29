@@ -94,6 +94,7 @@ public:
         float height;
     };
 
+    // Adapted from WLED's Bouncing Balls (its bounce physics).
     static void animateBouncingBalls(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, uint8_t gravityParam = 128, uint8_t numBallsParam = 128) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
@@ -133,8 +134,7 @@ public:
             return PaletteUtils::fullValue(color);
         };
 
-        // 2. WLED PHYSICS TRANSLATION
-        // WLED alters gravity by dividing the time delta. 128 = half speed.
+        // 2. Physics. Gravity is altered by dividing the time step. 128 = half speed.
         float timeDivisor = ((255 - gravityParam) / 64.0f) + 1.0f;
         const float gravity = -9.81f;
 
@@ -176,7 +176,7 @@ public:
                         if (balls[idx].height <= 0.0f) {
                             balls[idx].height = 0.0f;
 
-                            // WLED Dampening: Balls lose energy at different rates based on their ID
+                            // Balls lose energy at different rates based on their ID
                             float dampening = 0.9f - (float)i / (float)(numBalls * numBalls);
                             balls[idx].impactVelocity *= dampening;
                             balls[idx].lastBounceTime = now;
@@ -205,6 +205,7 @@ public:
         }
     }
 
+    // Inspired by WLED's PS Box (DedeHai).
     static void animatePSBox(uint32_t durationMs) {
         animatePSBox(durationMs, BoxSettings{});
     }
@@ -212,10 +213,10 @@ public:
     static void animatePSBox(uint32_t durationMs, const BoxSettings& settings) {
         using namespace ParticleEffectSupport;
         constexpr int playbackPercent = 100; // Lower for debug slow motion.
-        // WLED 16.0 PS Box advances its tilt on the effect clock. Convert its
-        // 1/64-pixel velocity units to voxels per second for our 60 Hz solver.
-        constexpr int wledHz = 42;
-        constexpr float velocityUnit = wledHz / 64.0f;
+        // The tilt advances on a 42 Hz effect clock. Convert the 1/64-light
+        // velocity units to voxels per second for our 60 Hz solver.
+        constexpr int effectHz = 42;
+        constexpr float velocityUnit = effectHz / 64.0f;
         constexpr float maxSpeed = 120.0f * velocityUnit;
         const int forcePeriod = ((255 - settings.speed) >> 6) + 1;
         const int phaseStep = (settings.speed >> 6) + 1;
@@ -225,15 +226,15 @@ public:
         const int size = min(int(settings.size), 31);
         const int count = population(max(2, int(settings.particles)), BoxPool::capacity);
         BoxPool pool(count);
-        // C9 New, WLED PS Box's default palette (53).
+        // The C9 New palette (see CuratedPalettes.cpp).
         static const uint8_t c9[] PROGMEM = {0, 255, 5, 0, 60, 255, 5, 0, 61, 196, 57, 2, 120, 196, 57, 2,
                                              121, 6, 126, 2, 180, 6, 126, 2, 181, 4, 30, 114, 255, 4, 30, 114};
         const CRGBPalette16 palette(c9);
         uint16_t phase = random16();
-        uint32_t wledFrame = 0;
+        uint32_t effectFrame = 0;
         uint32_t physicsTick = 0;
-        int forceClock = 60 - wledHz;
-        int spawnClock = 60 - wledHz;
+        int forceClock = 60 - effectHz;
+        int spawnClock = 60 - effectHz;
         int physicsCredit = 100 - playbackPercent;
         int spawned = 0;
         constexpr uint8_t singleVoxelMaxSize = 2;
@@ -258,7 +259,7 @@ public:
         };
         run(durationMs, 0, [&](uint32_t) {
             // Keep the population ramp at normal speed for a short audition card.
-            spawnClock += wledHz;
+            spawnClock += effectHz;
             if (spawnClock >= 60) {
                 spawnClock -= 60;
                 if (spawned < count) {
@@ -281,11 +282,11 @@ public:
             if (physicsCredit < 100) return;
             physicsCredit -= 100;
             const uint32_t tick = physicsTick++;
-            forceClock += wledHz;
+            forceClock += effectHz;
             if (forceClock >= 60) {
                 forceClock -= 60;
                 Point3 impulse{};
-                if (settings.speed > 0 && wledFrame % forcePeriod == 0) {
+                if (settings.speed > 0 && effectFrame % forcePeriod == 0) {
                     if (settings.washingMachine) {
                         const uint8_t wave = uint8_t((tick * 1000ULL / 60) >> 7);
                         const int pulse = wave > 127 ? wave - 127 : wave;
@@ -307,7 +308,7 @@ public:
                     impulse = {constrain(x, -127, 127) * forceUnit, constrain(y, -127, 127) * forceUnit,
                                constrain(settings.sloshing ? -abs(z) : z, -127, 127) * forceUnit};
                 }
-                const bool friction = wledFrame++ % 16 == 0;
+                const bool friction = effectFrame++ % 16 == 0;
                 auto kick = [&](float velocity, float delta) {
                     velocity = constrain(velocity + delta, -maxSpeed, maxSpeed);
                     return friction ? copysignf(max(0.0f, fabsf(velocity) - velocityUnit), velocity) : velocity;

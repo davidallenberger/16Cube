@@ -8,6 +8,7 @@
 // Optional plain callbacks keep audio acquisition and playback out of geometry.
 class JuliaRenderer {
   public:
+    // Inspired by WLED's Julia (Andrew Tuline).
     // Direct three-coordinate Julia recurrence. Each physical voxel supplies
     // its initial (x,y,z); c is shared by the whole frame. This is not a stack
     // of independent 2D images. No heap or scratch arena is needed.
@@ -16,7 +17,7 @@ class JuliaRenderer {
                              float (*closureInput)() = nullptr,
                              bool (*keepRunning)() = nullptr,
                              uint32_t attackMs = 0, uint32_t releaseMs = 0) {
-        const uint8_t iterationSetting = 18; // WLED slider units; actual limit is half.
+        const uint8_t iterationSetting = 18; // Slider units; actual limit is half.
         const uint8_t maxIterations = iterationSetting / 2;
         // Canonical ROYGBIV holds, with short saturated hue transitions.
         // Each escape band advances one swatch per tick, preserving contours.

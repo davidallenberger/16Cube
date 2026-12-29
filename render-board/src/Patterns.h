@@ -12,6 +12,7 @@ public:
     // ==========================================
     // COLOR TWINKLES (Volumetric Sparkle)
     // ==========================================
+    // Adapted from WLED's Colortwinkles (after Mark Kriegsman).
     static void animateColorTwinkles(uint32_t durationMs, uint8_t effectSpeed = 128, uint8_t spawnSpeed = 128) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
@@ -259,6 +260,7 @@ public:
         }
     }
 
+    // Inspired by WLED's Bpm.
     static void animateBpmVolumetric(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p,
                                      uint8_t effectSpeed = 64, BpmSpatialMode mode = BPM_CHECKERBOARD) {
         // Preserve the original timed animation. The audio wrapper shares its
@@ -279,7 +281,7 @@ public:
         }
     }
 
-    // Based on WLED's Tartan (Elliott Kember, modified by Andrew Tuline).
+    // Inspired by WLED's Tartan (Elliott Kember, Andrew Tuline).
     // The three stripe profiles are evaluated separately, then added in RGB.
     static void animateTartan(uint32_t durationMs) {
         constexpr float bandCutoff = 0.35f;

@@ -41,7 +41,7 @@ class Audio {
         bool spectrumCompensationEnabled = true; // Display compensation for spectrum-driven effects.
         uint8_t frequencyPlanesLevelForFullArea = 110; // NEW, 3 songs: worst band full <~10%.
         uint8_t frequencyShapesLevelForFullSize = 110; // NEW, 3 songs: worst band full <~10%.
-        uint8_t plasmoidIntensity = 85;     // WLED's # of pixels setting (128 = cutoff 2 x VolumeSm). 85: ~half lit typical, full ~1%.
+        uint8_t plasmoidIntensity = 85;     // Share of lights (128 = cutoff 2 x VolumeSm). 85: ~half lit typical, full ~1%.
         uint8_t driftRoseVolumeForFullReach = 100; // VolumeSm where the rose reaches its full radius (full reach ~3%).
         uint8_t bouncingBallsVolumeForFullHeight = 100; // VolumeSm where a hop reaches the ceiling (~5% of hops).
         uint8_t fireVolumeForFullFuel = 100; // VolumeSm where Fire Audio burns at full size.
@@ -138,11 +138,11 @@ class Audio {
     // Crystal made, then its 8 corner tetrahedra, then unmade in reverse,
     // one step per beat, with white pulses (2026-12-01).
     static void crystal();
-    // Cube Light ports (2026-12-01, AudioTrials.cpp): tv-static's "static
+    // Cube Light routines by Peter Organisciak (AudioTrials.cpp): tv-static's "static
     // cartoons" preset, and the owner's Rain driven by Cube Light's rain.
     static void staticCartoons();
     static void audioRain();
-    // Cube Light's rotating-planes at its defaults (trial, 2026-12-01).
+    // Peter Organisciak's rotating-planes (Cube Light).
     static void rotatingPlanes();
     // Standing-wave pools in two colors swapping on the beat; the wave steps
     // to its next mode every 8 beats (2026-12-01; was "Singing Cube 2").

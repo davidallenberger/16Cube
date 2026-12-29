@@ -77,7 +77,7 @@ the inter-board binary link uses 921600. Never write diagnostic text to Serial2.
 | Brightness | CubeCore.cpp: Desktop 32, BurnCube 64 (electrical ceiling), `burncube_half` env 32 | Global output scale |
 | UART receiver | Render build flag `CUBINA_ENABLE_UART_RECEIVER=1` | 0 compiles out receiver/task/mutex/parser and gives neutral inputs |
 | Spacer checks | Render build flag `CUBINA_CHECK_SPACERS=0` | Optional desktop unmapped-pixel diagnostics; enabling also forces shuffled ambient order |
-| WLED palette catalog | Render build flag `INCLUDE_WLED_PALETTES=1` | 0 returns to classic picker pools |
+| Curated palette catalog | Render build flag `INCLUDE_CURATED_PALETTES=1` | 0 returns to classic picker pools |
 | Color diagnostics | Render build flag `CUBINA_LOG_ANIMATION_COLORS=1` | Selection-time actual materials |
 | Ambient ordering | TestDemo.cpp `animationOrder()` | Descending; alternatives Sequential/Shuffled |
 | Ambient manual hold | TestDemo.h `animationHoldUntilNext()=true` | Keeps selected animation until Next; false on the BurnCube and in phone builds, where the page's Auto-play decides |

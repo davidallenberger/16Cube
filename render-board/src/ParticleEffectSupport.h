@@ -8,8 +8,10 @@ namespace ParticleEffectSupport {
     constexpr float verticalScale = RNDR_Z / 16.0f;
     constexpr float volumeScale = RNDR_X * RNDR_Y * RNDR_Z / 4096.0f;
     constexpr float dt = 0.016667f;
-    constexpr float wledVelocity = 42.0f / 64.0f;
-    constexpr float wledGravity = wledVelocity * 42.0f / 16.0f;
+    // The PS effects use the speed units of the WLED particle effects that
+    // inspired them (DedeHai): 1/64 light per step, 42 steps a second.
+    constexpr float referenceVelocity = 42.0f / 64.0f;
+    constexpr float referenceGravity = referenceVelocity * 42.0f / 16.0f;
 
     inline float sample(float low, float high) {
         return low + (high - low) * (random16() / 65536.0f);
@@ -45,8 +47,8 @@ namespace ParticleEffectSupport {
         }
     }
 
-    // Seven evenly spaced WLED emission opportunities per ten 60 Hz steps.
-    inline bool wledFrameDue(uint32_t tick) { return ((tick % 10) * 7) % 10 < 7; }
+    // True on seven evenly spaced steps in ten: 42 a second at 60 Hz.
+    inline bool effectFrameDue(uint32_t tick) { return ((tick % 10) * 7) % 10 < 7; }
 
     inline void stepSpray(Pool& pool, Side xSide, Side ySide, bool ground,
                           float bounce, float roughness, bool collisions, float step = dt) {

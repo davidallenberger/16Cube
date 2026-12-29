@@ -2,7 +2,7 @@
 // Icons.h, so each file that used it kept its own copy).
 //  0-32: Cubina's own pictures.
 // 33-92: Clyde and the animated pictures drawn for the LED hat
-//        (LEDHat/WLED/wled00/hat/icons.h), copied unchanged (owner, 2026-12-20).
+//        project, copied unchanged.
 // 93-94: Eggplant and peach (owner, 2026-12-20).
 // 73-76 and 95-102: emoji drawn for the message page (owner, 2026-12-21);
 //        73-76 were the hat's disco ball.

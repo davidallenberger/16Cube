@@ -9,6 +9,7 @@ files may point at their old locations.
 
 | File | What it is |
 | --- | --- |
+| [EARLY_DESIGN_NOTES.md](EARLY_DESIGN_NOTES.md) | Shape, texture and legible-text notes from the first test code |
 | [STATE_LOG_2026-11.md](STATE_LOG_2026-11.md) | Dated checkpoint notes and open-work rows up to 2026-11-29 |
 | [AUDIO_ROUTINE_REVIEW.md](AUDIO_ROUTINE_REVIEW.md) | Audio review journal 2026-11-19 to 11-29: replay measurements, auditions, hit detector, tempo, intensity, section scale proof |
 | [AUDIO_ANIMATIONS.md](AUDIO_ANIMATIONS.md) | Earlier audio development journal (to 2026-11-20) |

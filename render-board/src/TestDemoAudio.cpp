@@ -232,7 +232,7 @@ namespace {
         // Off (owner, 2026-12-02): judge full-value colors on the full-size cube first.
         {false, "Cube Division Beat Full Value", &drawCubeDivisionFullValue}, // Alternate (2026-12-02).
         {true, "Funky Plank", &Audio::animateFunkyPlank},
-        // Music Sheet (Audio::wavyBase, Cube Light "Wavy base" port) removed
+        // Music Sheet (a plain port of Cube Light's "Wavy base") removed
         // from the deck (owner, 2026-12-04); the code stays for
         // tools/cube_light_compare.
         // Trial (owner, 2026-12-04): Music Sheet with a beat lurch,

@@ -36,7 +36,7 @@ PYTHONDONTWRITEBYTECODE=1 bash tests/check.sh
 ```
 
 The checked-in configuration selects desktop wiring, the full 16³ canvas,
-expanded WLED palettes, and the board-to-board UART receiver. Boot runs the
+the expanded palettes, and the board-to-board UART receiver. Boot runs the
 wiring diagnostic, then Ambient Art. Ambient playback currently holds each
 card until Next; audio has its own descending deck and 30-second timer.
 See the development guide before uploading to a different board or hub socket.
@@ -49,5 +49,6 @@ remains experimental. See [the state page](docs/STATE.md) for other limitations.
 
 ## Licensing
 
-The project license is [MIT](LICENSE). Imported WLED palette data carries its
-upstream attribution and [EUPL-1.2 license](docs/licenses/WLED-EUPL-1.2.txt).
+The project license is [MIT](LICENSE). Several routines come from or
+were inspired by other people's work, and the palettes and Cube Light routines
+keep their own licenses: see the [credits](docs/CREDITS.md).

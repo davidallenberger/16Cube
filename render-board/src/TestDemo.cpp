@@ -99,7 +99,7 @@ namespace {
     // on the BurnCube 125% of that (owner, 2026-12-21). Both relative.
     const float    RATE_DNA_SPIRAL_COLOR     = 1.75f * burnCubePercent(125) / 100;
     const float    RATE_DNA_SPIRAL           = 0.85f * RATE_SCALE * RATE_DNA_SPIRAL_COLOR;
-    // WLED-style effect speeds, 0-255.
+    // Effect speeds, 0-255.
     const uint8_t  RATE_DRIFT_ROSE           = (uint8_t)(200 * RATE_SCALE);
     const uint8_t  RATE_PINWHEEL_ARMS        = (uint8_t)(32 * RATE_SCALE);
     const uint8_t  RATE_VECTOR_ARMS          = (uint8_t)(132 * RATE_SCALE);
@@ -495,7 +495,7 @@ namespace {
     int seqIndex = -1; // Initialized from the selected ordered direction.
     ConceptDebugState states[TOTAL_CONCEPTS]; 
     uint8_t orderedBoxStep = 0;
-#if INCLUDE_WLED_PALETTES
+#if INCLUDE_CURATED_PALETTES
     size_t paletteAuditionIndex = 0;
 #endif
     uint8_t shuffledBoxStep = 0;
@@ -792,9 +792,9 @@ namespace {
             for (uint8_t i = 0; i < sizeof(kRemoteSolids) / sizeof(kRemoteSolids[0]); ++i) out[count++] = kRemoteSolid + i;
             return count;
         }
-#if INCLUDE_WLED_PALETTES
-        static_assert(WledPalettes::count <= kRemoteMaxColors, "Room for every palette");
-        for (const auto &entry : WledPalettes::entries) {
+#if INCLUDE_CURATED_PALETTES
+        static_assert(CuratedPalettes::count <= kRemoteMaxColors, "Room for every palette");
+        for (const auto &entry : CuratedPalettes::entries) {
             if (entry.isDarkPalette && concept != CONCEPT_SHAPE_BOX) continue;
             if (!PaletteUtils::paletteBlockedFor(shader, entry.id)) out[count++] = entry.id;
         }
@@ -820,11 +820,11 @@ namespace {
             snprintf(PaletteUtils::getPaletteNameBuffer(), 64, "Solid %s", solid.name);
             return CRGBPalette16(solid.color);
         }
-#if INCLUDE_WLED_PALETTES
-        for (const auto &entry : WledPalettes::entries) {
+#if INCLUDE_CURATED_PALETTES
+        for (const auto &entry : CuratedPalettes::entries) {
             if (entry.id != color) continue;
             PaletteUtils::describePalette(entry.name, entry.id);
-            return WledPalettes::load(entry);
+            return CuratedPalettes::load(entry);
         }
 #endif
         PaletteUtils::describePalette(color == 6 ? "Party" : "Rainbow", color == 6 ? 6 : 11);
@@ -1036,9 +1036,9 @@ namespace {
         const bool isSelfManaged = isSelfManagedScene(concept);
         const char* displayShader = isSelfManaged ? "Internal" : PaletteUtils::shaderName(sModeTracker);
         const char* displayColor = isSelfManaged ? "Per-object choices follow" : (sModeTracker == MODE_HIPHOTIC ? "N/A" : PaletteUtils::getPaletteNameBuffer());
-#if INCLUDE_WLED_PALETTES
+#if INCLUDE_CURATED_PALETTES
         const auto *paletteAudition = concept == CONCEPT_SCENE_PALETTE_AUDITION
-            ? &WledPalettes::entries[paletteAuditionIndex] : nullptr;
+            ? &CuratedPalettes::entries[paletteAuditionIndex] : nullptr;
         if (paletteAudition) {
             displayShader = "Linear Flow";
             displayColor = paletteAudition->name;
@@ -1150,10 +1150,10 @@ namespace {
             if (isTestMode) remotePublishLook();
 #endif
         }
-#if INCLUDE_WLED_PALETTES
+#if INCLUDE_CURATED_PALETTES
         else if (paletteAudition) {
             Serial.printf("Palette audition [%02u/%02u] | ID %02u | %s | Full Box / Linear Flow\n",
-                          unsigned(paletteAuditionIndex + 1), unsigned(WledPalettes::count),
+                          unsigned(paletteAuditionIndex + 1), unsigned(CuratedPalettes::count),
                           unsigned(paletteAudition->id), paletteAudition->name);
         }
 #endif
@@ -1350,10 +1350,10 @@ namespace {
                 case CONCEPT_SCENE_COPRIME_WEAVE: Surfaces::animateCoprimeWeave(durationMs); break;
                 case CONCEPT_SCENE_PRIME_SYMMETRY: Surfaces::animatePrimeSymmetry(durationMs); break;
                 case CONCEPT_SCENE_PALETTE_REVIEW: PaletteReview::animate(); break;
-#if INCLUDE_WLED_PALETTES
+#if INCLUDE_CURATED_PALETTES
                 case CONCEPT_SCENE_PALETTE_AUDITION:
                     Shapes::animateStatic(SHAPE_BOX, durationMs, RENDER_SOLID,
-                                          WledPalettes::load(*paletteAudition), MODE_LINEAR_FLOW);
+                                          CuratedPalettes::load(*paletteAudition), MODE_LINEAR_FLOW);
                     break;
 #endif
                 case CONCEPT_SCENE_COMETS:        Streamers::animateComets(durationMs); break;
@@ -1522,9 +1522,9 @@ namespace TestDemo {
             // stopPlayback has cleared animationSceneActive. CubeSystem
             // consumes the revision at that checkpoint before relaunching.
             if (orderedConcepts[seqIndex] == CONCEPT_SHAPE_BOX && orderedBoxStep != 0) return;
-#if INCLUDE_WLED_PALETTES
+#if INCLUDE_CURATED_PALETTES
             if (orderedConcepts[seqIndex] == CONCEPT_SCENE_PALETTE_AUDITION) {
-                if (++paletteAuditionIndex < WledPalettes::count) return;
+                if (++paletteAuditionIndex < CuratedPalettes::count) return;
                 paletteAuditionIndex = 0;
             }
 #endif
@@ -1900,7 +1900,7 @@ namespace TestDemo {
             if (shape == SHAPE_BOX) stretch = (motion != MOTION_TUMBLING);
             else stretch = (motion != MOTION_SPRING) && (random8(2) == 0);
             
-#if !INCLUDE_WLED_PALETTES
+#if !INCLUDE_CURATED_PALETTES
             // Preserve the original Box shuffle when the expanded pool is disabled.
             static CRGBPalette16 boxPalettes[5] = {RainbowColors_p, LavaColors_p, ForestColors_p, OceanColors_p, PartyColors_p};
             static const char* boxPaletteNames[5] = {"Rainbow", "Lava", "Forest", "Ocean", "Party"};
@@ -1910,7 +1910,7 @@ namespace TestDemo {
             if (motion == MOTION_STATIC) {
                 if (shape == SHAPE_BOX) { 
                     sModeTracker = boxShaders[boxStep];
-#if !INCLUDE_WLED_PALETTES
+#if !INCLUDE_CURATED_PALETTES
                     if (boxStep == 0) {
                         for (int i = 4; i > 0; i--) {
                             int j = random8(i + 1);
@@ -1947,7 +1947,7 @@ namespace TestDemo {
                     pal = PaletteUtils::getRandomOrganicPalette(rMode != RENDER_WIREFRAME, sModeTracker);
                 }
                 else if (sModeTracker != MODE_SOAP && sModeTracker != MODE_WAVING_CELL) {
-#if INCLUDE_WLED_PALETTES
+#if INCLUDE_CURATED_PALETTES
                     pal = PaletteUtils::getRandomPalette(rMode != RENDER_WIREFRAME, sModeTracker);
 #else
                     // The four original box brushes use the shuffled palettes.

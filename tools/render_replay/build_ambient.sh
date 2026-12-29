@@ -9,14 +9,14 @@ b="$root/tools/render_replay/build"
 CXX=${CXX:-clang++}
 # BURNCUBE=1: the BurnCube build settings (deck speed scaling), receiver off.
 if [[ "${BURNCUBE:-0}" == 1 ]]; then
-    defs=(-DFASTLED_STUB_IMPL -DFASTLED_TESTING -DHARDWARE_BURNCUBE -DCUBINA_ENABLE_UART_RECEIVER=0 -DINCLUDE_WLED_PALETTES=1 -DCUBINA_CHECK_SPACERS=0)
+    defs=(-DFASTLED_STUB_IMPL -DFASTLED_TESTING -DHARDWARE_BURNCUBE -DCUBINA_ENABLE_UART_RECEIVER=0 -DINCLUDE_CURATED_PALETTES=1 -DCUBINA_CHECK_SPACERS=0)
 else
-    defs=(-DFASTLED_STUB_IMPL -DFASTLED_TESTING -DCUBINA_ENABLE_UART_RECEIVER=1 -DINCLUDE_WLED_PALETTES=1 -DCUBINA_CHECK_SPACERS=0)
+    defs=(-DFASTLED_STUB_IMPL -DFASTLED_TESTING -DCUBINA_ENABLE_UART_RECEIVER=1 -DINCLUDE_CURATED_PALETTES=1 -DCUBINA_CHECK_SPACERS=0)
 fi
 inc=(-I "$root/tools/render_replay/shim" -I "$fl" -I "$root/render-board/src" -I "$root/shared" -I "$root/tests/stubs"
      -include "$root/tools/render_replay/ambient_extras.h")
 objs=()
-for f in Icons Letters Games/Rubiks Games/Tetris AudioShapes AudioTrials ParticleEffects WledPalettes AppMemory; do
+for f in Icons Letters Games/Rubiks Games/Tetris AudioShapes AudioTrials ParticleEffects CuratedPalettes AppMemory; do
     o="$b/amb_$(basename "$f").o"
     "$CXX" -std=gnu++17 -O2 -w "${defs[@]}" "${inc[@]}" -c "$root/render-board/src/$f.cpp" -o "$o"
     objs+=("$o")

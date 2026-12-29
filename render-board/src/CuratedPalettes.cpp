@@ -1,6 +1,6 @@
-#include "WledPalettes.h"
+#include "CuratedPalettes.h"
 
-#if INCLUDE_WLED_PALETTES
+#if INCLUDE_CURATED_PALETTES
 
 #include <stdio.h>
 
@@ -11,7 +11,7 @@
 // WLED palette data copyright (c) 2016-present Christian Schwinne and contributors.
 // Distributed under EUPL-1.2-or-later. Original gradient sources are credited below.
 // See docs/licenses/WLED-EUPL-1.2.txt for the upstream license.
-namespace WledPalettes {
+namespace CuratedPalettes {
 namespace {
 // Gradient palette "Sunset_Real_gp", originally from
 // http://seaviewsensing.com/pub/cpt-city/nd/atmospheric/Sunset_Real.c3g
@@ -329,7 +329,7 @@ const uint8_t trafficlight_gp[] PROGMEM = {
 
 } // namespace
 
-// Each classic palette and retained WLED palette occupies one equally likely slot.
+// Each classic palette and curated palette occupies one equally likely slot.
 // Fire and C9 New remain materials of their dedicated effects.
 const Entry entries[] = {
     { 6, "Party", nullptr, false},
@@ -383,9 +383,9 @@ const Entry entries[] = {
     {71, "Traffic Light", trafficlight_gp, false},
 };
 static_assert(sizeof(entries) / sizeof(entries[0]) == count,
-              "The shared pool contains five classic and 44 curated WLED palettes");
+              "The shared pool contains five classic and 44 curated palettes");
 
-static uint8_t applyWledGamma(uint8_t channel) {
+static uint8_t applyPaletteGamma(uint8_t channel) {
     return uint8_t(255.0f * powf(channel / 255.0f, 2.2f) + 0.5f);
 }
 
@@ -402,11 +402,11 @@ CRGBPalette16 load(const Entry &entry) {
     }
 
     CRGBPalette16 palette(entry.gradient);
-    // WLED applies gamma after the palette lookup. Convert the 16 entries once
+    // The originals expect gamma after the palette lookup. Convert the 16 entries once
     // here to approximate that look while using the cube's normal Linear Flow.
     for (int i = 0; i < 16; ++i) {
         CRGB &color = palette[i];
-        color = CRGB(applyWledGamma(color.r), applyWledGamma(color.g), applyWledGamma(color.b));
+        color = CRGB(applyPaletteGamma(color.r), applyPaletteGamma(color.g), applyPaletteGamma(color.b));
     }
     return palette;
 }
@@ -430,6 +430,6 @@ CRGBPalette16 selectRandom(char *name, size_t nameCapacity, bool allowDark, cons
     else snprintf(name, nameCapacity, "%s (ID %u)", entry.name, unsigned(entry.id));
     return load(entry);
 }
-} // namespace WledPalettes
+} // namespace CuratedPalettes
 
 #endif

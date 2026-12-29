@@ -8,7 +8,7 @@ fl="$root/render-board/.pio/libdeps/esp32dev/FastLED/src"
 build="$root/tools/render_replay/build"
 mkdir -p "$build/fastled"
 CXX=${CXX:-clang++}
-defs=(-DFASTLED_STUB_IMPL -DFASTLED_TESTING -DCUBINA_ENABLE_UART_RECEIVER=1 -DINCLUDE_WLED_PALETTES=1)
+defs=(-DFASTLED_STUB_IMPL -DFASTLED_TESTING -DCUBINA_ENABLE_UART_RECEIVER=1 -DINCLUDE_CURATED_PALETTES=1)
 if [[ ! -f "$build/libfastled_host.a" ]]; then
     echo "Compiling FastLED for the host (once)..."
     # time_stub.cpp is excluded: the replay owns millis()/micros().
@@ -21,7 +21,7 @@ if [[ ! -f "$build/libfastled_host.a" ]]; then
 fi
 inc=(-I "$root/tools/render_replay/shim" -I "$fl" -I "$root/render-board/src" -I "$root/shared" -I "$root/tests/stubs")
 objs=()
-for f in AudioShapes.cpp AudioTrials.cpp ParticleEffects.cpp WledPalettes.cpp AppMemory.cpp; do
+for f in AudioShapes.cpp AudioTrials.cpp ParticleEffects.cpp CuratedPalettes.cpp AppMemory.cpp; do
     "$CXX" -std=gnu++17 -O2 -w "${defs[@]}" "${inc[@]}" -c "$root/render-board/src/$f" -o "$build/${f%.cpp}.o"
     objs+=("$build/${f%.cpp}.o")
 done

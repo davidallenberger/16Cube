@@ -85,11 +85,12 @@ public:
         uint8_t spiral = 130;
         uint8_t blur = 220;
         uint8_t colorCycle = 30;
-        uint8_t spread = 35; // The cube can exceed WLED's 0–31 range.
+        uint8_t spread = 35; // 0-255.
         bool ageColor = true;
         bool walls = false;
     };
 
+    // Inspired by WLED's PS Ghost Rider (DedeHai).
     static void animateGhostRider(uint32_t durationMs) {
         animateGhostRider(durationMs, GhostRiderSettings{});
     }
@@ -111,7 +112,7 @@ public:
         Pool pool(population(150));
         Motion head{{sample(0, RNDR_X - 1), sample(0, RNDR_Y - 1), sample(0, RNDR_Z - 1)}, {}};
         run(durationMs, settings.blur, [&](uint32_t tick) {
-            // As in WLED, the head steers by varying the turn rate. A second
+            // The head steers by varying the turn rate. A second
             // phase tilts the heading through depth instead of drawing a
             // fixed helix. The already emitted trail keeps its own velocity.
             turn += curlDirection * settings.spiral * 0.000015f;
@@ -715,6 +716,8 @@ public:
         }
     }
 
+    // Adapted from WLED's Chunchun (Aircoookie): its flock on a path that
+    // winds through every light of the cube.
     static void animateChunchunVolumetric(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, uint8_t effectSpeed = 128, uint8_t gapSizeParam = 128) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
@@ -729,20 +732,20 @@ public:
             if (deltaMs == 0) { yield(); continue; }
             lastFrame = now;
 
-           // 1. WLED TRAIL (Fade to create comets)
+            // 1. Fade, so each bird leaves a trail.
             trail.fade(deltaMs);
 
-            // 2. THE WLED TIMELINE MATH
+            // 2. Every bird follows one clock, spaced along it.
             uint32_t baseCounter = now * (6 + (effectSpeed >> 4));
             unsigned span = (gapSizeParam << 8) / numBirds;
 
             for (unsigned i = 0; i < numBirds; i++) {
                 
                 uint32_t birdCounter = baseCounter - (i * span);
-                uint16_t megumin = sin16((uint16_t)birdCounter) + 0x8000;
+                uint16_t swing = sin16((uint16_t)birdCounter) + 0x8000;
                 
-                // 3. THE SERPENTINE PATH
-                uint32_t voxelIndex = (uint32_t(megumin) * totalVoxels) >> 16;
+                // 3. The serpentine path.
+                uint32_t voxelIndex = (uint32_t(swing) * totalVoxels) >> 16;
                 voxelIndex = constrain(voxelIndex, 0, totalVoxels - 1);
 
                 const int pz = voxelIndex / (RNDR_X * RNDR_Y);
@@ -753,7 +756,6 @@ public:
                 if (py % 2 != 0) px = (RNDR_X - 1) - px;
                 if (pz % 2 != 0) py = (RNDR_Y - 1) - py;
 
-                // 4. WLED COLOR MAPPING
                 uint8_t colorIndex = (i * 255) / numBirds;
                 CRGB birdColor = ColorFromPalette(pal, colorIndex, 255, LINEARBLEND);
 
@@ -765,6 +767,7 @@ public:
         }
     }
 
+    // Inspired by WLED's Chunchun (Aircoookie).
     // A flock on a Lissajous path with fading trails. A bird moves about 1.5
     // lights per frame, so the path since the last frame is drawn too.
     // Each light on the path is at full brightness. Anti-aliasing it
@@ -820,6 +823,7 @@ public:
     // ==========================================
     // VECTOR ARMS (Auto-Scaling Anti-Aliased Rays)
     // ==========================================
+      // Adapted from WLED's Colored Bursts (ldirko, Andrew Tuline).
       // keepRunning (optional) replaces the timer, as for Drift Rose: the
       // audio deck's copy stops on Next.
       static void animateVectorArms(uint32_t durationMs, uint8_t effectSpeed = 128, bool (*keepRunning)() = nullptr) {
@@ -869,7 +873,7 @@ public:
             yield();
         }
     }
-    // Based on WLED Frizzles by Stepko and Andrew Tuline.
+    // Inspired by WLED's Frizzles (Stepko, Andrew Tuline).
     // Fill rate counts moving heads per voxel. Trails add light behind them.
     static void animateComets(uint32_t durationMs, float headFillRate = 1.0f / 512.0f) {
         constexpr uint32_t voxelCount = uint32_t(RNDR_X) * RNDR_Y * RNDR_Z;
@@ -960,6 +964,7 @@ public:
     // ==========================================
     // 3D DRIFT ROSE (Harmonic Fibonacci Mandala)
     // ==========================================
+    // Inspired by WLED's Drift Rose (Stepko, blazoncek).
     static void animateDriftRose3D(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p,
                                    uint8_t effectSpeed = 128,
                                    float (*readReach)() = nullptr,
@@ -1084,8 +1089,7 @@ public:
         }
     }
 
-    // Inspired by WLED 16.0.1's 2D Plasma Ball (Stepko, modified by Andrew
-    // Tuline). Warp filaments through the volume and cycle one shared hue.
+    // Inspired by WLED's Plasma Ball (Stepko, Andrew Tuline). Warp filaments through the volume and cycle one shared hue.
     static void animatePlasmaArms(uint32_t durationMs, uint8_t effectSpeed = 128) {
         constexpr float referenceHalfSpan = 7.5f;
         constexpr uint16_t noiseSpan = 480;

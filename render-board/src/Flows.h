@@ -71,6 +71,7 @@ public:
         bool ground = true;
     };
 
+    // Inspired by WLED's PS Fire (DedeHai).
     static void animateFire(uint32_t durationMs) {
         animateFire(durationMs, FireSettings{});
     }
@@ -78,7 +79,7 @@ public:
     static void animateFire(uint32_t durationMs, const FireSettings& settings) {
         using namespace ParticleEffectSupport;
         const CRGBPalette16 palette = PaletteUtils::firePalette();
-        // WLED's units are 1/64 voxel and velocity is per simulation update.
+        // Units are 1/64 voxel, and velocity is per simulation update.
         // Compact records leave room for independent trajectories in the shared arena.
         constexpr int subpixels = 64;
         struct Ember {
@@ -257,7 +258,7 @@ public:
             int windX = 0, windY = 0;
             if (windUpdate) {
                 ++windPhase;
-                // As in WLED, keep fractional changes to velocity across gust updates.
+                // Keep fractional changes to velocity across gust updates.
                 windRemainderX += (int(inoise8(windPhase, gustSeed)) - 127) * settings.wind / 128;
                 windRemainderY += (int(inoise8(windPhase, gustSeed + 0x6100)) - 127) * settings.wind / 128;
                 windX = windRemainderX / 16;
@@ -388,13 +389,14 @@ public:
         }
     }
 
+    // Inspired by WLED's PS Volcano (DedeHai).
     static void animatePSVolcano(uint32_t durationMs) {
         animatePSVolcano(durationMs, PSVolcanoSettings{});
     }
 
     static void animatePSVolcano(uint32_t durationMs, const PSVolcanoSettings& settings) {
         using namespace ParticleEffectSupport;
-        // WLED uses its Fire palette. Keep the upper end yellow so the
+        // Keep the upper end yellow so the
         // fountain visibly cools through orange and red as the sparks age.
         const CRGBPalette16 palette(CRGB::Red, CRGB::OrangeRed, CRGB::Orange, CRGB::Yellow);
         const Side side = settings.walls ? Side::Bounce : Side::Open;
@@ -455,6 +457,7 @@ public:
         });
     }
 
+    // Inspired by WLED's PS Waterfall (DedeHai).
     static void animatePSWaterfall(uint32_t durationMs) {
         animatePSWaterfall(durationMs, PSWaterfallSettings{});
     }
