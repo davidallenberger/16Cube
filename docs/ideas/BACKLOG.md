@@ -117,6 +117,9 @@ Not started. See [GAMES.md](GAMES.md): Slide (3D color sliding puzzle),
 Crossing, a maze chase, then autopilot with takeover for Snake.
 
 
+- **Bug, Tetris 3D:** now and then a piece gets stuck in mid-air (owner,
+  2026-12-29; not a priority). Cause not looked into yet.
+
 ## Isolated ensemble auditions (codex/audio-ideas)
 
 Enso Hoops and Ensemble Sheets are cards beside Freqwave and Waverly. Beat
