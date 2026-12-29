@@ -116,7 +116,7 @@ class Audio {
     static void animateOctahedron();
     static void animatePlasmoidMirrored();
     static void animateSurroundGEQ();
-    // A full Box texture tied to the music (AudioTrials.cpp).
+    // A full Box texture tied to the music (AudioMusicBox.cpp).
     // Look 0 linear flow, 1 distance field.
     static void boxMusic(uint8_t look);
     static void boxSoap(); // Soap's carried dye on a musical clock.
@@ -126,17 +126,17 @@ class Audio {
     // Calm lattice below ~100 BPM; above, 4 beats of lattice flips, then
     // 4 of a guest card (Cube Division, Tetra Division or Rotating Planes) each phrase.
     static void lattice();
-    // Shared audio state for the audio deck (AudioTrials.cpp); called every
+    // Shared audio state for the audio deck (AudioCards.cpp); called every
     // frame from TestDemo::audioRoutineRunning.
     static void keepAudioState();
     // 1 -> 8 -> 27 wireframe boxes pulsing per beat, 8 beats each, static
-    // Spatial Gradient colors (AudioTrials.cpp).
+    // Spatial Gradient colors (AudioDivisions.cpp).
     static void cubeDivision();
     static void cubeDivision(bool fullValue); // Palette colors at full value.
     // Crystal made, then its 8 corner tetrahedra, then unmade in reverse,
     // one step per beat, with white pulses.
     static void crystal();
-    // Cube Light routines by Peter Organisciak (AudioTrials.cpp): tv-static's "static
+    // Cube Light routines by Peter Organisciak (AudioCubeLight.cpp): tv-static's "static
     // cartoons" preset, and the owner's Rain driven by Cube Light's rain.
     static void staticCartoons();
     static void audioRain();
@@ -155,7 +155,7 @@ class Audio {
     static void vectorArms();
     // Fire Audio: volume is fuel, beats flare it, words lift and warm it.
     static void fireAudio();
-    // Voice cards (AudioTrials.cpp):
+    // Voice cards (AudioVoice.cpp):
     // a fountain the voice raises, syllables spraying droplets, beats rippling
     // the pool; and sparks flying from a ring at each syllable.
     static void voiceFountain();
@@ -169,10 +169,10 @@ class Audio {
     static void animateInwardGEQ();
     enum class BouncingBallsPattern { Clockwise, OrbitInward };
     static void bouncingBalls(BouncingBallsPattern pattern);
-    // Bouncing Balls Wave (AudioTrials.cpp): the whole floor kicked up every
+    // Bouncing Balls Wave (AudioPhysics.cpp): the whole floor kicked up every
     // 2 beats by a flowing wave, then gravity (no bounce).
     static void bouncingWave();
-    // Air Dancer (AudioTrials.cpp): 6 inflatable tube men in a
+    // Air Dancer (AudioPhysics.cpp): 6 inflatable tube men in a
     // floor ring on Verlet physics, puffed every 2 beats; Pinwheel's colors.
     static void airDancer();
     static void animateParticleGeqClusters();

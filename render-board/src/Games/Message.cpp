@@ -206,11 +206,12 @@ namespace {
         any = true;
         const bool plain = s.color < MessageLogic::TEXT_COLORS;
         const uint8_t flowing = plain ? 0 : s.color - MessageLogic::TEXT_COLORS;
-        if (!same) Serial.printf("[Message] \"%s\" size %s, text %s%s, background %s, palette %s, until stopped, %lu s around\n",
-                      text, s.size ? "Full" : "Big", plain ? "" : "flowing ",
-                      plain ? TEXT_NAMES[s.color] : PALETTE_NAMES[flowing], SHADER_NAMES[s.background],
-                      paletteName(SHADERS[s.background], s.palette),
-                      (unsigned long)(runMs / 1000));
+        if (!same)
+            Serial
+                .printf("[Message] \"%s\" size %s, text %s%s, background %s, palette %s, until stopped, %lu s around\n",
+                        text, s.size ? "Full" : "Big", plain ? "" : "flowing ",
+                        plain ? TEXT_NAMES[s.color] : PALETTE_NAMES[flowing], SHADER_NAMES[s.background],
+                        paletteName(SHADERS[s.background], s.palette), (unsigned long)(runMs / 1000));
         const size_t end = strlen(text);
         memset(text + end, ' ', lead);
         text[end + lead] = 0;
@@ -320,7 +321,8 @@ namespace {
         if (i < FONT) return readableFont[32 * 8 + i];
         i -= FONT;
         const uint8_t n = uint8_t(i / 48);
-        const CRGBPalette16 p = n < MessageLogic::PALETTES ? CRGBPalette16(*PALETTES[n]) : textPalette(n - MessageLogic::PALETTES);
+        const CRGBPalette16 p =
+            n < MessageLogic::PALETTES ? CRGBPalette16(*PALETTES[n]) : textPalette(n - MessageLogic::PALETTES);
         const CRGB c = p[int(i % 48 / 3)];
         return c.raw[i % 3];
     }

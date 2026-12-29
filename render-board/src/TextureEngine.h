@@ -74,16 +74,28 @@ namespace TextureDetail {
 
         // Whether to use the sheets for this light. Render task only.
         bool use(uint32_t now) {
-            if (now != phase || !lights) { phase = now; lights = 0; ready = false; }
-            if (lights < plainLights) { ++lights; return false; }
+            if (now != phase || !lights) {
+                phase = now;
+                lights = 0;
+                ready = false;
+            }
+            if (lights < plainLights) {
+                ++lights;
+                return false;
+            }
             if (!ready) {
-                memset(first, 0, sizeof(first)); memset(second, 0, sizeof(second)); memset(third, 0, sizeof(third));
+                memset(first, 0, sizeof(first));
+                memset(second, 0, sizeof(second));
+                memset(third, 0, sizeof(third));
                 ready = true;
             }
             return true;
         }
     };
-    inline SoapSheets &soapSheets() { static SoapSheets sheets; return sheets; }
+    inline SoapSheets &soapSheets() {
+        static SoapSheets sheets;
+        return sheets;
+    }
 
     // Sample the displaced dye field directly so independently timed brushes
     // can coexist without the standalone Soap animation's history buffer.
@@ -122,7 +134,8 @@ namespace TextureDetail {
                 return v;
             };
             const int32_t p = third(yc, zc), q = third(yc, zc + 1), r = third(yc + 1, zc), s = third(yc + 1, zc + 1);
-            const int32_t low = p + (((q - p) * zf) >> SoapSheets::shift), high = r + (((s - r) * zf) >> SoapSheets::shift);
+            const int32_t low = p + (((q - p) * zf) >> SoapSheets::shift),
+                          high = r + (((s - r) * zf) >> SoapSheets::shift);
             sx += (((low + (((high - low) * yf) >> SoapSheets::shift)) >> 8) - 128) * displacement;
             return soapPalettePosition(soapNoise(seed, phase, sx, sy, sz));
         }
@@ -287,10 +300,22 @@ public:
         size_t count = 0;
         switch (shader) {
             case MODE_DISTANCE_FIELD:
-            case MODE_NOISE_FIELD: list = distanceOrNoise; count = sizeof(distanceOrNoise); break;
-            case MODE_DISTORTION_WAVES: list = distortion; count = sizeof(distortion); break;
-            case MODE_SOAP: list = soap; count = sizeof(soap); break;
-            case MODE_SCATTER: list = scatter; count = sizeof(scatter); break;
+            case MODE_NOISE_FIELD:
+                list = distanceOrNoise;
+                count = sizeof(distanceOrNoise);
+                break;
+            case MODE_DISTORTION_WAVES:
+                list = distortion;
+                count = sizeof(distortion);
+                break;
+            case MODE_SOAP:
+                list = soap;
+                count = sizeof(soap);
+                break;
+            case MODE_SCATTER:
+                list = scatter;
+                count = sizeof(scatter);
+                break;
             default: return false;
         }
         for (size_t i = 0; i < count; ++i)
@@ -368,10 +393,19 @@ public:
 
     static CRGBPalette16 getRandomClassicOrganicPalette() {
         uint8_t p = random8(4);
-        if      (p == 0) { describePalette("Ocean (Blues/Greens)", 9); return OceanColors_p; }
-        else if (p == 1) { describePalette("Lava (Reds/Oranges)", 8); return LavaColors_p; }
-        else if (p == 2) { describePalette("Forest (Greens/Yellows)", 10); return ForestColors_p; }
-        else             { describePalette("Party (Neon Mix)", 6); return PartyColors_p; }
+        if (p == 0) {
+            describePalette("Ocean (Blues/Greens)", 9);
+            return OceanColors_p;
+        } else if (p == 1) {
+            describePalette("Lava (Reds/Oranges)", 8);
+            return LavaColors_p;
+        } else if (p == 2) {
+            describePalette("Forest (Greens/Yellows)", 10);
+            return ForestColors_p;
+        } else {
+            describePalette("Party (Neon Mix)", 6);
+            return PartyColors_p;
+        }
     }
 
     static CRGBPalette16 getRandomPalette(bool allowDark = false, ShaderMode shader = MODE_LINEAR_FLOW) {
@@ -497,9 +531,9 @@ public:
     // only a stationary gradient otherwise. Shared pool and dark policy apply.
     static TexturePlan getRandomStaticTexturePlan(bool useFullPool = true, bool allowDark = false) {
         TexturePlan plan;
-        plan.sMode=random8(100)<33?MODE_SOLID:MODE_SPATIAL_GRADIENT;
-        plan.palette=getSmartPalette(plan.sMode,useFullPool,allowDark);
-        plan.color=lastPaletteDescription();
+        plan.sMode = random8(100) < 33 ? MODE_SOLID : MODE_SPATIAL_GRADIENT;
+        plan.palette = getSmartPalette(plan.sMode, useFullPool, allowDark);
+        plan.color = lastPaletteDescription();
         return plan;
     }
 
@@ -516,7 +550,10 @@ public:
     // owner's five hand-made splits plus Yellow / Fuchsia, the one generated
     // candidate kept from the Shape Color Audition (see
     // docs/SHAPE_COLOR_REVIEW.md). Sorted by c1's hue.
-    struct ShapeColorPair { const char *name; CRGB c1, c2; };
+    struct ShapeColorPair {
+        const char *name;
+        CRGB c1, c2;
+    };
     static const ShapeColorPair *shapeColorPairs(uint8_t &count) {
         static const ShapeColorPair pairs[] = {
             {"Fire & Ice Split", CRGB::Red, CRGB::Green},
@@ -900,118 +937,156 @@ private:
 namespace TextureStudies {
     enum class Brush { XorLattice, Voronoi, SymmetryFold };
     inline const char* name(Brush brush) {
-        static const char* names[]={"XOR Lattice","Voronoi Cells","Symmetry Fold"};
+        static const char *names[] = {"XOR Lattice", "Voronoi Cells", "Symmetry Fold"};
         return names[unsigned(brush)];
     }
     struct Settings {
-        float zoom=1,phase=0,intensity=1,xorFadeSeconds=.4f,cellBlendVoxels=.65f,evolutionSpeed=1;
+        float zoom = 1, phase = 0, intensity = 1, xorFadeSeconds = .4f, cellBlendVoxels = .65f, evolutionSpeed = 1;
         // Revert both motion and boundary material to the fractured-crystal
         // audition preceding constant-speed motion and multi-cell RGB blending.
-        bool fracturedVoronoi=false;
+        bool fracturedVoronoi = false;
     };
     struct BoxBrush {
-        Brush brush,foldSource;Settings settings;float time;
+        Brush brush, foldSource;
+        Settings settings;
+        float time;
         float seeds[8][3]{};
-        mutable const CRGBPalette16* cachedPalette=nullptr;
+        mutable const CRGBPalette16 *cachedPalette = nullptr;
         mutable CHSV cellHues[8]{};
         mutable CRGB cellColors[8]{};
-        BoxBrush(Brush selected,float seconds,const Settings& inputs,Brush source=Brush::XorLattice)
-            :brush(selected),foldSource(source),settings(inputs),time(seconds) {
-            for(unsigned i=0;i<8;++i) {
-                const float p=i*2.39996323f;
-                if(settings.fracturedVoronoi) {
-                    const float t=time*settings.evolutionSpeed;
-                    seeds[i][0]=RNDR_CX+.44f*(RNDR_X-1)*sinf(t*.19f+p);
-                    seeds[i][1]=RNDR_CY+.44f*(RNDR_Y-1)*sinf(t*.23f+p*1.7f);
-                    seeds[i][2]=RNDR_CZ+.44f*(RNDR_Z-1)*cosf(t*.17f+p*1.3f);
+        BoxBrush(Brush selected, float seconds, const Settings &inputs, Brush source = Brush::XorLattice)
+            : brush(selected), foldSource(source), settings(inputs), time(seconds) {
+            for (unsigned i = 0; i < 8; ++i) {
+                const float p = i * 2.39996323f;
+                if (settings.fracturedVoronoi) {
+                    const float t = time * settings.evolutionSpeed;
+                    seeds[i][0] = RNDR_CX + .44f * (RNDR_X - 1) * sinf(t * .19f + p);
+                    seeds[i][1] = RNDR_CY + .44f * (RNDR_Y - 1) * sinf(t * .23f + p * 1.7f);
+                    seeds[i][2] = RNDR_CZ + .44f * (RNDR_Z - 1) * cosf(t * .17f + p * 1.3f);
                     continue;
                 }
                 // Independent tilted circles have constant arc speed, unlike
                 // separate sine coordinates which stall at their turning points.
                 // Equal linear speed at different radii keeps the cells evolving
                 // without making the whole pattern rotate as a rigid body.
-                const float span=min(RNDR_X,min(RNDR_Y,RNDR_Z))-1;
-                const float radius=.44f*span*(.78f+.22f*i/7);
-                const float tilt=.35f+i*.31f;
-                const float angle=p+time*max(0.0f,settings.evolutionSpeed)*(.075f*span)/max(.01f,radius);
-                const float u=radius*cosf(angle),v=radius*sinf(angle);
-                seeds[i][0]=RNDR_CX+cosf(p)*u-sinf(p)*cosf(tilt)*v;
-                seeds[i][1]=RNDR_CY+sinf(p)*u+cosf(p)*cosf(tilt)*v;
-                seeds[i][2]=RNDR_CZ+sinf(tilt)*v;
+                const float span = min(RNDR_X, min(RNDR_Y, RNDR_Z)) - 1;
+                const float radius = .44f * span * (.78f + .22f * i / 7);
+                const float tilt = .35f + i * .31f;
+                const float angle = p + time * max(0.0f, settings.evolutionSpeed) * (.075f * span) / max(.01f, radius);
+                const float u = radius * cosf(angle), v = radius * sinf(angle);
+                seeds[i][0] = RNDR_CX + cosf(p) * u - sinf(p) * cosf(tilt) * v;
+                seeds[i][1] = RNDR_CY + sinf(p) * u + cosf(p) * cosf(tilt) * v;
+                seeds[i][2] = RNDR_CZ + sinf(tilt) * v;
             }
         }
-        static float smooth(float a,float b,float v) {return Easing::smoothStep((v-a)/(b-a));}
-        static CHSV seedHSV(const CRGBPalette16& palette,unsigned seed) {
-            CRGB color=ColorFromPalette(palette,uint8_t(seed*32),255);
-            if(!max(color.r,max(color.g,color.b)))color=ColorFromPalette(RainbowColors_p,uint8_t(seed*32),255);
+        static float smooth(float a, float b, float v) { return Easing::smoothStep((v - a) / (b - a)); }
+        static CHSV seedHSV(const CRGBPalette16 &palette, unsigned seed) {
+            CRGB color = ColorFromPalette(palette, uint8_t(seed * 32), 255);
+            if (!max(color.r, max(color.g, color.b)))
+                color = ColorFromPalette(RainbowColors_p, uint8_t(seed * 32), 255);
             return rgb2hsv_approximate(PaletteUtils::fullValue(color));
         }
         void prepareColors(const CRGBPalette16& palette) const {
-            if(cachedPalette==&palette)return;
+            if (cachedPalette == &palette) return;
             // Rebuilt once per sampler/frame, never once per voxel. Canonical
             // HSV endpoints keep uniform interiors continuous with edge blends.
-            for(unsigned i=0;i<8;++i) {
-                cellHues[i]=seedHSV(palette,i);
-                hsv2rgb_rainbow(cellHues[i],cellColors[i]);cellColors[i]=PaletteUtils::fullValue(cellColors[i]);
+            for (unsigned i = 0; i < 8; ++i) {
+                cellHues[i] = seedHSV(palette, i);
+                hsv2rgb_rainbow(cellHues[i], cellColors[i]);
+                cellColors[i] = PaletteUtils::fullValue(cellColors[i]);
             }
             cachedPalette=&palette;
         }
-        CRGB mixSeeds(unsigned first,unsigned second,uint8_t amount) const {
+        CRGB mixSeeds(unsigned first, unsigned second, uint8_t amount) const {
             // Canonical seed order also resolves opposite-hue ties consistently
             // when crossing from one side of a cell boundary to the other.
-            if(first>second){const unsigned swap=first;first=second;second=swap;amount=255-amount;}
-            if(!amount)return cellColors[first];if(amount==255)return cellColors[second];
-            const CHSV mixed=blend(cellHues[first],cellHues[second],amount,SHORTEST_HUES);
-            CRGB result;hsv2rgb_rainbow(mixed,result);return PaletteUtils::fullValue(result);
-        }
-        CRGB sample(float x,float y,float z,const CRGBPalette16& palette) const {
-            Brush mode=brush;
-            if(mode==Brush::SymmetryFold){
-                // Mirror a centered copy of the source inside each octant.
-                x=fabsf(x)-RNDR_CX*.5f;y=fabsf(y)-RNDR_CY*.5f;z=fabsf(z)-RNDR_CZ*.5f;mode=foldSource;
+            if (first > second) {
+                const unsigned swap = first;
+                first = second;
+                second = swap;
+                amount = 255 - amount;
             }
-            x*=settings.zoom;y*=settings.zoom;z*=settings.zoom;
-            if(mode==Brush::XorLattice) {
-                const float stepTime=time/.8f;const int step=int(floorf(stepTime));
-                const float cross=smooth(0,max(.01f,settings.xorFadeSeconds),(stepTime-step)*.8f);
-                const float block=max(2.0f,min(RNDR_X,min(RNDR_Y,RNDR_Z))/4.0f);
-                const auto at=[&](int shift){
-                    const int a=int(floorf(x/block))+shift,b=int(floorf(y/block))+shift/2,c=int(floorf(z/block))-shift/3;
-                    return ColorFromPalette(palette,uint8_t(((a^(b*2)^(c*4))&7)*32+int(settings.phase)),255);
+            if (!amount) return cellColors[first];
+            if (amount == 255) return cellColors[second];
+            const CHSV mixed = blend(cellHues[first], cellHues[second], amount, SHORTEST_HUES);
+            CRGB result;
+            hsv2rgb_rainbow(mixed, result);
+            return PaletteUtils::fullValue(result);
+        }
+        CRGB sample(float x, float y, float z, const CRGBPalette16 &palette) const {
+            Brush mode = brush;
+            if (mode == Brush::SymmetryFold) {
+                // Mirror a centered copy of the source inside each octant.
+                x = fabsf(x) - RNDR_CX * .5f;
+                y = fabsf(y) - RNDR_CY * .5f;
+                z = fabsf(z) - RNDR_CZ * .5f;
+                mode = foldSource;
+            }
+            x *= settings.zoom;
+            y *= settings.zoom;
+            z *= settings.zoom;
+            if (mode == Brush::XorLattice) {
+                const float stepTime = time / .8f;
+                const int step = int(floorf(stepTime));
+                const float cross = smooth(0, max(.01f, settings.xorFadeSeconds), (stepTime - step) * .8f);
+                const float block = max(2.0f, min(RNDR_X, min(RNDR_Y, RNDR_Z)) / 4.0f);
+                const auto at = [&](int shift) {
+                    const int a = int(floorf(x / block)) + shift, b = int(floorf(y / block)) + shift / 2,
+                              c = int(floorf(z / block)) - shift / 3;
+                    return ColorFromPalette(palette, uint8_t(((a ^ (b * 2) ^ (c * 4)) & 7) * 32 + int(settings.phase)),
+                                            255);
                 };
-                CRGB color=blend(at(step-1),at(step),uint8_t(cross*255));color.nscale8(uint8_t(255*constrain(settings.intensity,0.0f,1.0f)));return color;
+                CRGB color = blend(at(step - 1), at(step), uint8_t(cross * 255));
+                color.nscale8(uint8_t(255 * constrain(settings.intensity, 0.0f, 1.0f)));
+                return color;
             } else {
-                float distances[8],first=1e9f;unsigned closest=0;
-                for(unsigned i=0;i<8;++i) {
-                    const float a=x+RNDR_CX-seeds[i][0],b=y+RNDR_CY-seeds[i][1],c=z+RNDR_CZ-seeds[i][2];
-                    const float d=a*a+b*b+c*c;distances[i]=d;
-                    if(d<first){first=d;closest=i;}
+                float distances[8], first = 1e9f;
+                unsigned closest = 0;
+                for (unsigned i = 0; i < 8; ++i) {
+                    const float a = x + RNDR_CX - seeds[i][0], b = y + RNDR_CY - seeds[i][1],
+                                c = z + RNDR_CZ - seeds[i][2];
+                    const float d = a * a + b * b + c * c;
+                    distances[i] = d;
+                    if (d < first) {
+                        first = d;
+                        closest = i;
+                    }
                 }
                 prepareColors(palette);
-                CRGB color=cellColors[closest];
-                if(settings.fracturedVoronoi && settings.cellBlendVoxels>0) {
-                    unsigned runner=closest;float second=1e9f;
-                    for(unsigned i=0;i<8;++i)if(i!=closest && distances[i]<second){second=distances[i];runner=i;}
-                    const float dx=seeds[closest][0]-seeds[runner][0],dy=seeds[closest][1]-seeds[runner][1],dz=seeds[closest][2]-seeds[runner][2];
-                    const float separation=sqrtf(dx*dx+dy*dy+dz*dz);
-                    const float edgeDistance=(second-first)/(2*max(.001f,separation));
-                    const float weight=.5f*(1-smooth(0,settings.cellBlendVoxels,edgeDistance));
-                    color=mixSeeds(closest,runner,uint8_t(lroundf(weight*255)));
-                } else if(settings.cellBlendVoxels>0) {
+                CRGB color = cellColors[closest];
+                if (settings.fracturedVoronoi && settings.cellBlendVoxels > 0) {
+                    unsigned runner = closest;
+                    float second = 1e9f;
+                    for (unsigned i = 0; i < 8; ++i)
+                        if (i != closest && distances[i] < second) {
+                            second = distances[i];
+                            runner = i;
+                        }
+                    const float dx = seeds[closest][0] - seeds[runner][0], dy = seeds[closest][1] - seeds[runner][1],
+                                dz = seeds[closest][2] - seeds[runner][2];
+                    const float separation = sqrtf(dx * dx + dy * dy + dz * dz);
+                    const float edgeDistance = (second - first) / (2 * max(.001f, separation));
+                    const float weight = .5f * (1 - smooth(0, settings.cellBlendVoxels, edgeDistance));
+                    color = mixSeeds(closest, runner, uint8_t(lroundf(weight * 255)));
+                } else if (settings.cellBlendVoxels > 0) {
                     // Blend every nearby site, not just a changing nearest pair.
                     // The distance-difference denominator is canvas-fixed: no
                     // discontinuity when ownership changes at a triple junction.
                     // 2*span converts squared-distance differences to a narrow
                     // approximate boundary band without a sqrt for each site.
-                    const float width=2*(min(RNDR_X,min(RNDR_Y,RNDR_Z))-1)*settings.cellBlendVoxels;
-                    float red=0,green=0,blue=0,total=0;
-                    for(unsigned i=0;i<8;++i) {
-                        const float weight=1-smooth(0,width,distances[i]-first);
-                        red+=weight*cellColors[i].r;green+=weight*cellColors[i].g;blue+=weight*cellColors[i].b;total+=weight;
+                    const float width = 2 * (min(RNDR_X, min(RNDR_Y, RNDR_Z)) - 1) * settings.cellBlendVoxels;
+                    float red = 0, green = 0, blue = 0, total = 0;
+                    for (unsigned i = 0; i < 8; ++i) {
+                        const float weight = 1 - smooth(0, width, distances[i] - first);
+                        red += weight * cellColors[i].r;
+                        green += weight * cellColors[i].g;
+                        blue += weight * cellColors[i].b;
+                        total += weight;
                     }
-                    color=PaletteUtils::fullValue(CRGB(uint8_t(lroundf(red/total)),uint8_t(lroundf(green/total)),uint8_t(lroundf(blue/total))));
+                    color = PaletteUtils::fullValue(CRGB(uint8_t(lroundf(red / total)), uint8_t(lroundf(green / total)),
+                                                         uint8_t(lroundf(blue / total))));
                 }
-                color.nscale8(uint8_t(255*constrain(settings.intensity,0.0f,1.0f)));
+                color.nscale8(uint8_t(255 * constrain(settings.intensity, 0.0f, 1.0f)));
                 return color;
             }
         }

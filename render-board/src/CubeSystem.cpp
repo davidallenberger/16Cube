@@ -224,8 +224,9 @@ void CubeSystem::touchCheckpoint(RemoteInputs::Control &c) {
 
         const GamepadState p1 = RemoteInputs::gamepad(ROLE_MASTER);
         const GamepadState p2 = RemoteInputs::gamepad(ROLE_PLAYER_2);
-        const PlaySession::Step step = playSession.update(
-            millis(), p1.connected || p2.connected, play.used || padInUse(p1) || padInUse(p2), Message::showing(), play.watching);
+        const PlaySession::Step step =
+            playSession.update(millis(), p1.connected || p2.connected, play.used || padInUse(p1) || padInUse(p2),
+                               Message::showing(), play.watching);
         if (step == PlaySession::Step::Quit) {
             Serial.println("Game ended: nobody playing");
             WebRemote::gameLeft();
@@ -324,7 +325,8 @@ void CubeSystem::frameCheckpoint() {
             if (jump) TestDemo::remoteGoTo(web.card);
             else if (web.action == WebRemote::Action::Random) TestDemo::remoteGoRandom();
             else if (web.action == WebRemote::Action::Pick) TestDemo::remotePickVersion(web.pickLine, web.pickIndex);
-            else if (web.action == WebRemote::Action::Look) TestDemo::remoteStepLook(web.pickLine == 1, web.pickIndex ? 1 : -1);
+            else if (web.action == WebRemote::Action::Look)
+                TestDemo::remoteStepLook(web.pickLine == 1, web.pickIndex ? 1 : -1);
             else TestDemo::remoteStep(web.action == WebRemote::Action::Next ? TestDemo::RemoteStep::Next :
                                  web.action == WebRemote::Action::Previous ? TestDemo::RemoteStep::Previous :
                                  TestDemo::RemoteStep::Remix);

@@ -42,7 +42,10 @@ class Explosions {
             if (!particle.active) continue;
 
             if (dragMs > 0.0f) {
-                if (particle.drag != drag) { drag = particle.drag; frameDrag = powf(drag, dt * 1000.0f / dragMs); }
+                if (particle.drag != drag) {
+                    drag = particle.drag;
+                    frameDrag = powf(drag, dt * 1000.0f / dragMs);
+                }
                 particle.drag = frameDrag;
                 ParticleEngine::advance(particle, dt);
                 particle.drag = drag;
@@ -244,7 +247,8 @@ public:
                         lastHue += random8(96, 161);
                         meteor.color = CHSV(lastHue, 255, 255);
                         PaletteUtils::describeSolid(meteor.color);
-                        PaletteUtils::logTexture("PS Impact meteor and splash", MODE_SOLID, PaletteUtils::lastPaletteDescription());
+                        PaletteUtils::logTexture("PS Impact meteor and splash", MODE_SOLID,
+                                                 PaletteUtils::lastPaletteDescription());
                         meteor.active = true;
                         launchTicks = random16(settings.minLaunchMs, settings.maxLaunchMs + 1) * 1000UL / stepUs;
                         break;
@@ -346,15 +350,23 @@ public:
                                                     (1.0f + 0.16f * sinf(angle * lobes));
                                 const float u = cosf(angle) * speed, v = sinf(angle) * speed;
                                 slot = pool.firstFree(slot);
-                                pool[slot++] = {true, Spark, {origin, {cy * u - sy * ct * v, sy * u + cy * ct * v, st * v}},
-                                                1.0f, 4.0f * launchScale, 1.0f, 0.68f, color, 0};
+                                pool[slot++] = {true,
+                                                Spark,
+                                                {origin, {cy * u - sy * ct * v, sy * u + cy * ct * v, st * v}},
+                                                1.0f,
+                                                4.0f * launchScale,
+                                                1.0f,
+                                                0.68f,
+                                                color,
+                                                0};
                             }
                         }
                         continue;
                     }
 
                     const bool classic = shell == ClassicShell;
-                    const CRGBPalette16 explosionPal = classic ? PaletteUtils::getRandomOrganicPalette() : CRGBPalette16(RainbowColors_p);
+                    const CRGBPalette16 explosionPal =
+                        classic ? PaletteUtils::getRandomOrganicPalette() : CRGBPalette16(RainbowColors_p);
                     const PaletteDescription explosionColor = PaletteUtils::lastPaletteDescription();
                     const bool isConfetti = classic && random8(2) == 0;
                     const CRGB solidColor = classic ? PaletteUtils::getRandomVibrantColor() : CRGB::Black;
@@ -364,8 +376,7 @@ public:
                     } else PaletteUtils::logColor("Fireworks loose", "Rainbow");
                     const uint8_t hue = classic ? 0 : random8();
                     int sparksToSpawn = classic ? volume / 29 : max(1, int(lroundf(random8(17, 29) * volumeScale)));
-                    for (int j = pool.firstFree(); j < pool.size() && sparksToSpawn > 0;
-                         j = pool.firstFree(j + 1)) {
+                    for (int j = pool.firstFree(); j < pool.size() && sparksToSpawn > 0; j = pool.firstFree(j + 1)) {
                         float theta = (random16(0, 6283) / 1000.0f);
                         float v = (random16(0, 2000) / 1000.0f) - 1.0f;
                         float phi = acos(v);
@@ -457,7 +468,7 @@ public:
             else if (state == IMPLOSION_PAUSE) {
                 if (now - stateTimer > 120) {
                     state = KINETIC_BLAST; stateTimer = now;
-                    for(int i = 0; i < embers.size(); i++) {
+                    for (int i = 0; i < embers.size(); i++) {
                         float theta = (random16(0, 6283) / 1000.0f);
                         float v = (random16(0, 2000) / 1000.0f) - 1.0f;
                         float phi = acos(v);
@@ -484,15 +495,20 @@ public:
                 drawKineticParticles(embers, dt, 33);
                 if (!embers.anyAlive() || now - stateTimer > 4000) {
                     currentCycle++;
-                    if ((!TestDemo::playbackHeld() && targetCycles > 0 && currentCycle >= targetCycles) || (targetCycles <= 0 && (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)))) keepRunning = false;
+                    if ((!TestDemo::playbackHeld() && targetCycles > 0 && currentCycle >= targetCycles) ||
+                        (targetCycles <= 0 &&
+                         (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs))))
+                        keepRunning = false;
                     if (keepRunning) {
                         state = SPIRAL_IN; stateTimer = now;
                         angleA = 0.0f; angleB = PI; zA = RNDR_Z - 1.0f; zB = 0.0f; speed = TWO_PI * 0.5f;
                         colA = CHSV(random8(), 255, 255); colB = CHSV(random8(), 255, 255);
                         PaletteUtils::describeSolid(colA);
-                        PaletteUtils::logTexture("Atom Smasher incoming", MODE_SOLID, PaletteUtils::lastPaletteDescription(), 1);
+                        PaletteUtils::logTexture("Atom Smasher incoming", MODE_SOLID,
+                                                 PaletteUtils::lastPaletteDescription(), 1);
                         PaletteUtils::describeSolid(colB);
-                        PaletteUtils::logTexture("Atom Smasher incoming", MODE_SOLID, PaletteUtils::lastPaletteDescription(), 2);
+                        PaletteUtils::logTexture("Atom Smasher incoming", MODE_SOLID,
+                                                 PaletteUtils::lastPaletteDescription(), 2);
                     }
                 }
             }

@@ -67,7 +67,11 @@
     // Each pole: RNDR_Y strands packed from the operative side (y = RNDR_Y-1
     // is the operative end), each RNDR_Z LEDs fed from the top. Strands not
     // hung yet simply stay dark; the data ends where the wiring does.
-    struct BurnLine { uint8_t firstX; int8_t step; uint8_t poles; };
+    struct BurnLine {
+        uint8_t firstX;
+        int8_t step;
+        uint8_t poles;
+    };
 
     // Full 16x16x16: four Diff-Adv boxes (1-4 left to right), two lines each,
     // two poles per line = 512 LEDs per output.
@@ -89,10 +93,14 @@
         return kBurnLines[n].poles ? uint16_t(kBurnLines[n].poles * LEDS_PER_POLE) : 1;
     }
 
-    CRGB line0[lineLen(0)]; CRGB line1[lineLen(1)];
-    CRGB line2[lineLen(2)]; CRGB line3[lineLen(3)];
-    CRGB line4[lineLen(4)]; CRGB line5[lineLen(5)];
-    CRGB line6[lineLen(6)]; CRGB line7[lineLen(7)];
+    CRGB line0[lineLen(0)];
+    CRGB line1[lineLen(1)];
+    CRGB line2[lineLen(2)];
+    CRGB line3[lineLen(3)];
+    CRGB line4[lineLen(4)];
+    CRGB line5[lineLen(5)];
+    CRGB line6[lineLen(6)];
+    CRGB line7[lineLen(7)];
     CRGB *const kLinePixels[8] = {line0, line1, line2, line3, line4, line5, line6, line7};
 
     // X -> (line, pole position along the line), built once from the table.
@@ -100,11 +108,17 @@
         uint8_t line[RNDR_X];
         uint8_t pos[RNDR_X];
         BurnXMap() {
-            for (uint8_t x = 0; x < RNDR_X; ++x) { line[x] = 0xFF; pos[x] = 0; }
+            for (uint8_t x = 0; x < RNDR_X; ++x) {
+                line[x] = 0xFF;
+                pos[x] = 0;
+            }
             for (uint8_t n = 0; n < 8; ++n) {
                 for (uint8_t k = 0; k < kBurnLines[n].poles; ++k) {
                     int x = kBurnLines[n].firstX + kBurnLines[n].step * k;
-                    if (x >= 0 && x < RNDR_X) { line[x] = n; pos[x] = k; }
+                    if (x >= 0 && x < RNDR_X) {
+                        line[x] = n;
+                        pos[x] = k;
+                    }
                 }
             }
         }
@@ -239,7 +253,7 @@ void initCube() {
   FastLED.addLeds<LED_TYPE, 12, COLOR_ORDER>(line6, lineLen(6));  // LED7
   FastLED.addLeds<LED_TYPE, 13, COLOR_ORDER>(line7, lineLen(7));  // LED8
   for (uint8_t n = 0; n < 8; ++n) {
-    if (!kBurnLines[n].poles) kLinePixels[n][0] = CRGB::Red;
+      if (!kBurnLines[n].poles) kLinePixels[n][0] = CRGB::Red;
   }
 #else
   FastLED.addLeds<LED_TYPE, PIN_0, COLOR_ORDER>(strip0, STRIP0_LEN);
@@ -494,9 +508,9 @@ void estimateRemotePower(uint8_t &ceiling, uint8_t &set, uint8_t &applied,
   uint32_t colorMw = 0, leds = 0;
 #ifdef HARDWARE_BURNCUBE
   for (uint8_t n = 0; n < 8; ++n) {
-    if (!kBurnLines[n].poles) continue;
-    colorMw += calculate_unscaled_power_mW(kLinePixels[n], lineLen(n)) - 5u * lineLen(n);
-    leds += lineLen(n);
+      if (!kBurnLines[n].poles) continue;
+      colorMw += calculate_unscaled_power_mW(kLinePixels[n], lineLen(n)) - 5u * lineLen(n);
+      leds += lineLen(n);
   }
   applied = calculate_max_brightness_for_power_mW(set, POWER_CAP_FASTLED_MW);
   const float realMw = float(colorMw) * applied / 256.0f * (1440.0f / 210.0f);
@@ -506,8 +520,8 @@ void estimateRemotePower(uint8_t &ceiling, uint8_t &set, uint8_t &applied,
   const uint16_t lens[8] = {STRIP0_LEN, STRIP1_LEN, STRIP2_LEN, STRIP3_LEN,
                             STRIP4_LEN, STRIP5_LEN, STRIP6_LEN, STRIP7_LEN};
   for (uint8_t n = 0; n < 8; ++n) {
-    colorMw += calculate_unscaled_power_mW(strips[n], lens[n]) - 5u * lens[n];
-    leds += lens[n];
+      colorMw += calculate_unscaled_power_mW(strips[n], lens[n]) - 5u * lens[n];
+      leds += lens[n];
   }
   applied = set;  // the desktop has no power cap
   // Desktop: 5 V seed pixels, 15 mA each at full white, so 75 mW where
@@ -520,9 +534,9 @@ void estimateRemotePower(uint8_t &ceiling, uint8_t &set, uint8_t &applied,
 
 void clearAll() {
 #ifdef HARDWARE_BURNCUBE
-  for (uint8_t n = 0; n < 8; ++n) {
-    if (kBurnLines[n].poles) fill_solid(kLinePixels[n], lineLen(n), CRGB::Black);
-  }
+    for (uint8_t n = 0; n < 8; ++n) {
+        if (kBurnLines[n].poles) fill_solid(kLinePixels[n], lineLen(n), CRGB::Black);
+    }
 #else
   fill_solid(strip0, STRIP0_LEN, CRGB::Black);
   fill_solid(strip1, STRIP1_LEN, CRGB::Black);
@@ -590,10 +604,22 @@ void debugVoxel(uint8_t x, uint8_t y, uint8_t z) {
 void getPerimeterCoords(uint8_t p, uint8_t& u, uint8_t& w) {
 #ifdef TARGET_2026_CUBOID
     // 10x10 perimeter mapping (36 LEDs around the ring)
-    if (p < 9)       { u = p; w = 0; }               // Face 1
-    else if (p < 18) { u = 9; w = p - 9; }           // Face 2 (Bend 1)
-    else if (p < 27) { u = 9 - (p - 18); w = 9; }    // Face 3 (Bend 2)
-    else             { u = 0; w = 9 - (p - 27); }    // Face 4 (Bend 3)
+    if (p < 9) {
+        u = p;
+        w = 0;
+    } // Face 1
+    else if (p < 18) {
+        u = 9;
+        w = p - 9;
+    } // Face 2 (Bend 1)
+    else if (p < 27) {
+        u = 9 - (p - 18);
+        w = 9;
+    } // Face 3 (Bend 2)
+    else {
+        u = 0;
+        w = 9 - (p - 27);
+    } // Face 4 (Bend 3)
 #else
     // 16x16 perimeter mapping (60 LEDs around the ring)
     if (p < 15)      { u = p; w = 0; } 
@@ -605,9 +631,9 @@ void getPerimeterCoords(uint8_t p, uint8_t& u, uint8_t& w) {
 
 void fadeAll(uint8_t fadeAmt) {
 #ifdef HARDWARE_BURNCUBE
-  for (uint8_t n = 0; n < 8; ++n) {
-    if (kBurnLines[n].poles) fadeToBlackBy(kLinePixels[n], lineLen(n), fadeAmt);
-  }
+    for (uint8_t n = 0; n < 8; ++n) {
+        if (kBurnLines[n].poles) fadeToBlackBy(kLinePixels[n], lineLen(n), fadeAmt);
+    }
 #else
   fadeToBlackBy(strip0, STRIP0_LEN, fadeAmt);
   fadeToBlackBy(strip1, STRIP1_LEN, fadeAmt);
@@ -687,9 +713,12 @@ void runWiringLoopForever() {
         for (uint8_t x = 0; x < CUBE_SIZE; ++x) wiringPlane('x', x, wiringColors[x % 8]);
         wiringHold(10000);
 
-        wiringSweep('x', "Step 3: X sweep, one plane at a time, 1.5 s each (x = 0..15), colored R O Y G B I V W twice.");
-        wiringSweep('y', "Step 4: Y sweep, one plane at a time, 1.5 s each (y = 0..15), colored R O Y G B I V W twice.");
-        wiringSweep('z', "Step 5: Z sweep, one layer at a time, 1.5 s each (z = 0..15), colored R O Y G B I V W twice.");
+        wiringSweep('x',
+                    "Step 3: X sweep, one plane at a time, 1.5 s each (x = 0..15), colored R O Y G B I V W twice.");
+        wiringSweep('y',
+                    "Step 4: Y sweep, one plane at a time, 1.5 s each (y = 0..15), colored R O Y G B I V W twice.");
+        wiringSweep('z',
+                    "Step 5: Z sweep, one layer at a time, 1.5 s each (z = 0..15), colored R O Y G B I V W twice.");
 
         wiringStep("Step 6: solid red, green, blue (4 s each), every light through the mapping. Checks color order; spacers dark.");
         for (int c = 0; c < 3; ++c) {

@@ -318,7 +318,8 @@ namespace Letters
                             if (iconId >= 1 && iconId <= 6)
                                 icon_x = 15 - icon_x; // Retain standard Pacman kludge
                             if (current_item->rotate)
-                                rotate16x16(current_item->backward ? 16 - rotationPhase % 16 : rotationPhase, icon_x, icon_y);
+                                rotate16x16(current_item->backward ? 16 - rotationPhase % 16 : rotationPhase, icon_x,
+                                            icon_y);
 
                             uint8_t iconByte = pgm_read_byte(&icons[iconId][icon_y * 16 + icon_x]);
 

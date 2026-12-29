@@ -106,7 +106,7 @@ suite exercises both 16³ and 10×10×16 canvases, actual receiver/frame/deck pa
 the three new directors, and pure motion controls (silence, beat counting,
 attack/release, event recovery and frame-rate independence). The existing
 fractal and ambient regression suites remain registered. The replay build now
-links AudioEnsembles.cpp alongside AudioTrials.cpp.
+links AudioEnsembles.cpp alongside the audio card files.
 
 A 24-second synthetic stream (quiet → moderate → loud → moderate → quiet, 120
 BPM, repeated bass events) was replayed through real FastLED and the geometry

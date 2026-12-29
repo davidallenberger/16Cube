@@ -24,7 +24,8 @@ class Fifteen {
         cameFrom = -1;
     }
     bool solved() const {
-        for (int i = 0; i < CELLS - 1; ++i) if (cell[i] != i + 1) return false;
+        for (int i = 0; i < CELLS - 1; ++i)
+            if (cell[i] != i + 1) return false;
         return true;
     }
     // Slides the tile at c, and any between it and the gap, one cell toward
@@ -152,7 +153,10 @@ inline int biggestMerge(const uint8_t before[CELLS], const uint8_t after[CELLS])
     int biggest = 0, made = 0;
     for (int v = 1; v < 24; ++v) {
         int had = 0, has = 0;
-        for (int c = 0; c < CELLS; ++c) { had += before[c] == v; has += after[c] == v; }
+        for (int c = 0; c < CELLS; ++c) {
+            had += before[c] == v;
+            has += after[c] == v;
+        }
         made = (had + made - has) / 2;
         if (made > 0) biggest = v + 1;
     }
@@ -170,7 +174,10 @@ inline bool dotLit(int dots, int i, int j) {
     return dots >= ORDER[j][i];
 }
 
-struct Picture { const char *name; uint8_t icon; };
+struct Picture {
+    const char *name;
+    uint8_t icon;
+};
 // TouchPadPage.h lists the same pictures; the host test compares.
 static const Picture PICTURES[] = {
     {"Butterfly", 85}, {"Pizza", 30}, {"Peace", 23}, {"Mushroom", 49},

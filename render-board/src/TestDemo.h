@@ -14,9 +14,9 @@ struct TexturePlan;
 namespace TestDemo {
     // Shared temporary controls for the adjacent arm-shape auditions.
     struct ArmComparison {
-        static constexpr float tumblePhaseRate=20.0f;
-        static constexpr uint32_t spinMs=3500;
-        static constexpr uint32_t colorCycleMs=18000;
+        static constexpr float tumblePhaseRate = 20.0f;
+        static constexpr uint32_t spinMs = 3500;
+        static constexpr uint32_t colorCycleMs = 18000;
     };
     // Temporary debug latch, owned by the render task. Holding keeps motion
     // and live audio running; only a routine's automatic exit is suppressed.
@@ -48,7 +48,11 @@ namespace TestDemo {
         }
 #if CUBINA_WEB_REMOTE
         // The ambient card now playing, in real time (phone remote builds).
-        struct RemoteCard { bool active = false; uint32_t startMs = 0; uint32_t durationMs = 0; };
+        struct RemoteCard {
+            bool active = false;
+            uint32_t startMs = 0;
+            uint32_t durationMs = 0;
+        };
         inline RemoteCard &remoteCard() {
             static RemoteCard card;
             return card;

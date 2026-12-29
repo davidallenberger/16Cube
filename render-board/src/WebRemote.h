@@ -79,7 +79,10 @@ namespace WebRemote {
     void gameLeft();
     // Rubik's on the page. Layers flicked wait here until the cube has turned
     // them; the stickers (54 letters, RubiksTurn.h) tell the page the truth.
-    struct Turn { uint8_t axis, layer; int8_t dir; };
+    struct Turn {
+        uint8_t axis, layer;
+        int8_t dir;
+    };
     bool takeTurn(Turn &turn);
     void publishStickers(const char *stickers);  // "" = not ready, drops turns
 

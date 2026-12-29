@@ -21,7 +21,10 @@ class ShowMode {
     Mode mode() const { return now; }
     bool held() const { return now != Mode::Show && hold; }
 
-    void show() { now = Mode::Show; hold = false; }
+    void show() {
+        now = Mode::Show;
+        hold = false;
+    }
     void guest(uint32_t ms) { enter(Mode::Guest, ms); }
     void manage(uint32_t ms) { enter(Mode::Manage, ms); }
     void setHold(bool on) { hold = on; }

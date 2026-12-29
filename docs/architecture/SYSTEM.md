@@ -127,7 +127,7 @@ of 60 fully rendered frames per second.
 | Playback | Render `TestDemo.*`, `TestDemoAudio.cpp` |
 | Graphics infrastructure | `CubeCore.*`, `GeometryEngine.h`, `TextureEngine.h`, `CuratedPalettes.*`, `ParticleEngine.h`, `ParticleEffectSupport.h` |
 | Effects | `Shapes.h`, `Planes.h`, `Surfaces.h`, `Streamers.h`, `Swirls.h`, `Explosions.h`, `Boxes.h`, `Balls.h`, `Patterns.h`, `Flows.h`, `EyeOfSauron.h` |
-| Audio renderers | `Audio.*`, `AudioShapes.cpp`, `AudioFrame*`, `MidrangeBoost.h`, `BpmRenderer.h`, `JuliaRenderer.h`, `ParticleEffects.*` |
+| Audio renderers | `Audio.*`, `AudioShapes.cpp`, and by card family (listed in `AudioCards.h`): `AudioDivisions.cpp`, `AudioMusicBox.cpp`, `AudioCubeLight.cpp`, `AudioForms.cpp`, `AudioPhysics.cpp`, `AudioVoice.cpp`; `AudioFrame*`, `MidrangeBoost.h`, `BpmRenderer.h`, `JuliaRenderer.h`, `ParticleEffects.*` |
 | Text / icons / games | `Letters.*`, `Icons.*`, `Hebrew.h`, `Games/` |
 
 File paths without a directory in this table are relative to the stated board's

@@ -128,7 +128,8 @@ namespace AudioCards {
                 const float m = magnitude[b];
                 floorLevel[b] = m < floorLevel[b] ? m : floorLevel[b] * 1.002f + 0.05f;
                 peak[b] = fmaxf(m, fmaxf(peak[b] * 0.9995f, floorLevel[b] + 1.0f));
-                const float target = fminf(1.0f, fmaxf(0.0f, (m - floorLevel[b]) / (peak[b] - floorLevel[b] + 1e-3f))) * gate;
+                const float target =
+                    fminf(1.0f, fmaxf(0.0f, (m - floorLevel[b]) / (peak[b] - floorLevel[b] + 1e-3f))) * gate;
                 if (b == 0) bassTarget = target;
                 out[b] += (target - out[b]) * (target > out[b] ? 0.55f : 0.10f);
             }
@@ -161,9 +162,13 @@ namespace AudioCards {
         float low = 0.0f, high = 0.0f;
         bool started = false;
         void update(float volume, float dt) {
-            if (!started) { low = high = volume; started = true; }
+            if (!started) {
+                low = high = volume;
+                started = true;
+            }
             low = volume < low ? low + (volume - low) * fminf(1.0f, dt * 2.0f) : low + (volume - low) * dt / 20.0f;
-            high = volume > high ? high + (volume - high) * fminf(1.0f, dt * 2.0f) : high + (volume - high) * dt / 20.0f;
+            high =
+                volume > high ? high + (volume - high) * fminf(1.0f, dt * 2.0f) : high + (volume - high) * dt / 20.0f;
         }
         // 0 at the recent quiet level, 1 at the recent loud level; a range
         // of at least 20 keeps a steady song from swinging on small changes.

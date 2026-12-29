@@ -137,7 +137,7 @@ namespace ParticleEngine {
                                      bool wrapX = false, float inverseMassA = 1.0f, float inverseMassB = 1.0f) {
         Point3 d{b.position.x - a.position.x, b.position.y - a.position.y, b.position.z - a.position.z};
         if (wrapX && fabsf(d.x) > RNDR_X * 0.5f) d.x += d.x > 0 ? -RNDR_X : RNDR_X;
-        const float distanceSq = d.x*d.x + d.y*d.y + d.z*d.z;
+        const float distanceSq = d.x * d.x + d.y * d.y + d.z * d.z;
         if (distanceSq >= contact * contact) return;
 
         const float distance = sqrtf(distanceSq);

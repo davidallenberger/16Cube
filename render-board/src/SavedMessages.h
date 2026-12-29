@@ -14,7 +14,10 @@ constexpr size_t MAX_BODY = 240;  // MessageLogic::MAX_WIRE without its MAX_HEAD
 // (which may take a lock of its own) must not. room includes the final 0.
 inline void copyBody(char *to, size_t room, const char *from) {
     size_t n = 0;
-    while (n + 1 < room && from[n]) { to[n] = from[n]; ++n; }
+    while (n + 1 < room && from[n]) {
+        to[n] = from[n];
+        ++n;
+    }
     to[n] = 0;
 }
 
@@ -23,7 +26,7 @@ inline void copyBody(char *to, size_t room, const char *from) {
 inline const char *bodyOf(const char *msg) {
     if (strncmp(msg, "msg:", 4) && strncmp(msg, "now:", 4)) return nullptr;
     const char *p = msg + 4;
-    for (int i = 0; i < 4; ++i) {  // four numbers of one or two digits
+    for (int i = 0; i < 4; ++i) { // four numbers of one or two digits
         const char *from = p;
         while (*p >= '0' && *p <= '9' && p - from < 2) ++p;
         if (p == from || *p++ != ':') return nullptr;
@@ -312,7 +315,10 @@ public:
         expire(ms);
         Pass *to = &passes_[0];
         for (Pass &p : passes_) {
-            if (!p.text[0]) { to = &p; break; }
+            if (!p.text[0]) {
+                to = &p;
+                break;
+            }
             if (uint32_t(ms - p.since) > uint32_t(ms - to->since)) to = &p;
         }
         for (int i = 0; i < LENGTH; ++i) to->text[i] = "0123456789abcdef"[random[i / 8] >> (28 - i % 8 * 4) & 15];
@@ -333,7 +339,10 @@ public:
     }
 
 private:
-    struct Pass { char text[LENGTH + 1] = ""; uint32_t since = 0; };
+    struct Pass {
+        char text[LENGTH + 1] = "";
+        uint32_t since = 0;
+    };
     void expire(uint32_t ms) {
         for (Pass &p : passes_) if (p.text[0] && uint32_t(ms - p.since) >= PASS_MS) p.text[0] = 0;
     }

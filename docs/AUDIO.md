@@ -159,7 +159,7 @@ Rule numbers are kept stable because code and docs cite them.
   obvious audio tie (Rotating Planes; Freqwave a B).
 - **19. Full-value colors.** New cards lift each palette color so its
   brightest channel is 255 (`PaletteUtils::fullValue` in TextureEngine.h;
-  `paletteColor` in AudioTrials.cpp adds a rainbow fallback for
+  `paletteColor` in AudioCards.h adds a rainbow fallback for
   near-black entries). FastLED's Rainbow dims orange, yellow, teal and
   purple to ~67%; on the cube that is lost brightness. "Very obvious" on
   Air Dancer, subtle but kept on Pinwheel Arms and Prime Symmetry. Fades,

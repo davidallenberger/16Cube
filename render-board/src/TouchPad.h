@@ -33,7 +33,10 @@ class TouchPad {
         return true;
     }
 
-    struct Sample { uint16_t bits; int16_t x, y; };
+    struct Sample {
+        uint16_t bits;
+        int16_t x, y;
+    };
 
     // "pad:<hex bits>:<x>:<y>". False if malformed. Separate from update()
     // so no text is parsed while WebRemote's lock is held.
@@ -87,8 +90,14 @@ class TouchPad {
         pressed = 0;
         s.connected = true;
         s.dpad = uint8_t(b & 0x0F);
-        s.a = b & 0x010; s.b = b & 0x020; s.x = b & 0x040; s.y = b & 0x080;
-        s.l1 = b & 0x100; s.l2 = b & 0x200; s.r1 = b & 0x400; s.r2 = b & 0x800;
+        s.a = b & 0x010;
+        s.b = b & 0x020;
+        s.x = b & 0x040;
+        s.y = b & 0x080;
+        s.l1 = b & 0x100;
+        s.l2 = b & 0x200;
+        s.r1 = b & 0x400;
+        s.r2 = b & 0x800;
         s.axisX = axisX;
         s.axisY = axisY;
         return s;

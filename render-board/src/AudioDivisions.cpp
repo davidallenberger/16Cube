@@ -27,9 +27,12 @@ namespace {
     // (PaletteUtils::fullValue: its brightest channel at 255).
     void shadedBox(int x0, int y0, int z0, int x1, int y1, int z1, RenderMode mode, const TextureState &texture,
                    float light, bool fullValue = false) {
-        x0 = constrain(x0, 0, RNDR_X - 1); x1 = constrain(x1, 0, RNDR_X - 1);
-        y0 = constrain(y0, 0, RNDR_Y - 1); y1 = constrain(y1, 0, RNDR_Y - 1);
-        z0 = constrain(z0, 0, RNDR_Z - 1); z1 = constrain(z1, 0, RNDR_Z - 1);
+        x0 = constrain(x0, 0, RNDR_X - 1);
+        x1 = constrain(x1, 0, RNDR_X - 1);
+        y0 = constrain(y0, 0, RNDR_Y - 1);
+        y1 = constrain(y1, 0, RNDR_Y - 1);
+        z0 = constrain(z0, 0, RNDR_Z - 1);
+        z1 = constrain(z1, 0, RNDR_Z - 1);
         GeometryEngine::rasterFastBox(uint8_t(x0), uint8_t(y0), uint8_t(z0), uint8_t(x1), uint8_t(y1), uint8_t(z1),
                                       mode, [&](uint8_t x, uint8_t y, uint8_t z) {
             const CRGB color = texture.getColor(x, y, z);
@@ -170,14 +173,16 @@ void Audio::cubeDivision(bool fullValue) {
                                 const float parentCell = dims[a] / parentCells;
                                 const int p = min(parentCells - 1, int((home + 0.5f) / parentCell));
                                 const float fromC = (p + 0.5f) * parentCell - 0.5f;
-                                const float fromH = fmaxf(0.5f, (0.5f * parentCell - (parentCells > 1 ? 1.0f : 0.5f)) * size);
+                                const float fromH =
+                                    fmaxf(0.5f, (0.5f * parentCell - (parentCells > 1 ? 1.0f : 0.5f)) * size);
                                 c = fromC + (home - fromC) * travel;
                                 h = fromH + (half - fromH) * travel;
                             }
                             lo[a] = int(lroundf(c - h)); // Crisp: edges on lights.
                             hi[a] = max(lo[a] + 1, int(lroundf(c + h)));
                         }
-                        shadedBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], RENDER_WIREFRAME, texture, light, fullValue);
+                        shadedBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], RENDER_WIREFRAME, texture, light,
+                                  fullValue);
                     }
         // Center seed only while no shape is lit: it just shows the cube isn't
         // dead between pulses or before a beat.
@@ -298,7 +303,8 @@ void Audio::tetraDivision() {
         if (stage != chosenFor) {
             texture.palette = PaletteUtils::getSmartPalette(MODE_SPATIAL_GRADIENT, random(8) != 0);
             paletteName.note();
-            PaletteUtils::logTexture(name, MODE_SPATIAL_GRADIENT, PaletteUtils::lastPaletteDescription(), unsigned(stage + 1));
+            PaletteUtils::logTexture(name, MODE_SPATIAL_GRADIENT, PaletteUtils::lastPaletteDescription(),
+                                     unsigned(stage + 1));
             chosenFor = stage;
         }
         const float size = pulse.size, light = pulse.light;
@@ -310,10 +316,10 @@ void Audio::tetraDivision() {
         if (light <= 0.0f) drawCenterSeed(texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ)));
         char detail[200];
         snprintf(detail, sizeof(detail),
-                 "%s palette=%s beat=%lu stage=%s%s size=%.2f light=%.2f step=%u/%u stretch=%+d phrase=%u drops=%lu", name,
-                 paletteName.text, (unsigned long)clock.beats, stageNames[stage], flip < 0 ? " flipped" : "", double(size),
-                 double(light), unsigned(steps.beat() + 1), unsigned(steps.length()), int(steps.stretch()),
-                 unsigned(audio.beatInPhrase()), (unsigned long)steps.restartCount());
+                 "%s palette=%s beat=%lu stage=%s%s size=%.2f light=%.2f step=%u/%u stretch=%+d phrase=%u drops=%lu",
+                 name, paletteName.text, (unsigned long)clock.beats, stageNames[stage], flip < 0 ? " flipped" : "",
+                 double(size), double(light), unsigned(steps.beat() + 1), unsigned(steps.length()),
+                 int(steps.stretch()), unsigned(audio.beatInPhrase()), (unsigned long)steps.restartCount());
         debug(audio, detail);
         showCube();
     }
@@ -389,7 +395,9 @@ namespace {
                     for (int k = 0; k < 3; ++k) glideDir[a][k] = d[k];
                 int n = 0;
                 for (int k = 0; k < 3; ++k)
-                    if (d[k]) n += snprintf(directionText + n, sizeof(directionText) - n, "%c%c", d[k] > 0 ? '+' : '-', axisName(k));
+                    if (d[k])
+                        n += snprintf(directionText + n, sizeof(directionText) - n, "%c%c", d[k] > 0 ? '+' : '-',
+                                      axisName(k));
             } else if (motion == Scissor) {
                 // Each rod set across a random one of its cross axes; the
                 // second set the opposite way.
@@ -408,8 +416,8 @@ namespace {
         }
         void log(const char *name, unsigned long picture) const {
             Serial.printf("%s | picture %lu | motion %s %s | spacing %d | rods %c %c | hue %u+%u\n", name, picture,
-                          motionName(motion), directionText, spacing, axisName(off == 0 ? 1 : 0), axisName(off == 2 ? 1 : 2),
-                          unsigned(hueStart), unsigned(hueStep));
+                          motionName(motion), directionText, spacing, axisName(off == 0 ? 1 : 0),
+                          axisName(off == 2 ? 1 : 2), unsigned(hueStart), unsigned(hueStep));
         }
         // Draws at `t` beats since the roll; returns the lights drawn.
         unsigned draw(float t) const {
@@ -423,7 +431,8 @@ namespace {
                 for (int u = offset[b], ui = 0; u < size[b]; u += spacing, ++ui)
                     for (int v = offset[c], vi = 0; v < size[c]; v += spacing, ++vi) {
                         const uint8_t hue = uint8_t(hueStart + hueStep * ui + (hueStep / 2) * vi + 85 * a);
-                        const CRGB color = PaletteUtils::fullValue(ColorFromPalette(RainbowColors_p, hue, 255, LINEARBLEND));
+                        const CRGB color =
+                            PaletteUtils::fullValue(ColorFromPalette(RainbowColors_p, hue, 255, LINEARBLEND));
                         // Each motion moves the whole rod sideways: it stays straight.
                         float du = 0.0f, dv = 0.0f;
                         if (motion == Sway) du = 1.5f * sinf(phase + 1.3f * float(ui + vi));
@@ -603,8 +612,9 @@ void Audio::lattice() {
                 snprintf(paletteName.text, sizeof(paletteName.text), "Rainbow");
             }
             Serial.printf("%s | guest %lu | %s%s\n", name, (unsigned long)visits, guestNames[guest],
-                          guest == CubeGuest ? (cells == 2 ? " 8 cells" : " 27 cells")
-                                             : (guest == TetraGuest ? (tetraStage == 1 ? " 4 corners" : " 8 corners") : ""));
+                          guest == CubeGuest
+                              ? (cells == 2 ? " 8 cells" : " 27 cells")
+                              : (guest == TetraGuest ? (tetraStage == 1 ? " 4 corners" : " 8 corners") : ""));
             inGuest = true;
         }
         started = true;
@@ -624,8 +634,8 @@ void Audio::lattice() {
             drawCenterSeed(texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ)));
         }
         char gate[48];
-        snprintf(gate, sizeof(gate), "bpm=%.0f%s %s=%lu", double(audio.bpm), audio.tempoLocked ? " locked" : " unlocked",
-                 frenetic ? "slow" : "fast",
+        snprintf(gate, sizeof(gate), "bpm=%.0f%s %s=%lu", double(audio.bpm),
+                 audio.tempoLocked ? " locked" : " unlocked", frenetic ? "slow" : "fast",
                  (unsigned long)(frenetic ? slowFor : fastFor));
         char detail[240];
         if (!inGuest)

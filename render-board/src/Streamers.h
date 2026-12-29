@@ -14,70 +14,98 @@
 // Finished ambient Floating Rings: equal-size toruses, smooth bounded wandering.
 namespace FloatingRingsMotion {
     using GeometryEngine::Point3;
-    constexpr float Tau=6.28318530718f;
-    inline float shortestSpan(){return min(RNDR_X,min(RNDR_Y,RNDR_Z))-1;}
-    inline CRGB hue(float index){return ColorFromPalette(RainbowColors_p,uint8_t(int(index)&255),255,LINEARBLEND);}
+    constexpr float Tau = 6.28318530718f;
+    inline float shortestSpan() {
+        return min(RNDR_X, min(RNDR_Y, RNDR_Z)) - 1;
+    }
+    inline CRGB hue(float index) {
+        return ColorFromPalette(RainbowColors_p, uint8_t(int(index) & 255), 255, LINEARBLEND);
+    }
 
-    struct Ring {Point3 center,u,v;float radius;};
-    struct Settings {
-        float tubeVoxels=.8f; // Thickness, chosen by eye.
-        float edgeClearanceFraction=.01f;
-        float wanderFraction=.12f;
+    struct Ring {
+        Point3 center, u, v;
+        float radius;
     };
-    inline Ring sampleRing(unsigned member,float seconds,const Settings& settings){
-        const float span=shortestSpan(),tube=settings.tubeVoxels;
+    struct Settings {
+        float tubeVoxels = .8f; // Thickness, chosen by eye.
+        float edgeClearanceFraction = .01f;
+        float wanderFraction = .12f;
+    };
+    inline Ring sampleRing(unsigned member, float seconds, const Settings &settings) {
+        const float span = shortestSpan(), tube = settings.tubeVoxels;
         // All three keep this same near-face radius for the entire visit.
         // Adjust their centers to available room, never shrink individual hoops.
-        const float radius=span*.5f-tube-settings.edgeClearanceFraction*span;
-        const float phase=member*Tau/3;
-        const float direction=member==1?-1.f:1.f;
-        const GeometryEngine::TumbleRotation rotation({seconds*22+member*57,
-            direction*seconds*31+member*61,seconds*17+member*43});
-        const Point3 u=rotation.apply({1,0,0}),v=rotation.apply({0,1,0});
-        const unsigned dims[3]={RNDR_X,RNDR_Y,RNDR_Z};
-        const float axisU[3]={u.x,u.y,u.z},axisV[3]={v.x,v.y,v.z};
-        const float wander[3]={sinf(seconds*.37f+phase),sinf(seconds*.29f+phase+1.1f),
-                               sinf(seconds*.23f+phase+2.2f)};
+        const float radius = span * .5f - tube - settings.edgeClearanceFraction * span;
+        const float phase = member * Tau / 3;
+        const float direction = member == 1 ? -1.f : 1.f;
+        const GeometryEngine::TumbleRotation rotation({seconds * 22 + member * 57,
+                                                       direction * seconds * 31 + member * 61,
+                                                       seconds * 17 + member * 43});
+        const Point3 u = rotation.apply({1, 0, 0}), v = rotation.apply({0, 1, 0});
+        const unsigned dims[3] = {RNDR_X, RNDR_Y, RNDR_Z};
+        const float axisU[3] = {u.x, u.y, u.z}, axisV[3] = {v.x, v.y, v.z};
+        const float wander[3] = {sinf(seconds * .37f + phase), sinf(seconds * .29f + phase + 1.1f),
+                                 sinf(seconds * .23f + phase + 2.2f)};
         float center[3];
-        for(unsigned axis=0;axis<3;++axis){
-            const float half=(dims[axis]-1)*.5f;
-            const float reach=radius*sqrtf(axisU[axis]*axisU[axis]+axisV[axis]*axisV[axis]);
-            const float room=max(.001f,half-tube-reach);
-            const float desired=settings.wanderFraction*(dims[axis]-1)*wander[axis];
+        for (unsigned axis = 0; axis < 3; ++axis) {
+            const float half = (dims[axis] - 1) * .5f;
+            const float reach = radius * sqrtf(axisU[axis] * axisU[axis] + axisV[axis] * axisV[axis]);
+            const float room = max(.001f, half - tube - reach);
+            const float desired = settings.wanderFraction * (dims[axis] - 1) * wander[axis];
             // Smoothly approach a face boundary instead of clamping/reversing
             // abruptly. More translation is possible along a hoop's normal.
-            center[axis]=half+room*tanhf(desired/room);
+            center[axis] = half + room * tanhf(desired / room);
         }
-        return {{center[0],center[1],center[2]},u,v,radius};
+        return {{center[0], center[1], center[2]}, u, v, radius};
     }
-    inline void draw(float seconds,const Settings& settings){
-        Ring rings[3];for(unsigned i=0;i<3;++i)rings[i]=sampleRing(i,seconds,settings);
-        const float tube=settings.tubeVoxels;
-        GeometryEngine::rasterFractalVolume(1,.65f,[&](Point3 p){
-            p.x+=RNDR_CX;p.y+=RNDR_CY;p.z+=RNDR_CZ;
-            float distance=1e9f;unsigned nearest=0;
-            for(unsigned i=0;i<3;++i){const auto& ring=rings[i];
-                const float d=GeometryEngine::torusDistance(p,ring.center,ring.u,ring.v,ring.radius,tube);
-                if(d<distance){distance=d;nearest=i;}}
-            return GeometryEngine::FractalSample{distance,float(nearest)};
-        },[&](GeometryEngine::FractalSample sample,Point3 p){
-            return hue(seconds*7+sample.orbitTrap*38+p.z*2);
-        });
+    inline void draw(float seconds, const Settings &settings) {
+        Ring rings[3];
+        for (unsigned i = 0; i < 3; ++i) rings[i] = sampleRing(i, seconds, settings);
+        const float tube = settings.tubeVoxels;
+        GeometryEngine::rasterFractalVolume(
+            1, .65f,
+            [&](Point3 p) {
+                p.x += RNDR_CX;
+                p.y += RNDR_CY;
+                p.z += RNDR_CZ;
+                float distance = 1e9f;
+                unsigned nearest = 0;
+                for (unsigned i = 0; i < 3; ++i) {
+                    const auto &ring = rings[i];
+                    const float d = GeometryEngine::torusDistance(p, ring.center, ring.u, ring.v, ring.radius, tube);
+                    if (d < distance) {
+                        distance = d;
+                        nearest = i;
+                    }
+                }
+                return GeometryEngine::FractalSample{distance, float(nearest)};
+            },
+            [&](GeometryEngine::FractalSample sample, Point3 p) {
+                return hue(seconds * 7 + sample.orbitTrap * 38 + p.z * 2);
+            });
     }
 }
 
 class Streamers {
 
 public:
-    static void animateFloatingRings(uint32_t durationMs){
+    static void animateFloatingRings(uint32_t durationMs) {
         FloatingRingsMotion::Settings settings;
-        const uint32_t started=millis();uint32_t last=started;
-        float seconds=0;
-        while(TestDemo::routineTimeRemaining(uint32_t(millis()-started),durationMs)){
-            const uint32_t now=millis();seconds+=uint32_t(now-last)*.001f;last=now;
-            clearAll();FloatingRingsMotion::draw(seconds,settings);showCube();
-            const uint32_t spent=uint32_t(millis()-now);
-            if(spent<25)delay(25-spent);else yield();
+        const uint32_t started = millis();
+        uint32_t last = started;
+        float seconds = 0;
+        while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
+            const uint32_t now = millis();
+            seconds += uint32_t(now - last) * .001f;
+            last = now;
+            clearAll();
+            FloatingRingsMotion::draw(seconds, settings);
+            showCube();
+            const uint32_t spent = uint32_t(millis() - now);
+            if (spent < 25)
+                delay(25 - spent);
+            else
+                yield();
         }
     }
     struct GhostRiderSettings {
@@ -111,57 +139,66 @@ public:
         float emission = 0.0f;
         Pool pool(population(150));
         Motion head{{sample(0, RNDR_X - 1), sample(0, RNDR_Y - 1), sample(0, RNDR_Z - 1)}, {}};
-        run(durationMs, settings.blur, [&](uint32_t tick) {
-            // The head steers by varying the turn rate. A second
-            // phase tilts the heading through depth instead of drawing a
-            // fixed helix. The already emitted trail keeps its own velocity.
-            turn += curlDirection * settings.spiral * 0.000015f;
-            if (fabsf(turn) >= maxTurn) curlDirection = -curlDirection;
-            yaw += turn;
-            // Let pitch evolve more slowly than the horizontal curl so
-            // the head travels through the height as it spirals.
-            elevationPhase += 0.012f + 0.025f * fabsf(turn);
-            if (elevationPhase >= TWO_PI) elevationPhase -= TWO_PI;
-            const float elevation = sinf(elevationPhase) * 0.68f * verticalDirection;
-            head.velocity = GeometryEngine::helixPoint({0, 0, 0}, cosf(elevation) * speed,
-                                                       yaw, sinf(elevation) * speed);
-            advance(head, dt, {0, 0, 0}, 1.0f);
-            const Point3 incoming = head.velocity;
-            resolveSide(head.position.x, head.velocity.x, RNDR_X, side, 1.0f);
-            resolveSide(head.position.y, head.velocity.y, RNDR_Y, side, 1.0f);
-            resolveSide(head.position.z, head.velocity.z, RNDR_Z, side, 1.0f);
-            if (incoming.x != head.velocity.x || incoming.y != head.velocity.y) {
-                yaw = atan2f(head.velocity.y, head.velocity.x);
-            }
-            if (incoming.z != head.velocity.z) verticalDirection = -verticalDirection;
-            if (tick % (11 - settings.colorCycle / 25) == 0) ++hue;
-            if (settings.colorCycle > 190) hue += (settings.colorCycle - 190) >> 2;
+        run(
+            durationMs, settings.blur,
+            [&](uint32_t tick) {
+                // The head steers by varying the turn rate. A second
+                // phase tilts the heading through depth instead of drawing a
+                // fixed helix. The already emitted trail keeps its own velocity.
+                turn += curlDirection * settings.spiral * 0.000015f;
+                if (fabsf(turn) >= maxTurn) curlDirection = -curlDirection;
+                yaw += turn;
+                // Let pitch evolve more slowly than the horizontal curl so
+                // the head travels through the height as it spirals.
+                elevationPhase += 0.012f + 0.025f * fabsf(turn);
+                if (elevationPhase >= TWO_PI) elevationPhase -= TWO_PI;
+                const float elevation = sinf(elevationPhase) * 0.68f * verticalDirection;
+                head.velocity =
+                    GeometryEngine::helixPoint({0, 0, 0}, cosf(elevation) * speed, yaw, sinf(elevation) * speed);
+                advance(head, dt, {0, 0, 0}, 1.0f);
+                const Point3 incoming = head.velocity;
+                resolveSide(head.position.x, head.velocity.x, RNDR_X, side, 1.0f);
+                resolveSide(head.position.y, head.velocity.y, RNDR_Y, side, 1.0f);
+                resolveSide(head.position.z, head.velocity.z, RNDR_Z, side, 1.0f);
+                if (incoming.x != head.velocity.x || incoming.y != head.velocity.y) {
+                    yaw = atan2f(head.velocity.y, head.velocity.x);
+                }
+                if (incoming.z != head.velocity.z) verticalDirection = -verticalDirection;
+                if (tick % (11 - settings.colorCycle / 25) == 0) ++hue;
+                if (settings.colorCycle > 190) hue += (settings.colorCycle - 190) >> 2;
 
-            stepSpray(pool, Side::Open, Side::Open, false, 0, 0, false);
-            for (int i = 0; i < pool.size(); ++i) {
-                auto& p = pool[i];
-                if (p.active && p.motion.position.z >= RNDR_Z) p.active = false;
-            }
-            emission += 1.5f * volumeScale;
-            while (emission >= 1.0f) {
-                emission -= 1.0f;
-                const auto& v = head.velocity;
-                const Point3 velocity{-v.x * 0.72f + sample(-spread, spread),
-                                      -v.y * 0.72f + sample(-spread, spread),
-                                      -v.z * 0.72f + sample(-spread, spread)};
-                pool.spawn({true, hue, {head.position, velocity}, 0.995f, 0.0f,
-                            1.0f, 1.0f / sample(0.75f, 1.12f), CRGB::Black, false});
-            }
-        }, [&] {
-            for (int i = 0; i < pool.size(); ++i) {
-                const auto& p = pool[i];
-                if (!p.active) continue;
-                const uint8_t index = settings.ageColor ? hue + int(p.life * 192.0f) : p.type;
-                drawSmooth(p.motion.position,
-                           ColorFromPalette(palette, index, uint8_t(p.life * 240.0f)), false);
-            }
-            drawSmooth(head.position, CRGB::White, !settings.walls);
-        });
+                stepSpray(pool, Side::Open, Side::Open, false, 0, 0, false);
+                for (int i = 0; i < pool.size(); ++i) {
+                    auto &p = pool[i];
+                    if (p.active && p.motion.position.z >= RNDR_Z) p.active = false;
+                }
+                emission += 1.5f * volumeScale;
+                while (emission >= 1.0f) {
+                    emission -= 1.0f;
+                    const auto &v = head.velocity;
+                    const Point3 velocity{-v.x * 0.72f + sample(-spread, spread),
+                                          -v.y * 0.72f + sample(-spread, spread),
+                                          -v.z * 0.72f + sample(-spread, spread)};
+                    pool.spawn({true,
+                                hue,
+                                {head.position, velocity},
+                                0.995f,
+                                0.0f,
+                                1.0f,
+                                1.0f / sample(0.75f, 1.12f),
+                                CRGB::Black,
+                                false});
+                }
+            },
+            [&] {
+                for (int i = 0; i < pool.size(); ++i) {
+                    const auto &p = pool[i];
+                    if (!p.active) continue;
+                    const uint8_t index = settings.ageColor ? hue + int(p.life * 192.0f) : p.type;
+                    drawSmooth(p.motion.position, ColorFromPalette(palette, index, uint8_t(p.life * 240.0f)), false);
+                }
+                drawSmooth(head.position, CRGB::White, !settings.walls);
+            });
     }
 
     static void animateVerticalPipes(uint32_t durationMs, uint32_t moveMs) {
@@ -178,11 +215,13 @@ public:
                 if (pDir[i] == 1) { if (pz[i] < RNDR_Z - 1) pz[i]++; else { pz[i]--; pDir[i] = 2; } } else if (pDir[i] == 2) { if (pz[i] > 0) pz[i]--; else { pz[i]++; pDir[i] = 1; } }
                 setVoxel(px[i], py[i], pz[i], currentFrameColor);
             }
-            showCube(); pacer.wait(moveMs);
+            showCube();
+            pacer.wait(moveMs);
         }
     }
 
-  static void animateHula(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float revsPerSec = 1.5f, float colorSpeed = 1.0f) {
+    static void animateHula(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float revsPerSec = 1.5f,
+                            float colorSpeed = 1.0f) {
         uint32_t startTime = millis(), lastFrameTime = millis(); float globalAngle = 0.0f, colorPhase = 0.0f, midZ = (RNDR_Z - 1) / 2.0f;
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis(); uint32_t deltaMs = now - lastFrameTime; lastFrameTime = now; clearAll();
@@ -192,7 +231,10 @@ public:
                 uint8_t layerColorIndex = (uint8_t)colorPhase + (z * 10); CRGB layerColor = ColorFromPalette(pal, layerColorIndex, 255, LINEARBLEND);
                 for (int x = 0; x < RNDR_X; x++) { for (int y = 0; y < RNDR_Y; y++) { float ux = ((x - RNDR_CX) * c) + ((y - RNDR_CY) * s), uy = -((x - RNDR_CX) * s) + ((y - RNDR_CY) * c), origX = ux + RNDR_CX, origY = uy + RNDR_CY; if (origX >= 0.0f && origX < size && origY >= 0.0f && origY < size) { setVoxel(x, y, z, layerColor); } } }
             }
-            showCube(); globalAngle += (revsPerSec * TWO_PI) * (deltaMs / 1000.0f); colorPhase += 100.0f * colorSpeed * (deltaMs / 1000.0f); yield();
+            showCube();
+            globalAngle += (revsPerSec * TWO_PI) * (deltaMs / 1000.0f);
+            colorPhase += 100.0f * colorSpeed * (deltaMs / 1000.0f);
+            yield();
         }
     }
 
@@ -272,7 +314,8 @@ public:
                     const float angle = atan2f(dy, dx) - rotPhase;
                     for (int z = 0; z < RNDR_Z; z++) {
                         const float miss = angle - (z - RNDR_Z / 2.0f) * twistPhase;
-                        const float intensity = min(1.0f, thickness - StreamerGeometry::helixDistance(r, radius, miss, twistPhase));
+                        const float intensity =
+                            min(1.0f, thickness - StreamerGeometry::helixDistance(r, radius, miss, twistPhase));
                         if (intensity <= 0.0f) continue;
                         CRGB color = tex.getColor(x, y, z);
                         color.nscale8(uint8_t(intensity * 255.0f));
@@ -292,7 +335,8 @@ public:
     // ==========================================
     // Each head wanders in steps of moveMs and its path travels down one light per
     // step. Frames between two steps draw the path part of the way, on the clock.
-    static void animateVerticalStreamer(uint32_t durationMs, uint32_t moveMs, float volumePercent, CRGBPalette16 pal,ShaderMode sMode) {
+    static void animateVerticalStreamer(uint32_t durationMs, uint32_t moveMs, float volumePercent, CRGBPalette16 pal,
+                                        ShaderMode sMode) {
         const uint8_t count = 4;
         const uint32_t startTime = millis();
         float masterPhase = 0.0f;
@@ -451,8 +495,13 @@ public:
         }
     }
 
-    static void animateVerticalStreamer(uint32_t durationMs, uint32_t moveMs, float volumePercent, CRGB::HTMLColorCode colorCode) { animateVerticalStreamer(durationMs, moveMs, volumePercent, CRGBPalette16(CRGB(colorCode)), MODE_SOLID); }
-    static void animateVerticalStreamer(uint32_t durationMs, uint32_t moveMs, float volumePercent, ShaderMode sMode) { animateVerticalStreamer(durationMs, moveMs, volumePercent, RainbowColors_p, sMode); }
+    static void animateVerticalStreamer(uint32_t durationMs, uint32_t moveMs, float volumePercent,
+                                        CRGB::HTMLColorCode colorCode) {
+        animateVerticalStreamer(durationMs, moveMs, volumePercent, CRGBPalette16(CRGB(colorCode)), MODE_SOLID);
+    }
+    static void animateVerticalStreamer(uint32_t durationMs, uint32_t moveMs, float volumePercent, ShaderMode sMode) {
+        animateVerticalStreamer(durationMs, moveMs, volumePercent, RainbowColors_p, sMode);
+    }
 
     static void animateMeteor(uint32_t durationMs) {
         constexpr uint8_t spans[] = {RNDR_X - 1, RNDR_Y - 1, RNDR_Z - 1};
@@ -717,7 +766,8 @@ public:
 
     // Adapted from WLED's Chunchun (Aircoookie): its flock on a path that
     // winds through every light of the cube.
-    static void animateChunchunVolumetric(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, uint8_t effectSpeed = 128, uint8_t gapSizeParam = 128) {
+    static void animateChunchunVolumetric(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p,
+                                          uint8_t effectSpeed = 128, uint8_t gapSizeParam = 128) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
         
@@ -781,12 +831,15 @@ public:
         CRGB colors[numBirds];
         for (unsigned i = 0; i < numBirds; ++i)
             colors[i] = PaletteUtils::fullValue(ColorFromPalette(pal, uint8_t(i * 255 / numBirds), 255, LINEARBLEND));
-        const auto mix = [](unsigned before, unsigned here, unsigned after) { return uint8_t((before + 2 * here + after + 2) / 4); };
+        const auto mix = [](unsigned before, unsigned here, unsigned after) {
+            return uint8_t((before + 2 * here + after + 2) / 4);
+        };
         for (int pass = 0; pass < 4; ++pass) {
             CRGB before = colors[0];
             for (unsigned i = 0; i < numBirds; ++i) {
                 const CRGB here = colors[i], after = colors[min(i + 1, numBirds - 1)];
-                colors[i] = CRGB(mix(before.r, here.r, after.r), mix(before.g, here.g, after.g), mix(before.b, here.b, after.b));
+                colors[i] = CRGB(mix(before.r, here.r, after.r), mix(before.g, here.g, after.g),
+                                 mix(before.b, here.b, after.b));
                 before = here;
             }
         }
@@ -798,7 +851,10 @@ public:
         TrailFade trail(35, 33); // Tuned at 33 ms a frame.
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             const uint32_t now = millis();
-            if (now == lastFrame) { yield(); continue; }
+            if (now == lastFrame) {
+                yield();
+                continue;
+            }
             const uint32_t deltaMs = now - lastFrame;
             const uint32_t travel = min(deltaMs, uint32_t(100)) * rate;
             lastFrame = now;
@@ -835,7 +891,8 @@ public:
         uint8_t speed = (effectSpeed / 16); 
         TrailFade trail(55, 34); // Tuned at 34 ms a frame.
 
-        while (keepRunning ? keepRunning() : TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
+        while (keepRunning ? keepRunning()
+                           : TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis();
             const uint32_t deltaMs = now - lastFrame;
             if (deltaMs == 0) { yield(); continue; }
@@ -915,7 +972,8 @@ public:
     // missing rung glides with the strands instead of hopping a layer at a
     // time. The strands run on the outermost lights around a rounded square
     // (dnaReach), so they fill the cube and the faces cut off only 3% of them.
-    static void animateDNASpiral(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float speedMultiplier = 1.0f, float colorSpeed = 1.0f) {
+    static void animateDNASpiral(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float speedMultiplier = 1.0f,
+                                 float colorSpeed = 1.0f) {
         const uint32_t startTime = millis();
         uint32_t lastFrame = startTime;
         const float radius = RNDR_X / 2.0f - 0.5f;
@@ -935,7 +993,8 @@ public:
 
             CRGB layerColor[RNDR_Z];
             for (int z = 0; z < RNDR_Z; z++)
-                layerColor[z] = PaletteUtils::fullValue(ColorFromPalette(pal, uint8_t(z * 255 / RNDR_Z + int(hue)), 255, LINEARBLEND));
+                layerColor[z] = PaletteUtils::fullValue(ColorFromPalette(pal, uint8_t(z * 255 / RNDR_Z + int(hue)), 255,
+                                                                         LINEARBLEND));
 
             clearAll();
             for (int x = 0; x < RNDR_X; x++) {
@@ -946,7 +1005,9 @@ public:
                     if (r >= radius * reach + 1.5f) continue;
                     const float angle = place - turn;
                     for (int z = 0; z < RNDR_Z; z++) {
-                        const uint8_t level = uint8_t(255.0f * StreamerGeometry::dnaLevel(r, radius, reach, angle - z * twist, twist, z + climb));
+                        const uint8_t level =
+                            uint8_t(255.0f *
+                                    StreamerGeometry::dnaLevel(r, radius, reach, angle - z * twist, twist, z + climb));
                         if (level == 0) continue;
                         CRGB color = layerColor[z];
                         color.nscale8(level);
@@ -1017,7 +1078,10 @@ public:
                TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis();
             const uint32_t frameMs = now - lastFrame;
-            if (frameMs < 15) { yield(); continue; }
+            if (frameMs < 15) {
+                yield();
+                continue;
+            }
             lastFrame = now;
 
             // FastLED beat16 uses 280/256 phase units per millisecond at

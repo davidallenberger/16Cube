@@ -16,7 +16,7 @@ Peter's, adapted to this cube, and use Cube Light's code:
 | Music Sheet Lurch Smooth Calm | wavy-sheet, "Wavy base" preset |
 
 The bass-onset beat and band levels those cards use (`CubeLightAudio` in
-`AudioTrials.cpp`) also come from Cube Light, and drive our Vector Arms Audio.
+`AudioCards.h`) also come from Cube Light, and drive our Vector Arms Audio.
 
 Copyright (c) 2026 Peter Organisciak, [MIT License](licenses/CUBE-LIGHT-MIT.txt).
 

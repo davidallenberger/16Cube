@@ -18,49 +18,64 @@ enum ShapeType {
 namespace ShapeTiming {
     // In this file moveMs is the time one step of a move takes, on the clock:
     // half a light of radius when growing, one light when springing.
-    inline uint32_t expansionHoldMs(uint32_t moveMs){return moveMs*3;}
+    inline uint32_t expansionHoldMs(uint32_t moveMs) {
+        return moveMs * 3;
+    }
 }
 
 // Artistic sequence only; shape coverage remains in GeometryEngine.
 namespace TetrahedronCompanions {
-    struct Frame {float main,companions,eight;bool inverted;unsigned stage;};
-    inline Frame sample(float seconds,float mainSeconds,uint32_t moveMs,bool sequential=false,bool alternateEight=false){
-        const float companionSeconds=.8f*mainSeconds;
-        const float holdSeconds=ShapeTiming::expansionHoldMs(moveMs)*.001f;
-        const float cycle=2*mainSeconds+2*companionSeconds+holdSeconds+(sequential?0:holdSeconds);
-        const unsigned visit=unsigned(floorf(seconds/cycle));
-        float t=seconds-visit*cycle;
+    struct Frame {
+        float main, companions, eight;
+        bool inverted;
+        unsigned stage;
+    };
+    inline Frame sample(float seconds, float mainSeconds, uint32_t moveMs, bool sequential = false,
+                        bool alternateEight = false) {
+        const float companionSeconds = .8f * mainSeconds;
+        const float holdSeconds = ShapeTiming::expansionHoldMs(moveMs) * .001f;
+        const float cycle = 2 * mainSeconds + 2 * companionSeconds + holdSeconds + (sequential ? 0 : holdSeconds);
+        const unsigned visit = unsigned(floorf(seconds / cycle));
+        float t = seconds - visit * cycle;
         // Only the simultaneous, merkaba-like companion audition pauses with
         // the central tetrahedron fully drawn before the side pieces appear.
-        if(!sequential&&t>=mainSeconds){
-            if(t<mainSeconds+holdSeconds)return {1,0,0,bool(visit%2),1};
-            t-=holdSeconds;
+        if (!sequential && t >= mainSeconds) {
+            if (t < mainSeconds + holdSeconds) return {1, 0, 0, bool(visit % 2), 1};
+            t -= holdSeconds;
         }
-        const float durations[5]={mainSeconds,sequential?mainSeconds:companionSeconds,
-            sequential?companionSeconds:holdSeconds,sequential?holdSeconds:companionSeconds,
-            sequential?companionSeconds:mainSeconds};
-        unsigned stage=0;
-        while(stage<4&&t>=durations[stage])t-=durations[stage++];
-        const float progress=Easing::smoothStep(t/durations[stage]);
-        Frame result{0,0,0,bool(visit%2),stage};
-        if(sequential){
-            if(stage==0)result.main=progress;
-            else if(stage==1)result.main=1-progress;
-            else if(stage==2)result.companions=progress;
-            else if(stage==3)result.companions=1;
-            else result.companions=1-progress;
-        }else{
-            if(stage==0)result.main=progress;
-            else if(stage==4)result.main=1-progress;
+        const float durations[5] = {
+            mainSeconds, sequential ? mainSeconds : companionSeconds, sequential ? companionSeconds : holdSeconds,
+            sequential ? holdSeconds : companionSeconds, sequential ? companionSeconds : mainSeconds};
+        unsigned stage = 0;
+        while (stage < 4 && t >= durations[stage]) t -= durations[stage++];
+        const float progress = Easing::smoothStep(t / durations[stage]);
+        Frame result{0, 0, 0, bool(visit % 2), stage};
+        if (sequential) {
+            if (stage == 0)
+                result.main = progress;
+            else if (stage == 1)
+                result.main = 1 - progress;
+            else if (stage == 2)
+                result.companions = progress;
+            else if (stage == 3)
+                result.companions = 1;
+            else
+                result.companions = 1 - progress;
+        } else {
+            if (stage == 0)
+                result.main = progress;
+            else if (stage == 4)
+                result.main = 1 - progress;
             else{
-                result.main=1;
-                result.companions=stage==1?progress:stage==2?1:1-progress;
+                result.main = 1;
+                result.companions = stage == 1 ? progress : stage == 2 ? 1 : 1 - progress;
             }
         }
         // The eight-corner audition chooses four or eight on successive
         // central-tetrahedron cycles, rather than drawing both groups in one.
-        if(sequential&&alternateEight&&visit%2){
-            result.eight=result.companions;result.companions=0;
+        if (sequential && alternateEight && visit % 2) {
+            result.eight = result.companions;
+            result.companions = 0;
         }
         return result;
     }
@@ -112,7 +127,8 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
                 if (shape == SHAPE_HEMISPHERES) {
                     return PaletteUtils::mirrorShapeEnds(PaletteUtils::getDynamicContrastPalette(CRGB::Gray));
                 }
-                if (shape == SHAPE_OCTAHEDRON || shape == SHAPE_MERKABA || shape == SHAPE_CYLINDER || shape == SHAPE_HOURGLASS) {
+                if (shape == SHAPE_OCTAHEDRON || shape == SHAPE_MERKABA || shape == SHAPE_CYLINDER ||
+                    shape == SHAPE_HOURGLASS) {
                     return PaletteUtils::getDynamicContrastPalette(CRGB::Gray);
                 }
                 return CRGBPalette16(PaletteUtils::getRandomVibrantColor());
@@ -124,7 +140,10 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
     // ==========================================
     // Master directors (Transform Path)
     // ==========================================
-    static void animateStaticShape(DrawShapeFunc drawFunc, float fixedRadius, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, CRGBPalette16 pal, bool rotate = false, float tumbleSpeed = 1.0f, float customX = 0, float customY = 0, float customZ = 0, bool stretch = false, const FrameControl *frameControl = nullptr) {
+    static void animateStaticShape(DrawShapeFunc drawFunc, float fixedRadius, uint32_t durationMs, RenderMode rMode,
+                                   ShaderMode sMode, CRGBPalette16 pal, bool rotate = false, float tumbleSpeed = 1.0f,
+                                   float customX = 0, float customY = 0, float customZ = 0, bool stretch = false,
+                                   const FrameControl *frameControl = nullptr) {
         uint32_t startTime = millis();
         uint32_t lastFrameTime = millis();
         
@@ -157,7 +176,10 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
         }
     }
 
-    static void animateExpandingCollapsingBase(DrawShapeFunc drawFunc, float maxRadius, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t moveMs, CRGBPalette16 pal, bool rotate = false, float tumbleSpeed = 1.0f, float customX = 0, float customY = 0, float customZ = 0, bool stretch = false) {
+    static void animateExpandingCollapsingBase(DrawShapeFunc drawFunc, float maxRadius, uint32_t durationMs,
+                                               RenderMode rMode, ShaderMode sMode, uint32_t moveMs, CRGBPalette16 pal,
+                                               bool rotate = false, float tumbleSpeed = 1.0f, float customX = 0,
+                                               float customY = 0, float customZ = 0, bool stretch = false) {
         uint32_t startTime = millis();
         uint32_t lastFrameTime = millis();
         uint32_t holdStartTime = 0;
@@ -176,7 +198,10 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
             lastFrameTime = now;
 
             if (holding) {
-                if (now - holdStartTime > ShapeTiming::expansionHoldMs(moveMs)) { holding = false; radiusDir = -1.0f; }
+                if (now - holdStartTime > ShapeTiming::expansionHoldMs(moveMs)) {
+                    holding = false;
+                    radiusDir = -1.0f;
+                }
             } else {
                 currentRadius += radiusDir * (0.5f / (float)moveMs) * (float)deltaMs;
                 if (currentRadius >= maxRadius) { currentRadius = maxRadius; holding = true; holdStartTime = now; }
@@ -216,103 +241,120 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
     }
     // Lights from the center to the corner, less the half light that puts an
     // even canvas's center between two lights.
-    static int crispReach(float radius){return max(0,int(lroundf(radius-.5f)));}
+    static int crispReach(float radius) { return max(0, int(lroundf(radius - .5f))); }
 
     // Same signature as GeometryEngine::drawTetrahedron. rotZ is 0 or 90 (the
     // inverted tetrahedron); there is no other rotation.
-    static void drawCrispTetrahedron(float,float,float,float radius,RenderMode,const TextureState& texture,
-                                     float,float,float rotZ,bool eraseBackground,float aspectZ){
-        if(eraseBackground)clearAll();
-        if(radius<=0)return;
-        const float mirror=rotZ>45?-1:1,reach=crispReach(radius)+.5f,reachZ=crispReach(radius*aspectZ)+.5f;
-        static constexpr int8_t signs[4][3]={{1,1,1},{1,-1,-1},{-1,1,-1},{-1,-1,1}};
+    static void drawCrispTetrahedron(float, float, float, float radius, RenderMode, const TextureState &texture, float,
+                                     float, float rotZ, bool eraseBackground, float aspectZ) {
+        if (eraseBackground) clearAll();
+        if (radius <= 0) return;
+        const float mirror = rotZ > 45 ? -1 : 1, reach = crispReach(radius) + .5f,
+                    reachZ = crispReach(radius * aspectZ) + .5f;
+        static constexpr int8_t signs[4][3] = {{1, 1, 1}, {1, -1, -1}, {-1, 1, -1}, {-1, -1, 1}};
         int v[4][3];
-        for(unsigned i=0;i<4;++i){
-            v[i][0]=lroundf(RNDR_CX+mirror*signs[i][0]*reach);
-            v[i][1]=lroundf(RNDR_CY+signs[i][1]*reach);
-            v[i][2]=lroundf(RNDR_CZ+signs[i][2]*reachZ);
+        for (unsigned i = 0; i < 4; ++i) {
+            v[i][0] = lroundf(RNDR_CX + mirror * signs[i][0] * reach);
+            v[i][1] = lroundf(RNDR_CY + signs[i][1] * reach);
+            v[i][2] = lroundf(RNDR_CZ + signs[i][2] * reachZ);
         }
-        drawCrispEdges(v,texture);
+        drawCrispEdges(v, texture);
     }
 
     // A tetrahedron growing out of cube corner `sx..sz` (-1 or 1), starting as
     // that single light; `grown` is 0..1. A companion is regular and stops one
     // light short of the companion across the cube. A corner pyramid has its
     // other three corners on the cube's edges and grows to the far corners.
-    static void drawCrispCorner(float sx,float sy,float sz,float maxRadius,float grown,bool pyramid,
-                                const TextureState& texture,float aspectZ){
-        const int reach=crispReach(maxRadius),reachZ=crispReach(maxRadius*aspectZ);
-        const int side=lroundf((pyramid?2*reach+1:reach)*grown),sideZ=lroundf((pyramid?2*reachZ+1:reachZ)*grown);
-        const int corner[3]={int(lroundf(RNDR_CX+sx*(reach+.5f))),int(lroundf(RNDR_CY+sy*(reach+.5f))),
-                             int(lroundf(RNDR_CZ+sz*(reachZ+.5f)))};
-        const int in[3]={int(-sx)*side,int(-sy)*side,int(-sz)*sideZ};
+    static void drawCrispCorner(float sx, float sy, float sz, float maxRadius, float grown, bool pyramid,
+                                const TextureState &texture, float aspectZ) {
+        const int reach = crispReach(maxRadius), reachZ = crispReach(maxRadius * aspectZ);
+        const int side = lroundf((pyramid ? 2 * reach + 1 : reach) * grown),
+                  sideZ = lroundf((pyramid ? 2 * reachZ + 1 : reachZ) * grown);
+        const int corner[3] = {int(lroundf(RNDR_CX + sx * (reach + .5f))), int(lroundf(RNDR_CY + sy * (reach + .5f))),
+                               int(lroundf(RNDR_CZ + sz * (reachZ + .5f)))};
+        const int in[3] = {int(-sx) * side, int(-sy) * side, int(-sz) * sideZ};
         int v[4][3];
-        for(unsigned i=0;i<4;++i)for(unsigned axis=0;axis<3;++axis)
-            v[i][axis]=corner[axis]+(i&&(axis==i-1)==pyramid?in[axis]:0);
-        drawCrispEdges(v,texture);
+        for (unsigned i = 0; i < 4; ++i)
+            for (unsigned axis = 0; axis < 3; ++axis)
+                v[i][axis] = corner[axis] + (i && (axis == i - 1) == pyramid ? in[axis] : 0);
+        drawCrispEdges(v, texture);
     }
-    static void drawCrispPyramids(float maxRadius,float grown,bool inverted,bool eight,
-                                  const TextureState& texture,float aspectZ){
-        for(int x:{-1,1})for(int y:{-1,1})for(int z:{-1,1}){
-            if(!eight&&x*y*z==(inverted?-1:1))continue; // The tetrahedron's own corners.
-            drawCrispCorner(x,y,z,maxRadius,grown,true,texture,aspectZ);
-        }
+    static void drawCrispPyramids(float maxRadius, float grown, bool inverted, bool eight, const TextureState &texture,
+                                  float aspectZ) {
+        for (int x : {-1, 1})
+            for (int y : {-1, 1})
+                for (int z : {-1, 1}) {
+                    if (!eight && x * y * z == (inverted ? -1 : 1)) continue; // The tetrahedron's own corners.
+                    drawCrispCorner(x, y, z, maxRadius, grown, true, texture, aspectZ);
+                }
     }
 
-    static void animateTetrahedronCompanionsInternal(uint32_t durationMs,RenderMode mode,
-                                             ShaderMode shader,uint32_t moveMs,
-                                             const CRGBPalette16& palette,float maxRadius,bool stretch,bool fillVoids=false,
-                                             GeometryEngine::CornerPyramidMode eightMode=GeometryEngine::CornerPyramidMode::FourCorners){
-        const float aspectZ=stretch&&RNDR_Z>RNDR_X?RNDR_CZ/RNDR_CX:1.f;
-        const float mainSeconds=max(.20f,2*maxRadius*max(uint32_t(1),moveMs)*.001f);
-        TextureState centerTexture(shader,palette,1.f);
-        const uint32_t start=millis();uint32_t previous=start;
-        const char* label=!fillVoids?"Tetrahedron Companions":
-            eightMode==GeometryEngine::CornerPyramidMode::FourCorners?"Tetrahedron Gap Fill":
-            "Tetra Gap Fill 8 Corners";
+    static void animateTetrahedronCompanionsInternal(uint32_t durationMs, RenderMode mode, ShaderMode shader,
+                                                     uint32_t moveMs, const CRGBPalette16 &palette, float maxRadius,
+                                                     bool stretch, bool fillVoids = false,
+                                                     GeometryEngine::CornerPyramidMode eightMode =
+                                                         GeometryEngine::CornerPyramidMode::FourCorners) {
+        const float aspectZ = stretch && RNDR_Z > RNDR_X ? RNDR_CZ / RNDR_CX : 1.f;
+        const float mainSeconds = max(.20f, 2 * maxRadius * max(uint32_t(1), moveMs) * .001f);
+        TextureState centerTexture(shader, palette, 1.f);
+        const uint32_t start = millis();
+        uint32_t previous = start;
+        const char *label = !fillVoids                                                    ? "Tetrahedron Companions"
+                            : eightMode == GeometryEngine::CornerPyramidMode::FourCorners ? "Tetrahedron Gap Fill"
+                                                                                          : "Tetra Gap Fill 8 Corners";
         Serial.printf("%s | Same palette and shader throughout\n",label);
-        while(TestDemo::routineTimeRemaining(uint32_t(millis()-start),durationMs)){
-            const uint32_t now=millis(),dt=now-previous;previous=now;
+        while (TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) {
+            const uint32_t now = millis(), dt = now - previous;
+            previous = now;
             centerTexture.advance(dt);
-            const auto frame=TetrahedronCompanions::sample(uint32_t(now-start)*.001f,mainSeconds,moveMs,fillVoids,eightMode!=GeometryEngine::CornerPyramidMode::FourCorners);
+            const auto frame =
+                TetrahedronCompanions::sample(uint32_t(now - start) * .001f, mainSeconds, moveMs, fillVoids,
+                                              eightMode != GeometryEngine::CornerPyramidMode::FourCorners);
             // Both center and companions use this same evolving material.
             clearAll();
-            const float angle=frame.inverted?90.f:0.f;
-            const bool crisp=mode==RENDER_WIREFRAME;
-            if(frame.main>0)(crisp?drawCrispTetrahedron:GeometryEngine::drawTetrahedron)(RNDR_CX,RNDR_CY,RNDR_CZ,maxRadius*frame.main,
-                mode,centerTexture,0,0,angle,false,aspectZ);
-            if(crisp&&fillVoids&&frame.companions>0)
-                drawCrispPyramids(maxRadius,frame.companions,frame.inverted,false,centerTexture,aspectZ);
-            else if(fillVoids&&frame.companions>0)
-                GeometryEngine::drawTetrahedronCornerPyramids(maxRadius,frame.companions,frame.inverted,centerTexture,aspectZ,GeometryEngine::CornerPyramidMode::FourCorners,mode);
-            if(!fillVoids&&frame.companions>0){
-                const GeometryEngine::Point3 corners[4]={{-1,-1,-1},{-1,1,1},{1,-1,1},{1,1,-1}};
-                const float radius=maxRadius*.5f*frame.companions;
-                for(unsigned i=0;i<4;++i){
-                    const float x=frame.inverted?-corners[i].x:corners[i].x;
-                    if(crisp){
-                        drawCrispCorner(x,corners[i].y,corners[i].z,maxRadius,frame.companions,false,centerTexture,aspectZ);
+            const float angle = frame.inverted ? 90.f : 0.f;
+            const bool crisp = mode == RENDER_WIREFRAME;
+            if (frame.main > 0)
+                (crisp ? drawCrispTetrahedron
+                       : GeometryEngine::drawTetrahedron)(RNDR_CX, RNDR_CY, RNDR_CZ, maxRadius * frame.main, mode,
+                                                          centerTexture, 0, 0, angle, false, aspectZ);
+            if (crisp && fillVoids && frame.companions > 0)
+                drawCrispPyramids(maxRadius, frame.companions, frame.inverted, false, centerTexture, aspectZ);
+            else if (fillVoids && frame.companions > 0)
+                GeometryEngine::drawTetrahedronCornerPyramids(maxRadius, frame.companions, frame.inverted,
+                                                              centerTexture, aspectZ,
+                                                              GeometryEngine::CornerPyramidMode::FourCorners, mode);
+            if (!fillVoids && frame.companions > 0) {
+                const GeometryEngine::Point3 corners[4] = {{-1, -1, -1}, {-1, 1, 1}, {1, -1, 1}, {1, 1, -1}};
+                const float radius = maxRadius * .5f * frame.companions;
+                for (unsigned i = 0; i < 4; ++i) {
+                    const float x = frame.inverted ? -corners[i].x : corners[i].x;
+                    if (crisp) {
+                        drawCrispCorner(x, corners[i].y, corners[i].z, maxRadius, frame.companions, false,
+                                        centerTexture, aspectZ);
                         continue;
                     }
                     // Keep the outer vertex anchored to its unused cube corner;
                     // its opposite face advances toward the central tetrahedron.
-                    const float inset=maxRadius-radius;
-                    GeometryEngine::drawTetrahedron(RNDR_CX+x*inset,RNDR_CY+corners[i].y*inset,
-                        RNDR_CZ+corners[i].z*inset*aspectZ,radius,mode,centerTexture,
-                        0,0,frame.inverted?0.f:90.f,false,aspectZ);
+                    const float inset = maxRadius - radius;
+                    GeometryEngine::drawTetrahedron(RNDR_CX + x * inset, RNDR_CY + corners[i].y * inset,
+                                                    RNDR_CZ + corners[i].z * inset * aspectZ, radius, mode,
+                                                    centerTexture, 0, 0, frame.inverted ? 0.f : 90.f, false, aspectZ);
                 }
             }
-            if(crisp&&frame.eight>0)
-                drawCrispPyramids(maxRadius,frame.eight,frame.inverted,
-                    eightMode==GeometryEngine::CornerPyramidMode::EightCorners,centerTexture,aspectZ);
-            else if(frame.eight>0)
-                GeometryEngine::drawTetrahedronCornerPyramids(maxRadius,frame.eight,frame.inverted,
-                    centerTexture,aspectZ,eightMode,mode);
-            showCube();yield();
+            if (crisp && frame.eight > 0)
+                drawCrispPyramids(maxRadius, frame.eight, frame.inverted,
+                                  eightMode == GeometryEngine::CornerPyramidMode::EightCorners, centerTexture, aspectZ);
+            else if (frame.eight > 0)
+                GeometryEngine::drawTetrahedronCornerPyramids(maxRadius, frame.eight, frame.inverted, centerTexture,
+                                                              aspectZ, eightMode, mode);
+            showCube();
+            yield();
         }
     }
 
-   static void animateExpandingCollapsingBoxInternal(uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t moveMs, CRGBPalette16 pal, bool stretch) {
+    static void animateExpandingCollapsingBoxInternal(uint32_t durationMs, RenderMode rMode, ShaderMode sMode,
+                                                      uint32_t moveMs, CRGBPalette16 pal, bool stretch) {
         uint32_t startTime = millis();
         uint32_t lastStepTime = millis();
         uint32_t lastFrameTime = millis();
@@ -392,7 +434,10 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
         }
     }
 
-    static void animateSpringBase(DrawShapeFunc drawFunc, float radius, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t moveMs, CRGBPalette16 pal, bool rotate = false, float tumbleSpeed = 1.0f, float customX = 0, float customY = 0, float customZ = 0, bool stretch = false) {
+    static void animateSpringBase(DrawShapeFunc drawFunc, float radius, uint32_t durationMs, RenderMode rMode,
+                                  ShaderMode sMode, uint32_t moveMs, CRGBPalette16 pal, bool rotate = false,
+                                  float tumbleSpeed = 1.0f, float customX = 0, float customY = 0, float customZ = 0,
+                                  bool stretch = false) {
         uint32_t startTime = millis();
         uint32_t lastFrameTime = millis();
         
@@ -498,7 +543,8 @@ public:
     // ==========================================
 
     // --- animateStatic ---
-    static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, bool stretch = true) {
+    static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal,
+                              ShaderMode sMode, bool stretch = true) {
         pal = applyShapeColorHacks(shape, pal, sMode);
         rMode = applyShapeRenderHacks(shape, rMode);
         
@@ -546,17 +592,20 @@ public:
         }
     }
     //If you just pass an HTMLColorCode, it implies solid
-    static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, bool stretch = true) {
+    static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode,
+                              bool stretch = true) {
         animateStatic(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, stretch);
     }
     //If you just pass a ShaderMode for something like hiphotic, it implies an ignored palette
-    static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, bool stretch = true) {
+    static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, ShaderMode sMode,
+                              bool stretch = true) {
         animateStatic(shape, durationMs, rMode, RainbowColors_p, sMode, stretch);
     }
 
 
     // --- animateExpandingCollapsing ---
-    static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, uint32_t moveMs = 15, bool stretch = true) {
+    static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal,
+                                           ShaderMode sMode, uint32_t moveMs = 15, bool stretch = true) {
         pal = applyShapeColorHacks(shape, pal, sMode);
         rMode = applyShapeRenderHacks(shape, rMode);
         if (shape == SHAPE_BOX) { 
@@ -564,36 +613,47 @@ public:
             return; 
         }
         ShapeConfig cfg = getShapeConfig(shape);
-        if(shape==SHAPE_TETRAHEDRON){
-            const uint8_t treatment=random8(3); // Equal odds, once per expansion visit.
-            Serial.printf("Tetrahedron | %s | %s\n",treatment==0?"Classic":
-                treatment==1?"Companions":"Alternating four/eight corner fill",
-                rMode==RENDER_WIREFRAME?"Wireframe":"Filled");
-            if(treatment){
-                animateTetrahedronCompanionsInternal(durationMs,rMode,sMode,moveMs,pal,cfg.expandMaxRadius,stretch,
-                    treatment==2,treatment==2?GeometryEngine::CornerPyramidMode::EightCorners:GeometryEngine::CornerPyramidMode::FourCorners);
+        if (shape == SHAPE_TETRAHEDRON) {
+            const uint8_t treatment = random8(3); // Equal odds, once per expansion visit.
+            Serial.printf("Tetrahedron | %s | %s\n",
+                          treatment == 0   ? "Classic"
+                          : treatment == 1 ? "Companions"
+                                           : "Alternating four/eight corner fill",
+                          rMode == RENDER_WIREFRAME ? "Wireframe" : "Filled");
+            if (treatment) {
+                animateTetrahedronCompanionsInternal(durationMs, rMode, sMode, moveMs, pal, cfg.expandMaxRadius,
+                                                     stretch, treatment == 2,
+                                                     treatment == 2 ? GeometryEngine::CornerPyramidMode::EightCorners
+                                                                    : GeometryEngine::CornerPyramidMode::FourCorners);
                 return;
             }
-            if(rMode==RENDER_WIREFRAME)cfg.drawFunc=drawCrispTetrahedron;
+            if (rMode == RENDER_WIREFRAME) cfg.drawFunc = drawCrispTetrahedron;
         }
         float zOff = (shape == SHAPE_OCTAHEDRON) ? 45.0f : 0.0f;
-        animateExpandingCollapsingBase(cfg.drawFunc, cfg.expandMaxRadius, durationMs, rMode, sMode, moveMs, pal, false, 0.0f, 0.0f, 0.0f, zOff, stretch);
+        animateExpandingCollapsingBase(cfg.drawFunc, cfg.expandMaxRadius, durationMs, rMode, sMode, moveMs, pal, false,
+                                       0.0f, 0.0f, 0.0f, zOff, stretch);
     }
     //If you just pass an HTMLColorCode, it implies solid
-    static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t moveMs = 15, bool stretch = true) {
-        animateExpandingCollapsing(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, moveMs, stretch);
+    static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode,
+                                           CRGB::HTMLColorCode colorCode, uint32_t moveMs = 15, bool stretch = true) {
+        animateExpandingCollapsing(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, moveMs,
+                                   stretch);
     }
     //If you just pass a ShaderMode for something like hiphotic, it implies an ignored palette
-    static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t moveMs = 15, bool stretch = true) {
+    static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode, ShaderMode sMode,
+                                           uint32_t moveMs = 15, bool stretch = true) {
         animateExpandingCollapsing(shape, durationMs, rMode, RainbowColors_p, sMode, moveMs, stretch);
     }
 
     // --- animateTumbling ---
-    static void animateTumbling(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, float tumbleSpeed = 1.0f, bool stretch = true, const FrameControl *frameControl = nullptr) {
+    static void animateTumbling(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal,
+                                ShaderMode sMode, float tumbleSpeed = 1.0f, bool stretch = true,
+                                const FrameControl *frameControl = nullptr) {
         pal = applyShapeColorHacks(shape, pal, sMode);
         rMode = applyShapeRenderHacks(shape, rMode);
         ShapeConfig cfg = getShapeConfig(shape);
-        animateStaticShape(cfg.drawFunc, cfg.tumbleRadius, durationMs, rMode, sMode, pal, true, tumbleSpeed, 0.0f, 0.0f, 0.0f, stretch, frameControl);
+        animateStaticShape(cfg.drawFunc, cfg.tumbleRadius, durationMs, rMode, sMode, pal, true, tumbleSpeed, 0.0f, 0.0f,
+                           0.0f, stretch, frameControl);
     }
     //If you just pass an HTMLColorCode, it implies solid
     static void animateTumbling(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, float tumbleSpeed = 1.0f, bool stretch = true) {
@@ -605,7 +665,8 @@ public:
     }
 
     // --- animateSpinning ---
-    static void animateSpinning(ShapeType shape, uint32_t durationMs, float speed, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, bool stretch = true, const FrameControl *frameControl = nullptr) {
+    static void animateSpinning(ShapeType shape, uint32_t durationMs, float speed, RenderMode rMode, CRGBPalette16 pal,
+                                ShaderMode sMode, bool stretch = true, const FrameControl *frameControl = nullptr) {
         pal = applyShapeColorHacks(shape, pal, sMode);
         rMode = applyShapeRenderHacks(shape, rMode);
         
@@ -614,7 +675,8 @@ public:
         
         ShapeConfig cfg = getShapeConfig(shape);
         // Disables the 'rotate' flag and passes the explicit sz (Z-axis) speed
-        animateStaticShape(cfg.drawFunc, cfg.tumbleRadius, durationMs, rMode, sMode, pal, false, 1.0f, 0, 0, speed, stretch, frameControl);
+        animateStaticShape(cfg.drawFunc, cfg.tumbleRadius, durationMs, rMode, sMode, pal, false, 1.0f, 0, 0, speed,
+                           stretch, frameControl);
     }
     //If you just pass an HTMLColorCode, it implies solid
     static void animateSpinning(ShapeType shape, uint32_t durationMs, float speed, RenderMode rMode, CRGB::HTMLColorCode colorCode, bool stretch = true) {
@@ -626,20 +688,24 @@ public:
     }
 
        // --- animateSpring ---
-    static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, uint32_t moveMs = 15, bool stretch = false) {
+    static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGBPalette16 pal,
+                              ShaderMode sMode, uint32_t moveMs = 15, bool stretch = false) {
         pal = applyShapeColorHacks(shape, pal, sMode);
         rMode = applyShapeRenderHacks(shape, rMode);
         ShapeConfig cfg = getShapeConfig(shape);
         DrawShapeFunc draw = cfg.drawFunc;
         if (shape == SHAPE_BOX) draw = (DrawShapeFunc)GeometryEngine::drawBox;
-        animateSpringBase(draw, cfg.expandMaxRadius, durationMs, rMode, sMode, moveMs, pal, false, 0.0f, 0.0f, 0.0f, stretch);
+        animateSpringBase(draw, cfg.expandMaxRadius, durationMs, rMode, sMode, moveMs, pal, false, 0.0f, 0.0f, 0.0f,
+                          stretch);
     }
     //If you just pass an HTMLColorCode, it implies solid
-    static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t moveMs = 15, bool stretch = false) {
+    static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode,
+                              uint32_t moveMs = 15, bool stretch = false) {
         animateSpring(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, moveMs, stretch);
     }
     //If you just pass a ShaderMode for something like hiphotic, it implies an ignored palette
-    static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, uint32_t moveMs = 15, bool stretch = false) {
+    static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, ShaderMode sMode,
+                              uint32_t moveMs = 15, bool stretch = false) {
         animateSpring(shape, durationMs, rMode, RainbowColors_p, sMode, moveMs, stretch);
     }
 };

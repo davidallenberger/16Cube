@@ -37,7 +37,10 @@ private:
 struct StepPacer {
     void wait(uint32_t stepMs) {
         const uint32_t spent = millis() - last;
-        if (spent < stepMs) delay(stepMs - spent); else yield();
+        if (spent < stepMs)
+            delay(stepMs - spent);
+        else
+            yield();
         // Catch up after a slightly late step, not after a long stop.
         last = spent < 2 * stepMs ? last + stepMs : millis();
     }

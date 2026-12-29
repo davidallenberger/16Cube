@@ -102,8 +102,14 @@ void Audio::voiceFountain() {
             d.x += d.vx * seconds;
             d.y += d.vy * seconds;
             d.z += d.vz * seconds;
-            if (d.x < 0.0f || d.x > RNDR_X - 1.0f) { d.x = constrain(d.x, 0.0f, RNDR_X - 1.0f); d.vx = 0.0f; }
-            if (d.y < 0.0f || d.y > RNDR_Y - 1.0f) { d.y = constrain(d.y, 0.0f, RNDR_Y - 1.0f); d.vy = 0.0f; }
+            if (d.x < 0.0f || d.x > RNDR_X - 1.0f) {
+                d.x = constrain(d.x, 0.0f, RNDR_X - 1.0f);
+                d.vx = 0.0f;
+            }
+            if (d.y < 0.0f || d.y > RNDR_Y - 1.0f) {
+                d.y = constrain(d.y, 0.0f, RNDR_Y - 1.0f);
+                d.vy = 0.0f;
+            }
             if (d.z <= 0.0f) {
                 d.live = false;
                 for (Splash &s : splashes) {
@@ -234,8 +240,9 @@ void Audio::syllableSparks() {
                      scaled(k.color, fade * trail[t]));
         }
         char detail[176];
-        snprintf(detail, sizeof(detail), "%s palette=%s mouth=%u sparks from %u by 9 voice=%.0f%% radius=%.1f syllables=%lu live=%d",
-                 name, paletteName.text, unsigned(base), unsigned(uint8_t(base + 128)), double(voice * 100.0f),
+        snprintf(detail, sizeof(detail),
+                 "%s palette=%s mouth=%u sparks from %u by 9 voice=%.0f%% radius=%.1f syllables=%lu live=%d", name,
+                 paletteName.text, unsigned(base), unsigned(uint8_t(base + 128)), double(voice * 100.0f),
                  double(radius), (unsigned long)syllables.total, live);
         debug(audio, detail);
         showCube();

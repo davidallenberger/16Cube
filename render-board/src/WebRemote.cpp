@@ -66,7 +66,11 @@ namespace {
 
     // ---- Requests: web task writes, render task takes (under lock) ----
     constexpr uint8_t kQueue = 8;
-    struct Request { WebRemote::Action action; uint8_t line, index; uint32_t serial; };
+    struct Request {
+        WebRemote::Action action;
+        uint8_t line, index;
+        uint32_t serial;
+    };
     Request queue[kQueue];
     uint8_t queueHead = 0, queueCount = 0;
     ShowMode show;                // random play at power-on
@@ -82,7 +86,12 @@ namespace {
         char speed[24] = "";
         char speedConstant[40] = "";
         char detail[72] = "";
-        struct Variant { char label[20] = ""; char options[200] = ""; int8_t selected = -1; bool tappable = false; };
+        struct Variant {
+            char label[20] = "";
+            char options[200] = "";
+            int8_t selected = -1;
+            bool tappable = false;
+        };
         Variant variants[WebRemote::kVariantLines];
         char strip[WebRemote::kMaxStrip + 1] = "";
         int8_t shaderPos = -1, shaderCount = 0, colorPos = -1, colorCount = 0;
@@ -159,14 +168,20 @@ namespace {
             size = part->size;
             return true;
         }
-        bool write(uint32_t at, const void *bytes, uint32_t n) { return esp_partition_write(part, at, bytes, n) == ESP_OK; }
+        bool write(uint32_t at, const void *bytes, uint32_t n) {
+            return esp_partition_write(part, at, bytes, n) == ESP_OK;
+        }
         bool erase(uint32_t at, uint32_t n) { return esp_partition_erase_range(part, at, n) == ESP_OK; }
     } savedFlash;
     SavedMessages::Log<SavedFlash> savedLog(savedFlash);  // changed by the render task only
-    static_assert(MessageLogic::MAX_WIRE - MessageLogic::MAX_HEAD <= int(SavedMessages::MAX_BODY), "the longest message fits");
+    static_assert(MessageLogic::MAX_WIRE - MessageLogic::MAX_HEAD <= int(SavedMessages::MAX_BODY),
+                  "the longest message fits");
     // Under lock: what the pages asked for, waiting for the render task.
     SavedMessages::Typing typing;
-    struct ToSave { uint32_t time; char body[SavedMessages::MAX_BODY + 1]; };
+    struct ToSave {
+        uint32_t time;
+        char body[SavedMessages::MAX_BODY + 1];
+    };
     constexpr uint8_t kToSave = 4;
     ToSave toSave[kToSave];
     uint8_t toSaveHead = 0, toSaveCount = 0;
@@ -179,7 +194,10 @@ namespace {
     // Under lock.
     void queueToSave(const char *body) {
         if (!savedLog.saving()) return;
-        if (toSaveCount == kToSave) { saveFailed = true; return; }
+        if (toSaveCount == kToSave) {
+            saveFailed = true;
+            return;
+        }
         ToSave &m = toSave[(toSaveHead + toSaveCount++) % kToSave];
         m.time = clockSec ? clockSec + uint32_t(millis() - clockMs) / 1000 : 0;
         SavedMessages::copyBody(m.body, sizeof(m.body), body);
@@ -224,7 +242,9 @@ namespace {
         const uint32_t now = millis();
         if (!owner && !strcmp(msg, "use")) {
             // Looking around the list: not idle, but the cube plays on.
-            portENTER_CRITICAL(&lock); show.guestActive(now); portEXIT_CRITICAL(&lock);
+            portENTER_CRITICAL(&lock);
+            show.guestActive(now);
+            portEXIT_CRITICAL(&lock);
             return;
         }
         portENTER_CRITICAL(&lock);
@@ -234,7 +254,9 @@ namespace {
         portEXIT_CRITICAL(&lock);
         if (!strncmp(msg, "go:", 3)) {
             const int card = atoi(msg + 3);
-            portENTER_CRITICAL(&lock); const int total = status.total; portEXIT_CRITICAL(&lock);
+            portENTER_CRITICAL(&lock);
+            const int total = status.total;
+            portEXIT_CRITICAL(&lock);
             if (card >= 1 && card <= total) push(WebRemote::Action::Go, 0, 0, uint32_t(card));
         }
         else if (!strcmp(msg, "random")) push(WebRemote::Action::Random);
@@ -244,7 +266,8 @@ namespace {
         else if (!strncmp(msg, "pick:", 5)) {
             // pick:line:index:serial. Accepted only for a version the page
             // was really offered on the card now playing.
-            unsigned line = 0, index = 0; unsigned long serial = 0;
+            unsigned line = 0, index = 0;
+            unsigned long serial = 0;
             if (sscanf(msg + 5, "%3u:%3u:%10lu", &line, &index, &serial) != 3 ||
                 line >= WebRemote::kVariantLines) return;
             unsigned options = 0;
@@ -260,7 +283,8 @@ namespace {
         else if (!strncmp(msg, "look:", 5)) {
             // look:0|1 (shader|color):0|1 (back|on):card number. Quick taps
             // each count, so this checks the card and not the showing.
-            unsigned color = 0, on = 0; unsigned long step = 0;
+            unsigned color = 0, on = 0;
+            unsigned long step = 0;
             if (sscanf(msg + 5, "%1u:%1u:%5lu", &color, &on, &step) != 3 || color > 1 || on > 1) return;
             portENTER_CRITICAL(&lock);
             const bool offered = status.step == int(step) &&
@@ -269,17 +293,29 @@ namespace {
             if (offered) push(WebRemote::Action::Look, uint8_t(color), uint8_t(on), uint32_t(step));
         }
         else if (!strncmp(msg, "hold:", 5)) {
-            portENTER_CRITICAL(&lock); show.setHold(msg[5] == '1'); portEXIT_CRITICAL(&lock);
+            portENTER_CRITICAL(&lock);
+            show.setHold(msg[5] == '1');
+            portEXIT_CRITICAL(&lock);
         } else if (owner && !strncmp(msg, "save:", 5)) {
-            portENTER_CRITICAL(&lock); askedSaving = msg[5] == '1'; portEXIT_CRITICAL(&lock);
+            portENTER_CRITICAL(&lock);
+            askedSaving = msg[5] == '1';
+            portEXIT_CRITICAL(&lock);
         } else if (owner && !strcmp(msg, "clearsaved")) {
-            portENTER_CRITICAL(&lock); askedClear = true; toSaveCount = 0; typing.forget(); portEXIT_CRITICAL(&lock);
+            portENTER_CRITICAL(&lock);
+            askedClear = true;
+            toSaveCount = 0;
+            typing.forget();
+            portEXIT_CRITICAL(&lock);
         } else if (owner && !strncmp(msg, "bri:", 4)) {
             const long v = constrain(atol(msg + 4), 0L, 100L);
-            portENTER_CRITICAL(&lock); reqBrightness = uint8_t(v); portEXIT_CRITICAL(&lock);
+            portENTER_CRITICAL(&lock);
+            reqBrightness = uint8_t(v);
+            portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "spd:", 4)) {
             const long v = constrain(atol(msg + 4), 25L, 400L);
-            portENTER_CRITICAL(&lock); reqSpeed = uint16_t(v); portEXIT_CRITICAL(&lock);
+            portENTER_CRITICAL(&lock);
+            reqSpeed = uint16_t(v);
+            portEXIT_CRITICAL(&lock);
         }
     }
 
@@ -310,7 +346,9 @@ namespace {
         if (!strncmp(msg, "pad:", 4)) {
             TouchPad::Sample sample;
             if (!TouchPad::parse(msg, sample)) return;
-            portENTER_CRITICAL(&lock); touch.update(id, sample, now); portEXIT_CRITICAL(&lock);
+            portENTER_CRITICAL(&lock);
+            touch.update(id, sample, now);
+            portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "nudge:", 6)) {
             // nudge:<x>:<y> in hundredths of a light, since the last one.
             int x = 0, y = 0;
@@ -326,7 +364,10 @@ namespace {
             PianoLogic::Held held;
             if (!PianoLogic::parse(msg, held)) return;
             portENTER_CRITICAL(&lock);
-            if (touch.claim(id, now)) { piano.update(held); playUsed |= held.any(); }
+            if (touch.claim(id, now)) {
+                piano.update(held);
+                playUsed |= held.any();
+            }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "shape:", 6)) {
             const int kind = atoi(msg + 6);
@@ -371,20 +412,33 @@ namespace {
             const int percent = atoi(msg + 9);
             if (percent < 50 || percent > 400) return;
             portENTER_CRITICAL(&lock);
-            if (touch.claim(id, now)) { messagePercent = uint16_t(percent); playUsed = true; }
+            if (touch.claim(id, now)) {
+                messagePercent = uint16_t(percent);
+                playUsed = true;
+            }
             portEXIT_CRITICAL(&lock);
         } else if (!strcmp(msg, "msgstop")) {
             portENTER_CRITICAL(&lock);
-            if (touch.claim(id, now)) { messageStop = messageUp; playUsed = true; message[0] = 0; typing.ended(true, queueToSave); }
+            if (touch.claim(id, now)) {
+                messageStop = messageUp;
+                playUsed = true;
+                message[0] = 0;
+                typing.ended(true, queueToSave);
+            }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "play:", 5)) {
             const int index = atoi(msg + 5);
             portENTER_CRITICAL(&lock);
-            if (index >= firstGame && index < firstGame + gameCount && touch.claim(id, now)) { playRequest = index; piano.clear(); show.guest(now); }
+            if (index >= firstGame && index < firstGame + gameCount && touch.claim(id, now)) {
+                playRequest = index;
+                piano.clear();
+                show.guest(now);
+            }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "turn:", 5)) {
             unsigned axis = 9, layer = 9, dir = 9;
-            if (sscanf(msg + 5, "%1u:%1u:%1u", &axis, &layer, &dir) != 3 || axis > 2 || layer > 3 || dir > 1) return;  // layer 3: the whole cube
+            if (sscanf(msg + 5, "%1u:%1u:%1u", &axis, &layer, &dir) != 3 || axis > 2 || layer > 3 || dir > 1)
+                return; // layer 3: the whole cube
             portENTER_CRITICAL(&lock);
             if (touch.claim(id, now) && stickers[0] && turnCount < kTurns) {
                 turns[(turnHead + turnCount++) % kTurns] = {uint8_t(axis), uint8_t(layer), int8_t(dir ? 1 : -1)};
@@ -392,16 +446,26 @@ namespace {
             }
             portEXIT_CRITICAL(&lock);
         } else if (!strcmp(msg, "use")) {
-            portENTER_CRITICAL(&lock); playUsed |= touch.ownedBy(id, now); portEXIT_CRITICAL(&lock);
+            portENTER_CRITICAL(&lock);
+            playUsed |= touch.ownedBy(id, now);
+            portEXIT_CRITICAL(&lock);
         } else if (!strcmp(msg, "exit")) {
             portENTER_CRITICAL(&lock);
-            if (touch.claim(id, now)) { touch.release(); playRequest = 0; startShow(false); typing.ended(true, queueToSave); }
+            if (touch.claim(id, now)) {
+                touch.release();
+                playRequest = 0;
+                startShow(false);
+                typing.ended(true, queueToSave);
+            }
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "time:", 5)) {
             // Seconds since 1970, for the saved messages.
             const uint32_t sec = strtoul(msg + 5, nullptr, 10);
             if (sec < 1700000000UL) return;
-            portENTER_CRITICAL(&lock); clockSec = sec; clockMs = now; portEXIT_CRITICAL(&lock);
+            portENTER_CRITICAL(&lock);
+            clockSec = sec;
+            clockMs = now;
+            portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "ping:", 5)) {
             const unsigned long stamp = strtoul(msg + 5, nullptr, 10);
             portENTER_CRITICAL(&lock);
@@ -470,9 +534,16 @@ namespace {
 
     size_t buildStatus(char *buf, size_t size) {
         Status s;
-        bool hold; uint8_t bri; uint16_t spd; ShowMode::Mode mode;
+        bool hold;
+        uint8_t bri;
+        uint16_t spd;
+        ShowMode::Mode mode;
         portENTER_CRITICAL(&lock);
-        s = status; hold = show.held(); mode = show.mode(); bri = reqBrightness; spd = reqSpeed;
+        s = status;
+        hold = show.held();
+        mode = show.mode();
+        bri = reqBrightness;
+        spd = reqSpeed;
         portEXIT_CRITICAL(&lock);
 
         const uint32_t now = millis();
@@ -487,16 +558,22 @@ namespace {
             lit(",");
         };
         lit("{");
-        str("name", s.name); str("shader", s.shader); str("color", s.color);
-        str("speed", s.speed); str("speedConst", s.speedConstant); str("detail", s.detail);
+        str("name", s.name);
+        str("shader", s.shader);
+        str("color", s.color);
+        str("speed", s.speed);
+        str("speedConst", s.speedConstant);
+        str("detail", s.detail);
         lit("\"variants\":[");
         bool first = true;
         for (const auto &v : s.variants) {
             if (!v.options[0]) continue;
             if (!first) lit(",");
             first = false;
-            lit("{"); str("label", v.label);
-            n += snprintf(buf + n, size - n, "\"line\":%d,", int(&v - s.variants)); str("options", v.options);
+            lit("{");
+            str("label", v.label);
+            n += snprintf(buf + n, size - n, "\"line\":%d,", int(&v - s.variants));
+            str("options", v.options);
             n += snprintf(buf + n, size - n, "\"sel\":%d,\"tap\":%d}", v.selected, v.tappable);
         }
         lit("],");
@@ -836,7 +913,12 @@ loadSaved();connect();
     // The list of animations: [[group, name, sentence], ...] in viewing order.
     // Written a card at a time, so it needs no memory of its own.
     void sendCards(AsyncWebServerRequest *request) {
-        struct { int step = 0; char line[200]; size_t length = 0, sent = 0; bool done = false; } at;
+        struct {
+            int step = 0;
+            char line[200];
+            size_t length = 0, sent = 0;
+            bool done = false;
+        } at;
         request->send(request->beginChunkedResponse("application/json",
             [at](uint8_t *out, size_t room, size_t) mutable -> size_t {
                 size_t n = 0;
@@ -897,7 +979,8 @@ button{font-size:20px;background:#3d5afe}p{color:#ff8a80;min-height:1.4em}
             return;
         }
         logRequest("page", request);
-        AsyncWebServerResponse *r = request->beginResponse(200, "text/html", reinterpret_cast<const uint8_t *>(PAGE), strlen(PAGE));
+        AsyncWebServerResponse *r =
+            request->beginResponse(200, "text/html", reinterpret_cast<const uint8_t *>(PAGE), strlen(PAGE));
         r->addHeader("Cache-Control", "no-store");
         request->send(r);
     }
@@ -931,8 +1014,16 @@ button{font-size:20px;background:#3d5afe}p{color:#ff8a80;min-height:1.4em}
     // The saved messages, oldest first: a line of picture names, then
     // "<seconds since 1970>\t<text>" a line each.
     void sendSaved(AsyncWebServerRequest *request) {
-        if (!ownerPass(request)) { request->send(401); return; }
-        struct { uint32_t at, end; int picture; char line[SavedMessages::MAX_BODY + 16]; size_t length, sent; } s;
+        if (!ownerPass(request)) {
+            request->send(401);
+            return;
+        }
+        struct {
+            uint32_t at, end;
+            int picture;
+            char line[SavedMessages::MAX_BODY + 16];
+            size_t length, sent;
+        } s;
         s.at = savedLog.first();
         s.end = savedLog.ready() ? savedLog.end() : s.at;
         s.picture = 0;
@@ -951,7 +1042,8 @@ button{font-size:20px;background:#3d5afe}p{color:#ff8a80;min-height:1.4em}
                             s.length = size_t(snprintf(s.line, sizeof(s.line), "%s%c", name,
                                                        s.picture == MessageLogic::PICTURE_COUNT ? '\n' : '|'));
                         } else if (s.at < s.end && savedLog.next(s.at, s.end, time, body, length)) {
-                            s.length = size_t(snprintf(s.line, sizeof(s.line), "%lu\t%.*s\n", (unsigned long)time, int(length), body));
+                            s.length = size_t(snprintf(s.line, sizeof(s.line), "%lu\t%.*s\n", (unsigned long)time,
+                                                       int(length), body));
                         } else {
                             s.length = 0;
                             break;
@@ -1054,20 +1146,27 @@ namespace WebRemote {
         // The message page's preview art (pictures, font, colors, palettes),
         // read straight from flash.
         server.on("/art5.bin", HTTP_GET, [](AsyncWebServerRequest *request) {
-            AsyncWebServerResponse *r = request->beginResponse(
-                "application/octet-stream", Message::artSize(),
-                [](uint8_t *buffer, size_t room, size_t from) -> size_t { return Message::art(buffer, room, from); });
+            AsyncWebServerResponse *r = request->beginResponse("application/octet-stream", Message::artSize(),
+                                                               [](uint8_t *buffer, size_t room, size_t from) -> size_t {
+                                                                   return Message::art(buffer, room, from);
+                                                               });
             r->addHeader("Cache-Control", "max-age=31536000");
             request->send(r);
         });
         server.on("/admin", HTTP_GET, sendPage);
         server.on("/admin", HTTP_POST, takePin);
-        server.on("/pass", HTTP_GET, [](AsyncWebServerRequest *request) { request->send(ownerPass(request) ? 204 : 401); });
+        server.on("/pass", HTTP_GET,
+                  [](AsyncWebServerRequest *request) { request->send(ownerPass(request) ? 204 : 401); });
         server.on("/saved", HTTP_GET, sendSaved);
         server.on("/lock", HTTP_POST, [](AsyncWebServerRequest *request) {
-            if (!ownerPass(request)) { request->send(401); return; }
+            if (!ownerPass(request)) {
+                request->send(401);
+                return;
+            }
             const String &cookies = request->getHeader("Cookie")->value();
-            portENTER_CRITICAL(&lock); gate.giveUp(cookies.c_str(), millis()); portEXIT_CRITICAL(&lock);
+            portENTER_CRITICAL(&lock);
+            gate.giveUp(cookies.c_str(), millis());
+            portEXIT_CRITICAL(&lock);
             ws.closeAll();  // a page that still has a pass comes back by itself
             request->send(204);
         });
@@ -1130,7 +1229,10 @@ namespace WebRemote {
         askedSaving = -1;
         clear = saving < 0 && askedClear;
         if (clear) askedClear = false;
-        if (saving == 0) { toSaveCount = 0; typing.forget(); }
+        if (saving == 0) {
+            toSaveCount = 0;
+            typing.forget();
+        }
         if (saving >= 0 || clear) saveFailed = false;
         typing.rest(millis(), queueToSave);
         any = saving < 0 && !clear && toSaveCount;
@@ -1142,12 +1244,20 @@ namespace WebRemote {
         portEXIT_CRITICAL(&lock);
         if (saving < 0 && !clear && !any) return;
         const uint32_t start = micros();
-        const bool ok = saving >= 0 ? savedLog.setSaving(saving == 1) : clear ? savedLog.clear() : savedLog.add(next.time, next.body);
+        const bool ok = saving >= 0 ? savedLog.setSaving(saving == 1)
+                        : clear     ? savedLog.clear()
+                                    : savedLog.add(next.time, next.body);
         const uint32_t took = micros() - start;
-        if (!ok) { portENTER_CRITICAL(&lock); saveFailed = true; portEXIT_CRITICAL(&lock); }
+        if (!ok) {
+            portENTER_CRITICAL(&lock);
+            saveFailed = true;
+            portEXIT_CRITICAL(&lock);
+        }
         // The text itself stays out of the log.
         Serial.printf("WebRemote: %s %s, %lu us, %u saved\n",
-                      saving >= 0 ? (saving ? "saving on" : "saving off") : clear ? "saved messages cleared" : "message saved",
+                      saving >= 0 ? (saving ? "saving on" : "saving off")
+                      : clear     ? "saved messages cleared"
+                                  : "message saved",
                       ok ? "ok" : "failed", (unsigned long)took, unsigned(savedLog.count()));
     }
 
@@ -1442,8 +1552,20 @@ namespace WebRemote {
 
 // Render task. The status task sends them within about 10 ms.
 namespace GameSound {
-    void play(Id id) { portENTER_CRITICAL(&lock); sounds.play(id); portEXIT_CRITICAL(&lock); }
-    void background(Id id) { portENTER_CRITICAL(&lock); sounds.background(id); portEXIT_CRITICAL(&lock); }
-    void game(bool on) { portENTER_CRITICAL(&lock); sounds.game(on); portEXIT_CRITICAL(&lock); }
+    void play(Id id) {
+        portENTER_CRITICAL(&lock);
+        sounds.play(id);
+        portEXIT_CRITICAL(&lock);
+    }
+    void background(Id id) {
+        portENTER_CRITICAL(&lock);
+        sounds.background(id);
+        portEXIT_CRITICAL(&lock);
+    }
+    void game(bool on) {
+        portENTER_CRITICAL(&lock);
+        sounds.game(on);
+        portEXIT_CRITICAL(&lock);
+    }
 }
 #endif

@@ -52,7 +52,8 @@ bool Breakout::runSubMenu() {
             if (activePad.dpad & (CubinaInput::DpadRight | CubinaInput::DpadDown) || activePad.axisX > 200 || activePad.axisY > 200) {
                 menuIndex = (menuIndex + 1) % TOTAL_MODES;
                 lastInputTime = millis();
-            } else if (activePad.dpad & (CubinaInput::DpadLeft | CubinaInput::DpadUp) || activePad.axisX < -200 || activePad.axisY < -200) {
+            } else if (activePad.dpad & (CubinaInput::DpadLeft | CubinaInput::DpadUp) || activePad.axisX < -200 ||
+                       activePad.axisY < -200) {
                 menuIndex = (menuIndex - 1 + TOTAL_MODES) % TOTAL_MODES;
                 lastInputTime = millis();
             }
@@ -73,8 +74,8 @@ bool Breakout::runSubMenu() {
         
         // Previews fill the whole cube, like the game itself.
         const int midX = RNDR_X / 2, midY = RNDR_Y / 2;
-        for(int px = 0; px < PADDLE; px++) {
-            for(int py = 0; py < PADDLE; py++) {
+        for (int px = 0; px < PADDLE; px++) {
+            for (int py = 0; py < PADDLE; py++) {
                 setVoxel(midX - PADDLE / 2 + px, midY - PADDLE / 2 + py, 0, CRGB::Green);
             }
         }
@@ -519,8 +520,8 @@ void Breakout::drawFrame() {
     // 3. Draw the Green Paddle 
     int pX = (int)paddleX;
     int pY = (int)paddleY;
-    for(int px = 0; px < PADDLE; px++) {
-        for(int py = 0; py < PADDLE; py++) {
+    for (int px = 0; px < PADDLE; px++) {
+        for (int py = 0; py < PADDLE; py++) {
             setVoxel(pX + px, pY + py, 0, CRGB::Green);
         }
     }
@@ -557,7 +558,10 @@ void Breakout::run() {
                 WebRemote::keepWatching();
 #endif
                 // Three small steps a frame, so nothing is skipped over.
-                for (int i = 0; i < 3; ++i) { autoPlay(); updatePhysics(); }
+                for (int i = 0; i < 3; ++i) {
+                    autoPlay();
+                    updatePhysics();
+                }
             } else {
                 handleInput(activePad);
                 updatePhysics();
@@ -572,8 +576,8 @@ void Breakout::run() {
 
 void Breakout::renderIcon(TextureState& tex) {
     const int midX = RNDR_X / 2, midY = RNDR_Y / 2;
-    for(int px = 0; px < PADDLE; px++) {
-        for(int py = 0; py < PADDLE; py++) {
+    for (int px = 0; px < PADDLE; px++) {
+        for (int py = 0; py < PADDLE; py++) {
             setVoxel(midX - PADDLE / 2 + px, midY - PADDLE / 2 + py, 0, CRGB::Green);
         }
     }

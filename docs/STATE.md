@@ -91,8 +91,8 @@ checkpoint notes up to this date are in the
 
 | Area | Next step |
 | --- | --- |
-| Audio trials (2026-11-29): the seven in `AudioTrials.cpp` | Audition on the cube; keep or remove each. Replay on four songs: none pegged or dark; Singing Cube fill follows volume r 0.82-0.91, Build and Drop blew up 1-5 times per song on intensity jumps. |
-| Box Music v2 (audio trial, 2026-11-29) | Audition the five looks (flow, distance field, tartan, Hiphotic; distortion dropped, noise removed 2026-12-01). Shaders unchanged; their math is repeated in `AudioTrials.cpp`. Replay: flow fill follows volume r 0.77-0.88, tartan r 0.49-0.71; none dark. |
+| Audio trials (2026-11-29) | Audition on the cube; keep or remove each. Replay on four songs: none pegged or dark; Singing Cube fill follows volume r 0.82-0.91, Build and Drop blew up 1-5 times per song on intensity jumps. |
+| Box Music v2 (audio trial, 2026-11-29) | Audition the five looks (flow, distance field, tartan, Hiphotic; distortion dropped, noise removed 2026-12-01). Shaders unchanged; their math is repeated in `AudioMusicBox.cpp`. Replay: flow fill follows volume r 0.77-0.88, tartan r 0.49-0.71; none dark. |
 | PS GEQ height | Grows with the square of the level (more exaggerated than GEQ); owner is fine with it. |
 | Aurora | Judge on the full-size cube before keep/delete. |
 | PS GEQ, PS Attractor | Further visual tuning (flicker, spew, overlapping colors). |

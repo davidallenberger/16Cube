@@ -58,10 +58,12 @@ bool Breakout2d::runSubMenu() {
         const GamepadState activePad = GameInput::activePad();
 
         if (activePad.connected && millis() - lastInputTime > 200) {
-            if (activePad.dpad & (CubinaInput::DpadRight | CubinaInput::DpadDown) || activePad.axisX > 200 || activePad.axisY > 200) {
+            if (activePad.dpad & (CubinaInput::DpadRight | CubinaInput::DpadDown) || activePad.axisX > 200 ||
+                activePad.axisY > 200) {
                 menuIndex = (menuIndex + 1) % TOTAL_MODES;
                 lastInputTime = millis();
-            } else if (activePad.dpad & (CubinaInput::DpadLeft | CubinaInput::DpadUp) || activePad.axisX < -200 || activePad.axisY < -200) {
+            } else if (activePad.dpad & (CubinaInput::DpadLeft | CubinaInput::DpadUp) || activePad.axisX < -200 ||
+                       activePad.axisY < -200) {
                 menuIndex = (menuIndex - 1 + TOTAL_MODES) % TOTAL_MODES;
                 lastInputTime = millis();
             }
@@ -80,13 +82,13 @@ bool Breakout2d::runSubMenu() {
         
         // Previews fill the whole face, like the game itself.
         const int mid = RNDR_X / 2;
-        for(int px = 0; px < PADDLE; px++) drawMirrored(mid - PADDLE / 2 + px, 0, CRGB::Green);
+        for (int px = 0; px < PADDLE; px++) drawMirrored(mid - PADDLE / 2 + px, 0, CRGB::Green);
 
        if (menuIndex == 0) { 
             // --- Classic mode diorama (2D) ---
             for(int z = 12; z <= 15; z++) {
                 CRGB col = BRICK_COLORS_2D[z - 12];
-                for(int x = 0; x < RNDR_X; x++) drawMirrored(x, z, col); 
+                for (int x = 0; x < RNDR_X; x++) drawMirrored(x, z, col);
             }
             drawMirrored(mid + 3, 6, CRGB::White); 
         } 
@@ -94,7 +96,7 @@ bool Breakout2d::runSubMenu() {
             // --- Breakthru (overdrive) diorama (2D) ---
             for(int z = 12; z <= 15; z++) {
                 CRGB col = BRICK_COLORS_2D[z - 12];
-                for(int x = 0; x < RNDR_X; x++) {
+                for (int x = 0; x < RNDR_X; x++) {
                     // The hole the ball has smashed: wide below, narrow above.
                     const int half = z <= 13 ? RNDR_X / 4 : RNDR_X / 8;
                     const bool inHole = x >= mid - half && x < mid + half;
@@ -382,7 +384,7 @@ void Breakout2d::drawFrame() {
 
     // 3. Draw the Green Paddle 
     int pX = (int)paddleX;
-    for(int px = 0; px < PADDLE; px++) {
+    for (int px = 0; px < PADDLE; px++) {
         drawMirrored(pX + px, 0, CRGB::Green);
     }
 

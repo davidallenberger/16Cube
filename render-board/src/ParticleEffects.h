@@ -32,7 +32,8 @@ namespace ParticleEffects {
             return ((first % (divergence + 1)) - (second % (divergence + 1))) * referenceVelocity;
         };
         const float inputGain = std::isfinite(settings.inputGain) ? constrain(settings.inputGain, 0.0f, 8.0f) : 1.0f;
-        const float brightnessGain = std::isfinite(settings.brightnessGain) ? constrain(settings.brightnessGain, 0.0f, 8.0f) : 1.0f;
+        const float brightnessGain =
+            std::isfinite(settings.brightnessGain) ? constrain(settings.brightnessGain, 0.0f, 8.0f) : 1.0f;
         constexpr float geqStep = 1.0f / 42.0f;
         constexpr unsigned batchInterval = 6; // Simultaneous launches every ~143 ms.
         // Under 4% after two display frames.
@@ -129,7 +130,10 @@ namespace ParticleEffects {
                 const int speed = (level * settings.speed) >> 9;
                 if (speed <= (gravity >> 4)) continue;
                 nextSlot = pool.firstFree(nextSlot);
-                if (nextSlot == pool.size()) { poolBlocked = true; continue; }
+                if (nextSlot == pool.size()) {
+                    poolBlocked = true;
+                    continue;
+                }
                 // Slower copies share gravity and derive their displacement at draw time.
                 const int referenceSpeed = speed + speedSpread(speed);
                 const Point3 velocity{0.0f, 0.0f, referenceSpeed * referenceVelocity * verticalScale};
@@ -147,7 +151,10 @@ namespace ParticleEffects {
                 auto& particle = pool[i];
                 if (!particle.active) continue;
                 const bool expired = ++particle.age >= lifetime(particle.speed, particle.speed - 1);
-                if (expired) { particle.active = false; continue; }
+                if (expired) {
+                    particle.active = false;
+                    continue;
+                }
                 auto& motion = particle.motion;
                 auto& p = motion.position;
                 auto& v = motion.velocity;
@@ -200,7 +207,8 @@ namespace ParticleEffects {
                     for (int block = 0; block < nozzlesPerBand; ++block) {
                         Point3 copy = nozzlePosition(particle.band, block);
                         copy.z = p.z;
-                        const uint16_t variation = uint16_t((particle.variation * 257u ^ (block + 1) * 0x9E37u) * 40503u);
+                        const uint16_t variation =
+                            uint16_t((particle.variation * 257u ^ (block + 1) * 0x9E37u) * 40503u);
                         const uint16_t speedSeed = uint16_t(variation * 25173u + 13849u);
                         const int speedBelowReference = (uint32_t(speedSeed) * (2 * spread + 1)) >> 16;
                         const float velocityOffset = speedBelowReference * referenceVelocity * verticalScale;

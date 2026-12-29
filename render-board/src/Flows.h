@@ -33,7 +33,9 @@ public:
         // Audio hooks (Fire Audio). All optional: null keeps the
         // timed animation exactly as before.
         bool (*keepRunning)() = nullptr; // Replaces the timer.
-        float (*fuel)() = nullptr;       // 0-1.25 per step: share of launches kept, and flame height (above 1: taller and hotter).
+        // 0-1.25 per step: share of launches kept, and flame height (above 1: taller
+        // and hotter).
+        float (*fuel)() = nullptr;
         int (*kick)() = nullptr;         // Sparks to launch now (a beat's puff).
         // 0-1 per frame: shifts every flame color toward the hotter end of
         // the palette (orange-red -> yellow) at unchanged brightness.
@@ -92,7 +94,10 @@ public:
         static_assert(sizeof(Ember) <= 12, "PS Fire needs a compact particle record");
         FirePool pool(population(FirePool::capacity, FirePool::capacity));
 
-        struct Emitter { int16_t x, y; uint32_t nextFrame; };
+        struct Emitter {
+            int16_t x, y;
+            uint32_t nextFrame;
+        };
         constexpr int emittersX = (RNDR_X + 1) / 2;
         constexpr int emittersY = (RNDR_Y + 1) / 2;
         constexpr int emitterCount = emittersX * emittersY;
@@ -126,7 +131,10 @@ public:
         constexpr int maxFlameHeat = 20 + ((255 * 255) >> 8) / 4 + 16 + (RNDR_Z >> 1);
         constexpr int maxSparkHeat = 30 + RNDR_Z;
         constexpr int maxHeat = maxFlameHeat > maxSparkHeat ? maxFlameHeat : maxSparkHeat;
-        struct Brush { float radius; CRGB color; };
+        struct Brush {
+            float radius;
+            CRGB color;
+        };
         Brush brushes[maxHeat + 1];
         CRGB hotColors[maxHeat + 1]; // Each brush's color shifted hotter (warmth = 1).
         CRGB drawColors[maxHeat + 1];
@@ -172,7 +180,9 @@ public:
         constexpr int flowDepth = (RNDR_Y + flowSpacing - 1) / flowSpacing + 1;
         constexpr int turbulenceTop = RNDR_Z * subpixels * 3 / 4;
         constexpr int flowHeight = (turbulenceTop + flowStep - 1) / flowStep + 1;
-        struct Current { int16_t x, y; };
+        struct Current {
+            int16_t x, y;
+        };
         Current currents[flowHeight][flowDepth][flowWidth];
 
         const auto updateCurrents = [&] {
@@ -219,7 +229,10 @@ public:
         float fuel = 1.0f;
         const auto launch = [&](const Emitter& emitter, int& nextSlot, bool spark) {
             nextSlot = pool.firstFree(nextSlot);
-            if (nextSlot == pool.size()) { ++timing.rejected; return; }
+            if (nextSlot == pool.size()) {
+                ++timing.rejected;
+                return;
+            }
 
             const int maxLife = 16 + random8(max(1, RNDR_Z >> 1));
             const int spread = 2 + random8(2 + (fireSpeed >> 4));
@@ -274,7 +287,10 @@ public:
             for (int i = 0; i < pool.size(); ++i) {
                 auto& p = pool[i];
                 if (!p.active) continue;
-                if (--p.heat == 0) { p.active = false; continue; }
+                if (--p.heat == 0) {
+                    p.active = false;
+                    continue;
+                }
                 if (windUpdate) {
                     int localX = 0, localY = 0;
                     if (settings.turbulence && p.z > -subpixels && p.z < turbulenceTop) {
@@ -335,7 +351,10 @@ public:
                TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) {
             const uint32_t frameStartUs = micros();
             const uint32_t due = (frameStartUs - lastStepUs) / stepUs;
-            if (!due) { delay(1); continue; }
+            if (!due) {
+                delay(1);
+                continue;
+            }
             lastStepUs += due * stepUs;
             const uint32_t steps = min(due, maxCatchUpSteps);
             timing.steps += steps;

@@ -151,7 +151,9 @@ class PelletLogic {
     // Pellets stay eaten; everyone goes back to their places and waits for
     // the player's first move.
     void startLife(uint32_t now) {
-        u = W / 2; z = 0; du = dz = wantU = wantZ = 0;
+        u = W / 2;
+        z = 0;
+        du = dz = wantU = wantZ = 0;
         eat(now);
         scareMs = 0;
         phase = 0;
@@ -172,7 +174,12 @@ class PelletLogic {
     }
 
     // The turn is remembered until there is a corridor for it.
-    void turn(int8_t ndu, int8_t ndz) { if (ndu || ndz) { wantU = ndu; wantZ = ndz; } }
+    void turn(int8_t ndu, int8_t ndz) {
+        if (ndu || ndz) {
+            wantU = ndu;
+            wantZ = ndz;
+        }
+    }
     bool waiting() const { return !du && !dz; }
     uint32_t scareLeft() const { return scareMs; }
     bool hunting() const { return phase % 2; }
@@ -189,7 +196,10 @@ class PelletLogic {
 
     Event tick(uint32_t now) {
         if (waiting()) {
-            if (free(u, z, wantU, wantZ)) { du = wantU; dz = wantZ; }
+            if (free(u, z, wantU, wantZ)) {
+                du = wantU;
+                dz = wantZ;
+            }
             lastMs = movedMs = now;
             for (Chaser &c : chasers) c.movedMs = now;
             if (waiting()) return Event::None;
@@ -199,7 +209,10 @@ class PelletLogic {
 
         Event result = Event::None;
         if (uint32_t(now - movedMs) >= PLAYER_MS) {
-            if (free(u, z, wantU, wantZ)) { du = wantU; dz = wantZ; }
+            if (free(u, z, wantU, wantZ)) {
+                du = wantU;
+                dz = wantZ;
+            }
             if (free(u, z, du, dz)) {
                 movedMs = stepped(movedMs, PLAYER_MS, now);
                 go(u, z, du, dz);
@@ -212,7 +225,10 @@ class PelletLogic {
         }
         for (int i = 0; i < CHASERS; ++i) {
             Chaser &c = chasers[i];
-            if (c.state == HOME && c.leaveMs) { c.movedMs = now; continue; }
+            if (c.state == HOME && c.leaveMs) {
+                c.movedMs = now;
+                continue;
+            }
             uint32_t ms = chaserMs(i);
             if (c.state == EYES) ms = EYES_MS;
             else if (c.scared) ms = ms * 8 / 5;
@@ -233,13 +249,20 @@ class PelletLogic {
             tz = i == RED || i == PINK ? H - 1 : 0;
             return;
         }
-        tu = u; tz = z;
-        if (i == PINK) { tu += LEAD * du; tz += LEAD * dz; }
+        tu = u;
+        tz = z;
+        if (i == PINK) {
+            tu += LEAD * du;
+            tz += LEAD * dz;
+        }
         if (i == CYAN) {
             tu = 2 * (u + du) - chasers[RED].u;
             tz = 2 * (z + dz) - chasers[RED].z;
         }
-        if (i == ORANGE && apart(chasers[i].u, chasers[i].z, u, z) <= 25) { tu = 0; tz = 0; }
+        if (i == ORANGE && apart(chasers[i].u, chasers[i].z, u, z) <= 25) {
+            tu = 0;
+            tz = 0;
+        }
     }
 
     // Can someone here step that way? Nobody but a chaser going home or
@@ -268,7 +291,12 @@ class PelletLogic {
     int8_t wantU = 0, wantZ = 0;
     uint32_t movedMs = 0, lastMs = 0, phaseMs = 0, scareMs = 0, rng = 1;
 
-    uint32_t random() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
+    uint32_t random() {
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        return rng;
+    }
     static int apart(int au, int az, int bu, int bz) { return (au - bu) * (au - bu) + (az - bz) * (az - bz); }
     static void go(int8_t &cu, int8_t &cz, int ddu, int ddz) {
         cu = int8_t((cu + ddu + W) % W);
@@ -277,10 +305,11 @@ class PelletLogic {
 
     void build() {
         const int DOOR = board().door;
-        for (int cz = 0; cz < H; ++cz) for (int cu = 0; cu < W; ++cu) {
-            const char c = board().rows[H - 1 - cz][cu < W / 2 ? cu : W - 1 - cu];
-            cell[cz * W + cu] = c == '.' ? PELLET : c == 'O' ? BIG : c == '=' ? HOUSE : WALL;
-        }
+        for (int cz = 0; cz < H; ++cz)
+            for (int cu = 0; cu < W; ++cu) {
+                const char c = board().rows[H - 1 - cz][cu < W / 2 ? cu : W - 1 - cu];
+                cell[cz * W + cu] = c == '.' ? PELLET : c == 'O' ? BIG : c == '=' ? HOUSE : WALL;
+            }
         left = 0;
         for (int i = 0; i < W * H; ++i) left += cell[i] == PELLET || cell[i] == BIG;
         total = left;
@@ -318,7 +347,10 @@ class PelletLogic {
             return;
         }
         if (phase >= 7) return;
-        if (phaseMs > ms) { phaseMs -= ms; return; }
+        if (phaseMs > ms) {
+            phaseMs -= ms;
+            return;
+        }
         phaseMs = ++phase < 7 ? PHASES[phase] : 0;
         reverseAll();
     }
@@ -347,7 +379,11 @@ class PelletLogic {
     void step(int i) {
         Chaser &c = chasers[i];
         if (c.state == HOME) {  // straight up and out
-            if (++c.z == board().door) { c.state = OUT; c.du = int8_t(c.u < W / 2 ? -1 : 1); c.dz = 0; }
+            if (++c.z == board().door) {
+                c.state = OUT;
+                c.du = int8_t(c.u < W / 2 ? -1 : 1);
+                c.dz = 0;
+            }
             return;
         }
         if (c.state == EYES) {
@@ -362,14 +398,21 @@ class PelletLogic {
                 if (!free(c.u, c.z, way(k, 0), way(k, 1))) continue;
                 int8_t nu = c.u, nz = c.z;
                 go(nu, nz, way(k, 0), way(k, 1));
-                if (home[nz * W + nu] < here) { c.u = nu; c.z = nz; c.du = int8_t(way(k, 0)); c.dz = int8_t(way(k, 1)); return; }
+                if (home[nz * W + nu] < here) {
+                    c.u = nu;
+                    c.z = nz;
+                    c.du = int8_t(way(k, 0));
+                    c.dz = int8_t(way(k, 1));
+                    return;
+                }
             }
             return;
         }
         if (c.turnBack) {
             c.turnBack = false;
             if (free(c.u, c.z, -c.du, -c.dz)) {
-                c.du = int8_t(-c.du); c.dz = int8_t(-c.dz);
+                c.du = int8_t(-c.du);
+                c.dz = int8_t(-c.dz);
                 go(c.u, c.z, c.du, c.dz);
                 return;
             }
@@ -383,10 +426,14 @@ class PelletLogic {
             int8_t nu = c.u, nz = c.z;
             go(nu, nz, ddu, ddz);
             const int score = c.scared ? int(random() & 1023) : apart(nu, nz, tu, tz);
-            if (best < 0 || score < bestScore) { best = k; bestScore = score; }
+            if (best < 0 || score < bestScore) {
+                best = k;
+                bestScore = score;
+            }
         }
         if (best < 0) return;  // cannot happen: the maze has no dead ends
-        c.du = int8_t(way(best, 0)); c.dz = int8_t(way(best, 1));
+        c.du = int8_t(way(best, 0));
+        c.dz = int8_t(way(best, 1));
         go(c.u, c.z, c.du, c.dz);
     }
 };

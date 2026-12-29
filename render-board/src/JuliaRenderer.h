@@ -74,12 +74,30 @@ class JuliaRenderer {
                     const uint8_t falling = uint8_t(value * (1.0f - fraction) + 0.5f);
                     uint8_t red = 0, green = 0, blue = 0;
                     switch (part % 6) {
-                        case 0: red = high; green = rising; break;
-                        case 1: red = falling; green = high; break;
-                        case 2: green = high; blue = rising; break;
-                        case 3: green = falling; blue = high; break;
-                        case 4: red = rising; blue = high; break;
-                        case 5: red = high; blue = falling; break;
+                        case 0:
+                            red = high;
+                            green = rising;
+                            break;
+                        case 1:
+                            red = falling;
+                            green = high;
+                            break;
+                        case 2:
+                            green = high;
+                            blue = rising;
+                            break;
+                        case 3:
+                            green = falling;
+                            blue = high;
+                            break;
+                        case 4:
+                            red = rising;
+                            blue = high;
+                            break;
+                        case 5:
+                            red = high;
+                            blue = falling;
+                            break;
                     }
                     frameColors[i] = CRGB((uint32_t(red) << 16) | (uint32_t(green) << 8) | blue);
                 }

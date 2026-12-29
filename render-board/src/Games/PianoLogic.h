@@ -37,7 +37,8 @@ namespace PianoLogic {
             const char c = p[i];
             const int v = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
             if (v < 0) return false;
-            for (int b = 0; b < 4; ++b) if (v >> b & 1) h.set(i * 4 + b);
+            for (int b = 0; b < 4; ++b)
+                if (v >> b & 1) h.set(i * 4 + b);
         }
         if (p[HEX_CHARS]) return false;
         out = h;
@@ -93,7 +94,10 @@ namespace PianoLogic {
             count = kept;
             for (int k = 0; k < KEYS; ++k) {
                 if (!hit.on(k)) continue;
-                if (count == MAX_BARS) { memmove(bar, bar + 1, sizeof(Bar) * (MAX_BARS - 1)); --count; }
+                if (count == MAX_BARS) {
+                    memmove(bar, bar + 1, sizeof(Bar) * (MAX_BARS - 1));
+                    --count;
+                }
                 int at = (k + FIRST - down.low) * 255 / (down.high - down.low);
                 at = at < 0 ? 0 : at > 255 ? 255 : at;
                 bar[count++] = {now, now, uint8_t(k), uint8_t(at), true};

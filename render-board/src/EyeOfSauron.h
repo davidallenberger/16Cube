@@ -13,7 +13,11 @@ public:
         const float pupilHalfHeight = sphereRadius * 0.64f;
         const float pupilHalfWidth = max(1.05f, sphereRadius * 0.18f);
         constexpr uint32_t gazeCycleMs = 6000;
-        struct Gaze { uint16_t ms; float degrees; float height; };
+        struct Gaze {
+            uint16_t ms;
+            float degrees;
+            float height;
+        };
         constexpr Gaze gaze[] = {
             {0, 0, 0}, {700, 3, 0.1f}, {1050, -65, 0.55f}, {1600, -72, 0.4f},
             {2100, -90, 0.2f}, {2600, -87, 0.15f}, {3150, 27, -0.5f},
@@ -26,7 +30,10 @@ public:
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
             const uint32_t now = millis();
             const uint32_t deltaMs = now - lastFrame;
-            if (deltaMs < 24) { yield(); continue; }
+            if (deltaMs < 24) {
+                yield();
+                continue;
+            }
             lastFrame = now;
             const uint32_t elapsed = now - started;
             const uint16_t time = uint16_t(elapsed * 4 / 5);

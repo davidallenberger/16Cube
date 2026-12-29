@@ -29,7 +29,10 @@ namespace {
 
     // Our shapes' draw functions (GeometryEngine), with the radius that fills
     // a 16-wide canvas, as Shapes' own table has them.
-    struct Kind { DrawShapeFunc draw; float fill; };
+    struct Kind {
+        DrawShapeFunc draw;
+        float fill;
+    };
     Kind kindOf(int k) {
         switch (k) {
             case SHAPE_SPHERE:      return {(DrawShapeFunc)GeometryEngine::drawSphere, 8.0f};
@@ -66,7 +69,9 @@ namespace {
         s.x = RNDR_CX + between(-slackX, slackX);
         s.y = RNDR_CY + between(-slackY, slackY);
         s.z = RNDR_CZ + between(-slackZ, slackZ);
-        s.rx = between(0, 6.28f); s.ry = between(0, 6.28f); s.rz = between(0, 6.28f);
+        s.rx = between(0, 6.28f);
+        s.ry = between(0, 6.28f);
+        s.rz = between(0, 6.28f);
         // Large surfaces are drawn crisp (rule 15): solid or shell, never thin wires.
         s.render = random(2) ? RENDER_SOLID : RENDER_SHELL;
         if (random(2)) {

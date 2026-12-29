@@ -37,7 +37,10 @@ class SoundQueue {
     }
 
   private:
-    struct Item { char kind; uint8_t id; };
+      struct Item {
+          char kind;
+          uint8_t id;
+      };
     Item items[SIZE] = {};
     int count = 0;
     uint8_t loop = 0;

@@ -48,13 +48,15 @@ namespace StreamerGeometry {
     // misses one rung in four; a gap between two layers is shared by both.
     // reach = dnaReach() at the light's angle.
     inline float dnaLevel(float r, float radius, float reach, float miss, float twist, float rungHeight) {
-        constexpr float strandCore = 1.15f, rungCore = 1.25f; // Fade to black over the last light; a thicker strand closes the gaps between turns.
+        // Fade to black over the last light; a thicker strand closes the gaps between
+        // turns.
+        constexpr float strandCore = 1.15f, rungCore = 1.25f;
         miss = nearestTurn(miss, float(M_PI)); // To the nearer strand.
         const float strand = strandCore - reach * helixDistance(r / reach, radius, miss, twist);
         float rung = 0.0f;
         // |sin| is at least 0.63 of its angle here, so most lights are plainly too far from a rung.
-        if (r <= radius * reach && r * fabsf(miss) * 0.63f < rungCore) rung = fminf(1.0f, rungCore - r * fabsf(sinf(miss))) *
-                                fminf(1.0f, fabsf(remainderf(rungHeight, 4.0f)));
+        if (r <= radius * reach && r * fabsf(miss) * 0.63f < rungCore)
+            rung = fminf(1.0f, rungCore - r * fabsf(sinf(miss))) * fminf(1.0f, fabsf(remainderf(rungHeight, 4.0f)));
         return fmaxf(0.0f, fminf(1.0f, fmaxf(strand, rung)));
     }
 }

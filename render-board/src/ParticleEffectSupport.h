@@ -57,8 +57,7 @@ namespace ParticleEffectSupport {
             auto& p = pool[i];
             if (p.active) advance(p, step);
         }
-        if (collisions) collide(pool, bounce, xSide == Side::Wrap,
-                               [](const Particle&) { return 0.40f; });
+        if (collisions) collide(pool, bounce, xSide == Side::Wrap, [](const Particle &) { return 0.40f; });
         for (int i = 0; i < pool.size(); ++i) {
             auto& particle = pool[i];
             if (!particle.active) continue;

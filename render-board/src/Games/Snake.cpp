@@ -42,7 +42,9 @@ void Snake::spawnApple() {
 
 void Snake::resetGame() {
     snakeLen = 3;
-    sx[0] = GX / 2; sy[0] = GY / 2; sz[0] = GZ / 2;
+    sx[0] = GX / 2;
+    sy[0] = GY / 2;
+    sz[0] = GZ / 2;
     sx[1] = sx[0] - 1;  sy[1] = sy[0];      sz[1] = sz[0];
     sx[2] = sx[0] - 2;  sy[2] = sy[0];      sz[2] = sz[0];
     
@@ -88,9 +90,17 @@ void Snake::handleInput(GamepadState pad) {
     } else if (held.down) {
         if (dy == 0) { pDx = 0; pDy = -1; pDz = 0; }
     } else if (held.left) {
-        if (dx == 0) { pDx = 1; pDy = 0; pDz = 0; } // Flipped X polarity
+        if (dx == 0) {
+            pDx = 1;
+            pDy = 0;
+            pDz = 0;
+        } // Flipped X polarity
     } else if (held.right) {
-        if (dx == 0) { pDx = -1; pDy = 0; pDz = 0; } // Flipped X polarity
+        if (dx == 0) {
+            pDx = -1;
+            pDy = 0;
+            pDz = 0;
+        } // Flipped X polarity
     }
     
     // Z Axis Navigation (Y/X to raise, B/A to lower)
@@ -203,9 +213,8 @@ void Snake::run() {
 void Snake::renderIcon(TextureState& tex) {
     // A snake that runs along the glass, climbs and dives into the volume.
     const int NUM_PTS = 13;
-    static const int8_t pts[NUM_PTS][3] = {
-        {0,0,2}, {0,1,2}, {0,2,2}, {0,3,2}, {0,3,3}, {0,3,4}, {0,3,5},
-        {1,3,5}, {2,3,5}, {3,3,5}, {3,2,5}, {3,1,5}, {3,1,4}};
+    static const int8_t pts[NUM_PTS][3] = {{0, 0, 2}, {0, 1, 2}, {0, 2, 2}, {0, 3, 2}, {0, 3, 3}, {0, 3, 4}, {0, 3, 5},
+                                           {1, 3, 5}, {2, 3, 5}, {3, 3, 5}, {3, 2, 5}, {3, 1, 5}, {3, 1, 4}};
     for (int i = 0; i < NUM_PTS; i++) {
         CRGB col = CRGB::White;  // the head is last
         if (i < NUM_PTS - 1) {

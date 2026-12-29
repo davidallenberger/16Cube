@@ -180,7 +180,8 @@ class VoiceTracker {
         result.voice = output.update(probability, alpha(settings.outputSeconds));
 
         // Syllables: judge the previous hop once this hop's rise is known.
-        const float rise = fmaxf(0.0f, syllableFast.update(vowel, alpha(0.015f)) - syllableSlow.update(vowel, alpha(0.12f)));
+        const float rise =
+            fmaxf(0.0f, syllableFast.update(vowel, alpha(0.015f)) - syllableSlow.update(vowel, alpha(0.12f)));
         const float mean = riseMean.update(rise, alpha(1.0f));
         const float spread = sqrtf(riseSpread.update((rise - mean) * (rise - mean), alpha(1.0f)));
         if (hops >= 2 && previousRise > previousThreshold && previousRise >= olderRise && previousRise > rise &&

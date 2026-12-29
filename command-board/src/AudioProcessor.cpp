@@ -21,7 +21,7 @@
  * beatPulse(N)/beatAngle(N) helpers. The adapter owns event retention,
  * freshness and musical-clock smoothing; effects do not decode packet flags.
  */
- 
+
 /*
  * Audio processing primer: from waveform to animation payload
  *

@@ -15,7 +15,9 @@ namespace GameInput {
         return p1.connected ? p1 : p2;
     }
 
-    struct Directions { bool up, down, left, right; };
+    struct Directions {
+        bool up, down, left, right;
+    };
 
     // Held on the d-pad or the stick, as the player's hand sees them.
     inline Directions held(const GamepadState &pad) {

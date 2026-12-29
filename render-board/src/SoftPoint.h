@@ -19,8 +19,8 @@ namespace SoftPoint {
             if (share < 255) part.nscale8(share);
             const CRGB sum = existing + part;
             setVoxel(x, y, z, CRGB(max(sum.r, color.r), max(sum.g, color.g), max(sum.b, color.b)));
-        }
-        else if (max(color.r, max(color.g, color.b)) > max(existing.r, max(existing.g, existing.b))) setVoxel(x, y, z, color);
+        } else if (max(color.r, max(color.g, color.b)) > max(existing.r, max(existing.g, existing.b)))
+            setVoxel(x, y, z, color);
     }
 
     // One light thick. boost 1 keeps the nearest light at full color; 0 is plain

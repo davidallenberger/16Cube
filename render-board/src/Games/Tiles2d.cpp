@@ -23,11 +23,14 @@ namespace {
 
     // A colored frame around 1 to 4 white dots, its top left light at u, v.
     void dotTile(int u, int v, const CRGB &frame, int dots) {
-        for (int j = 0; j < CH; ++j) for (int i = 0; i < CW; ++i) {
-            const bool middle = i > 0 && i < CW - 1 && j > 0 && j < CH - 1;
-            if (!middle) light(u + i, v + j, frame);
-            else if (dotLit(dots, i > CW / 2 - 1, j > CH / 2 - 1)) light(u + i, v + j, CRGB::White);
-        }
+        for (int j = 0; j < CH; ++j)
+            for (int i = 0; i < CW; ++i) {
+                const bool middle = i > 0 && i < CW - 1 && j > 0 && j < CH - 1;
+                if (!middle)
+                    light(u + i, v + j, frame);
+                else if (dotLit(dots, i > CW / 2 - 1, j > CH / 2 - 1))
+                    light(u + i, v + j, CRGB::White);
+            }
     }
 
     // ---- The board, for the page ----
@@ -41,7 +44,11 @@ namespace {
         snprintf(text, sizeof(text), "%c:%d:%s:%lu:%u", kind, icon, cells, (unsigned long)count, unsigned(state));
         WebRemote::publishBoard(text);
 #else
-        (void)kind; (void)icon; (void)cell; (void)count; (void)state;
+        (void)kind;
+        (void)icon;
+        (void)cell;
+        (void)count;
+        (void)state;
 #endif
     }
     bool takeMove(uint8_t &move) {
@@ -108,7 +115,8 @@ namespace {
             draw();
             for (int u = 0; u < Face2D::W; ++u) {
                 const int v = k % SPAN - u;
-                for (int t = 0; t < 3; ++t) if (v - t >= 0 && v - t < Face2D::H) light(u, v - t, CRGB::White);
+                for (int t = 0; t < 3; ++t)
+                    if (v - t >= 0 && v - t < Face2D::H) light(u, v - t, CRGB::White);
             }
             showCube();
             delay(12);
@@ -141,21 +149,28 @@ namespace {
     // ---- 2048 ----
     void mergeTile(int value, int u, int v) {
         const CRGB cycling = fullHue(uint8_t(millis() / 8));
-        for (int j = 0; j < CH; ++j) for (int i = 0; i < CW; ++i) {
-            // Dark corners keep equal neighbors apart; patterns need the room.
-            const bool endU = i == 0 || i == CW - 1, endV = j == 0 || j == CH - 1;
-            if (endU && endV && value <= PLAIN) continue;
-            CRGB c = cycling;
-            if (value <= PLAIN) c = CRGB(VALUE_COLORS[value - 1]);
-            else if (value == CHECKS) c = (i < CW / 2) == (j < CH / 2) ? CRGB(255, 0, 0) : CRGB(0, 0, 255);
-            else if (value == ACROSS) c = CRGB(RAINBOW[i * SIDE / CW]);
-            else if (value == UPRIGHT) c = CRGB(RAINBOW[j * SIDE / CH]);
-            else if (value > CYCLE && !endU && !endV) c = CRGB::White;
-            light(u + i, v + j, c);
-        }
+        for (int j = 0; j < CH; ++j)
+            for (int i = 0; i < CW; ++i) {
+                // Dark corners keep equal neighbors apart; patterns need the room.
+                const bool endU = i == 0 || i == CW - 1, endV = j == 0 || j == CH - 1;
+                if (endU && endV && value <= PLAIN) continue;
+                CRGB c = cycling;
+                if (value <= PLAIN)
+                    c = CRGB(VALUE_COLORS[value - 1]);
+                else if (value == CHECKS)
+                    c = (i < CW / 2) == (j < CH / 2) ? CRGB(255, 0, 0) : CRGB(0, 0, 255);
+                else if (value == ACROSS)
+                    c = CRGB(RAINBOW[i * SIDE / CW]);
+                else if (value == UPRIGHT)
+                    c = CRGB(RAINBOW[j * SIDE / CH]);
+                else if (value > CYCLE && !endU && !endV)
+                    c = CRGB::White;
+                light(u + i, v + j, c);
+            }
     }
     void drawMerge(const uint8_t *cell, int skip = -1) {
-        for (int c = 0; c < CELLS; ++c) if (cell[c] && c != skip) mergeTile(cell[c], c % SIDE * CW, c / SIDE * CH);
+        for (int c = 0; c < CELLS; ++c)
+            if (cell[c] && c != skip) mergeTile(cell[c], c % SIDE * CW, c / SIDE * CH);
     }
     // The biggest pair that became one, or just tiles moving.
     GameSound::Id mergeSound(const uint8_t *before, const uint8_t *after) {
@@ -293,8 +308,8 @@ void Merge2d::run() {
                 clearAll();
                 drawMerge(slid);
                 const int u = added % SIDE * CW, v = added / SIDE * CH;
-                for (int j = CH / 2 - 1; j <= CH / 2; ++j) for (int i = CW / 2 - 1; i <= CW / 2; ++i)
-                    light(u + i, v + j, CRGB::White);
+                for (int j = CH / 2 - 1; j <= CH / 2; ++j)
+                    for (int i = CW / 2 - 1; i <= CW / 2; ++i) light(u + i, v + j, CRGB::White);
                 showCube();
                 delay(5);
             }
@@ -310,7 +325,8 @@ void Merge2d::run() {
                 for (int gone = 0; gone <= Face2D::H; ++gone) {
                     clearAll();
                     drawMerge(game.cell);
-                    for (int v = 0; v < gone; ++v) for (int u = 0; u < Face2D::W; ++u) light(u, v, CRGB(60, 0, 0));
+                    for (int v = 0; v < gone; ++v)
+                        for (int u = 0; u < Face2D::W; ++u) light(u, v, CRGB(60, 0, 0));
                     showCube();
                     delay(40);
                 }

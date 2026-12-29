@@ -110,7 +110,8 @@ void Audio::boxMusic(uint8_t look) {
     const char *const name = names[look];
     // Distance Field draws from its shader's palette pool (dark and
     // Distance Field block lists). Linear Flow blocks nothing.
-    const CRGBPalette16 palette = look == 1 ? PaletteUtils::getSmartPalette(MODE_DISTANCE_FIELD) : PaletteUtils::getRandomPalette(false);
+    const CRGBPalette16 palette =
+        look == 1 ? PaletteUtils::getSmartPalette(MODE_DISTANCE_FIELD) : PaletteUtils::getRandomPalette(false);
     char logName[48];
     snprintf(logName, sizeof(logName), "Box Music %s", name);
     PaletteUtils::logPalette(logName);
@@ -179,7 +180,8 @@ void Audio::boxMusic(uint8_t look) {
                     offset = 0.0f;
                 } else {
                     const float t = fminf(1.0f, f / 0.3f);
-                    const float lurch = f < 0.3f ? 0.85f * (1.0f - (1.0f - t) * (1.0f - t)) : 0.85f + 0.15f * (f - 0.3f) / 0.7f;
+                    const float lurch =
+                        f < 0.3f ? 0.85f * (1.0f - (1.0f - t) * (1.0f - t)) : 0.85f + 0.15f * (f - 0.3f) / 0.7f;
                     offset = flowStep * lurch;
                 }
                 position = int(lroundf(flowBase + offset));
@@ -188,7 +190,9 @@ void Audio::boxMusic(uint8_t look) {
                 for (int y = 0; y < RNDR_Y; ++y)
                     for (int x = 0; x < RNDR_X; ++x) {
                         const uint8_t index = uint8_t(x * 11 + y * 7 + z * 13 + position);
-                        plot(x, y, z, bands.active ? bands.color(palette, index) : ColorFromPalette(palette, index, 255, LINEARBLEND));
+                        plot(x, y, z,
+                             bands.active ? bands.color(palette, index)
+                                          : ColorFromPalette(palette, index, 255, LINEARBLEND));
                     }
         } else {
             const uint32_t p =
@@ -220,7 +224,10 @@ void Audio::boxMusic(uint8_t look) {
                             core |= d <= size;
                         }
                         const uint8_t index = uint8_t(min(255, int(sum * 64)) + (colorPhase / 2));
-                        plot(x, y, z, core ? CRGB::White : bands.active ? bands.color(palette, index) : ColorFromPalette(palette, index, 255, LINEARBLEND));
+                        plot(x, y, z,
+                             core           ? CRGB::White
+                             : bands.active ? bands.color(palette, index)
+                                            : ColorFromPalette(palette, index, 255, LINEARBLEND));
                     }
         }
         char line[200];
@@ -245,7 +252,8 @@ void Audio::boxMusic(uint8_t look) {
 // full value (rule 19); neighboring dye colors always differ in hue and nothing
 // is dark.
 void Audio::boxSoap() {
-    static_assert(SoapTextureState::ScratchBytes <= SHARED_APP_MEMORY_BYTES, "The Soap field must fit the animation arena");
+    static_assert(SoapTextureState::ScratchBytes <= SHARED_APP_MEMORY_BYTES,
+                  "The Soap field must fit the animation arena");
     CRGBPalette16 palette = RainbowColors_p;
     for (int i = 0; i < 16; ++i) palette[i] = paletteColor(RainbowColors_p, uint8_t(i * 16));
     PaletteUtils::describePalette("Rainbow full value", -1);

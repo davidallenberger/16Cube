@@ -11,18 +11,23 @@
 // Each operation gets the same duration: the half-wall's 180-degree fold
 // traverses the same outer-edge arc as a full wall's 90-degree hinge.
 namespace HingeMotion {
-    struct Pose {float fold,carry,width;};
-    inline float moveDurationMs(uint32_t delayMs,unsigned arm,unsigned maximumArm) {
-        const float normalized=arm?delayMs*float(maximumArm)/arm:delayMs;
+    struct Pose {
+        float fold, carry, width;
+    };
+    inline float moveDurationMs(uint32_t delayMs, unsigned arm, unsigned maximumArm) {
+        const float normalized = arm ? delayMs * float(maximumArm) / arm : delayMs;
         // Preserve the old hinge's nominal pace, including 60Hz LED output.
-        return (arm+1)*(normalized+1000.0f/60);
+        return (arm + 1) * (normalized + 1000.0f / 60);
     }
-    inline Pose at(float moves,bool folded,float oldWidth,float newWidth) {
-        if(!folded){const float t=constrain(moves,0.0f,1.0f);return {0,float(PI)*.5f*t,oldWidth+(newWidth-oldWidth)*t};}
-        const float q=constrain(moves,0.0f,3.0f);
-        if(q<=1)return {float(PI)*q,0,oldWidth};
-        if(q<=2)return {float(PI),float(PI)*.5f*(q-1),oldWidth+(newWidth-oldWidth)*(q-1)};
-        return {-float(PI)+float(PI)*(q-2),float(PI)*.5f,newWidth};
+    inline Pose at(float moves, bool folded, float oldWidth, float newWidth) {
+        if (!folded) {
+            const float t = constrain(moves, 0.0f, 1.0f);
+            return {0, float(PI) * .5f * t, oldWidth + (newWidth - oldWidth) * t};
+        }
+        const float q = constrain(moves, 0.0f, 3.0f);
+        if (q <= 1) return {float(PI) * q, 0, oldWidth};
+        if (q <= 2) return {float(PI), float(PI) * .5f * (q - 1), oldWidth + (newWidth - oldWidth) * (q - 1)};
+        return {-float(PI) + float(PI) * (q - 2), float(PI) * .5f, newWidth};
     }
 }
 
@@ -46,58 +51,71 @@ private:
     // duplicate endpoint frames or ease-to-stop pauses between fold stages.
     // A folding wall on whole lights, by drawHingedWall's rule: one light per
     // light of wall length, each rounded to its nearest and at full brightness.
-    static void drawCrispFold(const GeometryEngine::PlaneFrame3D (&panels)[2],unsigned alongAxis,unsigned arm,
-                              float width,const TextureState& texture) {
-        for(unsigned i=0;i<=arm;++i) {
-            const float distance=width*i/arm;
-            const bool outer=distance>width*.5f;
-            const float v=distance-width*(outer?.75f:.25f);
-            for(unsigned u=0;u<getDimSize(alongAxis);++u) {
-                const auto p=panels[outer].point(u-(getDimSize(alongAxis)-1)*.5f,v);
-                const uint8_t x=constrain(int(lroundf(p.x)),0,RNDR_X-1),y=constrain(int(lroundf(p.y)),0,RNDR_Y-1),
-                              z=constrain(int(lroundf(p.z)),0,RNDR_Z-1);
-                setVoxel(x,y,z,texture.getColor(x,y,z));
+    static void drawCrispFold(const GeometryEngine::PlaneFrame3D (&panels)[2], unsigned alongAxis, unsigned arm,
+                              float width, const TextureState &texture) {
+        for (unsigned i = 0; i <= arm; ++i) {
+            const float distance = width * i / arm;
+            const bool outer = distance > width * .5f;
+            const float v = distance - width * (outer ? .75f : .25f);
+            for (unsigned u = 0; u < getDimSize(alongAxis); ++u) {
+                const auto p = panels[outer].point(u - (getDimSize(alongAxis) - 1) * .5f, v);
+                const uint8_t x = constrain(int(lroundf(p.x)), 0, RNDR_X - 1),
+                              y = constrain(int(lroundf(p.y)), 0, RNDR_Y - 1),
+                              z = constrain(int(lroundf(p.z)), 0, RNDR_Z - 1);
+                setVoxel(x, y, z, texture.getColor(x, y, z));
             }
         }
     }
 
-    static bool animateWallAcrossCorner(uint32_t start,uint32_t durationMs,uint32_t msPerLight,
-                                       uint8_t faceAxis,uint8_t facePosition,uint8_t pinAxis,uint8_t pinPosition,
-                                       TextureState& texture,bool folded) {
-        const unsigned alongAxis=3-faceAxis-pinAxis;
-        const float oldWidth=getDimSize(pinAxis)-1,newWidth=getDimSize(faceAxis)-1;
-        const unsigned arm=max(unsigned(oldWidth),unsigned(newWidth));
-        const unsigned maximumArm=max(getDimSize(0),max(getDimSize(1),getDimSize(2)))-1;
-        const float moveMs=HingeMotion::moveDurationMs(msPerLight,arm,maximumArm);
-        const float total=folded?3.0f:1.0f;
-        const uint32_t frameUs=constrain(uint32_t(1000*moveMs/(arm+1)),uint32_t(16667),uint32_t(40000));
-        const uint32_t motionStart=millis();uint32_t previous=motionStart;
+    static bool animateWallAcrossCorner(uint32_t start, uint32_t durationMs, uint32_t msPerLight, uint8_t faceAxis,
+                                        uint8_t facePosition, uint8_t pinAxis, uint8_t pinPosition,
+                                        TextureState &texture, bool folded) {
+        const unsigned alongAxis = 3 - faceAxis - pinAxis;
+        const float oldWidth = getDimSize(pinAxis) - 1, newWidth = getDimSize(faceAxis) - 1;
+        const unsigned arm = max(unsigned(oldWidth), unsigned(newWidth));
+        const unsigned maximumArm = max(getDimSize(0), max(getDimSize(1), getDimSize(2))) - 1;
+        const float moveMs = HingeMotion::moveDurationMs(msPerLight, arm, maximumArm);
+        const float total = folded ? 3.0f : 1.0f;
+        const uint32_t frameUs = constrain(uint32_t(1000 * moveMs / (arm + 1)), uint32_t(16667), uint32_t(40000));
+        const uint32_t motionStart = millis();
+        uint32_t previous = motionStart;
         Serial.printf("Hinge Dance | %s | move=%.0fms | 180deg half-fold = 90deg full hinge\n",
                       folded?"fold -> carry -> unfold":"hinge",moveMs);
-        while(true) {
-            if(!TestDemo::routineTimeRemaining(uint32_t(millis()-start),durationMs))return false;
-            const uint32_t frameStart=micros(),now=millis();
-            const float q=min(total,uint32_t(now-motionStart)/moveMs);
-            const auto pose=HingeMotion::at(q,folded,oldWidth,newWidth);
+        while (true) {
+            if (!TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) return false;
+            const uint32_t frameStart = micros(), now = millis();
+            const float q = min(total, uint32_t(now - motionStart) / moveMs);
+            const auto pose = HingeMotion::at(q, folded, oldWidth, newWidth);
             GeometryEngine::PlaneFrame3D panels[2];
-            GeometryEngine::foldedWallFrames(faceAxis,facePosition,pinAxis,pinPosition,pose.width,pose.fold,pose.carry,panels);
-            texture.advance(uint32_t(now-previous));previous=now;clearAll();
-            if(!folded)GeometryEngine::drawHingedWall(faceAxis,facePosition,pinAxis,pinPosition,pose.carry,texture);
-            else drawCrispFold(panels,alongAxis,arm,pose.width,texture);
+            GeometryEngine::foldedWallFrames(faceAxis, facePosition, pinAxis, pinPosition, pose.width, pose.fold,
+                                             pose.carry, panels);
+            texture.advance(uint32_t(now - previous));
+            previous = now;
+            clearAll();
+            if (!folded)
+                GeometryEngine::drawHingedWall(faceAxis, facePosition, pinAxis, pinPosition, pose.carry, texture);
+            else
+                drawCrispFold(panels, alongAxis, arm, pose.width, texture);
             showCube();
-            if(q>=total)return true;
-            const uint32_t elapsed=micros()-frameStart;
-            if(elapsed<frameUs)delay((frameUs-elapsed)/1000);else yield();
+            if (q >= total) return true;
+            const uint32_t elapsed = micros() - frameStart;
+            if (elapsed < frameUs)
+                delay((frameUs - elapsed) / 1000);
+            else
+                yield();
         }
     }
 
-    static void sweepAxisWithStatics(uint8_t axis, uint8_t startIdx, uint8_t endIdx, uint8_t xIdx, uint8_t yIdx, uint8_t zIdx, TextureState& tX, TextureState& tY, TextureState& tZ, uint32_t moveMs) {
+    static void sweepAxisWithStatics(uint8_t axis, uint8_t startIdx, uint8_t endIdx, uint8_t xIdx, uint8_t yIdx,
+                                     uint8_t zIdx, TextureState &tX, TextureState &tY, TextureState &tZ,
+                                     uint32_t moveMs) {
         const int step = (endIdx >= startIdx) ? 1 : -1, steps = abs(int(endIdx) - int(startIdx)) + 1;
         const uint32_t started = millis();
         uint32_t lastFrame = started;
         // The plane moves one whole light every moveMs; textures flow in between.
         while (true) {
-            const uint32_t now = millis(), deltaMs = now - lastFrame; lastFrame = now;
+            const uint32_t now = millis(), deltaMs = now - lastFrame;
+            lastFrame = now;
             const int moved = (now - started) / max(uint32_t(1), moveMs);
             if (moved >= steps) return;
             const int i = startIdx + step * moved;
@@ -343,7 +361,9 @@ public:
         
         uint32_t startTime = millis();
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
-            uint8_t xTarget = (getDimSize(0) - 1) - xIdx; sweepAxisWithStatics(0, xIdx, xTarget, xIdx, yIdx, zIdx, tX, tY, tZ, moveMs); xIdx = xTarget;
+            uint8_t xTarget = (getDimSize(0) - 1) - xIdx;
+            sweepAxisWithStatics(0, xIdx, xTarget, xIdx, yIdx, zIdx, tX, tY, tZ, moveMs);
+            xIdx = xTarget;
             if (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) break;
             
             uint8_t yTarget = (getDimSize(1) - 1) - yIdx; sweepAxisWithStatics(1, yIdx, yTarget, xIdx, yIdx, zIdx, tX, tY, tZ, moveMs); yIdx = yTarget;
@@ -355,22 +375,25 @@ public:
    
     static void animateHingeDance(uint32_t durationMs,uint32_t msPerLight) {
         // One policy per run: ordinary hinges only, or with folds.
-        const bool foldingEnabled=random8(2)==0;
+        const bool foldingEnabled = random8(2) == 0;
 #if CUBINA_WEB_REMOTE
-        WebRemote::publishVariant(0,"Version","Hinges with folds 50%|Hinges only 50%",foldingEnabled?0:1);
+        WebRemote::publishVariant(0, "Version", "Hinges with folds 50%|Hinges only 50%", foldingEnabled ? 0 : 1);
 #endif
-        uint8_t faceAxis=random8(3);
-        uint8_t facePosition=(random8()&1)?getDimSize(faceAxis)-1:0;
-        const uint32_t start=millis();
-        while(TestDemo::routineTimeRemaining(uint32_t(millis()-start),durationMs)) {
-            const TexturePlan plan=PaletteUtils::getRandomTexturePlan(false,true);
+        uint8_t faceAxis = random8(3);
+        uint8_t facePosition = (random8() & 1) ? getDimSize(faceAxis) - 1 : 0;
+        const uint32_t start = millis();
+        while (TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) {
+            const TexturePlan plan = PaletteUtils::getRandomTexturePlan(false, true);
             PaletteUtils::logTexture("Hinge Dance",plan);
-            TextureState texture(plan.sMode,plan.palette,1.0f);
-            const uint8_t pinAxis=(faceAxis+1+random8(2))%3;
-            const uint8_t pinPosition=(random8()&1)?getDimSize(pinAxis)-1:0;
-            const bool folded=foldingEnabled && random8(4)==0;
-            if(!animateWallAcrossCorner(start,durationMs,msPerLight,faceAxis,facePosition,pinAxis,pinPosition,texture,folded))break;
-            faceAxis=pinAxis;facePosition=pinPosition;
+            TextureState texture(plan.sMode, plan.palette, 1.0f);
+            const uint8_t pinAxis = (faceAxis + 1 + random8(2)) % 3;
+            const uint8_t pinPosition = (random8() & 1) ? getDimSize(pinAxis) - 1 : 0;
+            const bool folded = foldingEnabled && random8(4) == 0;
+            if (!animateWallAcrossCorner(start, durationMs, msPerLight, faceAxis, facePosition, pinAxis, pinPosition,
+                                         texture, folded))
+                break;
+            faceAxis = pinAxis;
+            facePosition = pinPosition;
         }
     }
 
@@ -391,13 +414,15 @@ public:
             const bool fromHigh = random8() & 1;
             const uint8_t dimU = (axis == 0) ? RNDR_Y : RNDR_X, dimV = (axis == 2) ? RNDR_Y : RNDR_Z;
             uint8_t splatDepth[16][16];
-            for (uint8_t u = 0; u < dimU; u++) for (uint8_t v = 0; v < dimV; v++) splatDepth[u][v] = random8(getDimSize(axis));
+            for (uint8_t u = 0; u < dimU; u++)
+                for (uint8_t v = 0; v < dimV; v++) splatDepth[u][v] = random8(getDimSize(axis));
 
             const int moveSteps = maxDepth + 1;
             const uint32_t passStart = millis();
             uint32_t lastFrame = passStart;
             while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
-                const uint32_t now = millis(), deltaMs = now - lastFrame; lastFrame = now;
+                const uint32_t now = millis(), deltaMs = now - lastFrame;
+                lastFrame = now;
                 // Splat, hold, collapse, hold.
                 const int step = (now - passStart) / moveMs;
                 if (step >= 2 * (moveSteps + holdSteps)) break;
@@ -408,11 +433,17 @@ public:
                     for (uint8_t v = 0; v < dimV; v++) {
                         const int moved = min(min(splat, int(splatDepth[u][v])) + collapse, maxDepth);
                         const uint8_t depth = fromHigh ? maxDepth - moved : moved;
-                        const uint8_t x = axis == 0 ? depth : u, y = axis == 0 ? u : axis == 1 ? depth : v, z = axis == 2 ? depth : v;
+                        const uint8_t x = axis == 0 ? depth : u,
+                                      y = axis == 0   ? u
+                                          : axis == 1 ? depth
+                                                      : v,
+                                      z = axis == 2 ? depth : v;
                         setVoxel(x, y, z, tex.getColor(x, y, z));
                     }
                 }
-                showCube(); tex.advance(deltaMs); yield();
+                showCube();
+                tex.advance(deltaMs);
+                yield();
             }
         }
     }

@@ -67,7 +67,11 @@ class CrossingLogic {
         for (bool &f : filled) f = false;
         home();
     }
-    void home() { u = fromU = W / 2 - 1; row = fromRow = 0; hit = false; }
+    void home() {
+        u = fromU = W / 2 - 1;
+        row = fromRow = 0;
+        hit = false;
+    }
     bool touched() const { return kind(row) == ROAD && (covered(u, row) || covered(u + 1, row)); }
 
     // A car (road) or a log (river) on this light of that row.
@@ -84,14 +88,17 @@ class CrossingLogic {
     }
     // The home under this light, or -1 (the hedge).
     static int homeOver(int at) {
-        for (int i = 0; i < HOME_COUNT; ++i) if (at >= homeAt(i) && at < homeAt(i) + 2) return i;
+        for (int i = 0; i < HOME_COUNT; ++i)
+            if (at >= homeAt(i) && at < homeAt(i) + 2) return i;
         return -1;
     }
 
     Event hop(int du, int dr, uint32_t now) {
         const int nu = u + du, nr = row + dr;
         if (nu < 0 || nu > W - 2 || nr < 0 || nr >= ROWS) return Event::None;
-        fromU = u; fromRow = row; hopMs = now;
+        fromU = u;
+        fromRow = row;
+        hopMs = now;
         u = nu;
         row = nr;
         if (row == TOP) {
@@ -153,8 +160,11 @@ class CrossingLogic {
     Event judge(uint32_t now) {
         const Kind k = kind(row);
         if (!touched()) hit = false;
-        else if (!hit) { hit = true; hitMs = now; }
-        else if (uint32_t(now - hitMs) >= GRACE_MS) return Event::Lost;
+        else if (!hit) {
+            hit = true;
+            hitMs = now;
+        } else if (uint32_t(now - hitMs) >= GRACE_MS)
+            return Event::Lost;
         if (k == RIVER) return covered(u, row) && covered(u + 1, row) ? Event::None : Event::Lost;
         return Event::None;
     }

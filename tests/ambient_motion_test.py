@@ -239,18 +239,20 @@ def main():
     assert ids[boxes+1:boxes+4]==['CONCEPT_SCENE_BRUSH_XOR','CONCEPT_SCENE_KALEIDOSCOPE','CONCEPT_SCENE_BRUSH_VORONOI']
     assert ids[ids.index('CONCEPT_SCENE_SADDLE')-1]=='CONCEPT_SCENE_SINE_WAVE'
     assert ids[ids.index('CONCEPT_SCENE_SPLAT')+1]=='CONCEPT_SCENE_HINGE_DANCE'
-    assert 'scatter[] = {12, 39, 46};' in textures and 'case MODE_SCATTER: list = scatter;' in textures # Owner, 2026-12-20.
+    packed=''.join(textures.split()) # Layout does not matter.
+    assert 'scatter[]={12,39,46};' in packed and 'caseMODE_SCATTER:list=scatter;' in packed # Owner, 2026-12-20.
     assert ids[-3:]==['CONCEPT_SCENE_SPRING_SCULPTURE','CONCEPT_SCENE_FRACTAL_SCULPTURE','CONCEPT_SCENE_PALETTE_REVIEW']
     assert ids[ids.index('CONCEPT_SCENE_PS_IMPACT')-1]=='CONCEPT_SCENE_VAPOR_BURST'
-    assert '/* Spring Sculpture */ { false, 1 }' in demo
-    assert '/* Current Automated Palette Review */ { false, 1 }' in demo # Off; plays first when enabled.
+    assert '/*SpringSculpture*/{false,1}' in ''.join(demo.split())
+    assert '/*CurrentAutomatedPaletteReview*/{false,1}' in ''.join(demo.split()) # Off; plays first when enabled.
     assert ids[ids.index('CONCEPT_SHAPE_HOURGLASS')-1]=='CONCEPT_SCENE_SHAPE_MORPH'
     assert ids[ids.index('CONCEPT_SCENE_HULA')-1]=='CONCEPT_SCENE_FLOATING_RINGS'
-    assert 'Kaleidoscope::animate(durationMs,random8(2)==0?' in demo
+    assert 'Kaleidoscope::animate(durationMs,random8(2)==0?' in ''.join(demo.split())
     assert demo.split('constexpr ShaderMode boxShaders[] = {')[1].split('};')[0].count('MODE_')==9
     hinge=function(planes,'static void animateHingeDance(')
-    assert 'const bool foldingEnabled=random8(2)==0;' in hinge
-    assert 'const bool folded=foldingEnabled && random8(4)==0;' in hinge
+    hinge=''.join(hinge.split())
+    assert 'constboolfoldingEnabled=random8(2)==0;' in hinge
+    assert 'constboolfolded=foldingEnabled&&random8(4)==0;' in hinge
     selection=demo[demo.index('else if (concept == CONCEPT_SCENE_BRUSH_XOR)'):demo.index('else if (concept == CONCEPT_SCENE_BRUSH_VORONOI)')]
     assert 'RainbowColors_p' in selection and 'PartyColors_p' in selection and 'getRandomPalette' not in selection
     baseline=subprocess.check_output(['git','show','HEAD:render-board/src/Flows.h'],cwd=ROOT,text=True)

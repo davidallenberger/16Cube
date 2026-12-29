@@ -54,7 +54,8 @@ private:
 
     // On the clock: the rates turn in degrees per second, flexRate bends in lights
     // per second. The bend grows from 0 to 21, then starts over the other way.
-    static void animateHyperbolicParaboloidInternal(uint32_t durationMs, float rotXRate, float rotYRate, float rotZRate, ShaderMode sMode, CRGBPalette16 pal, float flexRate) {
+    static void animateHyperbolicParaboloidInternal(uint32_t durationMs, float rotXRate, float rotYRate, float rotZRate,
+                                                    ShaderMode sMode, CRGBPalette16 pal, float flexRate) {
         uint32_t startTime = millis(), lastFrame = millis();
         float flex = 0; int offsetSign = 1; float rx = 0, ry = 0, rz = 0;
         
@@ -64,14 +65,19 @@ private:
             uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
             clearAll();
             const float seconds = deltaMs / 1000.0f;
-            rx += rotXRate * seconds; ry += rotYRate * seconds; rz += rotZRate * seconds;
+            rx += rotXRate * seconds;
+            ry += rotYRate * seconds;
+            rz += rotZRate * seconds;
             if (rx >= 360.0f) rx -= 360.0f; if (rx < 0.0f) rx += 360.0f;
             if (ry >= 360.0f) ry -= 360.0f; if (ry < 0.0f) ry += 360.0f;
             if (rz >= 360.0f) rz -= 360.0f; if (rz < 0.0f) rz += 360.0f;
 
             GeometryEngine::drawHyperbolicParaboloid(int(flex), offsetSign, rx, ry, rz, tex);
             flex += flexRate * seconds;
-            while (flex >= 22.0f) { flex -= 22.0f; offsetSign = -offsetSign; }
+            while (flex >= 22.0f) {
+                flex -= 22.0f;
+                offsetSign = -offsetSign;
+            }
             showCube(); tex.advance(deltaMs); yield();
         }
     }
@@ -402,21 +408,21 @@ public:
                 scaleCycle, unitsPerVoxel);
             clearAll();
             unsigned elements;
-                elements = GeometryEngine::rasterFractalVolume(unitsPerVoxel, cavern ? 0.40f : (scaffold ? 0.50f : 0.65f),
-                    [&](GeometryEngine::Point3 point) -> GeometryEngine::FractalSample {
-                        auto p = rotation.apply(point);
-                        p.x += origin.x;
-                        p.y += origin.y;
-                        p.z += origin.z;
-                        if (scaffold) return scaffoldField(p);
-                        return cavern ? GeometryEngine::mandelboxField(p, foldScale)
-                                      : GeometryEngine::mandelbulbField(p);
-                    },
-                    [&](const GeometryEngine::FractalSample &sample, GeometryEngine::Point3 point) {
-                        const int contour = int(lroundf(sample.orbitTrap * 144.0f +
-                                                      point.x * 48.0f + point.y * 37.0f + point.z * 29.0f));
-                        return texture.getFlowColor(uint8_t(contour));
-                    });
+            elements = GeometryEngine::rasterFractalVolume(
+                unitsPerVoxel, cavern ? 0.40f : (scaffold ? 0.50f : 0.65f),
+                [&](GeometryEngine::Point3 point) -> GeometryEngine::FractalSample {
+                    auto p = rotation.apply(point);
+                    p.x += origin.x;
+                    p.y += origin.y;
+                    p.z += origin.z;
+                    if (scaffold) return scaffoldField(p);
+                    return cavern ? GeometryEngine::mandelboxField(p, foldScale) : GeometryEngine::mandelbulbField(p);
+                },
+                [&](const GeometryEngine::FractalSample &sample, GeometryEngine::Point3 point) {
+                    const int contour =
+                        int(lroundf(sample.orbitTrap * 144.0f + point.x * 48.0f + point.y * 37.0f + point.z * 29.0f));
+                    return texture.getFlowColor(uint8_t(contour));
+                });
             const uint32_t drawMs = uint32_t(millis() - now);
             showCube();
             if (!cavern && uint32_t(now - lastReport) >= 1000) {
@@ -441,32 +447,32 @@ public:
     }
 
     struct RecursiveMouseSettings {
-        uint32_t frameMs=16; // No wait of its own: showCube() holds 60 a second.
-        uint32_t colorCycleMs=18000;
-        float outerSpeed=36.0f;
-        float centerSpeedMultiplier=3.0f;
-        float tailLengthMultiplier=3.0f; // 1.5x the preceding 2x-Wild-Mouse trail.
+        uint32_t frameMs = 16; // No wait of its own: showCube() holds 60 a second.
+        uint32_t colorCycleMs = 18000;
+        float outerSpeed = 36.0f;
+        float centerSpeedMultiplier = 3.0f;
+        float tailLengthMultiplier = 3.0f; // 1.5x the preceding 2x-Wild-Mouse trail.
 
-        float speedAt(float travel,GeometryEngine::Point3 span) const {
-            const auto p=GeometryEngine::RecursiveCubePath::point(travel,span);
+        float speedAt(float travel, GeometryEngine::Point3 span) const {
+            const auto p = GeometryEngine::RecursiveCubePath::point(travel, span);
             // Cubical depth: zero on every outer face, one at the center.
             // Reflection leaves this value unchanged, so all eight mice can
             // share a clock while accelerating through the hidden interior.
-            const float r=max(fabsf(2*p.x/max(.001f,span.x)-1),
-                max(fabsf(2*p.y/max(.001f,span.y)-1),fabsf(2*p.z/max(.001f,span.z)-1)));
-            const float depth=constrain(1-r,0.0f,1.0f);
-            return outerSpeed*(1+(max(1.0f,centerSpeedMultiplier)-1)*depth);
+            const float r = max(fabsf(2 * p.x / max(.001f, span.x) - 1),
+                                max(fabsf(2 * p.y / max(.001f, span.y) - 1), fabsf(2 * p.z / max(.001f, span.z) - 1)));
+            const float depth = constrain(1 - r, 0.0f, 1.0f);
+            return outerSpeed * (1 + (max(1.0f, centerSpeedMultiplier) - 1) * depth);
         }
-        float advance(float travel,GeometryEngine::Point3 span,uint32_t deltaMs) const {
+        float advance(float travel, GeometryEngine::Point3 span, uint32_t deltaMs) const {
             // Small midpoint steps make spatial acceleration independent of
             // render cadence. Never recompute elapsed*speed, which would jump
             // the head when its local speed changes.
-            while(deltaMs) {
-                const uint32_t step=min(uint32_t(5),deltaMs);
-                const float seconds=step*.001f;
-                const float midpoint=travel+.5f*seconds*speedAt(travel,span);
-                travel+=seconds*speedAt(midpoint,span);
-                deltaMs-=step;
+            while (deltaMs) {
+                const uint32_t step = min(uint32_t(5), deltaMs);
+                const float seconds = step * .001f;
+                const float midpoint = travel + .5f * seconds * speedAt(travel, span);
+                travel += seconds * speedAt(midpoint, span);
+                deltaMs -= step;
             }
             return travel;
         }
@@ -477,81 +483,92 @@ public:
         const uint32_t started = millis();
         uint32_t lastFrame = started;
         const float halfSpan = max(1.0f, min(RNDR_CX, min(RNDR_CY, RNDR_CZ)));
-        const GeometryEngine::Point3 span{2*halfSpan, 2*halfSpan, 2*halfSpan};
-        const GeometryEngine::Point3 offset{RNDR_CX-halfSpan, RNDR_CY-halfSpan, RNDR_CZ-halfSpan};
+        const GeometryEngine::Point3 span{2 * halfSpan, 2 * halfSpan, 2 * halfSpan};
+        const GeometryEngine::Point3 offset{RNDR_CX - halfSpan, RNDR_CY - halfSpan, RNDR_CZ - halfSpan};
         // Wild Mouse's base is RNDR_X*3 positions, capped at 64. Use three
         // times its spatial span, independent of the local head speed.
-        constexpr unsigned tailPositions = RNDR_X*3 < 64 ? RNDR_X*3 : 64;
-        const float tailLength = settings.tailLengthMultiplier*float(tailPositions-1);
-        const unsigned tailSamples = unsigned(ceilf(tailLength*2));
-        static_assert(6*tailPositions*sizeof(GeometryEngine::Point3) <= SHARED_APP_MEMORY_BYTES, "Waffles' path must fit");
-        auto *path=reinterpret_cast<GeometryEngine::Point3 *>(SharedAppMemory);
-        TextureState texture(MODE_LINEAR_FLOW, RainbowColors_p, 1280.0f/settings.colorCycleMs);
-        float travel=0;
-        Serial.printf("Waffles | 8 synchronized mice | outer=%.1f center-limit=%.1f vox/s | tail=%.1f vox | levels=%u | no hold\n",
-                      double(settings.outerSpeed),double(settings.outerSpeed*settings.centerSpeedMultiplier),
-                      double(tailLength),GeometryEngine::RecursiveCubePath::levelsForSpan(span));
-        while (TestDemo::routineTimeRemaining(uint32_t(millis()-started), durationMs)) {
-            const uint32_t now=millis();
-            const uint32_t deltaMs=uint32_t(now-lastFrame);
-            texture.advance(deltaMs);lastFrame=now;
+        constexpr unsigned tailPositions = RNDR_X * 3 < 64 ? RNDR_X * 3 : 64;
+        const float tailLength = settings.tailLengthMultiplier * float(tailPositions - 1);
+        const unsigned tailSamples = unsigned(ceilf(tailLength * 2));
+        static_assert(6 * tailPositions * sizeof(GeometryEngine::Point3) <= SHARED_APP_MEMORY_BYTES,
+                      "Waffles' path must fit");
+        auto *path = reinterpret_cast<GeometryEngine::Point3 *>(SharedAppMemory);
+        TextureState texture(MODE_LINEAR_FLOW, RainbowColors_p, 1280.0f / settings.colorCycleMs);
+        float travel = 0;
+        Serial.printf(
+            "Waffles | 8 synchronized mice | outer=%.1f center-limit=%.1f vox/s | tail=%.1f vox | levels=%u | no hold\n",
+            double(settings.outerSpeed), double(settings.outerSpeed * settings.centerSpeedMultiplier),
+            double(tailLength), GeometryEngine::RecursiveCubePath::levelsForSpan(span));
+        while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
+            const uint32_t now = millis();
+            const uint32_t deltaMs = uint32_t(now - lastFrame);
+            texture.advance(deltaMs);
+            lastFrame = now;
             clearAll();
-            travel=settings.advance(travel,span,deltaMs);
+            travel = settings.advance(travel, span, deltaMs);
             // All eight run the same path, mirrored: trace it once.
-            unsigned points=0;
-            for(;points<=tailSamples;++points) {
-                const float behind=tailLength*points/tailSamples;
-                if(behind>travel) break;
-                path[points]=GeometryEngine::RecursiveCubePath::point(travel-behind,span);
+            unsigned points = 0;
+            for (; points <= tailSamples; ++points) {
+                const float behind = tailLength * points / tailSamples;
+                if (behind > travel) break;
+                path[points] = GeometryEngine::RecursiveCubePath::point(travel - behind, span);
             }
-            for(unsigned mouse=0;mouse<8;++mouse) {
-                const CRGB head=texture.getFlowColor(uint8_t(mouse*32));
-                for(unsigned age=0;age<points;++age) {
-                    auto p=path[age];
-                    if(mouse&1) p.x=span.x-p.x;
-                    if(mouse&2) p.y=span.y-p.y;
-                    if(mouse&4) p.z=span.z-p.z;
-                    p.x+=offset.x;p.y+=offset.y;p.z+=offset.z;
-                    CRGB color=head;
-                    color.nscale8(uint8_t(255-240*age/tailSamples));
-                    GeometryEngine::drawCrispVoxel(p,color);
+            for (unsigned mouse = 0; mouse < 8; ++mouse) {
+                const CRGB head = texture.getFlowColor(uint8_t(mouse * 32));
+                for (unsigned age = 0; age < points; ++age) {
+                    auto p = path[age];
+                    if (mouse & 1) p.x = span.x - p.x;
+                    if (mouse & 2) p.y = span.y - p.y;
+                    if (mouse & 4) p.z = span.z - p.z;
+                    p.x += offset.x;
+                    p.y += offset.y;
+                    p.z += offset.z;
+                    CRGB color = head;
+                    color.nscale8(uint8_t(255 - 240 * age / tailSamples));
+                    GeometryEngine::drawCrispVoxel(p, color);
                 }
             }
             showCube();
-            const uint32_t spent = uint32_t(millis()-now);
-            if (spent < settings.frameMs) delay(settings.frameMs-spent);
+            const uint32_t spent = uint32_t(millis() - now);
+            if (spent < settings.frameMs)
+                delay(settings.frameMs - spent);
             else yield();
         }
     }
 
 
     struct FibonacciSweepSettings {
-        uint32_t frameMs=16; // No wait of its own: showCube() holds 60 a second.
-        uint32_t sweepMs=8000;
-        uint32_t edgeHoldMs=400;
-        uint32_t colorCycleMs=18000;
-        float degreesPerPlane=45;
-        unsigned scaffoldTrailPlanes=8;
-        unsigned spiralTrailPlanes=8;
+        uint32_t frameMs = 16; // No wait of its own: showCube() holds 60 a second.
+        uint32_t sweepMs = 8000;
+        uint32_t edgeHoldMs = 400;
+        uint32_t colorCycleMs = 18000;
+        float degreesPerPlane = 45;
+        unsigned scaffoldTrailPlanes = 8;
+        unsigned spiralTrailPlanes = 8;
     };
 
     struct FibonacciDirectionCycle {
-        uint8_t faces[4]={0,1,2,3};
-        unsigned cursor=4;
-        uint8_t last=255;
+        uint8_t faces[4] = {0, 1, 2, 3};
+        unsigned cursor = 4;
+        uint8_t last = 255;
         uint8_t nextFace() {
-            if(cursor==4) {
-                for(unsigned i=3;i>0;--i) {
-                    const unsigned j=random8(i+1);
-                    const uint8_t saved=faces[i];faces[i]=faces[j];faces[j]=saved;
+            if (cursor == 4) {
+                for (unsigned i = 3; i > 0; --i) {
+                    const unsigned j = random8(i + 1);
+                    const uint8_t saved = faces[i];
+                    faces[i] = faces[j];
+                    faces[j] = saved;
                 }
-                if(faces[0]==last) {
-                    const unsigned j=1+random8(3);
-                    const uint8_t saved=faces[0];faces[0]=faces[j];faces[j]=saved;
+                if (faces[0] == last) {
+                    const unsigned j = 1 + random8(3);
+                    const uint8_t saved = faces[0];
+                    faces[0] = faces[j];
+                    faces[j] = saved;
                 }
-                cursor=0;
+                cursor = 0;
             }
-            last=faces[cursor++];return last;
+            last = faces[cursor++];
+            return last;
         }
     };
 
@@ -560,30 +577,34 @@ public:
     // anti-aliased. Its corners are whole lights when square, so there every
     // line lies exactly on a row: full brightness, nothing on its neighbors.
     // (GeometryEngine's drawGoldenScaffoldPlane blurs the square ones too.)
-    static void drawScaffold(const GeometryEngine::PlaneFrame3D &plane,float halfU,float halfV,
-                             const TextureState &texture,uint8_t brightness) {
+    static void drawScaffold(const GeometryEngine::PlaneFrame3D &plane, float halfU, float halfV,
+                             const TextureState &texture, uint8_t brightness) {
         // Canvas centers fall between two lights, so lights sit at half steps.
-        const auto snap=[](float v) { return copysignf(floorf(fabsf(v))+.5f,v); };
-        const auto corner=[&](unsigned arm,float a,float b) {
-            return arm==0 ? plane.point(snap(a*halfU),snap(b*halfV)) :
-                   arm==1 ? plane.point(snap(-b*halfU),snap(a*halfV)) :
-                   arm==2 ? plane.point(snap(-a*halfU),snap(-b*halfV)) :
-                            plane.point(snap(b*halfU),snap(-a*halfV));
+        const auto snap = [](float v) { return copysignf(floorf(fabsf(v)) + .5f, v); };
+        const auto corner = [&](unsigned arm, float a, float b) {
+            return arm == 0   ? plane.point(snap(a * halfU), snap(b * halfV))
+                   : arm == 1 ? plane.point(snap(-b * halfU), snap(a * halfV))
+                   : arm == 2 ? plane.point(snap(-a * halfU), snap(-b * halfV))
+                              : plane.point(snap(b * halfU), snap(-a * halfV));
         };
-        for(unsigned arm=0;arm<4;++arm) {
-            float a=-1,b=-1,length=2;
-            auto from=corner(arm,a,b);
-            for(unsigned step=0;step<5;++step) {
-                if(step%4==0) a+=length;
-                else if(step%4==1) b+=length;
-                else if(step%4==2) a-=length;
-                else b-=length;
-                length*=.618034f;
-                const auto to=corner(arm,a,b);
-                CRGB color=texture.getFlowColor(uint8_t(step*36));
+        for (unsigned arm = 0; arm < 4; ++arm) {
+            float a = -1, b = -1, length = 2;
+            auto from = corner(arm, a, b);
+            for (unsigned step = 0; step < 5; ++step) {
+                if (step % 4 == 0)
+                    a += length;
+                else if (step % 4 == 1)
+                    b += length;
+                else if (step % 4 == 2)
+                    a -= length;
+                else
+                    b -= length;
+                length *= .618034f;
+                const auto to = corner(arm, a, b);
+                CRGB color = texture.getFlowColor(uint8_t(step * 36));
                 color.nscale8(brightness);
-                GeometryEngine::drawSdfLine3D(from.x,from.y,from.z,to.x,to.y,to.z,0,color,false,true);
-                from=to;
+                GeometryEngine::drawSdfLine3D(from.x, from.y, from.z, to.x, to.y, to.z, 0, color, false, true);
+                from = to;
             }
         }
     }
@@ -591,181 +612,215 @@ public:
     // One leader crosses the cube, leaving stationary fading impressions on
     // planes it has actually passed. Moving delayed copies would re-enter the
     // starting face repeatedly and look like the pattern was restarting.
-    static void animateFibonacciSweep(uint32_t durationMs,bool spiral,
-                                       const FibonacciSweepSettings &settings) {
-        const uint32_t started=millis();
-        uint32_t lastFrame=started,lastSweep=0;
+    static void animateFibonacciSweep(uint32_t durationMs, bool spiral, const FibonacciSweepSettings &settings) {
+        const uint32_t started = millis();
+        uint32_t lastFrame = started, lastSweep = 0;
         FibonacciDirectionCycle directions;
-        unsigned face=directions.nextFace();
-        TextureState texture(MODE_LINEAR_FLOW,RainbowColors_p,1280.0f/max(uint32_t(1),settings.colorCycleMs));
-        const uint32_t sweepMs=max(uint32_t(1),settings.sweepMs);
-        const uint32_t hold=min(settings.edgeHoldMs,(sweepMs-1)/2);
-        while(TestDemo::routineTimeRemaining(uint32_t(millis()-started),durationMs)) {
-            const uint32_t now=millis(),elapsed=uint32_t(now-started),sweep=elapsed/sweepMs;
-            const bool newSweep=sweep!=lastSweep;
-            if(newSweep) { face=directions.nextFace();lastSweep=sweep; }
-            if(elapsed==0 || newSweep) {
-                const char *faceNames[]={"-X","+X","-Y","+Y"};
-                Serial.printf("%s | from=%s | sweep=%lums | turn=%.1f degrees/plane | trail=%u planes including head | cycling Rainbow\n",
-                    spiral ? "Fibonacci Spiral" : "Fibonacci",faceNames[face],
-                    (unsigned long)sweepMs,double(settings.degreesPerPlane),
+        unsigned face = directions.nextFace();
+        TextureState texture(MODE_LINEAR_FLOW, RainbowColors_p, 1280.0f / max(uint32_t(1), settings.colorCycleMs));
+        const uint32_t sweepMs = max(uint32_t(1), settings.sweepMs);
+        const uint32_t hold = min(settings.edgeHoldMs, (sweepMs - 1) / 2);
+        while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
+            const uint32_t now = millis(), elapsed = uint32_t(now - started), sweep = elapsed / sweepMs;
+            const bool newSweep = sweep != lastSweep;
+            if (newSweep) {
+                face = directions.nextFace();
+                lastSweep = sweep;
+            }
+            if (elapsed == 0 || newSweep) {
+                const char *faceNames[] = {"-X", "+X", "-Y", "+Y"};
+                Serial.printf(
+                    "%s | from=%s | sweep=%lums | turn=%.1f degrees/plane | trail=%u planes including head | cycling Rainbow\n",
+                    spiral ? "Fibonacci Spiral" : "Fibonacci", faceNames[face], (unsigned long)sweepMs,
+                    double(settings.degreesPerPlane),
                     spiral ? settings.spiralTrailPlanes : settings.scaffoldTrailPlanes);
             }
-            texture.advance(uint32_t(now-lastFrame));lastFrame=now;
-            const unsigned axis=face/2;
-            const float normalHalf=axis==0 ? RNDR_CX : axis==1 ? RNDR_CY : RNDR_CZ;
-            const float halfU=axis==0 ? RNDR_CY : RNDR_CX;
-            const float halfV=axis==2 ? RNDR_CY : RNDR_CZ;
-            const float progress=constrain((float(elapsed%sweepMs)-hold)/(sweepMs-2*hold),0.0f,1.0f);
-            const float distance=2*normalHalf*progress;
-            const unsigned trailPlanes=max(1u,spiral ? settings.spiralTrailPlanes : settings.scaffoldTrailPlanes);
-            auto drawAt=[&](float position,uint8_t brightness) {
-                const float depth=(face&1 ? 1.0f : -1.0f)*(normalHalf-position);
-                const float angle=position*settings.degreesPerPlane*(PI/180);
-                const float c=cosf(angle),s=sinf(angle);
+            texture.advance(uint32_t(now - lastFrame));
+            lastFrame = now;
+            const unsigned axis = face / 2;
+            const float normalHalf = axis == 0 ? RNDR_CX : axis == 1 ? RNDR_CY : RNDR_CZ;
+            const float halfU = axis == 0 ? RNDR_CY : RNDR_CX;
+            const float halfV = axis == 2 ? RNDR_CY : RNDR_CZ;
+            const float progress = constrain((float(elapsed % sweepMs) - hold) / (sweepMs - 2 * hold), 0.0f, 1.0f);
+            const float distance = 2 * normalHalf * progress;
+            const unsigned trailPlanes = max(1u, spiral ? settings.spiralTrailPlanes : settings.scaffoldTrailPlanes);
+            auto drawAt = [&](float position, uint8_t brightness) {
+                const float depth = (face & 1 ? 1.0f : -1.0f) * (normalHalf - position);
+                const float angle = position * settings.degreesPerPlane * (PI / 180);
+                const float c = cosf(angle), s = sinf(angle);
                 GeometryEngine::PlaneFrame3D plane;
-                plane.center={RNDR_CX,RNDR_CY,RNDR_CZ};
-                if(axis==0) { plane.center.x+=depth;plane.u={0,c,s};plane.v={0,-s,c}; }
-                else { plane.center.y+=depth;plane.u={c,0,s};plane.v={-s,0,c}; }
-                if(spiral) GeometryEngine::drawFibonacciSpiral3D(plane,halfU,halfV,texture,brightness);
-                else drawScaffold(plane,halfU,halfV,texture,brightness);
+                plane.center = {RNDR_CX, RNDR_CY, RNDR_CZ};
+                if (axis == 0) {
+                    plane.center.x += depth;
+                    plane.u = {0, c, s};
+                    plane.v = {0, -s, c};
+                } else {
+                    plane.center.y += depth;
+                    plane.u = {c, 0, s};
+                    plane.v = {-s, 0, c};
+                }
+                if (spiral)
+                    GeometryEngine::drawFibonacciSpiral3D(plane, halfU, halfV, texture, brightness);
+                else
+                    drawScaffold(plane, halfU, halfV, texture, brightness);
             };
             clearAll();
-            const int passedPlane=int(floorf(distance));
-            const int firstPlane=max(0,passedPlane-int(trailPlanes)+1);
-            for(int plane=firstPlane;plane<=passedPlane;++plane) {
-                const float age=distance-plane;
-                const uint8_t brightness=uint8_t(255*constrain(1-age/trailPlanes,0.0f,1.0f));
-                if(brightness) drawAt(float(plane),brightness);
+            const int passedPlane = int(floorf(distance));
+            const int firstPlane = max(0, passedPlane - int(trailPlanes) + 1);
+            for (int plane = firstPlane; plane <= passedPlane; ++plane) {
+                const float age = distance - plane;
+                const uint8_t brightness = uint8_t(255 * constrain(1 - age / trailPlanes, 0.0f, 1.0f));
+                if (brightness) drawAt(float(plane), brightness);
             }
             // The only moving pattern is the leader. At an integer plane it
             // coincides with its impression; strongest-hue blending prevents
             // duplicate brightness. Material color cycling remains continuous.
-            drawAt(distance,255);
+            drawAt(distance, 255);
             showCube();
-            const uint32_t spent=uint32_t(millis()-now);
-            if(spent<settings.frameMs) delay(settings.frameMs-spent);else yield();
+            const uint32_t spent = uint32_t(millis() - now);
+            if (spent < settings.frameMs)
+                delay(settings.frameMs - spent);
+            else
+                yield();
         }
     }
 
     static void animateFibonacci(uint32_t durationMs) {
         // Spiral is disabled after audition; retain its sweep/geometry for later.
-        animateFibonacciSweep(durationMs,false,FibonacciSweepSettings{});
+        animateFibonacciSweep(durationMs, false, FibonacciSweepSettings{});
     }
 
     enum class PrimeStudy { CoprimeWeave, PrimeSymmetry };
     struct PrimeStudySettings {
-        uint32_t frameMs=16; // No wait of its own: showCube() holds 60 a second.
-        uint32_t colorCycleMs=TestDemo::ArmComparison::colorCycleMs;
-        float ribbonHalfWidthFraction=.22f;
-        float ribbonSpeedMultiplier=2.0f;
-        float ribbonTumblePhaseRate=TestDemo::ArmComparison::tumblePhaseRate;
-        float primeTumblePhaseRate=TestDemo::ArmComparison::tumblePhaseRate;
-        float primeArmSpeedMultiplier=4.0f; // +300% arm motion; independent of shared tumble.
+        uint32_t frameMs = 16; // No wait of its own: showCube() holds 60 a second.
+        uint32_t colorCycleMs = TestDemo::ArmComparison::colorCycleMs;
+        float ribbonHalfWidthFraction = .22f;
+        float ribbonSpeedMultiplier = 2.0f;
+        float ribbonTumblePhaseRate = TestDemo::ArmComparison::tumblePhaseRate;
+        float primeTumblePhaseRate = TestDemo::ArmComparison::tumblePhaseRate;
+        float primeArmSpeedMultiplier = 4.0f; // +300% arm motion; independent of shared tumble.
     };
 
     // Geometric auditions, not particle simulations. One bounded frame loop
     // handles timing/colors; existing geometry helpers own all voxel coverage.
     static void animatePrimeStudy(uint32_t durationMs, PrimeStudy study,
                                    const PrimeStudySettings &settings) {
-        const uint32_t started=millis();
-        uint32_t lastFrame=started;
-        const float reach=max(1.0f,min(RNDR_CX,min(RNDR_CY,RNDR_CZ)));
-        const GeometryEngine::Point3 center{RNDR_CX,RNDR_CY,RNDR_CZ};
-        TextureState texture(MODE_LINEAR_FLOW,RainbowColors_p,1280.0f/max(uint32_t(1),settings.colorCycleMs));
-        const char *name=study==PrimeStudy::CoprimeWeave ? "Ribbons" : "Pinwheel Arms";
-        Serial.printf("%s | cycling Rainbow | target=%lums | color cycle=%lums\n",name,
-                      (unsigned long)settings.frameMs,(unsigned long)settings.colorCycleMs);
-        if (study==PrimeStudy::CoprimeWeave)
+        const uint32_t started = millis();
+        uint32_t lastFrame = started;
+        const float reach = max(1.0f, min(RNDR_CX, min(RNDR_CY, RNDR_CZ)));
+        const GeometryEngine::Point3 center{RNDR_CX, RNDR_CY, RNDR_CZ};
+        TextureState texture(MODE_LINEAR_FLOW, RainbowColors_p, 1280.0f / max(uint32_t(1), settings.colorCycleMs));
+        const char *name = study == PrimeStudy::CoprimeWeave ? "Ribbons" : "Pinwheel Arms";
+        Serial.printf("%s | cycling Rainbow | target=%lums | color cycle=%lums\n", name,
+                      (unsigned long)settings.frameMs, (unsigned long)settings.colorCycleMs);
+        if (study == PrimeStudy::CoprimeWeave)
             Serial.printf("Ribbons | motion=%.1fx | pivot=cube center | tumble phase=%.1f deg/s\n",
-                          double(settings.ribbonSpeedMultiplier),double(settings.ribbonTumblePhaseRate));
+                          double(settings.ribbonSpeedMultiplier), double(settings.ribbonTumblePhaseRate));
         else Serial.printf("Pinwheel Arms | arms=3/5/7 | arm speed=%.1fx | shared slow tumble\n",
                            double(settings.primeArmSpeedMultiplier));
-        while (TestDemo::routineTimeRemaining(uint32_t(millis()-started),durationMs)) {
-            const uint32_t now=millis(),elapsed=uint32_t(now-started);
-            texture.advance(uint32_t(now-lastFrame));lastFrame=now;
+        while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
+            const uint32_t now = millis(), elapsed = uint32_t(now - started);
+            texture.advance(uint32_t(now - lastFrame));
+            lastFrame = now;
             clearAll();
-            const float periods[]={5,7,11};
-            if (study==PrimeStudy::CoprimeWeave) {
+            const float periods[] = {5, 7, 11};
+            if (study == PrimeStudy::CoprimeWeave) {
                 // Rotate the whole local weave around the cube center. The
                 // width vectors rotate with the centerlines, preserving each
                 // ribbon's cross section and their relative arrangement.
-                const GeometryEngine::TumbleRotation rotation(GeometryEngine::tumbleAngles(
-                    float(elapsed)*.001f*settings.ribbonTumblePhaseRate,1.0f));
-                for (unsigned ribbon=0;ribbon<3;++ribbon) {
-                    const uint32_t period=max(uint32_t(1),uint32_t(periods[ribbon]*1000 /
-                        max(.01f,settings.ribbonSpeedMultiplier)));
-                    const float phase=TWO_PI*float(elapsed % period)/period;
-                    GeometryEngine::Point3 width{0,0,0};
-                    const float halfWidth=reach*settings.ribbonHalfWidthFraction;
-                    if (ribbon==0) width.z=halfWidth;
-                    else if (ribbon==1) width.x=halfWidth;
-                    else width.y=halfWidth;
-                    width=rotation.apply(width);
-                    GeometryEngine::drawRibbon3D([&](float t) -> GeometryEngine::Point3 {
-                        const float along=(2*t-1)*reach;
-                        const float bend=reach*.68f*sinf(TWO_PI*t+phase);
-                        const float drift=reach*.38f*sinf(PI*t+phase);
-                        const auto p=rotation.apply(ribbon==0 ? GeometryEngine::Point3{along,bend,drift} :
-                            ribbon==1 ? GeometryEngine::Point3{drift,along,bend} : GeometryEngine::Point3{bend,drift,along});
-                        return {center.x+p.x,center.y+p.y,center.z+p.z};
-                    },width,unsigned(ceilf(reach*8)),texture,uint8_t(ribbon*85));
+                const GeometryEngine::TumbleRotation
+                    rotation(GeometryEngine::tumbleAngles(float(elapsed) * .001f * settings.ribbonTumblePhaseRate,
+                                                          1.0f));
+                for (unsigned ribbon = 0; ribbon < 3; ++ribbon) {
+                    const uint32_t period =
+                        max(uint32_t(1), uint32_t(periods[ribbon] * 1000 / max(.01f, settings.ribbonSpeedMultiplier)));
+                    const float phase = TWO_PI * float(elapsed % period) / period;
+                    GeometryEngine::Point3 width{0, 0, 0};
+                    const float halfWidth = reach * settings.ribbonHalfWidthFraction;
+                    if (ribbon == 0)
+                        width.z = halfWidth;
+                    else if (ribbon == 1)
+                        width.x = halfWidth;
+                    else
+                        width.y = halfWidth;
+                    width = rotation.apply(width);
+                    GeometryEngine::drawRibbon3D(
+                        [&](float t) -> GeometryEngine::Point3 {
+                            const float along = (2 * t - 1) * reach;
+                            const float bend = reach * .68f * sinf(TWO_PI * t + phase);
+                            const float drift = reach * .38f * sinf(PI * t + phase);
+                            const auto p = rotation.apply(ribbon == 0   ? GeometryEngine::Point3{along, bend, drift}
+                                                          : ribbon == 1 ? GeometryEngine::Point3{drift, along, bend}
+                                                                        : GeometryEngine::Point3{bend, drift, along});
+                            return {center.x + p.x, center.y + p.y, center.z + p.z};
+                        },
+                        width, unsigned(ceilf(reach * 8)), texture, uint8_t(ribbon * 85));
                 }
             } else {
                 // Distinct radial orders occupy three orthogonal planes. Slow
                 // shared tumble changes the view without replacing arm motion.
-                const GeometryEngine::TumbleRotation rotation(
-                    GeometryEngine::tumbleAngles(float(elapsed)*.001f*settings.primeTumblePhaseRate,1.0f));
+                const GeometryEngine::TumbleRotation
+                    rotation(GeometryEngine::tumbleAngles(float(elapsed) * .001f * settings.primeTumblePhaseRate,
+                                                          1.0f));
                 // Match Pinwheel's circumscribed radius. An inscribed radius
                 // leaves diagonal arms buried inside the cube as it tumbles.
-                const float outerReach=.5f*sqrtf(float(RNDR_X)*RNDR_X+float(RNDR_Y)*RNDR_Y+float(RNDR_Z)*RNDR_Z);
-                const float innerReach=.13f*reach;
-                const unsigned arms[]={3,5,7};
+                const float outerReach =
+                    .5f * sqrtf(float(RNDR_X) * RNDR_X + float(RNDR_Y) * RNDR_Y + float(RNDR_Z) * RNDR_Z);
+                const float innerReach = .13f * reach;
+                const unsigned arms[] = {3, 5, 7};
                 // The arms reach past the faces: a piece this far out lights nothing.
-                const auto outside=[](float a,float b,float half) {
-                    constexpr float margin=.24f+1.2f; // drawSdfLine3D's reach.
-                    return min(a,b)>half+margin || max(a,b)<-half-margin;
+                const auto outside = [](float a, float b, float half) {
+                    constexpr float margin = .24f + 1.2f; // drawSdfLine3D's reach.
+                    return min(a, b) > half + margin || max(a, b) < -half - margin;
                 };
-                for (unsigned figure=0;figure<3;++figure) {
-                    const uint32_t spinPeriod=max(uint32_t(1),uint32_t(periods[figure]*2000 /
-                        max(.01f,settings.primeArmSpeedMultiplier)));
-                    const float phase=TWO_PI*float(elapsed % spinPeriod)/spinPeriod;
-                    for (unsigned arm=0;arm<arms[figure];++arm) {
-                        const unsigned samples=unsigned(ceilf(outerReach)); // The arms bend so little that one piece a light is enough.
-                        GeometryEngine::Point3 previous{0,0,0};
-                        for (unsigned sample=0;sample<=samples;++sample) {
-                            const float t=float(sample)/samples;
-                            const float angle=phase+TWO_PI*arm/arms[figure]+.45f*t*sinf(phase);
-                            const float r=innerReach+(outerReach-innerReach)*t;
-                            const float u=r*cosf(angle),v=r*sinf(angle);
-                            auto point=rotation.apply(figure==0 ? GeometryEngine::Point3{u,v,0} :
-                                figure==1 ? GeometryEngine::Point3{0,u,v} : GeometryEngine::Point3{v,0,u});
-                            if (sample && !outside(previous.x,point.x,RNDR_CX) && !outside(previous.y,point.y,RNDR_CY) &&
-                                !outside(previous.z,point.z,RNDR_CZ)) {
+                for (unsigned figure = 0; figure < 3; ++figure) {
+                    const uint32_t spinPeriod = max(uint32_t(1), uint32_t(periods[figure] * 2000 /
+                                                                          max(.01f, settings.primeArmSpeedMultiplier)));
+                    const float phase = TWO_PI * float(elapsed % spinPeriod) / spinPeriod;
+                    for (unsigned arm = 0; arm < arms[figure]; ++arm) {
+                        const unsigned samples =
+                            unsigned(ceilf(outerReach)); // The arms bend so little that one piece a light is enough.
+                        GeometryEngine::Point3 previous{0, 0, 0};
+                        for (unsigned sample = 0; sample <= samples; ++sample) {
+                            const float t = float(sample) / samples;
+                            const float angle = phase + TWO_PI * arm / arms[figure] + .45f * t * sinf(phase);
+                            const float r = innerReach + (outerReach - innerReach) * t;
+                            const float u = r * cosf(angle), v = r * sinf(angle);
+                            auto point = rotation.apply(figure == 0   ? GeometryEngine::Point3{u, v, 0}
+                                                        : figure == 1 ? GeometryEngine::Point3{0, u, v}
+                                                                      : GeometryEngine::Point3{v, 0, u});
+                            if (sample && !outside(previous.x, point.x, RNDR_CX) &&
+                                !outside(previous.y, point.y, RNDR_CY) && !outside(previous.z, point.z, RNDR_CZ)) {
                                 // Full value (as Pinwheel
                                 // Arms): lift each Rainbow color so its
                                 // brightest channel is 255 (raw Rainbow peaks
                                 // at 67% on orange, yellow, teal and purple).
-                                const CRGB color=PaletteUtils::fullValue(texture.getFlowColor(uint8_t(figure*85+t*42)));
-                                GeometryEngine::drawSdfLine3D(center.x+previous.x,center.y+previous.y,center.z+previous.z,
-                                    center.x+point.x,center.y+point.y,center.z+point.z,.24f,color,false,true);
+                                const CRGB color =
+                                    PaletteUtils::fullValue(texture.getFlowColor(uint8_t(figure * 85 + t * 42)));
+                                GeometryEngine::drawSdfLine3D(center.x + previous.x, center.y + previous.y,
+                                                              center.z + previous.z, center.x + point.x,
+                                                              center.y + point.y, center.z + point.z, .24f, color,
+                                                              false, true);
                             }
-                            previous=point;
+                            previous = point;
                         }
                     }
                 }
             }
             showCube();
-            const uint32_t spent=uint32_t(millis()-now);
-            if (spent<settings.frameMs) delay(settings.frameMs-spent); else yield();
+            const uint32_t spent = uint32_t(millis() - now);
+            if (spent < settings.frameMs)
+                delay(settings.frameMs - spent);
+            else
+                yield();
         }
     }
 
     static void animateCoprimeWeave(uint32_t durationMs) {
-        animatePrimeStudy(durationMs,PrimeStudy::CoprimeWeave,PrimeStudySettings{});
+        animatePrimeStudy(durationMs, PrimeStudy::CoprimeWeave, PrimeStudySettings{});
     }
     static void animatePrimeSymmetry(uint32_t durationMs) {
-        animatePrimeStudy(durationMs,PrimeStudy::PrimeSymmetry,PrimeStudySettings{});
+        animatePrimeStudy(durationMs, PrimeStudy::PrimeSymmetry, PrimeStudySettings{});
     }
 
     // ==========================================
@@ -773,15 +828,55 @@ public:
     // ==========================================
     
     // --- Hyperbolic Paraboloid ---
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, CRGBPalette16 pal, ShaderMode sMode, float flexRate = 60.0f) { animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, sMode, pal, flexRate); }
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, CRGB::HTMLColorCode colorCode, float flexRate = 60.0f) { animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, MODE_SOLID, CRGBPalette16(CRGB(colorCode)), flexRate); }
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, CRGB color, float flexRate = 60.0f) { animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, MODE_SOLID, CRGBPalette16(color), flexRate); }
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, ShaderMode sMode, float flexRate = 60.0f) { animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, sMode, PaletteUtils::getSmartPalette(sMode), flexRate); }
-    
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float degreesPerSecond, Orientation axis, CRGBPalette16 pal, ShaderMode sMode, float flexRate = 60.0f) { float sx = (axis == AXIS_X) ? degreesPerSecond : 0.0f; float sy = (axis == AXIS_Y) ? degreesPerSecond : 0.0f; float sz = (axis == AXIS_Z) ? degreesPerSecond : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, sMode, pal, flexRate); }
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float degreesPerSecond, Orientation axis, CRGB::HTMLColorCode colorCode, float flexRate = 60.0f) { float sx = (axis == AXIS_X) ? degreesPerSecond : 0.0f; float sy = (axis == AXIS_Y) ? degreesPerSecond : 0.0f; float sz = (axis == AXIS_Z) ? degreesPerSecond : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, MODE_SOLID, CRGBPalette16(CRGB(colorCode)), flexRate); }
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float degreesPerSecond, Orientation axis, CRGB color, float flexRate = 60.0f) { float sx = (axis == AXIS_X) ? degreesPerSecond : 0.0f; float sy = (axis == AXIS_Y) ? degreesPerSecond : 0.0f; float sz = (axis == AXIS_Z) ? degreesPerSecond : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, MODE_SOLID, CRGBPalette16(color), flexRate); }
-    static void animateHyperbolicParaboloid(uint32_t durationMs, float degreesPerSecond, Orientation axis, ShaderMode sMode, float flexRate = 60.0f) { float sx = (axis == AXIS_X) ? degreesPerSecond : 0.0f; float sy = (axis == AXIS_Y) ? degreesPerSecond : 0.0f; float sz = (axis == AXIS_Z) ? degreesPerSecond : 0.0f; animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, sMode, PaletteUtils::getSmartPalette(sMode), flexRate); }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, CRGBPalette16 pal,
+                                            ShaderMode sMode, float flexRate = 60.0f) {
+        animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, sMode, pal, flexRate);
+    }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ,
+                                            CRGB::HTMLColorCode colorCode, float flexRate = 60.0f) {
+        animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, MODE_SOLID, CRGBPalette16(CRGB(colorCode)),
+                                            flexRate);
+    }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, CRGB color,
+                                            float flexRate = 60.0f) {
+        animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, MODE_SOLID, CRGBPalette16(color), flexRate);
+    }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float rotX, float rotY, float rotZ, ShaderMode sMode,
+                                            float flexRate = 60.0f) {
+        animateHyperbolicParaboloidInternal(durationMs, rotX, rotY, rotZ, sMode, PaletteUtils::getSmartPalette(sMode),
+                                            flexRate);
+    }
+
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float degreesPerSecond, Orientation axis,
+                                            CRGBPalette16 pal, ShaderMode sMode, float flexRate = 60.0f) {
+        float sx = (axis == AXIS_X) ? degreesPerSecond : 0.0f;
+        float sy = (axis == AXIS_Y) ? degreesPerSecond : 0.0f;
+        float sz = (axis == AXIS_Z) ? degreesPerSecond : 0.0f;
+        animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, sMode, pal, flexRate);
+    }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float degreesPerSecond, Orientation axis,
+                                            CRGB::HTMLColorCode colorCode, float flexRate = 60.0f) {
+        float sx = (axis == AXIS_X) ? degreesPerSecond : 0.0f;
+        float sy = (axis == AXIS_Y) ? degreesPerSecond : 0.0f;
+        float sz = (axis == AXIS_Z) ? degreesPerSecond : 0.0f;
+        animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, MODE_SOLID, CRGBPalette16(CRGB(colorCode)),
+                                            flexRate);
+    }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float degreesPerSecond, Orientation axis, CRGB color,
+                                            float flexRate = 60.0f) {
+        float sx = (axis == AXIS_X) ? degreesPerSecond : 0.0f;
+        float sy = (axis == AXIS_Y) ? degreesPerSecond : 0.0f;
+        float sz = (axis == AXIS_Z) ? degreesPerSecond : 0.0f;
+        animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, MODE_SOLID, CRGBPalette16(color), flexRate);
+    }
+    static void animateHyperbolicParaboloid(uint32_t durationMs, float degreesPerSecond, Orientation axis,
+                                            ShaderMode sMode, float flexRate = 60.0f) {
+        float sx = (axis == AXIS_X) ? degreesPerSecond : 0.0f;
+        float sy = (axis == AXIS_Y) ? degreesPerSecond : 0.0f;
+        float sz = (axis == AXIS_Z) ? degreesPerSecond : 0.0f;
+        animateHyperbolicParaboloidInternal(durationMs, sx, sy, sz, sMode, PaletteUtils::getSmartPalette(sMode),
+                                            flexRate);
+    }
 
     // --- Sine Waves ---
     // Every wave is on whole lights (Sine Wave Crisp promoted after the
@@ -797,13 +892,15 @@ public:
             float tipped, wz;
             const auto place = [&](float step) {
                 const float along = step - alongCenter;
-                const float height = GeometryEngine::sineWaveHeight(sqrtf(u * u + along * along), angleScale, phase, amplitude);
+                const float height =
+                    GeometryEngine::sineWaveHeight(sqrtf(u * u + along * along), angleScale, phase, amplitude);
                 tipped = alongCenter + along * cosine - height * sine;
                 wz = RNDR_CZ + along * sine + height * cosine;
             };
             const auto color = [&]() {
                 const int a = constrain(int(lroundf(tipped)), 0, alongSize - 1);
-                return tex.getColor(aroundY ? a : cross, aroundY ? cross : a, constrain(int(lroundf(wz)), 0, RNDR_Z - 1));
+                return tex.getColor(aroundY ? a : cross, aroundY ? cross : a,
+                                    constrain(int(lroundf(wz)), 0, RNDR_Z - 1));
             };
             const auto light = [&]() {
                 const int a = lroundf(tipped), z = lroundf(wz);
@@ -816,7 +913,10 @@ public:
                 light();
                 // Tipping stretches part of the sheet; fill the row it skips.
                 const int row = lroundf(tipped);
-                if (step && abs(row - previous) > 1) { place(step - 0.5f); light(); }
+                if (step && abs(row - previous) > 1) {
+                    place(step - 0.5f);
+                    light();
+                }
                 previous = row;
             }
         }
@@ -840,7 +940,8 @@ public:
             lastFrame = now;
             const uint16_t phase = uint16_t(fmodf(waveSpeed * elapsed, 360.0f) * (65536.0f / 360.0f));
             clearAll();
-            drawRockingWave(phase, maxTilt * sinf(TWO_PI * elapsed / rockPeriodMs), amplitude, angleScale, aroundY, tex);
+            drawRockingWave(phase, maxTilt * sinf(TWO_PI * elapsed / rockPeriodMs), amplitude, angleScale, aroundY,
+                            tex);
             showCube();
             yield();
         }

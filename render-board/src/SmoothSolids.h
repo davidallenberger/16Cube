@@ -47,7 +47,8 @@ struct SmoothSolids {
         const uint32_t started = millis();
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
             clearAll();
-            draw(solid, GeometryEngine::tumbleAngles(0.2f * float(uint32_t(millis() - started)), tumbleSpeed), pair.c1, pair.c2);
+            draw(solid, GeometryEngine::tumbleAngles(0.2f * float(uint32_t(millis() - started)), tumbleSpeed), pair.c1,
+                 pair.c2);
             showCube();
             yield();
         }

@@ -7,11 +7,11 @@
 //   Copyright (c) 2026 Peter Organisciak
 //   MIT License; the full text is in docs/licenses/CUBE-LIGHT-MIT.txt
 //
-// Cube Light runs on a 10^3 cube at ~60 fps; the ports keep its look
-// on our canvas: lengths and speeds scale with the cube's size (16/10),
-// counts with its floor area (rain, one drop per column) or volume (static),
-// and per-frame fades become per-second fades. Its beat is a bass-onset envelope (1 on a beat,
-// falling to 0 over 0.25 s); ours comes from the shared beat clock.
+// Cube Light runs on a 10^3 cube at ~60 fps; the ports keep its look on our
+// canvas: lengths and speeds scale with the cube's size (16/10), counts with
+// its floor area (rain, one drop per column) or volume (static), and per-frame
+// fades become per-second fades. Its beat is a bass-onset envelope (1 on a
+// beat, falling to 0 over 0.25 s); ours comes from the shared beat clock.
 //
 // The cards are in AudioCubeLight.cpp. What they share, and the Rotating
 // Planes look that Lattice also shows, is here.
@@ -63,7 +63,8 @@ namespace AudioCards {
                 for (int z = 0; z < RNDR_Z; ++z)
                     for (int y = 0; y < RNDR_Y; ++y)
                         for (int x = 0; x < RNDR_X; ++x) {
-                            const float d = fabsf(ux * (x - RNDR_CX) + uy * (y - RNDR_CY) + uz * (z - RNDR_CZ) - offset);
+                            const float d =
+                                fabsf(ux * (x - RNDR_CX) + uy * (y - RNDR_CY) + uz * (z - RNDR_CZ) - offset);
                             if (d > thickness) continue;
                             maxVoxel(x, y, z, scaled(colors[pi], 1.0f - d / thickness));
                         }

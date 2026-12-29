@@ -416,18 +416,20 @@ void Rubiks::animateTurn(int axis, int layer, int dir, uint16_t duration_ms) {
         const float angle = dir * (PI / 4.0f) * (1.0f - cosf(PI * gone / duration_ms));
         const float cs = cosf(angle), sn = sinf(angle);
         clearAll();
-        for (uint8_t x = 0; x < RNDR_X; ++x) for (uint8_t y = 0; y < RNDR_Y; ++y) for (uint8_t z = 0; z < RNDR_Z; ++z) {
-            int at[3] = {x, y, z};
-            int cubie, local;
-            if (mapToLocal(at[axis], cubie, local) && (layer == 3 || cubie == layer)) {
-                // Where this light's color comes from: turn back by the angle.
-                const float vb = at[b] - mid, vc = at[c] - mid;
-                at[b] = int(roundf(vb * cs + vc * sn + mid));
-                at[c] = int(roundf(-vb * sn + vc * cs + mid));
-                if (at[b] < 0 || at[b] >= RNDR_X || at[c] < 0 || at[c] >= RNDR_X) continue;
-            }
-            setVoxel(x, y, z, getStaticVoxelColor(at[0], at[1], at[2]));
-        }
+        for (uint8_t x = 0; x < RNDR_X; ++x)
+            for (uint8_t y = 0; y < RNDR_Y; ++y)
+                for (uint8_t z = 0; z < RNDR_Z; ++z) {
+                    int at[3] = {x, y, z};
+                    int cubie, local;
+                    if (mapToLocal(at[axis], cubie, local) && (layer == 3 || cubie == layer)) {
+                        // Where this light's color comes from: turn back by the angle.
+                        const float vb = at[b] - mid, vc = at[c] - mid;
+                        at[b] = int(roundf(vb * cs + vc * sn + mid));
+                        at[c] = int(roundf(-vb * sn + vc * cs + mid));
+                        if (at[b] < 0 || at[b] >= RNDR_X || at[c] < 0 || at[c] >= RNDR_X) continue;
+                    }
+                    setVoxel(x, y, z, getStaticVoxelColor(at[0], at[1], at[2]));
+                }
         showCube();
         delay(5);
     }
@@ -644,7 +646,10 @@ void Rubiks::run() {
                 }
                 moved = true; 
             }
-            if (moved) { lastInputTime = millis(); showLayer = true; }
+            if (moved) {
+                lastInputTime = millis();
+                showLayer = true;
+            }
         }
 
         clearAll();

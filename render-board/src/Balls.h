@@ -54,7 +54,12 @@ class Balls {
     }
 
     // Box balls have no lifetime or per-particle drag, so 200 fit in the shared arena.
-    struct BoxBall { bool active; uint8_t type; ParticleEngine::Motion motion; CRGB color; };
+    struct BoxBall {
+        bool active;
+        uint8_t type;
+        ParticleEngine::Motion motion;
+        CRGB color;
+    };
     using BoxPool = ParticleEngine::ParticlePool<BoxBall>;
     static_assert(BoxPool::capacity >= 200, "Box must fit 200 balls in the shared arena");
 
@@ -239,7 +244,10 @@ public:
         int spawned = 0;
         constexpr uint8_t singleVoxelMaxSize = 2;
         constexpr uint32_t colorFadeUs = 250000;
-        struct LitVoxel { uint16_t index; CRGB color; };
+        struct LitVoxel {
+            uint16_t index;
+            CRGB color;
+        };
         // Store only occupied voxels. The animation task runs one scene at a time.
         static LitVoxel voxelFrames[2][UINT8_MAX];
         auto* previousVoxels = voxelFrames[0];
@@ -336,7 +344,7 @@ public:
                 }
             }
             std::sort(currentVoxels, currentVoxels + currentCount,
-                      [](const LitVoxel& a, const LitVoxel& b) { return a.index < b.index; });
+                      [](const LitVoxel &a, const LitVoxel &b) { return a.index < b.index; });
             const uint32_t now = micros();
             const int maxChange = (255 * min(now - lastDraw, colorFadeUs) + colorFadeUs - 1) / colorFadeUs;
             lastDraw = now;
@@ -434,7 +442,7 @@ public:
                     const auto& other = balls[j].motion.position;
                     const float dx = p.x - other.x, dy = p.y - other.y, dz = p.z - other.z;
                     const float contact = r + balls[j].radius;
-                    if (dx*dx + dy*dy + dz*dz < contact * contact) {
+                    if (dx * dx + dy * dy + dz * dz < contact * contact) {
                         overlaps = true;
                         break;
                     }

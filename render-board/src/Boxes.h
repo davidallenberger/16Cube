@@ -15,8 +15,12 @@ class Boxes {
             const uint32_t now = millis();
             const int step = (now - started) / max(uint32_t(1), moveMs);
             if (step >= steps) return;
-            tex.advance(now - lastFrame); lastFrame = now;
-            clearAll(); draw(step); showCube(); yield();
+            tex.advance(now - lastFrame);
+            lastFrame = now;
+            clearAll();
+            draw(step);
+            showCube();
+            yield();
         }
     }
 
@@ -58,7 +62,8 @@ class Boxes {
         });
     }
 
-    static void animatePulseBoxSequenceInternal(uint8_t iterations, bool travel, RenderMode rMode, ShaderMode sMode, CRGBPalette16 pal, uint32_t moveMs) {
+    static void animatePulseBoxSequenceInternal(uint8_t iterations, bool travel, RenderMode rMode, ShaderMode sMode,
+                                                CRGBPalette16 pal, uint32_t moveMs) {
         if (iterations == 0) return;
         TextureState tex(sMode, pal, 1.0f);
         for (int i = 0; i < iterations - 1; i++) animateFastCornerPulse(rMode, tex, travel, moveMs);
@@ -88,16 +93,19 @@ public:
     }
 
     // --- animatePulseBoxSequence ---
-    static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode, CRGBPalette16 pal, ShaderMode sMode, uint32_t moveMs = 44) {
+    static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode, CRGBPalette16 pal,
+                                        ShaderMode sMode, uint32_t moveMs = 44) {
         pal = Shapes::applyShapeColorHacks(SHAPE_BOX, pal, sMode);
         animatePulseBoxSequenceInternal(iterations, travel, rMode, sMode, pal, moveMs);
     }
     //If you just pass an HTMLColorCode, it implies solid
-    static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t moveMs = 44) {
+    static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode,
+                                        CRGB::HTMLColorCode colorCode, uint32_t moveMs = 44) {
         animatePulseBoxSequence(iterations, travel, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, moveMs);
     }
     //If you just pass a ShaderMode for something like hiphotic, it implies an ignored palette
-    static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode, ShaderMode sMode, uint32_t moveMs = 44) {
+    static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode, ShaderMode sMode,
+                                        uint32_t moveMs = 44) {
         animatePulseBoxSequence(iterations, travel, rMode, RainbowColors_p, sMode, moveMs);
     }
 
@@ -111,7 +119,9 @@ public:
     // fades from one to the next. Over another box it blends instead of dimming.
     static void drawSmoothBox(float x, float y, float z, float r, const TextureState &tex) {
         const auto low = [r](float center) { return uint8_t(max(0, int(ceilf(center - r - 1.0f)))); };
-        const auto high = [r](float center, int size) { return uint8_t(min(size - 1, int(floorf(center + r + 1.0f)))); };
+        const auto high = [r](float center, int size) {
+            return uint8_t(min(size - 1, int(floorf(center + r + 1.0f))));
+        };
         GeometryEngine::rasterFastBox(low(x), low(y), low(z), high(x, RNDR_X), high(y, RNDR_Y), high(z, RNDR_Z),
                                       RENDER_SOLID, [&](uint8_t px, uint8_t py, uint8_t pz) {
             const uint8_t cover = scale8(scale8(boxCoverage(px, x, r), boxCoverage(py, y, r)), boxCoverage(pz, z, r));
@@ -228,10 +238,12 @@ public:
                 acrossX[x][i] = d * d;
             }
             for (unsigned j = 0; j < cells; ++j) {
-                const float dx = texture.seeds[i][0] - texture.seeds[j][0], dy = texture.seeds[i][1] - texture.seeds[j][1],
+                const float dx = texture.seeds[i][0] - texture.seeds[j][0],
+                            dy = texture.seeds[i][1] - texture.seeds[j][1],
                             dz = texture.seeds[i][2] - texture.seeds[j][2];
                 // A hair wide, so rounding never skips a light that needs the blend.
-                border[i][j] = 2.01f * texture.settings.cellBlendVoxels * max(0.001f, sqrtf(dx * dx + dy * dy + dz * dz)) + 0.01f;
+                border[i][j] =
+                    2.01f * texture.settings.cellBlendVoxels * max(0.001f, sqrtf(dx * dx + dy * dy + dz * dz)) + 0.01f;
             }
         }
         for (int z = 0; z < RNDR_Z; ++z) {
@@ -247,8 +259,15 @@ public:
                     unsigned closest = 0, runner = 0;
                     for (unsigned i = 0; i < cells; ++i) {
                         const float d = across[i] + rest[i];
-                        if (d < first) { second = first; runner = closest; first = d; closest = i; }
-                        else if (d < second) { second = d; runner = i; }
+                        if (d < first) {
+                            second = first;
+                            runner = closest;
+                            first = d;
+                            closest = i;
+                        } else if (d < second) {
+                            second = d;
+                            runner = i;
+                        }
                     }
                     setVoxel(x, y, z, second - first > border[closest][runner] ? texture.cellColors[closest]
                              : texture.sample(x - RNDR_CX, y - RNDR_CY, z - RNDR_CZ, palette));
@@ -309,7 +328,10 @@ public:
             for (uint8_t x = 0; x < RNDR_X; ++x)
                 for (uint8_t y = 0; y < RNDR_Y; ++y)
                     for (uint8_t z = 0; z < RNDR_Z; ++z)
-                        setVoxel(x, y, z, ColorFromPalette(palette, TextureDetail::wavingCellIndex(x, y, z, elapsedMs, calmDepth), 255, LINEARBLEND));
+                        setVoxel(x, y, z,
+                                 ColorFromPalette(palette,
+                                                  TextureDetail::wavingCellIndex(x, y, z, elapsedMs, calmDepth), 255,
+                                                  LINEARBLEND));
             showCube();
             yield();
         }

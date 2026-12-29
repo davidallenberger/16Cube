@@ -75,7 +75,9 @@ inline const char *parseHead(const char *msg, Settings &s) {
     if (v[0] > 1 || v[1] >= unsigned(TEXT_COLORS + PALETTES) || v[2] >= unsigned(BACKGROUNDS) ||
         v[3] >= unsigned(PALETTES)) return nullptr;
     s.live = live;
-    s.size = uint8_t(v[0]); s.color = uint8_t(v[1]); s.background = uint8_t(v[2]);
+    s.size = uint8_t(v[0]);
+    s.color = uint8_t(v[1]);
+    s.background = uint8_t(v[2]);
     s.palette = uint8_t(v[3]);
     return msg + 4 + used;
 }
@@ -119,7 +121,10 @@ inline bool compile(const char *msg, Settings &s, char *out, size_t room, int &c
         ++p;
         bool shimmer = false;
         char turn = 0;
-        if (*p == 'C') { shimmer = true; ++p; }
+        if (*p == 'C') {
+            shimmer = true;
+            ++p;
+        }
         if (*p == 'R' || *p == 'L') turn = *p++;
         if (*p < '0' || *p > '9') return false;
         int number = 0, digits = 0;
@@ -132,7 +137,8 @@ inline bool compile(const char *msg, Settings &s, char *out, size_t room, int &c
             k += snprintf(t + k, sizeof(t) - k, "%u`", unsigned(pic.first));
         } else {
             k += snprintf(t + k, sizeof(t) - k, "(");
-            for (int f = 0; f < pic.count; ++f) k += snprintf(t + k, sizeof(t) - k, f ? ".%u" : "%u", unsigned(pic.first + f));
+            for (int f = 0; f < pic.count; ++f)
+                k += snprintf(t + k, sizeof(t) - k, f ? ".%u" : "%u", unsigned(pic.first + f));
             snprintf(t + k, sizeof(t) - k, ")`");
         }
         if (!put(t)) return false;

@@ -20,11 +20,12 @@ namespace {
     // A wall light with no open space around it: the inside of a block. It
     // stays dark, so the maze, dots and chasers stand apart.
     bool inside(const Logic &game, int u, int z) {
-        for (int dz = -1; dz <= 1; ++dz) for (int du = -1; du <= 1; ++du) {
-            const int nu = u + du, nz = z + dz;
-            if (nu < 0 || nu >= Face2D::W || nz < 0 || nz >= Face2D::H) continue;
-            if (game.at(nu, nz) != Logic::WALL) return false;
-        }
+        for (int dz = -1; dz <= 1; ++dz)
+            for (int du = -1; du <= 1; ++du) {
+                const int nu = u + du, nz = z + dz;
+                if (nu < 0 || nu >= Face2D::W || nz < 0 || nz >= Face2D::H) continue;
+                if (game.at(nu, nz) != Logic::WALL) return false;
+            }
         return true;
     }
 
@@ -32,7 +33,9 @@ namespace {
         for (int z = 0; z < Face2D::H; ++z) {
             for (int u = 0; u < Face2D::W; ++u) {
                 switch (game.at(u, z)) {
-                    case Logic::WALL: if (!inside(game, u, z)) Face2D::dot(u, z, maze); break;
+                    case Logic::WALL:
+                        if (!inside(game, u, z)) Face2D::dot(u, z, maze);
+                        break;
                     case Logic::PELLET: Face2D::dot(u, z, PELLET); break;
                     case Logic::HOUSE: Face2D::dot(u, z, HOUSE); break;
                     case Logic::BIG: Face2D::dot(u, z, Face2D::fullHue(uint8_t(millis() / 5 + u * 8 + z * 8))); break;
@@ -77,11 +80,12 @@ namespace {
     void showRing(int cu, int cz, const CRGB &color) {
         for (int r = 0; r <= Face2D::W / 2 + 3; ++r) {
             clearAll();
-            for (int u = 0; u < Face2D::W; ++u) for (int z = 0; z < Face2D::H; ++z) {
-                const int a = abs(u - cu), b = abs(z - cz);
-                const int d = a > b ? a : b;
-                if (d <= r && d > r - 3) Face2D::dot(u, z, color);
-            }
+            for (int u = 0; u < Face2D::W; ++u)
+                for (int z = 0; z < Face2D::H; ++z) {
+                    const int a = abs(u - cu), b = abs(z - cz);
+                    const int d = a > b ? a : b;
+                    if (d <= r && d > r - 3) Face2D::dot(u, z, color);
+                }
             showCube();
             delay(45);
         }
@@ -116,7 +120,7 @@ void PelletChase2d::run() {
         showCube();
 
         if (event == Logic::Event::Won) {
-            for (int i = 0; i < 8; ++i) {  // the maze flashes
+            for (int i = 0; i < 8; ++i) { // the maze flashes
                 clearAll();
                 draw(game, true, i % 2 ? MAZE : CRGB(160, 160, 160));
                 showCube();

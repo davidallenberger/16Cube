@@ -57,7 +57,7 @@ anamorphic text, wrapped emblems; overlap blending skipped. See
 
 ## Audio routine ideas, by family
 
-All seven below were built as trial cards on 2026-11-29 (`AudioTrials.cpp`;
+All seven below were built as trial cards on 2026-11-29 (now in the `Audio*.cpp` card files;
 Music Sheet, Pond and Grain Crest became three cards on 2026-11-30). Status
 after audition goes in STATE.md.
 

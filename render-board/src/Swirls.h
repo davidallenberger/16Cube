@@ -70,7 +70,10 @@ public:
             elapsedSeconds += dt * settings.rate;
             if (effectFrameDue(tick)) {
                 hueFrames += settings.rate;
-                if (hueFrames >= huePeriod) { hueFrames -= huePeriod; hue += 2; }
+                if (hueFrames >= huePeriod) {
+                    hueFrames -= huePeriod;
+                    hue += 2;
+                }
                 if (settings.starfield && random8() < (10 + (settings.intensity >> 1)) * volumeScale) {
                     const Point3 v{sample(-7, 7) * referenceVelocity, sample(-7, 7) * referenceVelocity,
                                    sample(-7, 7) * referenceVelocity};
@@ -85,7 +88,7 @@ public:
                 advance(p, dt);
                 auto& pos = p.motion.position;
                 const float x = pos.x - center.x, y = pos.y - center.y, z = pos.z - center.z;
-                const float distance = sqrtf(x*x + y*y + z*z);
+                const float distance = sqrtf(x * x + y * y + z * z);
                 const float expand = (1 + (1 + (settings.speed >> 1)) * distance * 64.0f) * (42.0f / 400000.0f);
                 pos.x += dt * (expand * x + referenceVelocity * y);
                 pos.y += dt * (expand * y - referenceVelocity * x);
@@ -139,15 +142,17 @@ public:
                     display = {center.x + turned.x, center.y + turned.y, center.z + turned.z};
                     index = uint8_t(int((atan2f(local.y, local.x) + PI) * (256.0f / TWO_PI)) + int(hue));
                 } else {
-                    const float x = display.x-center.x, y = display.y-center.y, z = display.z-center.z;
-                    const float distance = sqrtf(x*x + y*y + z*z);
-                    if (colorControl == 0) index = uint8_t(min(180.0f, 180.0f * distance / ((RNDR_X+RNDR_Y+RNDR_Z)/6.0f)));
+                    const float x = display.x - center.x, y = display.y - center.y, z = display.z - center.z;
+                    const float distance = sqrtf(x * x + y * y + z * z);
+                    if (colorControl == 0)
+                        index = uint8_t(min(180.0f, 180.0f * distance / ((RNDR_X + RNDR_Y + RNDR_Z) / 6.0f)));
                     if (colorControl == 31) index = uint8_t(int(p.life * 42.0f / p.decay) >> 2);
                 }
                 auto color = ColorFromPalette(palette, index);
                 if (settings.starfield) color.nscale8(uint8_t(min(255.0f, 84.0f * p.life / p.decay)));
                 // Each star's nearest light at full color, as Black Hole.
-                if (!settings.starfield) SoftPoint::draw(display.x, display.y, display.z, PaletteUtils::fullValue(color));
+                if (!settings.starfield)
+                    SoftPoint::draw(display.x, display.y, display.z, PaletteUtils::fullValue(color));
                 else if (size == 0) drawParticlePoint(display, color);
                 else if (settings.trace) drawSmooth(display, color, false);
                 else drawBall(display, 0.65f + size / 64.0f, color, false);
@@ -161,7 +166,8 @@ public:
     // Inspired by WLED's Black Hole (Stepko, Andrew Tuline).
     // The stars glide between lights at full color instead of hopping; the center
     // stays one crisp light.
-    static void animateBlackHole(uint32_t durationMs, CRGBPalette16 pal, ShaderMode sMode, BlackHoleOrbit orbitStyle = ORBIT_SYNC) {
+    static void animateBlackHole(uint32_t durationMs, CRGBPalette16 pal, ShaderMode sMode,
+                                 BlackHoleOrbit orbitStyle = ORBIT_SYNC) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
 
@@ -453,12 +459,14 @@ public:
                     float rad = (anglePhase + offsetAngle - lagAngle) * 0.0174533f;
                     float cx = RNDR_CX + cos(rad) * radius, cy = RNDR_CY + sin(rad) * radius;
 
-                    uint8_t ix0 = max(0, (int)round(cx - thickness - 1)), ix1 = min((int)RNDR_X - 1, (int)round(cx + thickness + 1));
-                    uint8_t iy0 = max(0, (int)round(cy - thickness - 1)), iy1 = min((int)RNDR_Y - 1, (int)round(cy + thickness + 1));
+                    uint8_t ix0 = max(0, (int)round(cx - thickness - 1)),
+                            ix1 = min((int)RNDR_X - 1, (int)round(cx + thickness + 1));
+                    uint8_t iy0 = max(0, (int)round(cy - thickness - 1)),
+                            iy1 = min((int)RNDR_Y - 1, (int)round(cy + thickness + 1));
 
-                    for(uint8_t x = ix0; x <= ix1; x++) {
-                        for(uint8_t y = iy0; y <= iy1; y++) {
-                            float dx = cx - (float)x, dy = cy - (float)y, dist = sqrtf(dx*dx + dy*dy);
+                    for (uint8_t x = ix0; x <= ix1; x++) {
+                        for (uint8_t y = iy0; y <= iy1; y++) {
+                            float dx = cx - (float)x, dy = cy - (float)y, dist = sqrtf(dx * dx + dy * dy);
                             if (dist <= thickness) setVoxel(x, y, z, tex.getColor(x, y, z));
                         }
                     }
@@ -470,8 +478,14 @@ public:
             yield();
         }
     }
-    static void animateCyclone(uint32_t durationMs, int numStreamers, float volumePercent, CRGB::HTMLColorCode colorCode, float rps = 1.0f) { animateCyclone(durationMs, numStreamers, volumePercent, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, rps); }
-    static void animateCyclone(uint32_t durationMs, int numStreamers, float volumePercent, ShaderMode sMode, float rps = 1.0f) { animateCyclone(durationMs, numStreamers, volumePercent, RainbowColors_p, sMode, rps); }
+    static void animateCyclone(uint32_t durationMs, int numStreamers, float volumePercent,
+                               CRGB::HTMLColorCode colorCode, float rps = 1.0f) {
+        animateCyclone(durationMs, numStreamers, volumePercent, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, rps);
+    }
+    static void animateCyclone(uint32_t durationMs, int numStreamers, float volumePercent, ShaderMode sMode,
+                               float rps = 1.0f) {
+        animateCyclone(durationMs, numStreamers, volumePercent, RainbowColors_p, sMode, rps);
+    }
 
     // Four arms spiral up a funnel wall. They repeat every quarter turn, so at
     // fewer than about 25 frames a second they flicker instead of turning. The
@@ -484,8 +498,10 @@ public:
         const int numDebris = min(int(RNDR_Z) * 3, maxDebris);
         float dZ[maxDebris], dAng[maxDebris], dRadOffset[maxDebris], dSpeed[maxDebris];
         for (int i = 0; i < numDebris; i++) {
-            dZ[i] = random16(0, RNDR_Z * 10) / 10.0f; dAng[i] = random16(0, TWO_PI * 100) / 100.0f;
-            dRadOffset[i] = random16(10, 20) / 10.0f; dSpeed[i] = random16(10, 30) / 10.0f;
+            dZ[i] = random16(0, RNDR_Z * 10) / 10.0f;
+            dAng[i] = random16(0, TWO_PI * 100) / 100.0f;
+            dRadOffset[i] = random16(10, 20) / 10.0f;
+            dSpeed[i] = random16(10, 30) / 10.0f;
         }
         const float maxRadius = (RNDR_X - 1) / 2.0f, wallThickness = 1.5f;
         float funnelRadius[RNDR_Z];
@@ -497,7 +513,8 @@ public:
             const float seconds = (now - lastFrame) / 1000.0f;
             lastFrame = now;
             clearAll();
-            const float progress = float(now - startTime) / durationMs, currentRevs = startingRevs * (1.0f + progress * 2.5f);
+            const float progress = float(now - startTime) / durationMs,
+                        currentRevs = startingRevs * (1.0f + progress * 2.5f);
             globalAngle = fmodf(globalAngle + currentRevs * TWO_PI * seconds, TWO_PI);
             colorPhase = fmodf(colorPhase + 150.0f * seconds, 256.0f);
 
@@ -506,7 +523,8 @@ public:
             CRGB layerColor[RNDR_Z];
             for (int z = 0; z < RNDR_Z; z++) {
                 const float turn = z * 0.5f - 4 * globalAngle;
-                layerSin[z] = sinf(turn); layerCos[z] = cosf(turn);
+                layerSin[z] = sinf(turn);
+                layerCos[z] = cosf(turn);
                 layerColor[z] = ColorFromPalette(pal, uint8_t(int(colorPhase) + z * 8), 255, LINEARBLEND);
             }
             for (int x = 0; x < RNDR_X; x++) {
@@ -529,7 +547,10 @@ public:
             }
             for (int i = 0; i < numDebris; i++) {
                 dZ[i] += dSpeed[i] * seconds;
-                if (dZ[i] >= RNDR_Z) { dZ[i] = 0; dAng[i] = random16(0, TWO_PI * 100) / 100.0f; }
+                if (dZ[i] >= RNDR_Z) {
+                    dZ[i] = 0;
+                    dAng[i] = random16(0, TWO_PI * 100) / 100.0f;
+                }
                 const int z = int(dZ[i]);
                 const float radius = funnelRadius[z] * dRadOffset[i];
                 dAng[i] = fmodf(dAng[i] + currentRevs * TWO_PI * 1.3f * seconds, TWO_PI);
@@ -541,7 +562,8 @@ public:
                     setVoxel(int(px), int(py), z, existing + color);
                 }
             }
-            showCube(); yield();
+            showCube();
+            yield();
         }
     }
 
@@ -561,12 +583,15 @@ public:
         while (keepRunning ? keepRunning() : TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) {
             const uint32_t now = millis();
             const uint32_t deltaMs = now - lastFrame;
-            if (deltaMs < 15u) { yield(); continue; }
+            if (deltaMs < 15u) {
+                yield();
+                continue;
+            }
             lastFrame = now;
             const uint32_t elapsed = now - start;
             const int layout = (elapsed % pinwheelArmsCycleMs) / pinwheelArmHoldMs;
-            const uint8_t hue = comparison ? uint8_t(uint64_t(elapsed)*256/TestDemo::ArmComparison::colorCycleMs) :
-                                            uint8_t(elapsed * uint64_t(21) / 1000);
+            const uint8_t hue = comparison ? uint8_t(uint64_t(elapsed) * 256 / TestDemo::ArmComparison::colorCycleMs)
+                                           : uint8_t(elapsed * uint64_t(21) / 1000);
             Point3 frameDirections[10];
             CRGB frameColors[10];
             const uint32_t layoutAge = elapsed % pinwheelArmHoldMs;
@@ -575,16 +600,26 @@ public:
             const int frameArms = PinwheelLayout::frame(layout, progress, hue, frameDirections, frameColors);
             const float pulse = (sin16(uint16_t(elapsed * effectSpeed / 24)) + 32768) / 65536.0f;
             const uint32_t speed = uint32_t((20 + effectSpeed / 3) * (1.0f + 0.10f * pulse) * deltaMs / 15.0f);
-            if (comparison) spin=uint16_t(uint64_t(elapsed)*65536/TestDemo::ArmComparison::spinMs);
-            else { rotationPhase += speed; spin += 20 * speed; }
+            if (comparison)
+                spin = uint16_t(uint64_t(elapsed) * 65536 / TestDemo::ArmComparison::spinMs);
+            else {
+                rotationPhase += speed;
+                spin += 20 * speed;
+            }
             constexpr float degreesPerStep = 360.0f / 65536.0f;
             const float angle = rotationPhase * degreesPerStep;
-            const GeometryEngine::TumbleRotation tumble(comparison ?
-                GeometryEngine::tumbleAngles(elapsed*.001f*TestDemo::ArmComparison::tumblePhaseRate,1.0f) : Point3{angle,2*angle,3*angle});
+            const GeometryEngine::TumbleRotation
+                tumble(comparison
+                           ? GeometryEngine::tumbleAngles(elapsed * .001f * TestDemo::ArmComparison::tumblePhaseRate,
+                                                          1.0f)
+                           : Point3{angle, 2 * angle, 3 * angle});
             const float bend = 1000.0f + 29000.0f * pulse * pulse;
 
-            if (comparison) clearAll(); else fadeAll(155);
-            const float radiusStep=comparison ? .5f : .125f;
+            if (comparison)
+                clearAll();
+            else
+                fadeAll(155);
+            const float radiusStep = comparison ? .5f : .125f;
             for (float radius = 0; radius <= maxRadius; radius += radiusStep) {
                 const uint16_t twist = spin - uint16_t(bend * radius / maxRadius);
                 const float sine = sin16(twist) / 32768.0f, cosine = cos16(twist) / 32768.0f;
@@ -594,18 +629,20 @@ public:
                     const auto p = tumble.apply({radius * (dir.x * cosine - dir.y * sine),
                                                  radius * (dir.x * sine + dir.y * cosine), radius * dir.z});
                     CRGB color = frameColors[arm];
-                    if(brightness<255) color.nscale8(brightness);
+                    if (brightness < 255) color.nscale8(brightness);
                     if (comparison) {
                         // Match the other audition's full material brightness,
                         // coverage, and whole-hue overlaps. Normal Pinwheel's
                         // Wu accumulation/radial dimming remain available.
-                        const float previousRadius=max(0.0f,radius-radiusStep);
-                        const uint16_t previousTwist=spin-uint16_t(bend*previousRadius/maxRadius);
-                        const float a=sin16(previousTwist)/32768.0f,b=cos16(previousTwist)/32768.0f;
-                        const auto previous=tumble.apply({previousRadius*(dir.x*b-dir.y*a),
-                            previousRadius*(dir.x*a+dir.y*b),previousRadius*dir.z});
-                        GeometryEngine::drawSdfLine3D(RNDR_CX+previous.x,RNDR_CY+previous.y,RNDR_CZ+previous.z,
-                            RNDR_CX+p.x,RNDR_CY+p.y,RNDR_CZ+p.z,.24f,color,false,true);
+                        const float previousRadius = max(0.0f, radius - radiusStep);
+                        const uint16_t previousTwist = spin - uint16_t(bend * previousRadius / maxRadius);
+                        const float a = sin16(previousTwist) / 32768.0f, b = cos16(previousTwist) / 32768.0f;
+                        const auto previous =
+                            tumble.apply({previousRadius * (dir.x * b - dir.y * a),
+                                          previousRadius * (dir.x * a + dir.y * b), previousRadius * dir.z});
+                        GeometryEngine::drawSdfLine3D(RNDR_CX + previous.x, RNDR_CY + previous.y, RNDR_CZ + previous.z,
+                                                      RNDR_CX + p.x, RNDR_CY + p.y, RNDR_CZ + p.z, .24f, color, false,
+                                                      true);
                     } else GeometryEngine::drawWuVoxel(lroundf(256 * (RNDR_CX + p.x)),
                                                 lroundf(256 * (RNDR_CY + p.y)),
                                                 lroundf(256 * (RNDR_CZ + p.z)), color);
@@ -622,7 +659,7 @@ public:
         const Point3 center{RNDR_CX, RNDR_CY, RNDR_CZ};
         const float radius = min(RNDR_CX, min(RNDR_CY, RNDR_CZ)) * 0.9f;
         // Normals along tetrahedral directions avoid a common line of intersection.
-        const Point3 normals[rings] = {{1,1,1}, {1,-1,-1}, {-1,1,-1}, {-1,-1,1}};
+        const Point3 normals[rings] = {{1, 1, 1}, {1, -1, -1}, {-1, 1, -1}, {-1, -1, 1}};
         const CRGBPalette16 rainbow = RainbowColors_p;
         TextureState nucleus(MODE_SOLID);
         const uint32_t started = millis();
@@ -637,8 +674,8 @@ public:
                 const auto &n = normals[i];
                 const float reveal = (float(elapsed) - i * ringTraceMs) / ringTraceMs;
                 const float a = radius * 0.70710678f, b = radius * 0.40824829f;
-                const Point3 u{a*n.y, -a*n.x, 0};
-                const Point3 v{b*n.z*n.x, b*n.z*n.y, -2.0f*b};
+                const Point3 u{a * n.y, -a * n.x, 0};
+                const Point3 v{b * n.z * n.x, b * n.z * n.y, -2.0f * b};
                 GeometryEngine::drawEllipse3D(center, rotation.apply(u), rotation.apply(v), reveal,
                                                rainbow, uint8_t(i * 64 + movingMs / 40));
             }

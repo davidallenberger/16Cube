@@ -24,8 +24,9 @@ namespace PaletteReview {
         for (int z = 0; z < RNDR_Z; ++z)
             for (int y = 0; y < RNDR_Y; ++y)
                 for (int x = 0; x < RNDR_X; ++x)
-                    setVoxel(uint8_t(x), uint8_t(y), uint8_t(z), soap ? soap->getColor(uint8_t(x), uint8_t(y), uint8_t(z)) :
-                                         texture->getColor(uint8_t(x), uint8_t(y), uint8_t(z)));
+                    setVoxel(uint8_t(x), uint8_t(y), uint8_t(z),
+                             soap ? soap->getColor(uint8_t(x), uint8_t(y), uint8_t(z))
+                                  : texture->getColor(uint8_t(x), uint8_t(y), uint8_t(z)));
     }
 
     inline void animate() {

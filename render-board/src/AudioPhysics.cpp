@@ -27,7 +27,11 @@ using namespace AudioCards;
 // white 64 of 255 (Bouncing Balls Audio uses 255).
 void Audio::bouncingWave() {
     constexpr uint8_t flashPeak = 64; // Launch flash white at its start.
-    struct Ball { float z, v, g; bool flying; uint32_t launchMs; };
+    struct Ball {
+        float z, v, g;
+        bool flying;
+        uint32_t launchMs;
+    };
     static Ball balls[RNDR_X * RNDR_Y];
     for (auto &b : balls) b = {0.0f, 0.0f, 0.0f, false, 0};
     constexpr uint32_t flashMs = 90; // White launch accent, as Bouncing Balls Audio.
@@ -90,7 +94,10 @@ void Audio::bouncingWave() {
                     if (b.z <= 0.0f && b.v < 0.0f) b = {0.0f, 0.0f, 0.0f, false, 0}; // Land and rest.
                 }
                 const int z = b.flying ? int(lroundf(b.z)) : 0;
-                if (z > int(ceiling)) { ++flying; continue; } // Above the top: out of view.
+                if (z > int(ceiling)) {
+                    ++flying;
+                    continue;
+                } // Above the top: out of view.
                 CRGB color = ballColor[x + RNDR_X * y];
                 if (b.flying) {
                     ++flying;
@@ -106,8 +113,10 @@ void Audio::bouncingWave() {
                 }
             }
         char detail[128];
-        snprintf(detail, sizeof(detail), "Bouncing Balls Wave palette=%s flash=%u gain=%.2f kicks=%lu average=%.1f flying=%d beats=%lu",
-                 paletteName.text, unsigned(flashPeak), double(gain), (unsigned long)kicks, double(average), flying, (unsigned long)clock.beats);
+        snprintf(detail, sizeof(detail),
+                 "Bouncing Balls Wave palette=%s flash=%u gain=%.2f kicks=%lu average=%.1f flying=%d beats=%lu",
+                 paletteName.text, unsigned(flashPeak), double(gain), (unsigned long)kicks, double(average), flying,
+                 (unsigned long)clock.beats);
         debug(audio, detail);
         showCube();
     }
@@ -144,7 +153,8 @@ namespace {
         void reset(P base, P dir, int count, float length) {
             nodes = count < MaxNodes ? count : MaxNodes;
             seg = length;
-            for (int i = 0; i < nodes; ++i) p[i] = prev[i] = {base.x + dir.x * seg * i, base.y + dir.y * seg * i, base.z + dir.z * seg * i};
+            for (int i = 0; i < nodes; ++i)
+                p[i] = prev[i] = {base.x + dir.x * seg * i, base.y + dir.y * seg * i, base.z + dir.z * seg * i};
             pressure = 0.0f;
         }
         static P unit(P a, P b) {
@@ -176,8 +186,13 @@ namespace {
                 const P &d = u[i - 1];
                 const P target{p[i - 1].x + d.x * seg, p[i - 1].y + d.y * seg, p[i - 1].z + d.z * seg};
                 const float k = fabric + stiffness * q[i - 1]; // The air below a fold pushes it open.
-                P a{wind.x + k * (target.x - p[i].x), wind.y + k * (target.y - p[i].y), -gravity + wind.z + k * (target.z - p[i].z)};
-                if (i == nodes - 1) { a.x += thrust * q[i] * u[i].x; a.y += thrust * q[i] * u[i].y; a.z += thrust * q[i] * u[i].z; }
+                P a{wind.x + k * (target.x - p[i].x), wind.y + k * (target.y - p[i].y),
+                    -gravity + wind.z + k * (target.z - p[i].z)};
+                if (i == nodes - 1) {
+                    a.x += thrust * q[i] * u[i].x;
+                    a.y += thrust * q[i] * u[i].y;
+                    a.z += thrust * q[i] * u[i].z;
+                }
                 const P v{(p[i].x - prev[i].x) * keep, (p[i].y - prev[i].y) * keep, (p[i].z - prev[i].z) * keep};
                 prev[i] = p[i];
                 p[i] = {p[i].x + v.x + a.x * dt * dt, p[i].y + v.y + a.y * dt * dt, p[i].z + v.z + a.z * dt * dt};
@@ -187,7 +202,10 @@ namespace {
                 for (int i = 2; i < nodes; ++i) {
                     const P d = unit(p[i - 1], p[i]);
                     const P want{p[i - 1].x + d.x * seg, p[i - 1].y + d.y * seg, p[i - 1].z + d.z * seg};
-                    if (i == 2) { p[i] = want; continue; }
+                    if (i == 2) {
+                        p[i] = want;
+                        continue;
+                    }
                     const P mid{(p[i].x - want.x) * 0.5f, (p[i].y - want.y) * 0.5f, (p[i].z - want.z) * 0.5f};
                     p[i] = {want.x + mid.x, want.y + mid.y, want.z + mid.z};
                     p[i - 1] = {p[i - 1].x + mid.x, p[i - 1].y + mid.y, p[i - 1].z + mid.z};

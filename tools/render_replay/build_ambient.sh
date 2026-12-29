@@ -16,7 +16,7 @@ fi
 inc=(-I "$root/tools/render_replay/shim" -I "$fl" -I "$root/render-board/src" -I "$root/shared" -I "$root/tests/stubs"
      -include "$root/tools/render_replay/ambient_extras.h")
 objs=()
-for f in Icons Letters Games/Rubiks Games/Tetris AudioShapes AudioCards AudioDivisions AudioMusicBox AudioCubeLight AudioForms AudioPhysics AudioVoice ParticleEffects CuratedPalettes AppMemory; do
+for f in Icons IconArt Letters Games/Rubiks Games/Tetris AudioShapes AudioCards AudioDivisions AudioMusicBox AudioCubeLight AudioForms AudioPhysics AudioVoice ParticleEffects CuratedPalettes AppMemory; do
     o="$b/amb_$(basename "$f").o"
     "$CXX" -std=gnu++17 -O2 -w "${defs[@]}" "${inc[@]}" -c "$root/render-board/src/$f.cpp" -o "$o"
     objs+=("$o")

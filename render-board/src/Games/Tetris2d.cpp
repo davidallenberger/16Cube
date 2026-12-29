@@ -54,7 +54,7 @@ void Tetris2d::renderIcon(TextureState& tex) {
 //                  The multi-surface projection engine
 // =========================================================================
 void Tetris2d::drawMirrored(int lx, int ly, CRGB color) {
-    if(lx < 0 || lx >= W || ly < 0 || ly >= H) return;
+    if (lx < 0 || lx >= W || ly < 0 || ly >= H) return;
     drawFace(LEFT + lx, ly, color);
 }
 
@@ -75,7 +75,7 @@ void Tetris2d::drawBoard() {
     clearAll();
     if (LEFT > 0) {
         for (int y = 0; y < H; y++) {
-            for (int x = 0; x < LEFT; x++) {  // dark blue borders
+            for (int x = 0; x < LEFT; x++) { // dark blue borders
                 drawFace(x, y, CRGB(0, 0, 70));
                 drawFace(LEFT + W + x, y, CRGB(0, 0, 70));
             }
@@ -228,9 +228,9 @@ void Tetris2d::checkLines() {
 
 void Tetris2d::animateClearLine(uint8_t line) {
     for(int flash = 0; flash < 3; flash++) {
-        for(int x = 0; x < W; x++) drawMirrored(x, line, CRGB::White);
+        for (int x = 0; x < W; x++) drawMirrored(x, line, CRGB::White);
         showCube(); delay(50);
-        for(int x = 0; x < W; x++) drawMirrored(x, line, CRGB::Black);
+        for (int x = 0; x < W; x++) drawMirrored(x, line, CRGB::Black);
         showCube(); delay(50);
     }
 }

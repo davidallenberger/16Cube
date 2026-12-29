@@ -138,7 +138,8 @@ namespace RemoteInputs {
                         frame.volumeRaw = scaled(frame.volumeRaw);
                         frame.volumeSm = scaled(frame.volumeSm);
                         frame.volumeAvg = scaled(frame.volumeAvg);
-                        for (unsigned band = 0; band < 16; ++band) frame.fftResult[band] = scaled(frame.fftResult[band]);
+                        for (unsigned band = 0; band < 16; ++band)
+                            frame.fftResult[band] = scaled(frame.fftResult[band]);
                     }
                 }
                 // Event counts pass even when stale: no new events arrive then.

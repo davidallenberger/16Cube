@@ -116,9 +116,10 @@ void Audio::musicSheetLurchSmoothCalm() {
                 }
         }
         char detail[224];
-        snprintf(detail, sizeof(detail), "%s shader=%s palette=%s%s amp=%.2f beat=%.2f rate=%.2fx level=%.2f bass=%.2f mid=%.2f treble=%.2f",
-                 name, PaletteUtils::shaderName(plan.sMode), paletteName.text, calm ? "" : " (full value)", double(audioAmp),
-                 double(beat), double(rate), double(level), double(bass), double(mid),
+        snprintf(detail, sizeof(detail),
+                 "%s shader=%s palette=%s%s amp=%.2f beat=%.2f rate=%.2fx level=%.2f bass=%.2f mid=%.2f treble=%.2f",
+                 name, PaletteUtils::shaderName(plan.sMode), paletteName.text, calm ? "" : " (full value)",
+                 double(audioAmp), double(beat), double(rate), double(level), double(bass), double(mid),
                  double(treble));
         debug(audio, detail);
         showCube();
@@ -144,7 +145,12 @@ void Audio::musicSheetLurchSmoothCalm() {
 // Every choice is logged and named in the debug line, so a bad-looking palette
 // can be identified.
 void Audio::staticCartoons() {
-    struct Glitch { int8_t x, y, z; uint8_t dir[3]; uint32_t bornMs; float lifeMs; };
+    struct Glitch {
+        int8_t x, y, z;
+        uint8_t dir[3];
+        uint32_t bornMs;
+        float lifeMs;
+    };
     static constexpr int8_t step[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     constexpr float volumeScale = float(Voxels) / 1000.0f;
     constexpr int maxGlitches = int(24 * volumeScale + 0.5f);
@@ -200,8 +206,10 @@ void Audio::staticCartoons() {
                 g.y = int8_t(random(RNDR_Y));
                 g.z = int8_t(random(RNDR_Z));
                 g.dir[0] = uint8_t(random(6));
-                do g.dir[1] = uint8_t(random(6)); while (g.dir[1] == g.dir[0]);
-                do g.dir[2] = uint8_t(random(6)); while (g.dir[2] == g.dir[0] || g.dir[2] == g.dir[1]);
+                do g.dir[1] = uint8_t(random(6));
+                while (g.dir[1] == g.dir[0]);
+                do g.dir[2] = uint8_t(random(6));
+                while (g.dir[2] == g.dir[0] || g.dir[2] == g.dir[1]);
                 g.bornMs = now;
                 g.lifeMs = 300.0f * (0.6f + unitRandom() * 0.8f);
             }
@@ -232,15 +240,17 @@ void Audio::staticCartoons() {
                     if (v * 255.0f <= 1.0f) break;
                     const uint8_t level = uint8_t(lroundf(255.0f * v));
                     const int ax = g.x + st[0] * k, ay = g.y + st[1] * k, az = g.z + st[2] * k;
-                    maxVoxel(ax, ay, az, tint(ax, ay, az, CRGB(ch == 0 ? level : 0, ch == 1 ? level : 0, ch == 2 ? level : 0),
-                                              fminf(1.0f, v)));
+                    maxVoxel(ax, ay, az,
+                             tint(ax, ay, az, CRGB(ch == 0 ? level : 0, ch == 1 ? level : 0, ch == 2 ? level : 0),
+                                  fminf(1.0f, v)));
                 }
             }
             glitches[alive++] = g;
         }
         count = alive;
         char detail[112];
-        snprintf(detail, sizeof(detail), "Static Cartoons palette=%s glitches=%d beatArm=%.2f arm=%.1f beats=%lu", paletteName.text, count, double(beatArm), double(arm), (unsigned long)clock.beats);
+        snprintf(detail, sizeof(detail), "Static Cartoons palette=%s glitches=%d beatArm=%.2f arm=%.1f beats=%lu",
+                 paletteName.text, count, double(beatArm), double(arm), (unsigned long)clock.beats);
         debug(audio, detail);
         showCube();
     }
@@ -259,7 +269,12 @@ void Audio::staticCartoons() {
 // Audio Rain and the ambient Rain stay separate routines: they differ in
 // fading versus clearing, per-drop speed and color, and time versus steps.
 void Audio::audioRain() {
-    struct Drop { uint8_t x, y; float z, vz; uint8_t index; float brightness; };
+    struct Drop {
+        uint8_t x, y;
+        float z, vz;
+        uint8_t index;
+        float brightness;
+    };
     constexpr float areaScale = float(RNDR_X * RNDR_Y) / 100.0f;
     constexpr int maxDrops = int(320 * areaScale + 0.5f);
     static Drop drops[maxDrops];
@@ -318,8 +333,8 @@ void Audio::audioRain() {
         }
         count = alive;
         char detail[128];
-        snprintf(detail, sizeof(detail), "Audio Rain palette=%s drops=%d speed=%.2fx beats=%lu", paletteName.text, count, double(speed),
-                 (unsigned long)clock.beats);
+        snprintf(detail, sizeof(detail), "Audio Rain palette=%s drops=%d speed=%.2fx beats=%lu", paletteName.text,
+                 count, double(speed), (unsigned long)clock.beats);
         debug(audio, detail);
         showCube();
     }

@@ -189,10 +189,10 @@ namespace {
             fuel = min(FIRE_STRONG_GAIN, volumeFuel + fireSurge + VOICE_LIFT * voiceWarmth);
         }
         char detail[128];
-        snprintf(detail, sizeof(detail), "%s palette=Fire fuel=%.0f%% surge=%.0f%% baseline=%.0f%% voice=%.0f%% fullVol=%d%s",
-                 "Fire Audio", double(fuel * 100.0f), double(fireSurge * 100.0f),
-                 double(max(0.0f, fireVolumeBaseline) * 100.0f), double(VOICE_MAX_WARMTH * voiceWarmth * 100.0f),
-                 fullVolume, kicked ? " kick" : "");
+        snprintf(detail, sizeof(detail),
+                 "%s palette=Fire fuel=%.0f%% surge=%.0f%% baseline=%.0f%% voice=%.0f%% fullVol=%d%s", "Fire Audio",
+                 double(fuel * 100.0f), double(fireSurge * 100.0f), double(max(0.0f, fireVolumeBaseline) * 100.0f),
+                 double(VOICE_MAX_WARMTH * voiceWarmth * 100.0f), fullVolume, kicked ? " kick" : "");
         Audio::debug(audio, detail);
         return fuel;
     }
@@ -397,7 +397,7 @@ void Audio::debug(const RemoteInputs::AudioFrame &audio, const char *detail, uin
         }
         queued = size_t(n);
 
-        const auto appendBins = [&](const char* name, const uint8_t* bins) {
+        const auto appendBins = [&](const char *name, const uint8_t *bins) {
             for (unsigned i = 0; i < 16; ++i) {
                 const int length = i == 0
                     ? snprintf(text + queued, sizeof(text) - queued, "%s:[%u ", name, unsigned(bins[i]))
@@ -749,12 +749,19 @@ void Audio::animateAudioDataMonitor() {
             const uint8_t faceQuarter = max(uint8_t(1), uint8_t(width / 4));
             for (uint8_t p = 0; p < 4; ++p) {
                 const uint8_t height = uint8_t((uint16_t(values[p]) * span + 127) / 255);
-                const uint8_t u0 = uint8_t(p * faceQuarter + faceQuarter / 2 > 0 ? p * faceQuarter + faceQuarter / 2 - 1 : 0);
+                const uint8_t u0 =
+                    uint8_t(p * faceQuarter + faceQuarter / 2 > 0 ? p * faceQuarter + faceQuarter / 2 - 1 : 0);
                 for (uint8_t u = u0; u < min(width, uint8_t(u0 + 2)); ++u) {
                     // Front y=0 (x rises), right x=max (y rises), back y=max
                     // (x falls), left x=0 (y falls): left to right from outside.
-                    const uint8_t x = face == 0 ? u : face == 1 ? uint8_t(RNDR_X - 1) : face == 2 ? uint8_t(RNDR_X - 1 - u) : 0;
-                    const uint8_t y = face == 0 ? 0 : face == 1 ? u : face == 2 ? uint8_t(RNDR_Y - 1) : uint8_t(RNDR_Y - 1 - u);
+                    const uint8_t x = face == 0   ? u
+                                      : face == 1 ? uint8_t(RNDR_X - 1)
+                                      : face == 2 ? uint8_t(RNDR_X - 1 - u)
+                                                  : 0;
+                    const uint8_t y = face == 0   ? 0
+                                      : face == 1 ? u
+                                      : face == 2 ? uint8_t(RNDR_Y - 1)
+                                                  : uint8_t(RNDR_Y - 1 - u);
                     for (uint8_t z = 1; z <= height; ++z) setVoxel(x, y, z, colors[p]);
                 }
             }
@@ -1316,8 +1323,8 @@ void Audio::frequencyCubes(bool inward) {
         }
         char detail[120];
         snprintf(detail, sizeof(detail), "Frequency Shapes%s curve=%s active=%d levels=%d/%d/%d/%d/%d/%d/%d/%d full=%d",
-                 inward ? " Inward" : "", compensated ? "comp" : "raw", active, levels[0], levels[1], levels[2], levels[3],
-                 levels[4], levels[5], levels[6], levels[7], fullSize);
+                 inward ? " Inward" : "", compensated ? "comp" : "raw", active, levels[0], levels[1], levels[2],
+                 levels[3], levels[4], levels[5], levels[6], levels[7], fullSize);
         debug(audio, detail, 0, bins);
         showCube();
     }
@@ -1750,10 +1757,13 @@ void drawCornerBurst(CornerFront shape) {
         // Keep the origin visible even after a released wave has left the cube.
         setVoxel(0, farY, 0, rainbow);
         char detail[192];
-        snprintf(detail, sizeof(detail), "Burst phase=%s crest=%d dropMs=%lu fill=%.1f front=%.1f gain=%.2f launches=%u",
-                 phase == Phase::Traveling ? "travel" : phase == Phase::Crest ? "crest" : "waiting",
-                 crest, (unsigned long)(confirming ? uint32_t(now - dropStarted) : 0),
-                 double(fill), double(front), double(volumeGain), launches);
+        snprintf(detail, sizeof(detail),
+                 "Burst phase=%s crest=%d dropMs=%lu fill=%.1f front=%.1f gain=%.2f launches=%u",
+                 phase == Phase::Traveling ? "travel"
+                 : phase == Phase::Crest   ? "crest"
+                                           : "waiting",
+                 crest, (unsigned long)(confirming ? uint32_t(now - dropStarted) : 0), double(fill), double(front),
+                 double(volumeGain), launches);
         Audio::debug(audio, detail);
         showCube();
     }

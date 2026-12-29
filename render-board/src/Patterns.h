@@ -156,7 +156,8 @@ public:
     }
 
     // Drops start at dropsPerSecond and fall at lightsPerSecond, on the clock.
-    static void animateRain(uint32_t durationMs, float dropsPerSecond, float lightsPerSecond, CRGBPalette16 pal, ShaderMode sMode) {
+    static void animateRain(uint32_t durationMs, float dropsPerSecond, float lightsPerSecond, CRGBPalette16 pal,
+                            ShaderMode sMode) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
         float masterPhase = 0.0f;
@@ -179,7 +180,13 @@ public:
             dropsDue += dropsPerSecond * deltaMs / 1000.0f;
             for (; dropsDue >= 1.0f; dropsDue -= 1.0f) {
                 for (int j = 0; j < MAX_DROPS; j++) {
-                    if (!active[j]) { active[j] = true; dX[j] = random8(RNDR_X); dY[j] = random8(RNDR_Y); dZ[j] = RNDR_Z - 1.0f; break; }
+                    if (!active[j]) {
+                        active[j] = true;
+                        dX[j] = random8(RNDR_X);
+                        dY[j] = random8(RNDR_Y);
+                        dZ[j] = RNDR_Z - 1.0f;
+                        break;
+                    }
                 }
             }
 
@@ -215,11 +222,17 @@ public:
                     if (dZ[j] < -1.5f) active[j] = false;
                 }
             }
-            showCube(); yield();
+            showCube();
+            yield();
         }
     }
-    static void animateRain(uint32_t durationMs, float dropsPerSecond, float lightsPerSecond, CRGB::HTMLColorCode colorCode) { animateRain(durationMs, dropsPerSecond, lightsPerSecond, CRGBPalette16(CRGB(colorCode)),MODE_SOLID); }
-    static void animateRain(uint32_t durationMs) { animateRain(durationMs, 86.0f, 34.0f, OceanColors_p, MODE_LINEAR_FLOW);}
+    static void animateRain(uint32_t durationMs, float dropsPerSecond, float lightsPerSecond,
+                            CRGB::HTMLColorCode colorCode) {
+        animateRain(durationMs, dropsPerSecond, lightsPerSecond, CRGBPalette16(CRGB(colorCode)), MODE_SOLID);
+    }
+    static void animateRain(uint32_t durationMs) {
+        animateRain(durationMs, 86.0f, 34.0f, OceanColors_p, MODE_LINEAR_FLOW);
+    }
 
     // Lights let go at startsPerSecond (picks, some on lights already moving),
     // fall, wait, then rise again. Speeds are lights per second, on the clock.
@@ -235,7 +248,8 @@ public:
             const float seconds = (now - lastFrame) / 1000.0f;
             lastFrame = now;
             const float fallen = fallRate * seconds, risen = returnRate * seconds;
-            clearAll(); int atBottom = 0, atTop = 0;
+            clearAll();
+            int atBottom = 0, atTop = 0;
             for (startsDue += startsPerSecond * seconds; startsDue >= 1.0f; startsDue -= 1.0f) {
                 int rx = random8(RNDR_X), ry = random8(RNDR_Y);
                 if (!returnPhase && state[rx][ry] == 0) state[rx][ry] = 1;
@@ -244,8 +258,19 @@ public:
 
             for(int x = 0; x < RNDR_X; x++) {
                 for(int y = 0; y < RNDR_Y; y++) {
-                    if (state[x][y] == 1) { zPos[x][y] -= fallen; if (zPos[x][y] <= 0.0f) { zPos[x][y] = 0.0f; state[x][y] = 2; } }
-                    else if (state[x][y] == 3) { zPos[x][y] += risen; if (zPos[x][y] >= RNDR_Z - 1.0f) { zPos[x][y] = RNDR_Z - 1.0f; state[x][y] = 0; } }
+                    if (state[x][y] == 1) {
+                        zPos[x][y] -= fallen;
+                        if (zPos[x][y] <= 0.0f) {
+                            zPos[x][y] = 0.0f;
+                            state[x][y] = 2;
+                        }
+                    } else if (state[x][y] == 3) {
+                        zPos[x][y] += risen;
+                        if (zPos[x][y] >= RNDR_Z - 1.0f) {
+                            zPos[x][y] = RNDR_Z - 1.0f;
+                            state[x][y] = 0;
+                        }
+                    }
                     if (state[x][y] == 0) atTop++; if (state[x][y] == 2) atBottom++;
                     float zRatio = zPos[x][y] / (RNDR_Z - 1.0f);
                     CRGB color = blend(CRGB::Blue, CRGB::Red, (uint8_t)(zRatio * 255.0f));
@@ -254,9 +279,19 @@ public:
                     else if (state[x][y] == 3 && zInt - 1 >= 0) { CRGB tail = color; tail.nscale8(80); setVoxel(x, y, zInt - 1, tail); }
                 }
             }
-            if (!returnPhase && atBottom == totalVoxels) { showCube(); delay(600); returnPhase = true; lastFrame = millis(); }
-            else if (returnPhase && atTop == totalVoxels) { showCube(); delay(600); returnPhase = false; lastFrame = millis(); }
-            showCube(); yield();
+            if (!returnPhase && atBottom == totalVoxels) {
+                showCube();
+                delay(600);
+                returnPhase = true;
+                lastFrame = millis();
+            } else if (returnPhase && atTop == totalVoxels) {
+                showCube();
+                delay(600);
+                returnPhase = false;
+                lastFrame = millis();
+            }
+            showCube();
+            yield();
         }
     }
 

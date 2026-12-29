@@ -62,8 +62,12 @@ void Audio::cymatics() {
         }
         const float blendIn = steps.beat() == 0 ? smoothStep(clock.fraction) : 1.0f;
         float nx[RNDR_X], ny[RNDR_Y], nz[RNDR_Z], px[RNDR_X], py[RNDR_Y], pz[RNDR_Z];
-        table(nx, RNDR_X, modes[stage][0]); table(ny, RNDR_Y, modes[stage][1]); table(nz, RNDR_Z, modes[stage][2]);
-        table(px, RNDR_X, modes[previous][0]); table(py, RNDR_Y, modes[previous][1]); table(pz, RNDR_Z, modes[previous][2]);
+        table(nx, RNDR_X, modes[stage][0]);
+        table(ny, RNDR_Y, modes[stage][1]);
+        table(nz, RNDR_Z, modes[stage][2]);
+        table(px, RNDR_X, modes[previous][0]);
+        table(py, RNDR_Y, modes[previous][1]);
+        table(pz, RNDR_Z, modes[previous][2]);
         unsigned i = 0;
         for (int z = 0; z < RNDR_Z; ++z)
             for (int y = 0; y < RNDR_Y; ++y)
@@ -163,10 +167,22 @@ void Audio::crystal() {
         // each melt, so the second half is the first played backwards and the
         // seed shows on beat 32 only.
         switch (phase) {
-        case 0: crystal = min(step, full); corners = 0; break;
-        case 1: crystal = full; corners = min(step, full); break;
-        case 2: crystal = full; corners = max(0, min(full, full - (step - restBefore))); break;
-        default: crystal = max(0, min(full, full - (step - restBefore))); corners = 0; break;
+            case 0:
+                crystal = min(step, full);
+                corners = 0;
+                break;
+            case 1:
+                crystal = full;
+                corners = min(step, full);
+                break;
+            case 2:
+                crystal = full;
+                corners = max(0, min(full, full - (step - restBefore)));
+                break;
+            default:
+                crystal = max(0, min(full, full - (step - restBefore)));
+                corners = 0;
+                break;
         }
         const bool resting = (phase < 2) ? step > full : step <= restBefore;
         const float newest = fmaxf(0.0f, 1.0f - clock.fraction * 2.0f); // One white pulse per beat.
@@ -206,10 +222,9 @@ void Audio::crystal() {
             // The seed pulses white on the beat too, so the rest is never dead.
             CRGB seed = scaled(paletteColor(palette, uint8_t(0)), 0.5f);
             seed += scaled(CRGB(255, 255, 255), 0.6f * newest);
-            GeometryEngine::rasterFastBox(RNDR_CX - 0.5f, RNDR_CY - 0.5f, RNDR_CZ - 0.5f, RNDR_CX + 0.5f, RNDR_CY + 0.5f,
-                                          RNDR_CZ + 0.5f, RENDER_SOLID, [&](uint8_t x, uint8_t y, uint8_t z) {
-                setVoxel(x, y, z, seed);
-            });
+            GeometryEngine::rasterFastBox(RNDR_CX - 0.5f, RNDR_CY - 0.5f, RNDR_CZ - 0.5f, RNDR_CX + 0.5f,
+                                          RNDR_CY + 0.5f, RNDR_CZ + 0.5f, RENDER_SOLID,
+                                          [&](uint8_t x, uint8_t y, uint8_t z) { setVoxel(x, y, z, seed); });
         }
         char detail[200];
         snprintf(detail, sizeof(detail),
@@ -292,7 +307,8 @@ void Audio::tilePlanet() {
         };
         const int active = int(clock.beats % 4);
         const float f = clock.fraction;
-        const float rise = audio.volumeSm > 2 ? (f < 0.2f ? smoothStep(f / 0.2f) : 1.0f - smoothStep((f - 0.2f) / 0.6f)) : 0.0f;
+        const float rise =
+            audio.volumeSm > 2 ? (f < 0.2f ? smoothStep(f / 0.2f) : 1.0f - smoothStep((f - 0.2f) / 0.6f)) : 0.0f;
         const float height = (1.0f + 2.5f * level) * rise;
         clearAll();
         for (int z = 0; z < RNDR_Z; ++z)
@@ -304,9 +320,19 @@ void Audio::tilePlanet() {
                     const float ax = fabsf(p.x), ay = fabsf(p.y), az = fabsf(p.z);
                     float u, v;
                     int face;
-                    if (ax >= ay && ax >= az) { face = p.x > 0 ? 0 : 1; u = p.y / ax; v = p.z / ax; }
-                    else if (ay >= az) { face = p.y > 0 ? 2 : 3; u = p.x / ay; v = p.z / ay; }
-                    else { face = p.z > 0 ? 4 : 5; u = p.x / az; v = p.y / az; }
+                    if (ax >= ay && ax >= az) {
+                        face = p.x > 0 ? 0 : 1;
+                        u = p.y / ax;
+                        v = p.z / ax;
+                    } else if (ay >= az) {
+                        face = p.y > 0 ? 2 : 3;
+                        u = p.x / ay;
+                        v = p.z / ay;
+                    } else {
+                        face = p.z > 0 ? 4 : 5;
+                        u = p.x / az;
+                        v = p.y / az;
+                    }
                     const int iu = min(tiles - 1, int((u + 1.0f) * 0.5f * tiles));
                     const int iv = min(tiles - 1, int((v + 1.0f) * 0.5f * tiles));
                     const int group = ((iu + face) & 1) + 2 * ((iv + (face >> 1)) & 1);
@@ -318,15 +344,16 @@ void Audio::tilePlanet() {
                     }
                     // The surface spot under this light, in the planet's frame.
                     const float s = surface / fmaxf(r, 0.01f);
-                    const CRGB color = texture.getColor(texel(p.x * s, RNDR_CX, RNDR_X), texel(p.y * s, RNDR_CY, RNDR_Y),
-                                                        texel(p.z * s, RNDR_CZ, RNDR_Z));
+                    const CRGB color =
+                        texture.getColor(texel(p.x * s, RNDR_CX, RNDR_X), texel(p.y * s, RNDR_CY, RNDR_Y),
+                                         texel(p.z * s, RNDR_CZ, RNDR_Z));
                     plot(x, y, z, PaletteUtils::fullValue(color));
                 }
         char detail[200];
-        snprintf(detail, sizeof(detail), "%s shader=%s palette=%s (full value) lift=%s group=%d height=%.1f spin=%.0f/s level=%.2f beats=%lu",
-                 name, PaletteUtils::shaderName(shader), paletteName.text,
-                 "solid Rainbow cycle", active, double(height), double(spinRate), double(level),
-                 (unsigned long)clock.beats);
+        snprintf(detail, sizeof(detail),
+                 "%s shader=%s palette=%s (full value) lift=%s group=%d height=%.1f spin=%.0f/s level=%.2f beats=%lu",
+                 name, PaletteUtils::shaderName(shader), paletteName.text, "solid Rainbow cycle", active,
+                 double(height), double(spinRate), double(level), (unsigned long)clock.beats);
         debug(audio, detail);
         showCube();
     }
