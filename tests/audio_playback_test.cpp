@@ -1,6 +1,12 @@
 #include "UARTReceiver.cpp"
 #include "Audio.cpp"
-#include "AudioTrials.cpp"
+#include "AudioCards.cpp"
+#include "AudioDivisions.cpp"
+#include "AudioMusicBox.cpp"
+#include "AudioCubeLight.cpp"
+#include "AudioForms.cpp"
+#include "AudioPhysics.cpp"
+#include "AudioVoice.cpp"
 #include "TestDemoAudio.cpp"
 #include <cassert>
 #include <cstdio>
