@@ -6,8 +6,8 @@
 #error "This test requires the receiver to be compiled out"
 #endif
 
-// Deliberately NO definitions of Serial, Serial2, millis, mutex functions or
-// task functions. Linking proves the OFF implementation needs none of them.
+// Deliberately no definitions of Serial, Serial2, millis, mutex functions or
+// task functions. Linking proves the off implementation needs none of them.
 int main() {
     for (unsigned i = 0; i < 100; ++i) {
         RemoteInputs::begin();

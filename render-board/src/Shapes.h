@@ -122,7 +122,7 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
     }
     
     // ==========================================
-    // MASTER DIRECTORS (Transform Path)
+    // Master directors (Transform Path)
     // ==========================================
     static void animateStaticShape(DrawShapeFunc drawFunc, float fixedRadius, uint32_t durationMs, RenderMode rMode, ShaderMode sMode, CRGBPalette16 pal, bool rotate = false, float tumbleSpeed = 1.0f, float customX = 0, float customY = 0, float customZ = 0, bool stretch = false, const FrameControl *frameControl = nullptr) {
         uint32_t startTime = millis();
@@ -197,7 +197,7 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
         }
     }
 
-    // Crisp tetrahedron wireframes (owner, 2026-12-18), for tetrahedra that grow
+    // Crisp tetrahedron wireframes, for tetrahedra that grow
     // without turning. Their edges are cube-edge or exact 45 degree lines, so
     // anti-aliasing only added a half-bright copy beside each edge and made
     // small ones flash as blobs. Every edge is one light thick, at full
@@ -342,7 +342,7 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
 
             clearAll();
 
-            // 1. THE SNAPPY INTEGER TIMER
+            // 1. The snappy integer timer
             if (holding) {
                 if (now - holdStartTime > (moveMs * 3)) { // Hold briefly at max size
                     holding = false; 
@@ -366,7 +366,7 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
                 }
             }
 
-            // 2. GEOMETRY SCALING
+            // 2. Geometry scaling
             int stepX = currentStepZ;
             int stepY = currentStepZ;
 
@@ -378,12 +378,12 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
                 }
             #endif
 
-            // 3. APPLY GRID BOUNDS
+            // 3. Apply grid bounds
             uint8_t x0 = max(0, cx1 - stepX), x1 = min((int)RNDR_X - 1, cx2 + stepX);
             uint8_t y0 = max(0, cy1 - stepY), y1 = min((int)RNDR_Y - 1, cy2 + stepY);
             uint8_t z0 = max(0, cz1 - currentStepZ), z1 = min((int)RNDR_Z - 1, cz2 + currentStepZ);
 
-            // 4. RENDER
+            // 4. Render
             GeometryEngine::drawFastBox(x0, y0, z0, x1, y1, z1, rMode, tex);
             
             showCube();
@@ -476,7 +476,7 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
             }
         #else
             switch (shape) {
-            // Sphere grows only to the faces (7.5), never past the cube (owner, 2026-12-17; was 10).
+            // Sphere grows only to the faces (7.5), never past the cube (was 10).
             case SHAPE_SPHERE:      return {(DrawShapeFunc)GeometryEngine::drawSphere, 8.0f, 7.5f, 8.0f};
             case SHAPE_OVOID:       return {(DrawShapeFunc)GeometryEngine::drawOvoid, 6.0f, 8.0f, 6.0f};
             case SHAPE_TETRAHEDRON: return {(DrawShapeFunc)GeometryEngine::drawTetrahedron, 7.5f, 7.5f, 7.5f};
@@ -494,7 +494,7 @@ static RenderMode applyShapeRenderHacks(ShapeType shape, RenderMode rMode) {
 
 public:
     // ==========================================
-    // THE 9 PRIMARY V2 APIS
+    // The 9 primary V2 APIS
     // ==========================================
 
     // --- animateStatic ---
@@ -541,11 +541,11 @@ public:
             showCube();
             tex.advance(deltaMs);
             // The colors run on the clock. A wait here only took frames away: Clouds
-            // on the Box looked jerky with one (owner, 2026-12-23).
+            // on the Box looked jerky with one.
             yield();
         }
     }
-    //If you just pass an HTMLColorCode, it implies SOLID
+    //If you just pass an HTMLColorCode, it implies solid
     static void animateStatic(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, bool stretch = true) {
         animateStatic(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, stretch);
     }
@@ -579,7 +579,7 @@ public:
         float zOff = (shape == SHAPE_OCTAHEDRON) ? 45.0f : 0.0f;
         animateExpandingCollapsingBase(cfg.drawFunc, cfg.expandMaxRadius, durationMs, rMode, sMode, moveMs, pal, false, 0.0f, 0.0f, 0.0f, zOff, stretch);
     }
-    //If you just pass an HTMLColorCode, it implies SOLID
+    //If you just pass an HTMLColorCode, it implies solid
     static void animateExpandingCollapsing(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t moveMs = 15, bool stretch = true) {
         animateExpandingCollapsing(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, moveMs, stretch);
     }
@@ -595,7 +595,7 @@ public:
         ShapeConfig cfg = getShapeConfig(shape);
         animateStaticShape(cfg.drawFunc, cfg.tumbleRadius, durationMs, rMode, sMode, pal, true, tumbleSpeed, 0.0f, 0.0f, 0.0f, stretch, frameControl);
     }
-    //If you just pass an HTMLColorCode, it implies SOLID
+    //If you just pass an HTMLColorCode, it implies solid
     static void animateTumbling(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, float tumbleSpeed = 1.0f, bool stretch = true) {
         animateTumbling(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, tumbleSpeed, stretch);
     }
@@ -616,7 +616,7 @@ public:
         // Disables the 'rotate' flag and passes the explicit sz (Z-axis) speed
         animateStaticShape(cfg.drawFunc, cfg.tumbleRadius, durationMs, rMode, sMode, pal, false, 1.0f, 0, 0, speed, stretch, frameControl);
     }
-    //If you just pass an HTMLColorCode, it implies SOLID
+    //If you just pass an HTMLColorCode, it implies solid
     static void animateSpinning(ShapeType shape, uint32_t durationMs, float speed, RenderMode rMode, CRGB::HTMLColorCode colorCode, bool stretch = true) {
         animateSpinning(shape, durationMs, speed, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, stretch);
     }
@@ -634,7 +634,7 @@ public:
         if (shape == SHAPE_BOX) draw = (DrawShapeFunc)GeometryEngine::drawBox;
         animateSpringBase(draw, cfg.expandMaxRadius, durationMs, rMode, sMode, moveMs, pal, false, 0.0f, 0.0f, 0.0f, stretch);
     }
-    //If you just pass an HTMLColorCode, it implies SOLID
+    //If you just pass an HTMLColorCode, it implies solid
     static void animateSpring(ShapeType shape, uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t moveMs = 15, bool stretch = false) {
         animateSpring(shape, durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, moveMs, stretch);
     }

@@ -8,7 +8,7 @@
 //      off, the phrase keeps following the strong beats.
 //   4. When beats stop being counted the phrase is unknown, then it starts
 //      again from the strong beats.
-//   5. By default (2026-12-04) strong beats that disagree with a drop's beat 1
+//   5. By default strong beats that disagree with a drop's beat 1
 //      for 16 beats in a row win it back; 1-3 above run with that off.
 //   6. Pickup: a quiet bass note on the beat before the full drop is the
 //      biggest rise, but beat 1 is the louder beat after it (off: the
@@ -115,7 +115,7 @@ Trace play(PhraseTracker &tracker, const Song &song, float seconds, float stopAt
 
 int main() {
     {
-        // Drops only: strong/weak never overrides a drop (before 2026-12-04).
+        // Drops only: strong/weak never overrides a drop.
         PhraseTracker tracker;
         tracker.settings.overrideBeats = 0;
         Song song;

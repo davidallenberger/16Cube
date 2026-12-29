@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <initializer_list>
 
-// Synthetic music for the NEW beat clock: kick-band hits on every beat (with a
+// Synthetic music for the new beat clock: kick-band hits on every beat (with a
 // kick rise), optional louder off-beat treble, and a quiet floor elsewhere.
 namespace {
 constexpr float Dt = 256.0f / 31250.0f;

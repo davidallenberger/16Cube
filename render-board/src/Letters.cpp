@@ -12,13 +12,13 @@ const unsigned char readableFont[] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 
 struct RenderItem
 {
     bool isIcon;
-    bool isHebrew; // ADDED: Direct Hebrew pipeline hook
+    bool isHebrew; // Added: Direct Hebrew pipeline hook
     int value;
     std::vector<int> iconFrames;
     bool rainbow;
     bool rotate;
     int width;
-    bool backward;  // turns counterclockwise (`L`, owner 2026-12-20)
+    bool backward;  // turns counterclockwise (`L`)
 };
 
 // Every picture color, including the hat and fruit additions (IconArt.cpp).
@@ -48,7 +48,7 @@ namespace Letters
                             ShaderMode bgMode, CRGBPalette16 bgPal,
                             bool overrideIconColor, uint8_t dimBackgroundPercent, bool rightToLeft)
     {
-        // HARDCODED AXIS: Vertical orientation is a physical constant of the cube
+        // Hardcoded axis: Vertical orientation is a physical constant of the cube
         const uint8_t SCROLL_AXIS = 1;
 
         std::vector<RenderItem> items;
@@ -59,7 +59,7 @@ namespace Letters
         int scaledTextHeight = round(8.0f * yScale);
         int textYOffset = (16 - scaledTextHeight) / 2;
 
-        // 1. ADVANCED UNIFIED PARSER
+        // 1. Advanced unified parser
         while (text[ptr] != '\0')
         {
             if (text[ptr] == '`')
@@ -74,7 +74,7 @@ namespace Letters
                 if (text[ptr] == '`')
                     ptr++;
 
-                // --- NEW: NATIVE HEBREW PARSER ---
+                // --- Native Hebrew parser ---
                 if (iconStr.length() > 0 && iconStr[0] == 'H') {
                     for (size_t i = 1; i < iconStr.length(); i++) {
                         char hChar = iconStr[i];
@@ -145,7 +145,7 @@ namespace Letters
             }
         }
 
-        // PADDING: Add exactly 1 scaled space character of padding
+        // Padding: Add exactly 1 scaled space character of padding
         int paddedWidth = totalWidth + (int)(8.0f * xScale);
 
         // Animation Timers
@@ -172,7 +172,7 @@ namespace Letters
             fgTex.internalPhase = bgTex.internalPhase = place->finePhase;
         }
 
-        // 2. THE CONTINUOUS LOOPING ENGINE
+        // 2. The continuous looping engine
         while (true)
         {
             // Evaluate Exit Conditions
@@ -245,7 +245,7 @@ namespace Letters
             // Draw Faces
             for (int p = 0; p < RNDR_PERIMETER; p++)
             {
-                // THE DIRECTIONAL ENGINE: Flips the modulo vector for true RTL entry 
+                // The directional engine: Flips the modulo vector for true RTL entry 
                 int msg_col = rightToLeft ? (scroll_pos + p) % paddedWidth : (scroll_pos - p) % paddedWidth;
                 if (msg_col < 0) msg_col += paddedWidth;
 
@@ -278,7 +278,7 @@ namespace Letters
                     else if (SCROLL_AXIS == 0) { fx = h; fy = u; fz = w; }
                     else { fx = u; fy = h; fz = w; }
 
-                    // 1. UNIVERSAL BACKGROUND DIMMING
+                    // 1. Universal background dimming
                     CRGB finalColor = bgTex.getColor(fx, fy, fz);
                     if (dimBackgroundPercent > 0)
                     {
@@ -286,10 +286,11 @@ namespace Letters
                         finalColor.nscale8(dimFactor);
                     }
 
-                    // 2. FOREGROUND OVERLAY
+                    // 2. Foreground overlay
                     if (current_item)
                     {
-                        // RTL MATH UN-MIRRORING: Flips internal rendering to offset physical reverse travel
+                        // RTL math un-mirroring: Flips internal rendering to
+                        // offset physical reverse travel
                         int flipped_local_x = rightToLeft ? (current_item->width - 1 - local_x) : local_x;
 
                         if (current_item->isHebrew)
@@ -363,7 +364,7 @@ namespace Letters
                         }
                     }
 
-                    // 3. RENDER THE PIXEL
+                    // 3. Render the pixel
                     setVoxel(fx, fy, fz, finalColor);
                 }
             }

@@ -7,7 +7,7 @@
 #include <string>
 #include <sstream>
 #include <algorithm>
-#include <deque> // NEW: Required for the infinite sliding window
+#include <deque> // Required for the infinite sliding window
 
 // Upgraded to hold the array of frames for live evaluation!
 struct IconDrawCommand {
@@ -41,7 +41,7 @@ static std::string expandRandomString(const std::string& input) {
     for (int i = 0; i < numIcons; i++) {
       int randomIndex = random(pool.size());
 #ifndef TARGET_2026_CUBOID
-      // Only inject random color cycling if NOT building for the 2026 16^3 cube
+      // Only inject random color cycling if not building for the 2026 16^3 cube
       if (random(2) == 1) generated += "C"; 
 #endif
 
@@ -136,11 +136,11 @@ void scrollIcons(const char* iconString, uint32_t durationMs, uint8_t scrollDela
   
   int scroll_pos = 0;
 
-  // THE INFINITE TAPE BUFFER (Sliding Window)
+  // The infinite tape buffer (Sliding Window)
   std::deque<IconDrawCommand> infiniteTape;
   int tapeStartCol = 0; 
 
-  // CONTINUOUS LOOPING ENGINE
+  // Continuous looping engine
   while (true) {
     if (durationMs > 0 && (!TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs))) break;
 
@@ -157,14 +157,14 @@ void scrollIcons(const char* iconString, uint32_t durationMs, uint8_t scrollDela
       lastRainbowTime = now;
     }
 
-    // 1. PRUNE OFF-SCREEN ICONS
+    // 1. Prune off-screen icons
     // If the right edge of an icon (tapeStartCol + 16) falls behind the visible tail of the screen (scroll_pos - 59)
     while (infiniteTape.size() > 0 && (tapeStartCol + 16 < scroll_pos - (RNDR_PERIMETER - 1))) {
         infiniteTape.pop_front();
         tapeStartCol += 16;
     }
 
-    // 2. GENERATE NEW RANDOM ICONS
+    // 2. Generate new random icons
     // If the front edge of the tape drops below the leading edge of the screen (scroll_pos)
     while (tapeStartCol + (infiniteTape.size() * 16) <= scroll_pos) {
         std::string expanded = expandRandomString(iconString);
@@ -183,7 +183,7 @@ void scrollIcons(const char* iconString, uint32_t durationMs, uint8_t scrollDela
     const float angle = (rotationPhase % 16) * (PI / 8.0);
     const float cosA = cos(angle), sinA = sin(angle);
 
-    // 3. RENDER THE SLIDING WINDOW
+    // 3. Render the sliding window
     for (int p = 0; p < RNDR_PERIMETER; p++) {
       
       int virtual_p = counterClockwise ? p : ((RNDR_PERIMETER - 1) - p);
@@ -197,7 +197,7 @@ void scrollIcons(const char* iconString, uint32_t durationMs, uint8_t scrollDela
         
         const IconDrawCommand &cmd = infiniteTape[iconIndex];
         
-        // LIVE EVALUATION: Get the specific frame for this exact millisecond
+        // Live evaluation: Get the specific frame for this exact millisecond
         int currentIconId = cmd.frames[currentFrame % cmd.frames.size()];
         
         uint8_t u, w;
@@ -207,7 +207,7 @@ void scrollIcons(const char* iconString, uint32_t durationMs, uint8_t scrollDela
           int x = 15 - localX; 
           int y = 15 - h;
           
-          // --- THE PERFECTED DIRECTIONAL KLUDGE ---
+          // --- The perfected directional kludge ---
           if (counterClockwise) {
               // CCW Math (-p) mirrors the entire tape. Flip normal icons back to upright.
               // Exclude Pacman (IDs 1-6) because the math-mirror perfectly makes him face left!
@@ -225,7 +225,7 @@ void scrollIcons(const char* iconString, uint32_t durationMs, uint8_t scrollDela
             CRGB color;      
 #ifdef TARGET_2026_CUBOID
             // Force solid colors for maximum distance visibility on the 2026 build, 
-            // ignoring any 'C' flags that might have been passed manually
+            // ignoring any 'c' flags that might have been passed manually
             color = getColorFromPaletteCode(iconByte);
 #else
             // Standard behavior: allow rainbow cycling if commanded

@@ -2,14 +2,13 @@
 
 #include <stdint.h>
 
-// Elastic steps (owner, 2026-12-04): a card's multi-beat steps run on the
-// card's own beat count, from step 1 the moment the card starts, and lock to
-// the music's 8-beat phrase by making single steps a little longer or
-// shorter, never by jumping.
+// Elastic steps: a card's multi-beat steps run on the card's own beat count,
+// from step 1 the moment the card starts, and lock to the music's 8-beat phrase
+// by making single steps a little longer or shorter, never by jumping.
 //
 // At every step start the helper reads where that beat sits in the phrase
 // (AudioFrame::beatInPhrase(), 0..7 or 255 unknown) and picks the step's
-// length so that it ENDS on a phrase line (beat 1 of a phrase): the length
+// length so that it ends on a phrase line (beat 1 of a phrase): the length
 // closest to the step's nominal one that does, ties going to the longer
 // (an extra rest beat looks gentler than a cut). For 8-beat steps:
 //   phrase position at the step start   0   1   2   3   4   5   6   7

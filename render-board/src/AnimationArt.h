@@ -1,9 +1,9 @@
 #pragma once
 #include <Arduino.h>
-// A small drawing for every animation, for the guest page (/art.js; owner,
-// 2026-12-21). Drawn by the tablet from these few lines, so they cost the
-// cube only flash. Keys are the names in CardText.h; card_index_test.py
-// checks that each has one. The canvas is 100 x 60, black.
+// A small drawing for every animation, for the guest page (/art.js). Drawn by
+// the tablet from these few lines, so they cost the cube only flash. Keys are
+// the names in CardText.h; card_index_test.py checks that each has one. The
+// canvas is 100 x 60, black.
 static const char ANIMATION_ART_JS[] PROGMEM = R"JS(const animationArt=(()=>{
 const PI=Math.PI,S=Math.sin,K=Math.cos,n1=v=>v.toFixed(1),hsl=(h,l=58)=>h<0?'#fff':`hsl(${Math.round(h)},95%,${l}%)`;
 const R=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),pt=a=>a.map(n1).join(' ');

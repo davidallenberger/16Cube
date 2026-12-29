@@ -16,7 +16,7 @@
 
 #if CUBINA_WEB_REMOTE
 namespace WebRemote {
-    // setup(), BEFORE initCube(): Wi-Fi start may write PHY calibration to
+    // setup(), before initCube(): Wi-Fi start may write PHY calibration to
     // flash, which must not happen while LED frames are going out.
     void begin();
 

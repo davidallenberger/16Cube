@@ -1,4 +1,4 @@
-// Ambient deck on the Mac (2026-12-12): runs the REAL TestDemo animation deck
+// Ambient deck on the Mac (2026-12-12): runs the real TestDemo animation deck
 // (shapes and scenes, no audio) with the real engines and FastLED's host stub,
 // and logs every frame's mean red/green/blue next to the card that drew it.
 // Used for BurnCube power estimates (tools/render_replay/power.py).
@@ -10,7 +10,7 @@
 // Columns: red,green,blue (mean channel value 0..1 over the canvas), t, card
 // (the card's own Serial banner).
 
-// Built with -include ambient_extras.h (PROGMEM, bit macros); see build_ambient.sh.
+// Built with -include ambient_extras.h (progmem, bit macros); see build_ambient.sh.
 #include "UARTReceiver.cpp"
 #include "Audio.cpp"
 #include "TestDemoAudio.cpp"

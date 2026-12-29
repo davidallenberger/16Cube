@@ -3,11 +3,10 @@
 #include <math.h>
 #include <stdint.h>
 
-// Which beats are strong (beats 1 and 3 of a 4/4 bar) and which are weak
-// (2 and 4). Owner decision 2026-11-29: ship strong/weak only. Telling
-// beat 1 from beat 3 needs phrase-length context; in replay a four-slot
-// version landed on beat 3 about as often as on beat 1, and the reference
-// (beat_this) was unsure there too.
+// Which beats are strong (beats 1 and 3 of a 4/4 bar) and which are weak (2 and
+// 4). Strong/weak only, on purpose: telling beat 1 from beat 3 needs
+// phrase-length context; in replay a four-slot version landed on beat 3 about
+// as often as on beat 1, and the reference (beat_this) was unsure there too.
 //
 // Each predicted beat (a wrap of the tempo phase) is scored by four
 // level-independent cues, in log units:
@@ -17,10 +16,10 @@
 //   2. Midrange change from the previous beat: RMS difference of the
 //      bands 4-15 log power averaged over each beat (chords change there).
 //      Counts for strong.
-//   3. Air rise (2026-12-04): bands 14-15 (7-16 kHz) in the first 100 ms
+//   3. Air rise: bands 14-15 (7-16 kHz) in the first 100 ms
 //      after the beat over the 100 ms before it. Claps and snares on the
 //      backbeat (2 and 4) make it rise there. Counts for weak.
-//   4. Bright centre (2026-12-04): bands 11-15 (2.6-16 kHz) within 60 ms of
+//   4. Bright centre: bands 11-15 (2.6-16 kHz) within 60 ms of
 //      the beat over the beat's own average. Catches a clap that lands a
 //      little before the beat (Strobe), which cue 3 misses. Counts for weak.
 // Cues 3 and 4 fix songs where the bass rise points the wrong way: a snare
@@ -30,9 +29,9 @@
 // weighted sum adds to the evidence for that beat's slot (beat index mod
 // 2). The slot with more evidence is "strong"; it switches only past a
 // margin.
-// Replay vs beat_this downbeats, 13 songs with reliable bars (2026-12-04,
-// strong beat right): mean 66% -> 83%; Superstition 24% -> 100%, In My
-// Place 17% -> 91%, New Religion 73% -> 91%, Still D.R.E. 84% -> 100%.
+// Replay vs beat_this downbeats, 13 songs with reliable bars (strong beat
+// right): mean 66% -> 83%; Superstition 24% -> 100%, In My Place 17% -> 91%,
+// New Religion 73% -> 91%, Still D.R.E. 84% -> 100%.
 // Songs at double tempo (Levee, Lose Yourself) stay at 50% by construction.
 // Dubstep's snare on beat 3 still reads as weak (Scary Monsters).
 // Prototype: scratch `bars/pair_proto.py`; flags in tools/audio_replay.
@@ -46,7 +45,7 @@ class StrongBeatTracker {
         float airRiseWeight = 1.0f;      // Cue 3 (backbeat).
         float brightCenterWeight = 1.0f; // Cue 4 (backbeat, early claps).
     };
-    // Before 2026-12-04: bass rise and midrange change only, 4-pair memory.
+    // Serial "pair old": bass rise and midrange change only, 4-pair memory.
     static Settings bassAndMidOnly() {
         Settings s;
         s.memoryPairs = 4.0f;
@@ -164,7 +163,7 @@ class StrongBeatTracker {
         // A correction backwards across a beat can wrap twice in quick
         // succession; count beats by elapsed time, not by raw wraps.
         if (inBeat) {
-            // The CURRENT tempo sets the beat length: a remembered length can
+            // The current tempo sets the beat length: a remembered length can
             // stick at double after a brief half-tempo reading (replay, Lay
             // Low at -10 dB) and then count only every second beat.
             const float dt = time - tickTime;

@@ -86,17 +86,16 @@ namespace {
         breathePatterns[breathePattern].draw();
     }
 
-    // THE APPROVED AUDIO DECK. Set enabled=false to leave a work-in-progress
+    // The audio deck. Set enabled=false to leave a work-in-progress
     // routine out of unattended playback. Its Audio:: method can still exist
-    // and be called directly. These entries NEVER mix with the normal deck.
+    // and be called directly. These entries never mix with the normal deck.
     // Descending playback starts at the last enabled card after a flash.
     void drawRandomCornerBurst() {
         Audio::cornerBurst(uint8_t(random(3))); // Plane, sphere or box.
     }
 
     void drawBouncingBalls() {
-        // Keep only the paired 4x4 inward layout; the single-set clockwise
-        // audition was removed at the owner's request.
+        // The paired 4x4 inward layout.
         Audio::bouncingBalls(Audio::BouncingBallsPattern::OrbitInward);
     }
 
@@ -137,145 +136,82 @@ namespace {
         return audioShapeLook == 1;
     }
 
-    // Box Music's looks as separate cards (owner, 2026-11-30; Noise removed 2026-12-01).
-    // Alternates (owner, 2026-12-02), each right after its routine.
+    // Alternate, right after its routine.
     void drawCubeDivisionFullValue() { Audio::cubeDivision(true); }
-    // Try set (owner, 2026-12-04): elastic steps locked to the phrase,
-    // each right after its original so it plays just before it.
-    // Frequency Cubes (owner, 2026-12-02): a coin flip per visit grows the
-    // cubes from the center outward or from the 8 corners inward.
+    // Frequency Cubes: a coin flip per visit grows the cubes from the center
+    // outward or from the 8 corners inward.
     void drawFrequencyCubes() { Audio::frequencyCubes(random(2) != 0); }
 
-    // The Palette and Shape Color Auditions (2026-12-03) were review cards,
-    // removed the same day once the owner finished (docs/PALETTE_REVIEW.md,
-    // docs/SHAPE_COLOR_REVIEW.md). Never committed.
-
+    // Box Music's looks as separate cards.
     void drawBoxFlow() { Audio::boxMusic(0); }
     void drawBoxDistance() { Audio::boxMusic(1); }
-    // Fluid versions (owner, 2026-12-02): MusicClock instead of rock-and-step.
-
-
 
     void drawRandomAudioShape() {
         if (useOctahedron()) Audio::animateOctahedron();
         else Audio::animateCylinder();
-
     }
 
-    // TRIALS (none active). A trial card sits right after its routine, so
-    // descending playback shows it immediately before the existing card, and
-    // shares that routine's shape/pattern so Next/Previous compare only the
-    // change (see releaseLooks).
+    // A trial card sits right after its routine, so descending playback shows
+    // it immediately before the existing card. Similar cards are grouped to be
+    // judged together; this is not a final play order.
     const AudioRoutine audioRoutines[] = {
-        {false, "Julia Volume", &Audio::animateJulia}, // Off (owner, 2026-12-03): not enough going on.
+        {false, "Julia Volume", &Audio::animateJulia}, // Off: not enough going on.
         {true, "Waverly", &drawWaverly},
-        // Volume-obvious routines play just before Waverly (owner, 2026-11-28).
+        // Volume-obvious routines play just before Waverly.
         {true, "Drift Rose Volume", &Audio::animateDriftRose},
         {true, "Plasmoid Depth Mirror", &Audio::animatePlasmoidMirrored},
-        // Complete (owner, 2026-12-03: "a good balance of capturing the beat
-        // and volume to move a pattern"): Music Box: Soap, Soap's carried dye
-        // on a musical clock, full-value Rainbow; plays just before Plasmoid.
+        // Soap's carried dye on a musical clock, full-value Rainbow.
         {true, "Music Box: Soap", &Audio::boxSoap},
-        // Complete (owner, 2026-12-03): Music Box: Linear Flow (rock 8, lurching
-        // travel 8, freeze 8 flipping to the opposite colors each beat; any
-        // palette reads well), plays just before Soap.
+        // Rock 8 beats, lurching travel 8, freeze 8 flipping to the opposite
+        // colors each beat; any palette reads well.
         {true, "Music Box: Linear Flow", &drawBoxFlow},
-        // Complete (owner, 2026-12-03): Music Box: Distance Field (balls rock 8,
-        // travel 8, freeze 8 with 1/8 color steps; legible palettes only, see
-        // PaletteUtils::paletteBlockedFor), plays just before Linear Flow.
+        // Balls rock 8 beats, travel 8, freeze 8 with 1/8 color steps; legible
+        // palettes only (PaletteUtils::paletteBlockedFor).
         {true, "Music Box: Distance Field", &drawBoxDistance},
 
-        {false, "Puddles", &Audio::animatePuddles}, // Off 2026-11-28: timer-driven, not tied to the music.
-        // Off (owner, 2026-12-02): Puddle Beat captures what Puddle Peak was after.
+        {false, "Puddles", &Audio::animatePuddles}, // Off: timer-driven, not tied to the music.
+        // Off: Puddle Beat captures what Puddle Peak was after.
         {false, "Puddle Peak", &Audio::animatePuddlePeak},
-        {true, "Puddle Beat", &Audio::animatePuddleBeat}, // Bursts on every beat (2026-12-02); replaces Puddle Peak.
+        {true, "Puddle Beat", &Audio::animatePuddleBeat}, // Bursts on every beat.
         {true, "Breathe", &drawBreathe},
         {false, "Attack Monitor", &Audio::animateAttackMonitor},
         {true, "Corner Burst", &drawRandomCornerBurst},
-        {true, "Freqwave", &drawRandomFreqwave}, // Related idea: plays just before Corner Burst.
-        // Complete (owner, 2026-12-01; on, no further work planned): Crystal, at the back of the new
-        // beat-driven cards, right after Audio Rain.
-        // Complete (owner, 2026-12-02): Rotating Planes, among the other
-        // beat-driven cards, right after Crystal.
-        // Complete (owner, 2026-12-02): Tile Planet (the 4x4 Hexoplanet,
-        // renamed) plays right after Rotating Planes. Palette Rainbow won and
-        // took the name (owner, 2026-12-04): tumbling texture, rising tiles
-        // turn one held Rainbow color.
+        {true, "Freqwave", &drawRandomFreqwave},
+        // Tumbling texture; rising tiles turn one held Rainbow color.
         {true, "Tile Planet", &Audio::tilePlanet},
         {true, "Rotating Planes", &Audio::rotatingPlanes},
-        // Complete (owner, 2026-12-03): Vector Arms Audio, "as good as Vector
-        // Arms gets" (beat lurch along its path, AA rays swelling with
-        // loudness), plays just before Rotating Planes, whose scheme it follows.
+        // Lurches along its path on the beat, after Rotating Planes' scheme.
         {true, "Vector Arms Audio", &Audio::vectorArms},
-        // Elastic since 2026-12-04 (owner retired the shared-beat-count version).
         {true, "Crystal", &Audio::crystal},
-        // Complete (owner, 2026-12-01): Audio Rain plays right after Cube Division Beat.
         {true, "Audio Rain", &Audio::audioRain},
-        // Complete (owner, 2026-12-01): Static Cartoons plays right after Cube
-        // Division Beat (similar cards grouped for evaluation, not final order).
         {true, "Static Cartoons", &Audio::staticCartoons},
-        // Complete (owner, 2026-12-01): Cymatics (was "Singing Cube 2"), mostly
-        // beat driven, plays right after Cube Division Beat.
         {true, "Cymatics", &Audio::cymatics},
-        // Complete (owner, 2026-12-01): Cube Division Beat (wireframe, static
-        // Spatial Gradient colors).
-        // Elastic since 2026-12-04 (owner retired the shared-beat-count version).
         {true, "Cube Division Beat", &Audio::cubeDivision},
-        // Audition (owner, 2026-12-03): Cube Division's pulse on the
-        // tetrahedron gap-fill idea, wireframe and static gradient.
+        // Cube Division's pulse on the tetrahedron gap-fill idea.
         {true, "Tetra Division Beat", &Audio::tetraDivision},
-        // Trial (owner, 2026-12-04/05, after the Apotheneum video): Lattice,
-        // a calm moving rod lattice below ~100 BPM; above, 4 beats of lattice
-        // flips and 4 of a guest card each phrase; plays just before Tetra
-        // Division Beat.
+        // A calm moving rod lattice below ~100 BPM; above, 4 beats of lattice
+        // flips and 4 of a guest card each phrase.
         {true, "Lattice", &Audio::lattice},
-        // Off (owner, 2026-12-02): judge full-value colors on the full-size cube first.
-        {false, "Cube Division Beat Full Value", &drawCubeDivisionFullValue}, // Alternate (2026-12-02).
+        // Off: judge full-value colors on the full-size cube first.
+        {false, "Cube Division Beat Full Value", &drawCubeDivisionFullValue}, // Alternate.
         {true, "Funky Plank", &Audio::animateFunkyPlank},
-        // Music Sheet (a plain port of Cube Light's "Wavy base") removed
-        // from the deck (owner, 2026-12-04); the code stays for
-        // tools/cube_light_compare.
-        // Trial (owner, 2026-12-04): Music Sheet with a beat lurch,
-        // anti-aliased as Rocking Sine Wave, at Music Sheet's own loudness
-        // and colors (kept over Smooth).
+        // Music Sheet with a beat lurch, anti-aliased as Rocking Sine Wave.
         {true, "Music Sheet Lurch Smooth Calm", &Audio::musicSheetLurchSmoothCalm},
         {true, "Bouncing Balls Audio", &drawBouncingBalls},
-        {true, "Bouncing Balls Wave", &Audio::bouncingWave}, // Complete (2026-12-01): plays just before Bouncing Balls Audio. Dim flash (2026-12-03).
-        // Complete (owner, 2026-12-03): Air Dancer, tube men on physics after
-        // Bouncing Balls Wave's appeal, Pinwheel Arms' colors at full value;
-        // promoted among the finished physical cards, plays just before
-        // Bouncing Balls Wave (after Fire Audio).
+        {true, "Bouncing Balls Wave", &Audio::bouncingWave},
+        // Tube men on physics, in Pinwheel Arms' colors at full value.
         {true, "Air Dancer", &Audio::airDancer},
-        // Complete (owner, 2026-12-03): Fire Audio (the Voice version won over
-        // Strong), with the other physical-energy cards: plays just before
-        // Bouncing Balls Wave.
-        // Voice model since 2026-12-04 (owner retired the mid-band voice cue).
         {true, "Fire Audio", &Audio::fireAudio},
         {true, "PS GEQ", &drawRandomParticleGeq},
         {true, "GEQ", &drawRandomGeq},
         {true, "Frequency Planes / Discs", &drawFrequencyPlanes},
         {true, "Frequency Cubes 8 Bands Corner", &drawFrequencyCubes},
         {true, "Audio Shapes", &drawRandomAudioShape},
-        // Trial (2026-11-29): Apotheneum-style tempo grid and loudness on Box shaders; plays first.
-        // Trials (2026-11-29, AudioTrials.cpp): the backlog's audio ideas; they play first.
-        // Box Music's looks (owner, 2026-11-30; Noise removed 2026-12-01).
-        // Fluid versions (trial, 2026-12-02), each right after its look so
-        // it plays just before it; Box Music Fluid is new.
-        // The four Box Music fluid versions and Box Music Fluid left the deck
-        // 2026-12-03 (owner: Soap works better). In git.
-        // Tartan, Tartan Cycle and Hiphotic were removed 2026-12-03 (owner:
-        // simplify). In git.
-        // Music Box: Soap moved to the finished cards (owner, 2026-12-03).
-        // The Rainbow shader comparison cards (Soap, Distortion Waves, Fluid)
-        // were removed 2026-12-03 (owner: they view alike). In git.
-        // Try set (owner, 2026-12-04; protocol v8): voice cards, both off
-        // after the try set (owner, 2026-12-04).
+        // Voice cards, off.
         {false, "Syllable Sparks", &Audio::syllableSparks},
         {false, "Voice Fountain", &Audio::voiceFountain},
-        // Diagnostic (2026-11-29): beat flash, bar/phrase floor (v7),
-        // intensity and presence pillars, the voice column with syllable
-        // flashes and drop edges (v8). Off again after the 2026-12-04 try
-        // set (owner).
+        // Diagnostic: beat flash, bar/phrase floor (v7), intensity and presence
+        // pillars, the voice column with syllable flashes and drop edges (v8).
         {false, "Audio Data Monitor", &Audio::animateAudioDataMonitor},
     };
     constexpr size_t AUDIO_ROUTINE_COUNT = sizeof(audioRoutines) / sizeof(audioRoutines[0]);
@@ -373,7 +309,7 @@ void TestDemo::requestNext(Deck deck) {
     }
 
     // Select immediately so even a source switch immediately after the press
-    // preserves the newly selected routine. The returning old effect must NOT
+    // preserves the newly selected routine. The returning old effect must not
     // cause another automatic advance at the same time as this manual step.
     advanceAudio();
     audioAdvanceRequested = true;

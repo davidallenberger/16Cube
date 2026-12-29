@@ -53,7 +53,7 @@ void CommandState::repeatModeDemand(bool back) {
 }
 void CommandState::publishAudio(const AudioPayload &a, uint32_t b) {
     xSemaphoreTake(mutex, portMAX_DELAY);
-    // Retain the strongest attack until an AUDIO transmission takes it.
+    // Retain the strongest attack until an audio transmission takes it.
     // Later quiet analysis windows must not erase an event between sends.
     const uint8_t strength = state.audio.attackStrength;
     const uint16_t bands = state.audio.attackBands;

@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 
-// Temporary, render-task-only investigation of the DESKTOP spacer pixels.
+// Temporary, render-task-only investigation of the desktop spacer pixels.
 // Enable this through platformio.ini so every translation unit sees the same
 // setting. With the switch off, neither scanning nor diagnostic state exists.
 #ifndef CUBINA_CHECK_SPACERS
@@ -53,7 +53,7 @@ namespace SpacerCheck {
     void beginScene(const SceneInfo &info);
     void endScene(bool interrupted = false);
 
-    // PRIVATE CubeCore integration: the animation task calls these before
+    // Private CubeCore integration: the animation task calls these before
     // FastLED.show(). They never print, allocate, lock, or correct a pixel.
     bool sceneActive();
     void recordFrame(const FrameScan &scan, uint32_t scanUs);

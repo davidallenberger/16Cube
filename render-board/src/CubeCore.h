@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-// MUST be defined before FastLED is included anywhere
+// Must be defined before FastLED is included anywhere
 #ifndef FASTLED_ESP32_I2S
 #define FASTLED_ESP32_I2S 1   
 #endif
@@ -11,19 +11,19 @@
 constexpr uint8_t CUBE_SIZE = 16;
 constexpr uint8_t CUBE_MAX = CUBE_SIZE - 1; 
 
-// ================== ENVIRONMENT SWITCHES ==================
+// ================== Environment switches ==================
 
 // Chosen by the PlatformIO env, not by editing this file:
 //   esp32dev / wiring / nouart -> HARDWARE_DESKTOP (default when nothing is set)
-//   burncube                   -> -DHARDWARE_BURNCUBE (16x16x16 since 2026-12-12)
-// 1. HARDWARE WIRING TOPOLOGY
+//   burncube                   -> -DHARDWARE_BURNCUBE (16x16x16)
+// 1. Hardware wiring topology
 //    HARDWARE_BURNCUBE: QuinLED Dig-Octa Brainboard32-8L, 4 data outputs
 //    HARDWARE_DESKTOP:  the original 8-pin serpentine test layout
 #if !defined(HARDWARE_BURNCUBE)
 #define HARDWARE_DESKTOP
 #endif
 
-// 2. RENDER CANVAS
+// 2. Render canvas
 //    Default 16x16x16. TARGET_2026_CUBOID: the earlier 10x10x16 canvas (host
 //    tests still run it; the BurnCube line table in CubeCore.cpp is 16^3).
 #if defined(HARDWARE_BURNCUBE) && defined(TARGET_2026_CUBOID)
@@ -31,7 +31,7 @@ constexpr uint8_t CUBE_MAX = CUBE_SIZE - 1;
 #endif
 // (Host tests also run the 10x10x16 canvas alone, with the desktop wiring.)
 
-// The render board has NO Bluetooth radio/task. UARTReceiver owns Core 0;
+// The render board has no Bluetooth radio/task. UARTReceiver owns Core 0;
 // animation and all FastLED calls stay on the Arduino Core 1 task.
 // =========================================================
 
@@ -56,7 +56,7 @@ constexpr uint8_t CUBE_MAX = CUBE_SIZE - 1;
 // Verify these two pins against the actual render PCB before flashing.
 // Desktop retains the supplied pin assignment; BurnCube must be assigned
 // explicitly rather than silently starting UART with LED output pins.
-// UART is on hold for the BurnCube (2026-12-12): the burncube env builds with
+// UART is on hold for the BurnCube: the burncube env builds with
 // CUBINA_ENABLE_UART_RECEIVER=0, and pins are required only once it is on.
 #if defined(HARDWARE_BURNCUBE) && CUBINA_ENABLE_UART_RECEIVER
 #ifndef UART_RX_PIN
@@ -99,8 +99,6 @@ CRGB getVoxel(uint8_t x, uint8_t y, uint8_t z);
 
 // Map perimeter index (0..59) to 2D coordinates (u, w) around the cube faces.
 void getPerimeterCoords(uint8_t p, uint8_t& u, uint8_t& w);
-
-// Globally available perimeter-to-3D axis mapping
 
 // Debugging
 void debugVoxel(uint8_t x, uint8_t y, uint8_t z);

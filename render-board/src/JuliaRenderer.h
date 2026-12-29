@@ -121,7 +121,7 @@ class JuliaRenderer {
                         float radiusSquared = x * x + y * y + z * z;
                         uint8_t iteration = 0;
                         while (iteration < maxIterations && radiusSquared <= 16.0f) {
-                            // All right-hand sides use the OLD coordinates.
+                            // All right-hand sides use the old coordinates.
                             const float nextX = x * x - y * y - z * z + a;
                             const float nextY = 2.0f * x * y + b;
                             z = 2.0f * x * z + d;
@@ -138,9 +138,9 @@ class JuliaRenderer {
                         // retaining their separation. The cavern is unaffected.
                         const int band = max(0, int(iteration) - 2);
                         #ifdef HARDWARE_BURNCUBE
-                        // Quarter turn clockwise seen from above (owner,
-                        // 2026-12-20). From above, with the operative side
-                        // (y = 15) nearest you, x runs right and y toward you.
+                        // Quarter turn clockwise seen from above. From above,
+                        // with the operative side (y = 15) nearest you, x runs
+                        // right and y toward you.
                         static_assert(RNDR_X == RNDR_Y, "The turn needs a square footprint");
                         setVoxel(RNDR_Y - 1 - iy, ix, iz, frameColors[band % colorCount]);
 #else

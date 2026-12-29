@@ -59,7 +59,7 @@ static unsigned firstExtents[3] = {};
 static unsigned firstCount = 0;
 static uint8_t frameBrightness = 0;
 static std::vector<uint8_t> brightnessFrames;
-// Generated wire inputs; the REAL receiver, adapter and clock run below.
+// Generated wire inputs; the real receiver, adapter and clock run below.
 struct Input {
     AudioPayload values = {};
     uint32_t beatCount = 0;
@@ -384,7 +384,7 @@ int main() {
         input[i].values.volumeSm = i < 55 ? 3 : 0;
     }
     render([] { Audio::freqwave(Audio::FreqwaveShape::WireframeBox); });
-    // The dim center core (8 voxels, 40/255, sign of life 2026-11-29) is
+    // The dim center core (8 voxels, 40/255, a sign of life) is
     // drawn every frame under the single full-brightness wireframe.
     for (uint8_t brightness : brightnessFrames) assert(brightness == 40 || brightness == 255);
     std::vector<unsigned> wireframeSizes = {8};
@@ -470,7 +470,7 @@ int main() {
     render(&testanimatePuddlePeak);
     assert(lineFrames == std::vector<unsigned>({10, 30, 50}));
 
-    // A dedicated kick merges with the general bass event into ONE spawn.
+    // A dedicated kick merges with the general bass event into one spawn.
     makeStream();
     for (unsigned i = 10; i < input.size(); ++i) {
         input[i].beatCount = 1;
@@ -543,7 +543,7 @@ int main() {
         assert(normalizedBurst < ordinaryCoverage * 1.2f);
     }
 
-    // Density changes BURST coverage, not event timing or shape length.
+    // Density changes burst coverage, not event timing or shape length.
     makeStream();
     addAttack(10, 0x0080);
     render(+[] { Audio::puddles(true, Audio::PuddleShape::Horizontal, 1.0f, 4, 0.5f); });
@@ -565,7 +565,7 @@ int main() {
     assert(firstCount == defaultLines * expectedLength);
     variedPlacement = false;
 
-    // Volume still controls EACH shape's size: density must not erase it.
+    // Volume still controls each shape's size: density must not erase it.
     for (auto &sample : input) {
         sample.values.volumeSm = 255;
     }
@@ -701,7 +701,7 @@ int main() {
         for (auto& band : sample.values.fftResult) band = 0;
     }
     input[0].values.fftResult[1] = 28; // The second bin drives the first pair red.
-    input[4].values.fftResult[0] = 11; // Top of the indigo bucket (OLD thresholds).
+    input[4].values.fftResult[0] = 11; // Top of the indigo bucket (old thresholds).
     input[4].values.fftResult[2] = 12; // Start of the blue bucket.
     render(&Audio::animateFunkyPlank);
     const auto isRed = [](CRGB c) { return c.r == 255 && c.g == 0 && c.b == 0; };
@@ -714,7 +714,7 @@ int main() {
     const auto blue = getVoxel((RNDR_X + 7) / 8, 0, RNDR_Z - 1);
     assert(blue.r == 0 && blue.g == 0x30 && blue.b == 255);
     assert(getVoxel(1, 1, RNDR_Z - 2).r == 0);
-    // NEW (corrected) frames use the rebalanced thresholds: 28 is indigo.
+    // New (corrected) frames use the rebalanced thresholds: 28 is indigo.
     for (auto &sample : input) sample.values.tempoFlags |= CubinaWire::SPECTRUM_CORRECTED;
     render(&Audio::animateFunkyPlank);
     const auto corrected = getVoxel(0, 0, RNDR_Z - 2);
@@ -1168,7 +1168,7 @@ int main() {
             assert(writeCounts == quietWrites);
         }
     }
-    // NEW processing marks its spectrum corrected. The boost is a patch for the
+    // New processing marks its spectrum corrected. The boost is a patch for the
     // old path only, so a corrected frame must leave FFT-only rises invisible.
     Audio::controls().midrangeBoostEnabled = true;
     auto correctedStream = [&fftStream] (bool rise) {
@@ -1222,7 +1222,7 @@ int main() {
         TestDemo::requestNext(TestDemo::Deck::Audio);
     }
 
-    // A press at the deadline is still ONE step. Then hold mode preserves
+    // A press at the deadline is still one step. Then hold mode preserves
     // the next real effect indefinitely without restarting it every frame.
     makeStream(16);
     buttonFrame = 3;

@@ -27,7 +27,7 @@ public:
     };
 #endif
 
-    // --- THE APP CONTRACT ---
+    // --- The app contract ---
     static void renderIcon(TextureState& tex);
     static void run();
 

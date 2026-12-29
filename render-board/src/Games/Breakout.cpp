@@ -5,7 +5,7 @@
 #include "WebRemote.h"
 #endif
 
-// --- STATIC ALLOCATIONS ---
+// --- Static allocations ---
 BreakoutMode Breakout::currentMode = MODE_CLASSIC;
 
 
@@ -36,7 +36,7 @@ const CRGB BRICK_COLORS[4] = {
 };
 
 // =========================================================================
-//                          THE SUBMENU
+//                          The submenu
 // =========================================================================
 bool Breakout::runSubMenu() {
     int menuIndex = 0;
@@ -59,7 +59,7 @@ bool Breakout::runSubMenu() {
             }
 
             // A and B take the shown mode; X is Zoom thru and Y is Watch, so
-            // the tablet can pick without the arrows (owner, 2026-12-20).
+            // the tablet can pick without the arrows.
             if (activePad.a || activePad.b || activePad.x || activePad.y) {
                 currentMode = activePad.x ? MODE_OVERDRIVE : activePad.y ? MODE_WATCH
                                           : static_cast<BreakoutMode>(menuIndex);
@@ -85,7 +85,7 @@ bool Breakout::runSubMenu() {
         };
 
         if (menuIndex == 0) { 
-            // --- CLASSIC MODE DIORAMA ---
+            // --- Classic mode diorama ---
             for (int z = 12; z <= 15; z++) {
                 CRGB col = BRICK_COLORS[z - 12];
                 for (int x = 0; x < RNDR_X; x++) {
@@ -97,7 +97,7 @@ bool Breakout::runSubMenu() {
             drawSubBall(midX - 1, midY - 1, 5, CRGB::White); 
         } 
         else { 
-            // --- BREAKTHRU (OVERDRIVE) DIORAMA (Watch: the ball low, on the paddle) ---
+            // --- Breakthru (overdrive) diorama (Watch: the ball low, on the paddle) ---
             for (int z = 12; z <= 15; z++) {
                 CRGB col = BRICK_COLORS[z - 12];
                 for (int x = 0; x < RNDR_X; x++) {
@@ -133,7 +133,7 @@ bool Breakout::runSubMenu() {
 }
 
 // =========================================================================
-//                          GAME ENGINE
+//                          Game engine
 // =========================================================================
 void Breakout::resetLevel() {
     bricksRemaining = 0;
@@ -186,7 +186,7 @@ void Breakout::handleInput(GamepadState pad) {
     if (abs(ay) > 0.2f) paddleY += ay * moveSpeed;
 
 #if CUBINA_WEB_REMOTE
-    // The tablet: the paddle goes as far as the finger did (owner, 2026-12-20).
+    // The tablet: the paddle goes as far as the finger did.
     float nx, ny;
     if (WebRemote::takeNudge(nx, ny)) {
         float mx = -nx, my = -ny;
@@ -248,7 +248,7 @@ void Breakout::updatePhysics() {
     ballY += velY;
     ballZ += velZ;
 
-    // --- WALL COLLISIONS ---
+    // --- Wall collisions ---
     bool hitX = false, hitY = false, hitZ = false;
 
     if (ballX < 0.0f) { ballX = 0.0f; velX = -velX; hitX = true; }
@@ -259,7 +259,7 @@ void Breakout::updatePhysics() {
     
     if (ballZ >= RNDR_Z - 2.0f) { ballZ = RNDR_Z - 2.0f; velZ = -velZ; hitZ = true; }
 
-    // THE FIX: Corner Trap Ejector
+    // The fix: Corner Trap Ejector
     // If steered into a top corner, blast it out with randomized horizontal momentum
     if (hitZ && (hitX || hitY)) {
         float randX = random(15, 35) / 100.0f;
@@ -274,9 +274,9 @@ void Breakout::updatePhysics() {
         else velY = (random(0, 2) == 0 ? randY : -randY);
     }
 
-   // --- PADDLE COLLISION (Paddle is at Z = 0) ---
+   // --- Paddle collision (Paddle is at Z = 0) ---
     if (ballZ < 1.0f && velZ < 0.0f) {
-        // THE FIX: Tightened the hitbox so the ball must visibly overlap the paddle.
+        // The fix: Tightened the hitbox so the ball must visibly overlap the paddle.
         // No more magical edge-case bounces when the paddle "really isn't there".
         if (ballX + 1.5f >= paddleX && ballX + 0.5f <= paddleX + PADDLE &&
             ballY + 1.5f >= paddleY && ballY + 0.5f <= paddleY + PADDLE) {
@@ -285,7 +285,7 @@ void Breakout::updatePhysics() {
             velZ = -velZ; 
             GameSound::play(GameSound::BreakoutPaddle);
 
-            // THE FIX: Apply hit-offset momentum AND randomness to BOTH modes!
+            // The fix: Apply hit-offset momentum and randomness to both modes!
             float hitOffsetX = (ballX + 1.0f) - (paddleX + PADDLE / 2.0f); 
             float hitOffsetY = (ballY + 1.0f) - (paddleY + PADDLE / 2.0f); 
             
@@ -297,7 +297,7 @@ void Breakout::updatePhysics() {
         } 
     }
     
-    // THE FIX: Instant Death. If it slips past the paddle, 
+    // The fix: Instant Death. If it slips past the paddle, 
     // immediately kill the ball so it doesn't linger or magically bounce.
     if (ballZ < 0.2f) {
         GameSound::play(GameSound::BreakoutLost);
@@ -305,7 +305,7 @@ void Breakout::updatePhysics() {
         return;
     }
 
-    // --- BRICK COLLISIONS ---
+    // --- Brick collisions ---
     bool hitBrick = false;
     for(int dx=0; dx<2; dx++) {
         for(int dy=0; dy<2; dy++) {
@@ -337,7 +337,7 @@ void Breakout::updatePhysics() {
             else if ((int)ballY != prevY) velY = -velY; 
             else velZ = -velZ;
         } else {
-            // THE FIX: Breakthru Turbulence!
+            // The fix: Breakthru Turbulence!
             // Smashing through a brick imparts a chaotic wobble to the flight path
             velX += ((random(0, 100) / 1000.0f) - 0.05f);
             velY += ((random(0, 100) / 1000.0f) - 0.05f);
@@ -358,7 +358,7 @@ void Breakout::updatePhysics() {
 }
 
 // =========================================================================
-//                          WATCH: THE CUBE PLAYS
+//                          Watch: the cube plays
 // =========================================================================
 // Where a ball will be after this many frames, bouncing off the walls.
 float Breakout::landing(float pos, float vel, float frames, float span) {
@@ -410,7 +410,7 @@ void Breakout::autoPlay() {
 }
 
 // =========================================================================
-//                          THE WIN REWARD
+//                          The win reward
 // =========================================================================
 void Breakout::playWinAnimation() {
     struct Particle { 
@@ -483,7 +483,7 @@ void Breakout::playWinAnimation() {
 }
 
 // =========================================================================
-//                          RENDER LOOPS
+//                          Render loops
 // =========================================================================
 void Breakout::drawFrame() {
     clearAll();

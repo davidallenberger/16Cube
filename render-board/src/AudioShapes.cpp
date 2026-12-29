@@ -48,8 +48,8 @@ namespace {
         fraction = fminf(1.0f, fmaxf(0.0f, position - float(whole)));
     }
 
-    // Color changes once every 8 beats on the shared beat clock (owner,
-    // 2026-12-01; was the first bass kick after 4 beats).
+    // Color changes once every 8 beats on the shared beat clock (was the first
+    // bass kick after 4 beats).
     struct ShapeColorClock {
         uint32_t eighth = 0;
         bool started = false;

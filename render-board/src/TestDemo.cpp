@@ -30,7 +30,7 @@
 #endif
 
 // =========================================================================================
-// ⚙️ INTERNAL ENGINE STATE & DICTIONARIES (Completely Hidden from main.cpp)
+// ⚙️ internal engine state & dictionaries (Completely Hidden from main.cpp)
 // =========================================================================================
 namespace {
     const float SLOW_10 = 1.10f;
@@ -41,7 +41,7 @@ namespace {
     const float SLOW_40 = 1.40f;
     const float SLOW_50 = 1.50f;
 
-    // SPEED. The first word of a name says how the number moves a card (see
+    // Speed. The first word of a name says how the number moves a card (see
     // docs/architecture/GRAPHICS.md, "Speed"):
     //   RATE_          distance per second, on the clock. Bigger = faster.
     //   MOVE_MS_       time one step of a move takes, on the clock. Bigger = slower.
@@ -85,18 +85,18 @@ namespace {
     // --- RATE_: on the clock. Turns per second unless noted. ---
     const float    RATE_TUMBLE               = 1.0f * RATE_SCALE; // Relative.
     const float    RATE_SPIN                 = 2.2f * RATE_SCALE; // Relative.
-    const float    RATE_OCTAHEDRON_SPIN      = 1.1f * RATE_SCALE * burnCubePercent(125) / 100; // BurnCube at 125% (owner, 2026-12-20).
+    const float    RATE_OCTAHEDRON_SPIN      = 1.1f * RATE_SCALE * burnCubePercent(125) / 100; // BurnCube at 125%.
     const float    RATE_SINE_WAVE            = 0.48f * RATE_SCALE; // Degrees per ms.
     const float    RATE_CYCLONE              = 0.60f * RATE_SCALE;
     const float    RATE_TORNADO              = (2.0f * RATE_SCALE)/SLOW_25;
-    const float    RATE_HULA_COLOR           = burnCubePercent(150) / 100.0f; // Relative. BurnCube at 150%, colors too (owner, 2026-12-21).
+    const float    RATE_HULA_COLOR           = burnCubePercent(150) / 100.0f; // Relative. BurnCube at 150%, colors too.
     const float    RATE_HULA                 = (2.33f * RATE_SCALE)/SLOW_25 * RATE_HULA_COLOR;
-    const float    RATE_GALAXY               = burnCubePercent(125) / 100.0f; // Relative. BurnCube at 125% (owner, 2026-12-21).
+    const float    RATE_GALAXY               = burnCubePercent(125) / 100.0f; // Relative. BurnCube at 125%.
     const uint32_t RATE_WOBBLING_DISH        = 45; // Turns per minute, the same on both cubes to keep the wobble effect.
     const float    RATE_LAVA_LAMP            = 1.0f * RATE_SCALE; // Relative. The card picks this or the slow one.
     const float    RATE_LAVA_LAMP_SLOW       = 0.3f * RATE_SCALE;
-    // 175% on both cubes, colors too (owner, 2026-12-20, from the desktop cube);
-    // on the BurnCube 125% of that (owner, 2026-12-21). Both relative.
+    // 175% on both cubes, colors too (from the desktop cube);
+    // on the BurnCube 125% of that. Both relative.
     const float    RATE_DNA_SPIRAL_COLOR     = 1.75f * burnCubePercent(125) / 100;
     const float    RATE_DNA_SPIRAL           = 0.85f * RATE_SCALE * RATE_DNA_SPIRAL_COLOR;
     // Effect speeds, 0-255.
@@ -106,12 +106,12 @@ namespace {
     const uint8_t  RATE_BPM_CHECKERBOARD     = (uint8_t)(64 * RATE_SCALE);
     const uint8_t  RATE_CHUNCHUN             = (uint8_t)(128 * RATE_SCALE);
 
-    // Moved from a step per frame to the clock 2026-12-23, at the speed they had
+    // Paced by the clock, not by frames, at the speed they had per frame
     // (frame rates measured on the desktop cube; BurnCube worked out from them).
     const float    RATE_SADDLE               = 0.195f * RATE_SCALE;
     const float    RATE_SADDLE_FLEX          = 60.2f; // Lights per second, the same on both cubes.
     // Saddle's speed by turning axis (X, Y, Z), turning and flexing together.
-    // BurnCube: Y at 125%, Z at 150% (owner, 2026-12-20).
+    // BurnCube: Y at 125%, Z at 150%.
     const float    SADDLE_AXIS_SPEED[3]      = {1.0f, burnCubePercent(125) / 100.0f, burnCubePercent(150) / 100.0f};
     const float    RATE_MOVING_BOXES         = perCube(8.6f, 5.1f); // Lights per second.
     const float    RATE_RAIN                 = 26.3f * RATE_SCALE; // Lights per second.
@@ -121,18 +121,18 @@ namespace {
 
     // --- MOVE_MS_: on the clock. ---
     const uint32_t MOVE_MS_EXPAND            = (uint32_t)(50 * MOVE_TIME_SCALE); // Per half light of radius.
-    const uint32_t MOVE_MS_TETRAHEDRON_EXPAND = (uint32_t)(50 * MOVE_TIME_SCALE * 100 / burnCubePercent(125)); // BurnCube at 125% (owner, 2026-12-20); tumble unchanged.
+    const uint32_t MOVE_MS_TETRAHEDRON_EXPAND = (uint32_t)(50 * MOVE_TIME_SCALE * 100 / burnCubePercent(125)); // BurnCube at 125%; tumble unchanged.
     const uint32_t MOVE_MS_SPRING            = (uint32_t)(50 * MOVE_TIME_SCALE); // Per light.
     // Per light at the wall's outer edge; HingeMotion adds one 60 Hz frame to
     // it, which is why frameWaitAt() works out the 125%.
-    const uint32_t MOVE_MS_HINGE_DANCE       = frameWaitAt(22 * MOVE_TIME_SCALE, burnCubePercent(125)); // BurnCube at 125% (owner, 2026-12-20).
+    const uint32_t MOVE_MS_HINGE_DANCE       = frameWaitAt(22 * MOVE_TIME_SCALE, burnCubePercent(125)); // BurnCube at 125%.
     const uint32_t MOVE_MS_HELIX             = (uint32_t)(50 * MOVE_TIME_SCALE); // Relative: 50 is full speed, 100 half.
     const uint32_t MOVE_MS_VERT_STREAMER     = (uint32_t)perCube(51, 76); // Per light the path travels down.
 
     // One whole light at a time, at the speed they had as a step per frame
     // (measured on the desktop cube except Bounce; BurnCube worked out from it).
     const uint32_t MOVE_MS_SPLAT             = (uint32_t)perCube(38, 57);
-    const uint32_t MOVE_MS_BOUNCE            = (uint32_t)perCube(57, 76); // BurnCube at 125% (owner, 2026-12-20).
+    const uint32_t MOVE_MS_BOUNCE            = (uint32_t)perCube(57, 76); // BurnCube at 125%.
     const uint32_t MOVE_MS_PIPES             = (uint32_t)perCube(32, 47);
     const uint32_t MOVE_MS_WILD_MOUSE        = (uint32_t)perCube(43, 68);
     const uint32_t MOVE_MS_FLYING_BOX        = (uint32_t)perCube(44, 69);
@@ -147,8 +147,7 @@ namespace {
         const uint16_t TEXT_CYCLES              = 2;
     #else
         const uint32_t FRAME_WAIT_MS_TEXT_ICONS = 150;
-        // BurnCube: two passes of each message, as in July (owner, 2026-12-21;
-        // one pass 2026-12-14 to -21), about 31-51 s.
+        // BurnCube: two passes of each message, about 31-51 s.
         const uint16_t TEXT_CYCLES              = 2;
     #endif
 
@@ -214,8 +213,8 @@ namespace {
         CONCEPT_SCENE_SHAPE_MORPH,
         CONCEPT_SCENE_SPRING_SCULPTURE,
         CONCEPT_SCENE_VAPOR_BURST,
-        CONCEPT_SCENE_WAVING_CELL_DEEP, // Trial (owner, 2026-12-26).
-        CONCEPT_SCENE_CYLINDER_SMOOTH, CONCEPT_SCENE_HEMISPHERES_SMOOTH, // Trials (owner, 2026-12-26).
+        CONCEPT_SCENE_WAVING_CELL_DEEP, // Trial.
+        CONCEPT_SCENE_CYLINDER_SMOOTH, CONCEPT_SCENE_HEMISPHERES_SMOOTH, // Trials.
         CONCEPT_COUNT
     };
 
@@ -225,7 +224,7 @@ namespace {
     // Ordered playback defaults to reading this list from the bottom up.
     // Concept IDs still index the rule and name tables and the shuffled deck.
     constexpr ConceptType orderedConcepts[] = {
-        // Disabled auditions
+        // Switched off
         CONCEPT_SCENE_METEOR,
         CONCEPT_SCENE_NOISE_CLOUDS,
         CONCEPT_SCENE_TEXT_ISRAEL,
@@ -327,9 +326,9 @@ namespace {
         CONCEPT_SHAPE_BOX,
         CONCEPT_SCENE_PALETTE_AUDITION,
         CONCEPT_SCENE_SPRING_SCULPTURE, // Retained, disabled.
-        // Retained disabled audition.
+        // Off.
         CONCEPT_SCENE_FRACTAL_SCULPTURE,
-        // Head of the deck (owner, 2026-12-03): when enabled, the Current
+        // Head of the deck: when enabled, the Current
         // Automated Palette Review must play first. Keep it last here, since
         // descending play starts from the end.
         CONCEPT_SCENE_PALETTE_REVIEW,
@@ -359,16 +358,16 @@ namespace {
     constexpr uint8_t boxShaderCount = sizeof(boxShaders) / sizeof(boxShaders[0]);
 
     const ShapeRule SHAPE_RULES[] = {
-        /* BOX         */ { true,  boxShaderCount, MASK_STATIC, MASK_SOLID },
-        /* SPHERE      */ { true,  1, MASK_STATIC | MASK_EXPAND_COLLAPSE, MASK_SOLID  },
-        /* OVOID       */ { false, 1, MASK_STATIC | MASK_EXPAND_COLLAPSE | MASK_TUMBLING, MASK_SOLID  },
-        /* TETRAHEDRON */ { true, 1, MASK_EXPAND_COLLAPSE | MASK_TUMBLING, MASK_SOLID | MASK_WIREFRAME },
-        /* OCTAHEDRON  */ { true, 1, MASK_SPINNING, MASK_SOLID },
-        /* MERKABA     */ { true,  2, MASK_TUMBLING, MASK_SOLID },
-        /* TORUS       */ { false, 1, MASK_TUMBLING | MASK_SPINNING, MASK_SOLID },
-        /* CYLINDER    */ { true,  1, MASK_TUMBLING, MASK_SOLID },
-        /* HEMISPHERES */ { true, 1, MASK_EXPAND_COLLAPSE | MASK_TUMBLING, MASK_SOLID },
-        /* HOURGLASS   */ { true,  1, MASK_TUMBLING, MASK_SOLID }
+        /* Box         */ { true,  boxShaderCount, MASK_STATIC, MASK_SOLID },
+        /* Sphere      */ { true,  1, MASK_STATIC | MASK_EXPAND_COLLAPSE, MASK_SOLID  },
+        /* Ovoid       */ { false, 1, MASK_STATIC | MASK_EXPAND_COLLAPSE | MASK_TUMBLING, MASK_SOLID  },
+        /* Tetrahedron */ { true, 1, MASK_EXPAND_COLLAPSE | MASK_TUMBLING, MASK_SOLID | MASK_WIREFRAME },
+        /* Octahedron  */ { true, 1, MASK_SPINNING, MASK_SOLID },
+        /* Merkaba     */ { true,  2, MASK_TUMBLING, MASK_SOLID },
+        /* Torus       */ { false, 1, MASK_TUMBLING | MASK_SPINNING, MASK_SOLID },
+        /* Cylinder    */ { true,  1, MASK_TUMBLING, MASK_SOLID },
+        /* Hemispheres */ { true, 1, MASK_EXPAND_COLLAPSE | MASK_TUMBLING, MASK_SOLID },
+        /* Hourglass   */ { true,  1, MASK_TUMBLING, MASK_SOLID }
     };
 
 #ifdef HARDWARE_BURNCUBE
@@ -377,7 +376,7 @@ namespace {
     constexpr bool onBurnCube = false;
 #endif
 
-    // Julia 3D plays on the desktop cube only (owner, 2026-12-21).
+    // Julia 3D plays on the desktop cube only.
     const SceneRule SCENE_RULES[] = {
         /* Hinge Dance  */ { true,  1 }, /* Plane Splat  */ { true,  2 }, /* Plane Bounce */ { true,  2 },
         /* Saddle       */ { true,  1 }, /* Sine Wave    */ { true,  2 }, /* Rain         */ { true,  1 },
@@ -422,10 +421,10 @@ namespace {
         /* XOR */ { true, 1 }, /* Voronoi */ { true, 1 }, /* Kaleidoscope */ { true, 1 },
         /* Floating Rings */ { true, 1 },
         /* Shape Morph */ { true, 1 },
-        /* Spring Sculpture */ { false, 1 }, // Retained; owner ended audition.
+        /* Spring Sculpture */ { false, 1 }, // Off.
         /* Scatter-Gather */ { true, 1 },
-        /* Waving Cell Deep */ { true, 1 }, // Trial (owner, 2026-12-26).
-        /* Cylinder Smooth */ { true, 1 }, /* Hemispheres Smooth */ { true, 1 }, // Trials (owner, 2026-12-26).
+        /* Waving Cell Deep */ { true, 1 }, // Trial.
+        /* Cylinder Smooth */ { true, 1 }, /* Hemispheres Smooth */ { true, 1 }, // Trials.
     };
 
     static const char* sceneNames[] = {
@@ -507,7 +506,7 @@ namespace {
 
 #if CUBINA_WEB_REMOTE
     // Phone remote: the cards played, like a browser's history. One entry per
-    // CARD (owner, 2026-12-18): its motions and Box textures are versions that
+    // card: its motions and Box textures are versions that
     // Remix steps through, not extra Next presses. An entry holds the deck
     // state from before the card consumed its version, and the random seed, so
     // going back shows the same version with the same opening choices.
@@ -1297,7 +1296,7 @@ namespace {
         }
         else if (concept == CONCEPT_SCENE_SADDLE || concept == CONCEPT_SCENE_SINE_WAVE) { 
             if (concept == CONCEPT_SCENE_SADDLE) {
-                // Inconsistent on purpose (owner, 2026-12-20: "a little interesting
+                // Inconsistent on purpose ("a little interesting
                 // when inconsistent"): each visit turns around a random axis, and
                 // each axis is a different show. Z (vertical): a turntable, the same
                 // from all sides. Y: a pinwheel, face-on from the operative side and
@@ -1309,7 +1308,7 @@ namespace {
                 Surfaces::animateHyperbolicParaboloid(durationMs, 360.0f * speed * RATE_SADDLE, (Orientation)axis, pal, sModeTracker, speed * RATE_SADDLE_FLEX);
             }
             else if (rockingSineWave) {
-                // Around X or Y, a coin toss (owner, 2026-12-18; was always X).
+                // Around X or Y, a coin toss (was always X).
                 Surfaces::animateRockingSineWave(durationMs, RATE_SINE_WAVE, pal, sModeTracker, random8(2) == 1);
             } else {
                 #ifndef TARGET_2026_CUBOID
@@ -1446,13 +1445,13 @@ namespace {
                 case CONCEPT_SCENE_BLACKHOLE:      Swirls::animateBlackHole(durationMs); break;
 
                 case CONCEPT_SCENE_LAVA_LAMP: {
-                    // Owner, 2026-12-17: the 2.5x speed was too fast for a lava lamp; removed.
+                    // Keep it slow: 2.5x was too fast for a lava lamp.
                     if (random8(2) == 0) Balls::animateLavaLamp(durationMs, RATE_LAVA_LAMP, 0.20f, pal);
                     else Balls::animateLavaLamp(durationMs, RATE_LAVA_LAMP_SLOW, 0.20f, pal);
                     break;
                 }
 
-                // --- BILLBOARD DECK ---
+                // --- Billboard deck ---
                 case CONCEPT_SCENE_TEXT_FYB: 
                     Letters::scrollTextCycles("Fuck Yer `C27` Burn", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, true, 75); break;
                 case CONCEPT_SCENE_ICONS_CCW: 
@@ -1471,7 +1470,7 @@ namespace {
                     Letters::scrollTextCycles("`HeM` `HySral` `HHy` `29`", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::White, OceanColors_p, MODE_LINEAR_FLOW, false, 75, true); 
                     break;
                             
-                // --- GAMES ---
+                // --- Games ---
                 case CONCEPT_SCENE_RUBIKS:
                     Rubiks::runScrambleAndSolveShow(); break;
                 case CONCEPT_SCENE_TETRIS: {
@@ -1489,7 +1488,7 @@ namespace {
 }
 
 // =========================================================================================
-// PUBLIC NAMESPACE IMPLEMENTATION
+// Public namespace implementation
 // =========================================================================================
 
 namespace TestDemo {
@@ -1497,10 +1496,10 @@ namespace TestDemo {
     PlaybackOrder &animationOrder() {
         // Descending = the viewing order: orderedConcepts is listed in
         // reverse, so this starts with the Box textures, then the other
-        // shapes, then the scenes, text last (BurnCube too, owner 2026-12-14).
+        // shapes, then the scenes, text last (BurnCube too).
         static PlaybackOrder order = PlaybackOrder::Descending;
 #if CUBINA_CHECK_SPACERS
-        // The requested baseline is the complete RANDOMIZED playlist.
+        // The requested baseline is the complete randomized playlist.
         // Keep any local ten-second duration settings elsewhere in this file.
         order = PlaybackOrder::Shuffled;
 #endif
@@ -1517,7 +1516,7 @@ namespace TestDemo {
 
     void Detail::advanceAnimation() {
         if (animationSceneOrdered && seqIndex >= 0 && seqIndex < TOTAL_CONCEPTS) {
-            // Shuffled decks already moved their cursor BEFORE drawing.
+            // Shuffled decks already moved their cursor before drawing.
             // Ordered playback also accepts Next between app calls, when
             // stopPlayback has cleared animationSceneActive. CubeSystem
             // consumes the revision at that checkpoint before relaunching.
@@ -1700,7 +1699,7 @@ namespace TestDemo {
 #endif
 
   void runHardwareWiringTest() {
-        Serial.println("\n--- STARTING FAST BOOT DIAGNOSTIC ---");
+        Serial.println("\n--- Starting fast boot diagnostic ---");
         
         // 16 distinct colors wrapping the hue wheel
         CRGB testColors[16] = { 
@@ -1733,7 +1732,7 @@ namespace TestDemo {
             showCube(); delay(600); 
         }
         clearAll(); showCube();
-        Serial.println("--- BOOT DIAGNOSTIC COMPLETE ---\n");
+        Serial.println("--- Boot diagnostic complete ---\n");
     }
 
     void runEngine(bool isTestMode) {
@@ -1777,9 +1776,9 @@ namespace TestDemo {
             remoteRecordStart(concept);
 #endif
 #ifdef HARDWARE_BURNCUBE
-            // BurnCube (owner, 2026-12-21): 30 s per animation and 20 s of icons
-            // (two laps of the cube), as in July. Messages count passes instead
-            // (TEXT_CYCLES). Each Box texture and shape motion is its own step.
+            // BurnCube: 30 s per animation and 20 s of icons (two laps of the
+            // cube), as in July. Messages count passes instead (TEXT_CYCLES).
+            // Each Box texture and shape motion is its own step.
             durationMs = billboardCard(concept) ? 20000 : 30000;
 #else
             durationMs = 10000;
@@ -1822,13 +1821,13 @@ namespace TestDemo {
                         billboardIndex = 0;
                         
                         Detail::shuffleDeck(billboardDeck, billboardDeckSize, pickNormalDeckIndex);
-                        Serial.printf("\n=======================================\n   SHUFFLING THE BILLBOARD DECK (Play %d of %d)! \n=======================================\n", currentBillboardRep, BILLBOARD_DECK_REPETITIONS);
+                        Serial.printf("\n=======================================\n   Shuffling the billboard deck (Play %d of %d)! \n=======================================\n", currentBillboardRep, BILLBOARD_DECK_REPETITIONS);
                     } else {
                         // Loop Art
                         artIndex = 0;
                         shuffledBoxStep = 0;
                         Detail::shuffleDeck(artDeck, artDeckSize, pickNormalDeckIndex);
-                        Serial.printf("\n=======================================\n   SHUFFLING THE ART DECK (Play %d of %d)! \n=======================================\n", currentArtRep, ART_DECK_REPETITIONS);
+                        Serial.printf("\n=======================================\n   Shuffling the art deck (Play %d of %d)! \n=======================================\n", currentArtRep, ART_DECK_REPETITIONS);
                     }
                 }
             } else if (!playingArt && billboardDeckSize > 0) {
@@ -1842,17 +1841,17 @@ namespace TestDemo {
                         shuffledBoxStep = 0;
                         
                         Detail::shuffleDeck(artDeck, artDeckSize, pickNormalDeckIndex);
-                        Serial.printf("\n=======================================\n   SHUFFLING THE ART DECK (Play %d of %d)! \n=======================================\n", currentArtRep, ART_DECK_REPETITIONS);
+                        Serial.printf("\n=======================================\n   Shuffling the art deck (Play %d of %d)! \n=======================================\n", currentArtRep, ART_DECK_REPETITIONS);
                     } else {
                         // Loop Billboard
                         billboardIndex = 0;
                         Detail::shuffleDeck(billboardDeck, billboardDeckSize, pickNormalDeckIndex);
-                        Serial.printf("\n=======================================\n   SHUFFLING THE BILLBOARD DECK (Play %d of %d)! \n=======================================\n", currentBillboardRep, BILLBOARD_DECK_REPETITIONS);
+                        Serial.printf("\n=======================================\n   Shuffling the billboard deck (Play %d of %d)! \n=======================================\n", currentBillboardRep, BILLBOARD_DECK_REPETITIONS);
                     }
                 }
             }
 
-            // --- FETCHING THE CONCEPT ---
+            // --- Fetching the concept ---
             if (playingArt && artDeckSize > 0) {
                  concept = artDeck[artIndex++];
                  durationMs = DURATION_ART_MS; 
@@ -1933,7 +1932,7 @@ namespace TestDemo {
                 shape == SHAPE_BOX && rMode != RENDER_WIREFRAME);
             
             // ==========================================
-            // THE BOX PALETTE ENFORCER
+            // The box palette enforcer
             // ==========================================
             if (shape == SHAPE_BOX) {
                 if (sModeTracker == MODE_UNIFORM_CYCLE) { 
@@ -1957,7 +1956,7 @@ namespace TestDemo {
 #endif
                 }
                 
-                // Increment tracker AFTER assignment is complete
+                // Increment tracker after assignment is complete
                 boxStep = (boxStep + 1) % boxShaderCount;
             } 
             else {
@@ -2005,7 +2004,7 @@ namespace TestDemo {
                     pal = PaletteUtils::getRandomPalette(false, sModeTracker);
                 }
                 else if (concept == CONCEPT_SCENE_SINE_WAVE && sModeTracker == MODE_UNIFORM_CYCLE) {
-                    // Owner, 2026-12-17: Uniform Cycle is a Rainbow cycle. Other palettes'
+                    // Owner: Uniform Cycle is a Rainbow cycle. Other palettes'
                     // dark stretches dimmed the whole sheet at once.
                     pal = RainbowColors_p;
                     PaletteUtils::describePalette("Rainbow", 11);

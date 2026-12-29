@@ -3,8 +3,8 @@
 #include <math.h>
 #include <stdint.h>
 
-// NEW unified hit detector (2026-11-20). One decision for every routine:
-// the renderer no longer re-thresholds; routines only choose which groups
+// The hit detector makes one decision for every routine:
+// the renderer does not re-threshold; routines only choose which groups
 // they use and how big they draw a hit.
 //
 // Three band groups match the renderer's GROUP_MASKS: low = bands 0-3,
@@ -15,17 +15,16 @@
 //   2. A hit candidate is a local peak of that strength above the group's
 //      recent mean + `sigma` x recent mean deviation (about 1.5 s memory).
 //   3. "Strong for this part of the song": each group tracks the
-//      `keepQuantile` of its candidates' excess (log-domain running quantile,
-//      a few seconds to adapt), bounded to [minExcess, maxExcess]. Only
-//      candidates above it publish. The bounds matter: unbounded (2026-11-20)
-//      it made breakdowns as busy as drops; a single fixed 1.4 (until
-//      2026-11-28) lost most hits when a sustained bass line filled the low
-//      bands (Sandstorm's last drop: dark 40-70% in Puddle Peak).
+//      `keepQuantile` of its candidates' excess (log-domain running quantile, a
+//      few seconds to adapt), bounded to [minExcess, maxExcess]. Only
+//      candidates above it publish. The bounds matter: unbounded, breakdowns
+//      were as busy as drops; a single fixed 1.4 lost most hits when a
+//      sustained bass line filled the low bands (Sandstorm's last drop: dark
+//      40-70% in Puddle Peak).
 //      Published strength = excess / (2 x that cutoff), capped at 1
 //      (0.5 = just admitted, 1 = twice as strong).
-//   4. An optional refractory pause per group, off for all groups since
-//      2026-11-29 (owner audition: busier is fine). Treble-only 100 ms was
-//      the previous step; without it hi-hat rolls fire every 25-50 ms (In My
+//   4. An optional refractory pause per group, off for all groups
+//      because busier looks fine. Without it hi-hat rolls fire every 25-50 ms (In My
 //      Place: 245 -> 336 Puddle Peak bursts/min).
 // Input: linear band RMS (uncorrected is fine; see 1). Call once per hop.
 // Namespace-scope constants: the ESP32 toolchain predates C++17 inline
@@ -43,7 +42,7 @@ class HitDetector {
 
     struct Settings {
         float sigma = 2.0f;            // Candidate: above mean + sigma x deviation.
-        // Replay sweep 2026-11-28 (Levels, Sandstorm, Lay Low, In My Place):
+        // Replay sweep (Levels, Sandstorm, Lay Low, In My Place):
         // quantile 0.85, step 0.04 (~4 s), bounds 1.0-1.6 cut the worst dark
         // busy stretch from 47-70% to 20-43% and catch 63-74% of strong
         // onsets (was 50-66%) at the same precision.

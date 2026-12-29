@@ -3,10 +3,10 @@
 // hardware, so the host test can play them. A small maze on one face:
 // everyone keeps to its corridors.
 //
-// The mazes are drawn below, one after another for successive levels
-// (owner, 2026-12-21). On the 16-wide face their blocks are at least three
-// lights thick and drawn as outlines, so there is dark space between the
-// lines. The 10-wide face has no room for that and keeps its first maze.
+// The mazes are drawn below, one after another for successive levels. On the
+// 16-wide face their blocks are at least three lights thick and drawn as
+// outlines, so there is dark space between the lines. The 10-wide face has no
+// room for that and keeps its first maze.
 //
 // The four chasers follow the arcade original's published rules (The Pac-Man
 // Dossier, J. Pittman), with distances scaled to this smaller maze:
@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 // The left half of a maze, top row first; the right half mirrors it.
-// '#' wall, '.' pellet, 'O' big pellet, '=' the chasers' house. The house
+// '#' wall, '.' pellet, 'o' big pellet, '=' the chasers' house. The house
 // opens into the row above it (door). The tunnel rows wrap around the sides.
 struct PelletBoard {
     const char *rows[16];
@@ -114,12 +114,11 @@ class PelletLogic {
     enum class Event : uint8_t { None, Lost, Won, Caught };
     enum Cell : uint8_t { WALL, EMPTY, PELLET, BIG, HOUSE };
     enum Name : uint8_t { RED, PINK, CYAN, ORANGE };
-    enum State : uint8_t { HOME, OUT, EYES };  // EYES: caught, on the way home
+    enum State : uint8_t { HOME, OUT, EYES };  // Eyes: caught, on the way home
 
     static constexpr int CHASERS = 4;
     // Time per light, so crossing the 16-wide face (15 steps) takes 4.1 s,
-    // about what the arcade's level 1 takes while eating (owner, 2026-12-21:
-    // slower; it was 220, 3.3 s).
+    // about what the arcade's level 1 takes while eating (slower; it was 220, 3.3 s).
     static constexpr uint32_t PLAYER_MS = 275;
     static constexpr uint32_t EYES_MS = 88;
     static constexpr uint32_t FLASH_MS = 2000;  // the last part of the scare
@@ -180,7 +179,7 @@ class PelletLogic {
     static uint32_t scareTime(int level) { return level < 5 ? uint32_t(7 - level) * 1250 : 2500; }
 
     // 359 ms a step at level 1 (5.4 s across), 16 less each level, never as
-    // fast as you. Slowed with the player (owner, 2026-12-21).
+    // fast as you. Slowed with the player.
     uint32_t chaserMs(int i) const {
         const int ms = 375 - 16 * level;
         const uint32_t step = ms < 291 ? 291 : ms;

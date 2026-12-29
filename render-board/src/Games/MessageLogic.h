@@ -1,15 +1,15 @@
 #pragma once
-// The message page's rules (owner, 2026-12-20), without drawing or hardware,
-// so the host test can check them.
+// The message page's rules, without drawing or hardware, so the host test can
+// check them.
 //
 // The page sends   msg:<size>:<color>:<background>:<palette>:<body>
 //   size        0 Big (1.5x font, 12 lights tall), 1 Full (2x, 16 tall)
 //   color       0..TEXT_COLORS-1 plain, white last; then the PALETTES, flowing
-//               through the letters (owner, 2026-12-26)
+//               through the letters
 //   background  0..BACKGROUNDS-1 (the last is Off)
 //   palette     0..PALETTES-1, the background's
 //   body        ASCII text; a picture is `<turn><number>`, the number from
-//               PICTURES, the turn "" (still), "R" or "L" (clockwise or
+//               pictures, the turn "" (still), "R" or "L" (clockwise or
 //               counterclockwise), each optionally after "C" (shimmer).
 // "now:" with no body is only a new background, with no text up (parseLook).
 // Anything else is refused, so the cube never shows Hebrew, the Star of
@@ -48,10 +48,10 @@ static const Picture PICTURES[] = {
 constexpr int PICTURE_COUNT = sizeof(PICTURES) / sizeof(PICTURES[0]);
 constexpr int BACKGROUNDS = 8, PALETTES = 7, OFF = BACKGROUNDS - 1;
 constexpr int TEXT_COLORS = 9;
-// Letters and pictures together, in any mix (owner, 2026-12-21). Forty at
+// Letters and pictures together, in any mix. Forty at
 // Full size go by in about a minute on the desktop cube.
 constexpr int MAX_TEXT = 40;
-// What the page shows when nobody has written anything (owner, 2026-12-26):
+// What the page shows when nobody has written anything:
 // Ms. Pac-Man, CUBINA, Ms. Pac-Man. Nobody sent it, so it is never saved.
 static const char STARTER[] = "`1` CUBINA `1`";
 // The longest page message ("msg:1:15:7:6:" and 40 of "`CR42`") and the
@@ -80,7 +80,7 @@ inline const char *parseHead(const char *msg, Settings &s) {
     return msg + 4 + used;
 }
 
-// A background with no text over it (owner, 2026-12-26).
+// A background with no text over it.
 inline bool parseLook(const char *msg, Settings &s) {
     Settings got;
     const char *body = parseHead(msg, got);
@@ -145,7 +145,7 @@ inline bool compile(const char *msg, Settings &s, char *out, size_t room, int &c
     return true;
 }
 
-// The message goes around until stopped (owner, 2026-12-21). It comes in at
+// The message goes around until stopped. It comes in at
 // one corner and leaves before it comes in again, so each side sees all of
 // it, in order, each time. The scroller leaves one letter's width of space after the text;
 // this many spaces more keep the end from showing beside the beginning.

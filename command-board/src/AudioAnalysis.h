@@ -39,7 +39,7 @@ namespace AudioAnalysis {
             storedSamples = 0;
         }
 
-        // Both histories retain ORIGINAL normalized waveform values. FFT work
+        // Both histories retain original normalized waveform values. FFT work
         // arrays are separate because the transform overwrites its inputs.
         bool appendHop (const float *left, const float *right, bool twoChannels) {
             stereo = twoChannels;
@@ -59,7 +59,7 @@ namespace AudioAnalysis {
         }
 
         // Measure each channel after removing its own DC offset. Stereo RMS
-        // combines POWERS, so opposite-polarity channels cannot cancel volume.
+        // combines powers, so opposite-polarity channels cannot cancel volume.
         // Select one intact channel for the single FFT. This costs one FFT,
         // but can omit content exclusive to the quieter channel; it is a
         // documented CPU tradeoff, not a complete stereo-spectrum measurement.
@@ -93,7 +93,7 @@ namespace AudioAnalysis {
         }
 
         // The same stereo RMS as copyForFFT, without touching FFT storage.
-        // Used to gate on the UNCORRECTED input (see InputCorrection).
+        // Used to gate on the uncorrected input (see InputCorrection).
         float rms () const {
             float meanLeft = 0.0f;
             float meanRight = 0.0f;
@@ -124,7 +124,7 @@ namespace AudioAnalysis {
 
     // Undo a measured first-order low-pass in front of the ADC.
     //
-    // The 2026-11-19 PCM1808 module rolls off at about 235 Hz, -6 dB/octave
+    // Our PCM1808 module rolls off at about 235 Hz, -6 dB/octave
     // (tools/audio_replay/tone_steps.py; identical on L/R, independent of the
     // source). Modeling it as y[n] = (1-p)x[n] + p*y[n-1], with the matched
     // pole p = exp(-2*pi*fc/fs), the exact inverse is
@@ -154,7 +154,7 @@ namespace AudioAnalysis {
         float previous = 0.0f;
     };
 
-    // Slow automatic gain control for DISPLAY levels only.
+    // Slow automatic gain control for display levels only.
     //
     // It follows the loud end of the recent music (a ~0.4 s loudness that a
     // ceiling tracks: up within about a second, down slowly at a fixed dB
@@ -172,7 +172,7 @@ namespace AudioAnalysis {
     class AutoGain {
       public:
         struct Settings {
-            // Calibrated 2026-11-19 from a board capture of Levels at the
+            // Calibrated from a board capture of Levels at the
             // usual listening volume: AGC is about 0 dB in its loud sections.
             float referenceRms = 0.0055f;   // Loud-section RMS that should look "normal".
             float maxBoostDb = 18.0f;       // Most a quiet source is lifted.
@@ -236,7 +236,7 @@ namespace AudioAnalysis {
 
     // Averages what the acquisition path measures over a requested time, for
     // the Mac-driven calibration loop (tools/audio_replay/calibrate.py).
-    // inputRms is the UNCORRECTED window RMS; gateRms is what the silence gate
+    // inputRms is the uncorrected window RMS; gateRms is what the silence gate
     // compares (uncorrected, above ~150 Hz); bandRms are the linear band RMS
     // values the analysis used (corrected while new processing is active);
     // volumeRaw/bins are the published display bytes. No allocation.

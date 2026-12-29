@@ -76,7 +76,7 @@ public:
         rMode = Shapes::applyShapeRenderHacks(SHAPE_SPHERE, rMode);
         animateRollingBallInternal(durationMs, rMode, sMode, pal);
     }
-    // If you just pass an HTMLColorCode, it implies SOLID
+    // If you just pass an HTMLColorCode, it implies solid
     static void animateRollingBall(uint32_t durationMs, RenderMode rMode, CRGB::HTMLColorCode colorCode) {
         animateRollingBall(durationMs, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID);
     }
@@ -85,8 +85,8 @@ public:
         animateRollingBall(durationMs, rMode, RainbowColors_p, sMode);
     }
 
-    // ==========================================
-    // 3D BOUNCING BALLS (Juggler's Matrix)
+    // ========================================== 3D bouncing balls (Juggler's
+    // Matrix)
     // ==========================================
     struct BouncingBall {
         uint32_t lastBounceTime;
@@ -99,11 +99,11 @@ public:
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
 
-        // 1. FIT ALL COLUMNS INSIDE THE FIXED SHARED ARENA
+        // 1. Fit all columns inside the fixed shared arena
         // Each column owns MAX_BALLS_PER_COL slots. This is also the stride
         // in both indexing loops below: c * MAX_BALLS_PER_COL + i.
         // Reducing only numBalls would leave the old large stride in place
-        // and would STILL write beyond the arena on the later columns.
+        // and would still write beyond the arena on the later columns.
         constexpr int TOTAL_COLS = RNDR_X * RNDR_Y;
         constexpr int BALLS_PER_COL_CAPACITY =
             SHARED_APP_MEMORY_BYTES / (TOTAL_COLS * sizeof(BouncingBall));
@@ -120,9 +120,9 @@ public:
         unsigned numBalls = (numBallsParam * (MAX_BALLS_PER_COL - 1)) / 255 + 1;
 
         // Each ball takes its color from a still Spatial Gradient across the
-        // floor and keeps it as it bounces (owner, 2026-12-18). Color used to
-        // follow the ball's number in its column, and 16^3 has one ball per
-        // column, so the whole set was one color.
+        // floor and keeps it as it bounces. Color used to follow the ball's
+        // number in its column, and 16^3 has one ball per column, so the whole
+        // set was one color.
         const TextureState texture(MODE_SPATIAL_GRADIENT, pal); // Never advanced: static.
         const auto ballColor = [&](int x, int y, int ball) {
             // Full value (rule 19). A black palette entry would hide its
@@ -138,7 +138,7 @@ public:
         float timeDivisor = ((255 - gravityParam) / 64.0f) + 1.0f;
         const float gravity = -9.81f;
 
-        // INITIALIZATION
+        // Initialization
         for (int c = 0; c < TOTAL_COLS; c++) {
             for (unsigned i = 0; i < numBalls; i++) {
                 int idx = c * MAX_BALLS_PER_COL + i;
@@ -189,7 +189,7 @@ public:
                             continue; // Prevent clipping outside the top glass
                         }
 
-                        // 3. PHYSICAL Z-MAPPING
+                        // 3. Physical Z-mapping
                         int z = constrain((int)roundf(balls[idx].height * (RNDR_Z - 1)), 0, RNDR_Z - 1);
 
                         const CRGB color = ballColor(x, y, i);
@@ -591,7 +591,7 @@ public:
     }
 
     // ==========================================
-    // LAVA LAMP (True Metaballs + Soft Body Physics)
+    // Lava lamp (True Metaballs + Soft Body Physics)
     // ==========================================
     struct LavaBlob {
         float x, y, z;
@@ -625,7 +625,7 @@ public:
 
         float glassPadding = max(1.0f, RNDR_X * 0.125f);
 
-        // INITIALIZATION
+        // Initialization
         for (int i = 0; i < NUM_BLOBS; i++) {
             float blobVolume = targetFluidVolume * (weights[i] / sumWeights);
             blobs[i].baseRadius = powf(blobVolume * 0.238732f, 0.333333f) * 0.65f;
@@ -659,7 +659,7 @@ public:
             float dt = ((float)deltaMs / 16.0f) * speedMultiplier;
 
             // ==========================================
-            // SOFT-BODY PHYSICS LOOP
+            // Soft-body physics loop
             // ==========================================
             for (int i = 0; i < NUM_BLOBS; i++) {
 
@@ -731,7 +731,7 @@ public:
             }
 
             // ==========================================
-            // ENERGY-WEIGHTED RENDER LOOP (Deferred Rendering)
+            // Energy-weighted render loop (Deferred Rendering)
             // ==========================================
             float skinThreshold = (RNDR_X <= 8) ? 0.85f : 0.75f;
             float coreThreshold = skinThreshold + 0.30f;
@@ -747,7 +747,7 @@ public:
             }
 
             for (uint8_t z = 0; z < RNDR_Z; z++) {
-                // LOOP HOISTING: Calculate Z-axis math once per layer, not 256 times
+                // Loop hoisting: Calculate Z-axis math once per layer, not 256 times
                 float dzSq[NUM_BLOBS];
                 for (int i = 0; i < NUM_BLOBS; i++) {
                     float dz = ((float)z - blobs[i].z) * stretchZ[i];
@@ -755,7 +755,7 @@ public:
                 }
 
                 for (uint8_t y = 0; y < RNDR_Y; y++) {
-                    // LOOP HOISTING: Calculate Y-axis math once per row, not 16 times
+                    // Loop hoisting: Calculate Y-axis math once per row, not 16 times
                     float dySq[NUM_BLOBS];
                     for (int i = 0; i < NUM_BLOBS; i++) {
                         float dy = (float)y - blobs[i].y;
@@ -775,7 +775,7 @@ public:
                             totalEnergy += energies[i];
                         }
 
-                        // DEFERRED RENDERING:
+                        // Deferred rendering:
                         // Only mix RGB floats if this voxel actually contains lava!
                         if (totalEnergy >= skinThreshold) {
                             float rSum = 0.0f, gSum = 0.0f, bSum = 0.0f;

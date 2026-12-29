@@ -10,7 +10,7 @@
 class Patterns {
 public:
     // ==========================================
-    // COLOR TWINKLES (Volumetric Sparkle)
+    // Color twinkles (Volumetric Sparkle)
     // ==========================================
     // Adapted from WLED's Colortwinkles (after Mark Kriegsman).
     static void animateColorTwinkles(uint32_t durationMs, uint8_t effectSpeed = 128, uint8_t spawnSpeed = 128) {
@@ -19,8 +19,8 @@ public:
 
         const uint32_t totalVoxels = RNDR_X * RNDR_Y * RNDR_Z;
 
-        // 1. MEMORY OPTIMIZATION (No Heap Allocation)
-        // 1 bit per voxel. 512 bytes for a 16x16x16 cube.
+        // 1. Memory optimization (No Heap Allocation) 1 bit per voxel. 512
+        // bytes for a 16x16x16 cube.
         const uint32_t stateBytes = (totalVoxels + 7) / 8;
 
         // Zero out the shared app memory block so we don't inherit garbage
@@ -35,7 +35,7 @@ public:
             if (now - lastFrame < 15) { yield(); continue; }
             lastFrame = now;
 
-            // 2. FADE LOOP
+            // 2. Fade loop
             for (uint32_t i = 0; i < totalVoxels; i++) {
 
                 uint8_t x = (i % (RNDR_X * RNDR_Y)) % RNDR_X;
@@ -71,7 +71,7 @@ public:
                 }
             }
 
-            // 3. SPAWN LOOP
+            // 3. Spawn loop
             uint32_t maxSpawns = (totalVoxels / 50) + 1;
 
             for (uint32_t j = 0; j <= maxSpawns; j++) {

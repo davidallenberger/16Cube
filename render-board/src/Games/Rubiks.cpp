@@ -13,14 +13,14 @@
     #define logicalCube ((Rubiks::Cubie (*)[3][3])SharedAppMemory)
 #endif
 
-// --- THE 2.0x OPTICAL SCALING LAW ---
+// --- The 2.0x optical scaling law ---
 #ifdef HARDWARE_BURNCUBE
 const float RUBIKS_SCALE_MS = 2.0f;
 #else
 const float RUBIKS_SCALE_MS = 1.0f;
 #endif
 
-// --- LOCAL CONSTANTS ---
+// --- Local constants ---
 static const uint16_t SPEED_SCRAMBLE_90  = (uint16_t)(300 * RUBIKS_SCALE_MS);
 static const uint16_t SPEED_SCRAMBLE_180 = (uint16_t)(450 * RUBIKS_SCALE_MS);
 static const uint16_t SPEED_SOLVE_90     = (uint16_t)(200 * RUBIKS_SCALE_MS);
@@ -38,7 +38,7 @@ static const CRGB COLOR_R = CRGB::Red;
 static const CRGB COLOR_BLACK = CRGB::Black;
 
 // =========================================================================
-//                  THE APP CONTRACT (ICON & LAUNCHER)
+//                  The app contract (icon & launcher)
 // =========================================================================
 void Rubiks::renderIcon(TextureState& tex) {
     int startZ = RNDR_CZ - 4; 
@@ -63,7 +63,7 @@ void Rubiks::renderIcon(TextureState& tex) {
 
 #ifdef TARGET_2026_CUBOID
     // =========================================================================
-    // 3x3x5 RUBIK'S TOWER ENGINE (Burn Cube 2026)
+    // 3x3x5 Rubik's tower engine (Burn Cube 2026)
     // =========================================================================
   //  Rubiks::Cubie Rubiks::logicalCube[3][3][5];
 
@@ -157,7 +157,7 @@ void Rubiks::renderIcon(TextureState& tex) {
 
 #else
     // =========================================================================
-    // STANDARD 3x3x3 ENGINE (Desktop Prototype 16^3)
+    // Standard 3x3x3 engine (Desktop Prototype 16^3)
     // =========================================================================
     //Rubiks::Cubie Rubiks::logicalCube[3][3][3];
 
@@ -231,7 +231,7 @@ void Rubiks::renderIcon(TextureState& tex) {
 #endif
 
 // =========================================================================
-// SHARED UTILITIES & RENDERERS
+// Shared utilities & renderers
 // =========================================================================
 void Rubiks::init() {
     resetCube();
@@ -548,7 +548,7 @@ void Rubiks::run() {
     WebRemote::publishStickers("");  // not ready; forget an earlier game's turns
 #endif
     
-    // 1. THE OPENING SCRAMBLE (Superhuman speed enabled)
+    // 1. The opening scramble (Superhuman speed enabled)
     performScramble(30, nullptr, true);
 #ifndef TARGET_2026_CUBOID
     report();
@@ -556,7 +556,7 @@ void Rubiks::run() {
     // The pulsing layer is for a gamepad; the tablet turns layers directly.
     bool showLayer = false;
 
-    // 2. INTERACTIVE GAME STATE
+    // 2. Interactive game state
     enum SelAxis { AXIS_Z, AXIS_X, AXIS_Y };
     SelAxis currentAxis = AXIS_Z;
     int currentSlice = 0;
@@ -569,7 +569,7 @@ void Rubiks::run() {
         WebRemote::Turn turn;
         if (WebRemote::takeTurn(turn)) {
             showLayer = false;
-            if (turn.layer != 3) playTurn();  // 3 turns the whole cube: quiet (owner, 2026-12-26)
+            if (turn.layer != 3) playTurn();  // 3 turns the whole cube: quiet
             animateTurn(turn.axis, turn.layer, turn.dir, SPEED_SOLVE_90);
             if (report()) playStartBlink();
         }

@@ -3,8 +3,8 @@
 //  0-32: Cubina's own pictures.
 // 33-92: Clyde and the animated pictures drawn for the LED hat
 //        project, copied unchanged.
-// 93-94: Eggplant and peach (owner, 2026-12-20).
-// 73-76 and 95-102: emoji drawn for the message page (owner, 2026-12-21);
+// 93-94: Eggplant and peach.
+// 73-76 and 95-102: emoji drawn for the message page;
 //        73-76 were the hat's disco ball.
 #include "Icons.h"
 
@@ -1723,7 +1723,7 @@ const uint8_t icons[NUMBER_OF_ICONS][ICON_SIZE] PROGMEM = {
     0,0,0,0,42,42,42,42,42,42,42,42,0,0,0,0,
     0,0,0,0,0,0,42,42,42,42,0,0,0,0,0,0
   },
-  // Emoji, drawn for the message page (owner, 2026-12-21).
+  // Emoji, drawn for the message page.
   { // 95: Tears of joy
     0,0,0,0,0,22,22,22,22,22,22,0,0,0,0,0,
     0,0,0,22,22,22,22,22,22,22,22,22,22,0,0,0,

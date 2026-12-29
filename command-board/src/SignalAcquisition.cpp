@@ -1,39 +1,38 @@
 /*
- * AUDIO PROCESSING — EXECUTIVE SUMMARY
+ * Audio processing: executive summary
  *
  * Capture 31,250 samples per second per channel. Every 256 new samples,
  * analyze a 512-sample window for RMS volume and sixteen frequency bands.
  * Source gain/noise floors calibrate the input; shared envelopes shape display
  * levels. HitDetector reports attacks (its low group is the published kick).
  * BeatTracker estimates BPM and a beat grid from the linear bands and the
- * kick band's power rises. (TempoTracker and the dedicated kick detector of
- * the previous processing were removed 2026-12-04.)
+ * kick band's power rises.
  *
  * UART sends snapshots at nominal 60 Hz: volume, spectrum, kicks, general
  * attack count/strength/band mask, and tempo/phase/confidence/status. Pending
  * attacks are retained between sends. The renderer chooses artistic thresholds,
  * cooldowns and visual peak holds. Tempo uses history-based phase alignment and
  * lock hysteresis, but half/double-time ambiguity and tempo ramps remain limits.
- * Both boards must use shared protocol version 4. No raw audio crosses UART;
- * Slow AGC scales display levels only; musical-structure classification is absent.
+ * Both boards must run the same CubinaWire::VERSION (SharedProtocol.h).
+ * No raw audio crosses UART. Slow AGC scales display levels only; musical-structure classification is absent.
  *
- * Animations use ONE render-side AudioFrame, not this wire payload: flat
+ * Animations use one render-side AudioFrame, not this wire payload: flat
  * volume/band values, bassKick/midAttack/highAttack and usable BPM, with
  * beatPulse(N)/beatAngle(N) helpers. The adapter owns event retention,
  * freshness and musical-clock smoothing; effects do not decode packet flags.
  */
  
 /*
- * AUDIO PROCESSING PRIMER: FROM WAVEFORM TO ANIMATION PAYLOAD
+ * Audio processing primer: from waveform to animation payload
  *
  * This is our Cubina audio contract. It describes the common RMS/float FFT
  * implementation and how its AudioPayload summary reaches the renderer.
  *
- * 1. THREE CLOCKS OF WORK, NOT ONE
+ * 1. Three clocks of work, not one
  *
  * The selected ADC/microphone produces 31,250 measurements per second per
  * channel. That is the waveform sample rate, not an LED update rate.
- * acquireAudio() reads 256 NEW samples per channel: 8.192 ms of sound.
+ * acquireAudio() reads 256 new samples per channel: 8.192 ms of sound.
  * AudioAnalysis::OverlapWindow retains the previous 256 samples, creating a
  * 512-sample analysis window: 16.384 ms. Adjacent windows overlap by 50%.
  * First publication requires two complete reads; we do not invent half a
@@ -46,7 +45,7 @@
  * intermediate FFT result is transmitted. Smoothing carries prior results
  * forward, but is not an exact average bounded by an LED frame interval.
  *
- * 2. WHAT A SAMPLE NUMBER MEANS
+ * 2. What a sample number means
  *
  * I2S provides signed 32-bit containers with the audio in the upper bits.
  * Each channel is converted separately to float by dividing by 2147483648.0f.
@@ -57,11 +56,11 @@
  * FFT on the original ESP32. Slot diagnostics may still use double at their
  * much slower debug cadence; that is not the FFT hot path.
  *
- * 3. OVERALL VOLUME: A MEASUREMENT OF WAVEFORM LEVEL
+ * 3. Overall volume: A measurement of waveform level
  *
  * Over the full 512-sample window, remove each channel's mean/DC offset, square
  * its remaining values, and average those squares. This is channel power.
- * For stereo, average LEFT POWER and RIGHT POWER, then take the square root:
+ * For stereo, average left power and right power, then take the square root:
  *
  *     RMS = sqrt((leftPower + rightPower) / 2)
  *
@@ -73,11 +72,11 @@
  * RMS is waveform level, not perceived loudness, sound-pressure level, or dB.
  * Crucially, spectrum EQ, band widths, and spectrum gamma do not change volume.
  *
- * 4. THE COMMON CALIBRATION/GATE PATH
+ * 4. The common calibration/gate path
  *
- * Mic and ADC use the SAME processing. uiInputGainMic/uiInputGainADC calibrate
+ * Mic and ADC use the same processing. uiInputGainMic/uiInputGainADC calibrate
  * their different electrical levels. uiMasterSensitivity multiplies either.
- * uiNoiseFloorRMSMic/uiNoiseFloorRMSADC gate quiet input using its RAW RMS,
+ * uiNoiseFloorRMSMic/uiNoiseFloorRMSADC gate quiet input using its raw RMS,
  * before display gain. Below the selected threshold, display targets are zero.
  * This gate does not identify mains hum or selectively remove a frequency.
  *
@@ -85,19 +84,19 @@
  * volumeInputFloat = measuredRMS * scale * AGC factor (4b) when the gate is open,
  * else zero.
  * That diagnostic VIn is allowed above 255 so overdriving the display is visible.
- * volumeRawFloat is limited to 0..255 BEFORE smoothing for both sources.
+ * volumeRawFloat is limited to 0..255 before smoothing for both sources.
  * There is no hidden above-255 envelope and no fabricated minimum average.
  * Increasing these gains changes the visuals, never the speakers or ADC range.
  * The old FFT-sum gain numbers have different units and cannot be copied here.
  *
- * 4b. AUTOMATIC GAIN CONTROL (uiAutoGain, default on)
+ * 4b. Automatic gain control (uiAutoGain, default on)
  *
  * AutoGain tracks the loud end of the recent music and multiplies scale by
  * the factor that brings it to referenceRms: fast when the source gets louder,
  * 0.3 dB/s when it gets quieter, frozen in silence, limited to +18/-30 dB.
- * Only volume and band DISPLAY levels use it. Kicks, attacks and tempo do not.
+ * Only volume and band display levels use it. Kicks, attacks and tempo do not.
  *
- * 5. FREQUENCY ANALYSIS: WHAT THE FFT INDEX MEANS
+ * 5. Frequency analysis: what the FFT index means
  *
  * The FFT analyzes one 16.384-ms piece of sound. Its frequency positions are
  * spaced by sampleRate / windowLength = 31250 / 512 = 61.035 Hz.
@@ -110,7 +109,7 @@
  * A longer window distinguishes nearby frequencies more finely; this short
  * window cannot reliably separate neighboring bass tones such as 50/60 Hz.
  *
- * We select the higher-power channel over each complete window for ONE FFT.
+ * We select the higher-power channel over each complete window for one FFT.
  * That prevents stereo cancellation without doubling FFT work. It can omit
  * content exclusive to the quieter channel; it is not a full stereo spectrum.
  * The selected channel can change on subsequent windows. Both channels still
@@ -130,9 +129,9 @@
  * display compression, not AGC; zero remains zero. Then smooth the band.
  * AutoGain (section 4b below) multiplies the common scale for volume and bands.
  *
- * 6. SMOOTHING: WHAT THE THREE VOLUMES AND SIXTEEN BANDS REPRESENT
+ * 6. Smoothing: what the three volumes and sixteen bands represent
  *
- * The attack/release controls are milliseconds. Each update uses the AUDIO
+ * The attack/release controls are milliseconds. Each update uses the audio
  * hop duration (8.192 ms), not the render interval or UART interval:
  *
  *     weight = 1 - exp(-hopSeconds / timeConstantSeconds)
@@ -156,13 +155,13 @@
  *   tempoConfidence Heuristic rhythm confidence, 0..255 (not probability).
  *   tempoFlags    Audio-active and rhythm-locked bits; separate from kicks.
  *
- * A field called Raw is unsmoothed DISPLAY level, not a raw PCM sample.
+ * A field called Raw is unsmoothed display level, not a raw PCM sample.
  * A frequency band's number identifies its range; its value identifies its
  * strength. 128 means midway up this encoded scale, not half acoustic energy.
  *
- * 7. KICKS
+ * 7. Kicks
  *
- * Each NEW normalized sample also feeds a 40-100 Hz kick-band power tracker
+ * Each new normalized sample also feeds a 40-100 Hz kick-band power tracker
  * per channel (reused overlap samples never enter it twice); its power rises
  * guide the beat clock's phase. Published kicks are HitDetector's low-group
  * hits.
@@ -173,16 +172,16 @@
  * latest byte flag has returned to zero. On render, consumeBeat() reports a
  * pending event once; several unconsumed events still coalesce into one.
  *
- * 8. PUBLICATION, PACKET LABELS, AND FAILURE BEHAVIOR
+ * 8. Publication, packet labels, and failure behavior
  *
  * CommandState::publishAudio() copies the completed payload/count under its
  * mutex and records local publication time. UARTSender takes a latest-state
  * snapshot without holding that mutex during transmission. SharedProtocol
- * wraps 21 legacy display bytes, the four-byte kick count and six explicit
- * tempo bytes plus seven attack bytes in a 38-byte Audio payload (protocol version 4).
+ * encodes the payload field by field (CubinaWire::AUDIO_BYTES): display levels,
+ * kick count, tempo, attacks, musical structure, phrase and voice.
  * The outer header includes version/type, demanded mode, readiness, boot
  * session, mode revision, sequence, and capturedMs. COBS frames it and CRC-16
- * checks integrity. The inner source label mode is NOT the outer Mode enum.
+ * checks integrity. The inner source label mode is not the outer Mode enum.
  *
  * A failed/partial read is not FFT input: discard continuity, reset filters
  * and envelopes, and rebuild a full window. Source changes reset these too.
@@ -205,7 +204,7 @@
  */
 
  /*
- * PCM1808 — EXECUTIVE SUMMARY
+ * PCM1808 — executive summary
  *
  * The PCM1808 converts left and right analog audio voltages into digital
  * samples for the ESP32. Its analog circuitry uses 5 V; its digital circuitry
@@ -222,7 +221,7 @@
  */
 
 /*
-PCM1808 PRIMER -- THIS BOARD, THIS WIRING, THIS FIRMWARE
+PCM1808 primer -- this board, this wiring, this firmware
 
 1. What the ADC does, and what its power pins mean
 
@@ -240,20 +239,20 @@ grounds need a common reference, also shared with the ESP32.
 
 2. Our actual connections and clock ownership
 
-MD0, MD1, and FMT are soldered to GND. Therefore the PCM1808 is a SLAVE
+MD0, MD1, and FMT are soldered to GND. Therefore the PCM1808 is a slave
 using standard I2S. Software cannot override those grounded mode pins.
 
   Breakout label   Signal                  Connection / owner in this file
   SCK              SCKI / MCLK             GPIO4, ESP32 LEDC hardware output
   LRC              LRCK / WS               GPIO23, ESP32 I2S hardware output
   BCK              BCLK                    GPIO22, ESP32 I2S hardware output
-  OUT / DOUT       Serial audio data       PCM1808 output -> ESP32 GPIO5 input
+  out / DOUT       Serial audio data       PCM1808 output -> ESP32 GPIO5 input
 
-The ESP32 is the clock MASTER but the data RECEIVER:
+The ESP32 is the clock master but the data receiver:
 I2S_MODE_MASTER | I2S_MODE_RX. Master does not mean sender of audio samples.
 If the PCM1808 were configured as master instead, it would derive BCK and
 LRCK from its supplied SCKI; the ESP32 would receive those clocks as slave.
-SCKI is an INPUT to the PCM1808 in either mode. The PCM1808 does not create
+SCKI is an input to the PCM1808 in either mode. The PCM1808 does not create
 its own system clock. An external oscillator or controller must provide it.
 
 Naming trap: our breakout's SCK is MCLK, whereas the code name I2S_SCK
@@ -265,7 +264,7 @@ Think of one stereo frame as a pair of sample numbers: left plus right.
 The sample rate fs counts these pairs per second, not individual data bits.
 
 LRCK / WS identifies the channel. With our FMT=LOW standard-I2S format,
-LOW identifies left and HIGH identifies right. One COMPLETE LRCK cycle
+LOW identifies left and HIGH identifies right. One complete LRCK cycle
 contains both channels, so its frequency is fs. It changes state twice per
 stereo frame; 48 kHz LRCK does not mean only 48,000 transitions per second.
 
@@ -285,7 +284,7 @@ For our 32-bit stereo slots and chosen 256-fs MCLK:
   48,000 Hz       3,072,000 Hz        12,288,000 Hz
   31,250 Hz       2,000,000 Hz         8,000,000 Hz  <- this file
 
-These clocks are NOT independent just because they have separate wires.
+These clocks are not independent just because they have separate wires.
 In master mode, the ADC divides SCKI to make its interface clocks. In slave
 mode, we must supply a compatible, synchronized set. The ADC does not need
 one particular initial phase between LRCK and SCKI, but their relationship
@@ -307,7 +306,7 @@ In this legacy driver, config.use_apll chooses the I2S clock source:
 
 APLL can help generate standard audio rates accurately. It is not broken
 by definition, does not control gain, and does not choose the I2S data format.
-It also does NOT take an incoming GPIO4 clock and lock the ESP32 to it.
+It also does not take an incoming GPIO4 clock and lock the ESP32 to it.
 
 Here, GPIO4 is driven by LEDC, a separate PWM peripheral. use_apll affects
 I2S BCK/WS generation, not that LEDC output. Selecting APLL cannot magically
@@ -316,8 +315,8 @@ simple PLL-derived clock-divider arrangement described below.
 
 5. Why 31.25 kHz instead of 48 kHz on this wiring?
 
-On the ORIGINAL ESP32, native I2S MCLK output is restricted to GPIO0, GPIO1,
-or GPIO3 -- not GPIO2. This is an MCLK-routing restriction, NOT a restriction
+On the original ESP32, native I2S MCLK output is restricted to GPIO0, GPIO1,
+or GPIO3 -- not GPIO2. This is an MCLK-routing restriction, not a restriction
 on 48 kHz audio or on the BCK/WS pins. GPIO0 is inconvenient on our board and
 is a boot-strapping pin. GPIO1/3 are used by the normal UART0 serial link.
 Changing drivers cannot remove that original-chip routing restriction.
@@ -342,7 +341,7 @@ representable target ratios. This is why the present workaround is useful.
 LEDC detail: ledcSetup(0, 8000000, 2) requests channel 0, 8 MHz, and a
 2-bit PWM counter (4 counts per period). Its timer divider is therefore
 80 MHz / (8 MHz * 4) = 2.5, which is representable by its fractional divider.
-The OVERALL divide-by-10 is integer; not every internal divider is integer.
+The overall divide-by-10 is integer; not every internal divider is integer.
 ledcWrite(0, 2) sets 2 of 4 counts HIGH, requesting 50% duty cycle.
 
 These calculations assume the usual 80 MHz APB LEDC source on this original
@@ -352,7 +351,7 @@ The printed LEDC frequency is a configured/calculated value, not a physical
 measurement at the ADC. Avoid changing clock sources or power-management
 behavior without revisiting the complete clock relationship.
 
-We are NOT recording at 48 kHz and discarding/resampling samples to 31.25 kHz.
+We are not recording at 48 kHz and discarding/resampling samples to 31.25 kHz.
 The ADC is clocked to produce 31,250 stereo sample pairs per second from the
 start. Analog music from the Bluetooth receiver has no digital sample-rate
 requirement imposed on our ADC. The separately connected speakers keep
@@ -366,13 +365,13 @@ Returning to 48 kHz requires reconsidering SCKI too, not just changing fs.
 
 6. "Justification" on the wire is different from alignment in memory
 
-There are THREE different questions:
+There are three different questions:
   a. Serial format: when does the sample start relative to a WS transition?
   b. Slot width: how many bit-times are reserved for each channel?
   c. Memory layout: where do the meaningful bits land in the CPU word?
 
 (a) With FMT grounded, standard I2S delays the sample's most-significant
-bit (MSB, also the sign bit) by ONE BCK period after the WS transition.
+bit (MSB, also the sign bit) by one BCK period after the WS transition.
 The transition announces the next channel before its MSB arrives. With
 left-justified format, the MSB starts at the channel boundary without that
 one-bit delay. "Left" here means aligned to the beginning of a slot; it does
@@ -383,7 +382,7 @@ I2S_COMM_FORMAT_STAND_I2S because PCM1808_LEFT_JUSTIFIED is false.
 Do not manually shift samples by one bit to compensate for standard I2S.
 A mismatched receiver format can corrupt signs and apparent amplitude.
 
-(b) We use 32-bit slots for BOTH channels: 64 BCK per stereo frame.
+(b) We use 32-bit slots for both channels: 64 BCK per stereo frame.
 The converter still supplies 24 meaningful bits per sample, MSB first.
 
 (c) In this expected capture layout, a signed 24-bit sample occupies bits
@@ -409,8 +408,8 @@ each channel once; events from the same stereo hit are combined.
 Neither DMA slot number alone proves physical L/R; diagnostics inspect both.
 
 Your i2s_std_slot_config_t / I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG example is
-the NEW driver's way of selecting standard I2S and slot parameters. This
-file uses the LEGACY <driver/i2s.h> API instead: communication_format,
+the new driver's way of selecting standard I2S and slot parameters. This
+file uses the legacy <driver/i2s.h> API instead: communication_format,
 bits_per_sample, bits_per_chan, and channel_format specify those choices.
 Do not paste new-driver structures into this legacy setup. Its ledcSetup /
 ledcAttachPin calls also follow the Arduino-ESP32 2.x API.
@@ -423,17 +422,14 @@ use_apll: ESP32 I2S clock source, not ADC mode or LEDC routing.
 SAMPLING_FREQ: actual requested acquisition rate and analysis time scale.
 uiMasterSensitivity: visual response only, not speaker volume or ADC range.
 uiAutoGain: display-only automatic gain control; see AudioAnalysis::AutoGain.
-One processing path since 2026-12-04: AGC and input correction
-(2026-11-20) with the BeatTracker beat clock (2026-12-03). The previous
-processing ("ab old") and TempoTracker's beat clock ("beat old") were removed
-to cut the work per hop. Serial switches: "pair old|new" the
-strong/weak cues (bass and midrange only, or with the treble backbeat cues,
-the default since 2026-12-04), "phrase on|off" whether the beat's place
-in an 8-beat phrase is sent (on since 2026-12-04). Try set (2026-12-04,
-protocol v8): "voice on|off" sends the voice level and syllables
+One processing path: AGC and input correction with the BeatTracker beat
+clock. Serial switches: "pair old|new" the strong/weak cues (bass and
+midrange only, or with the treble backbeat cues, the default), "phrase
+on|off" whether the beat's place in an 8-beat phrase is sent, "voice on|off" sends the voice level and syllables
 (VoiceTracker) or zero, "drops on|off" the section-change count (off: it
-stays 0, so cards never restart on a drop). Temporary: in an audio mode the Game button steps back one
-audio routine (Mic/BT pressed again steps forward).
+stays 0, so cards never restart on a drop).
+In an audio mode the Game button steps back one audio routine (the audio
+button pressed again steps forward).
 
 References (manufacturer documentation; figures/tables are worth reading):
 TI PCM1808 Rev. B: sections 7.3.2-7.3.5, Tables 1-3, Figure 24, section 9
@@ -481,46 +477,37 @@ https://docs.espressif.com/projects/arduino-esp32/en/latest/migration_guides/2.x
 #define NUM_LEDS 15
 CRGB leds[NUM_LEDS];
 
-// --- UART Bridge ---
-#define UART_RX_PIN 14
-#define UART_TX_PIN 27
-
-// --- Button Pins ---
-#define BTN_ANIM 18
-#define BTN_I2S 19
-#define BTN_ADC 32
-#define BTN_GAME 25
-#define BTN_CAM 33 // Swapped from 23 to avoid I2S collision
+// UART and button pins are in BoardConfig.h.
 
 // --- I2S Mic/ADC Pins ---
 #define I2S_MCLK 4 // Breakout SCK/SCKI: 8 MHz from LEDC, not native I2S MCLK
 
 // Hardware contract: PCM1808 MD1=LOW, MD0=LOW (slave), FMT=LOW (I2S).
-// Set this true ONLY if the PCM1808 FMT pin is actually HIGH.
+// Set this true only if the PCM1808 FMT pin is actually HIGH.
 constexpr bool PCM1808_LEFT_JUSTIFIED = false; // FMT is grounded = Standard I2S
 constexpr bool PCM1808_USE_APLL = false; // Normal 160 MHz-derived I2S path; see primer section 4
 // Live diagnostics are configured in BoardConfig.h and never bypass FFT/UART.
 // ADC channels are normalized separately; visual volume combines their powers.
 #define I2S_WS 23     // LRCK/LRC: 31,250 Hz, shared with INMP441
-#define I2S_SCK 22    // BCK: 2 MHz, shared with INMP441; NOT breakout SCK/SCKI
+#define I2S_SCK 22    // BCK: 2 MHz, shared with INMP441; not breakout SCK/SCKI
 #define I2S_SD_MIC 21 // Dedicated to INMP441
 #define I2S_SD_ADC 5  // Dedicated to PCM1808 (D5)
 
 // --- Audio & FFT Config ---
-// A 512-sample analysis window covers 16.384 ms. Read only 256 NEW samples
+// A 512-sample analysis window covers 16.384 ms. Read only 256 new samples
 // per acquisition call, then reuse the preceding half-window: 50% overlap.
 #define SAMPLES AudioAnalysis::WindowSamples
 #define AUDIO_HOP_SAMPLES AudioAnalysis::HopSamples
 // 48 kHz is supported, but requires matching SCKI (e.g. 12.288 MHz at 256*fs).
-// Only NATIVE MCLK routing is limited to GPIO0/1/3, not the sample rate itself.
+// Only native MCLK routing is limited to GPIO0/1/3, not the sample rate itself.
 #define SAMPLING_FREQ 31250 // LRCK=31,250 Hz; BCK=2 MHz; LEDC SCKI=8 MHz
 #define I2S_PORT I2S_NUM_0
 
-// COMMON VISUAL INPUT CONTRACT
+// Common visual input contract
 // ADC/mic readings use the same normalized units: 1.0 is ADC full-scale peak.
 // These source multipliers are the two normal sensitivity knobs. They cannot
 // change speaker volume. Old spectrum-sum gains have different units and must
-// NOT be copied numerically into these new controls.
+// not be copied numerically into these new controls.
 float uiMasterSensitivity = 1.0f;
 float uiInputGainADC = 1.0f;
 float uiInputGainMic = 4.0f;
@@ -528,7 +515,7 @@ float uiInputGainMic = 4.0f;
 // At unity gain, this RMS maps to 255. These are starting calibration values,
 // not measured properties of your source. Adjust source gain first.
 float uiFullScaleRMS = 0.02f;
-// Measured 2026-11-19: Bluetooth receiver idle hiss/hum reaches ~1.3e-4 RMS;
+// Measured: the Bluetooth receiver idle hiss/hum reaches ~1.3e-4 RMS;
 // the quietest musical passage at the usual volume is ~8e-4. Gate between.
 float uiNoiseFloorRMSADC = 0.0002f;
 float uiNoiseFloorRMSMic = 0.00010f;
@@ -539,8 +526,6 @@ float uiBandAttackMs = 16.0f;
 float uiBandReleaseMs = 50.0f;
 float uiAverageMs = 800.0f;
 float binEQ[16] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
-// Processing = AGC + input correction (the only path since 2026-12-04).
-//
 // Automatic gain control for display levels (volume and bands) only. The
 // reference is the loud-section RMS that, with the settings above, gives the
 // look the effects were tuned for. false leaves AGC out (tests).
@@ -554,7 +539,7 @@ float uiInputCorrectionHz = 235.0f;
 AudioAnalysis::InputCorrection correctionLeft;
 AudioAnalysis::InputCorrection correctionRight;
 
-// CALIBRATION (expedient phase): tools/audio_replay/calibrate.py drives the
+// Calibration (expedient phase): tools/audio_replay/calibrate.py drives the
 // board over USB serial and stores the results in NVS, so a hardware change
 // needs a rerun, not a reflash. These compiled values are the fallback; once a
 // hardware setup is final, write its calibrated values back here.
@@ -577,7 +562,7 @@ struct AudioHealth {
     uint32_t analyses = 0;
     uint32_t readErrors = 0;
     uint32_t maxDSPUs = 0;
-    uint32_t windowDSPUs = 0; // Worst hop since the last debug line (live checks, 2026-12-04).
+    uint32_t windowDSPUs = 0; // Worst hop since the last debug line (live checks).
     uint32_t startedMs = 0;
 };
 AudioHealth audioHealth;
@@ -585,7 +570,6 @@ AudioHealth audioHealth;
 // Kick-band floor: independent of visual gain and display compression.
 float uiKickMinRMS = 0.0003f;   // Normalized bass noise gate; calibrate in silence
 constexpr uint32_t KICK_LED_HOLD_MS = 80;
-constexpr uint32_t AUDIO_DEBUG_INTERVAL_MS = 50;
 
 uint32_t attackCount = 0; // General attack events; independent of bass kicks.
 uint32_t beatCount = 0; // Monotonic during this boot, including between prints
@@ -630,8 +614,7 @@ struct BassBiquad {
 };
 
 // Band-limited power (fast and recent) of one channel. Its rises feed the
-// beat clock's kick-phase arbiter. (Until 2026-12-04 it also emitted the OLD
-// path's kick events.)
+// beat clock's kick-phase arbiter.
 class BassKickDetector {
   public:
     void begin(float fs, float lowHz, float highHz) {
@@ -646,7 +629,7 @@ class BassKickDetector {
         samplesSeen = 0;
     }
 
-    // Feed continuous normalized samples BEFORE per-block mean removal or FFT.
+    // Feed continuous normalized samples before per-block mean removal or FFT.
     void processSample(float sample) {
         const float y = lowpass.process(highpass.process(sample));
         const float power = y * y;
@@ -713,10 +696,10 @@ BassKickDetector kickPhaseLeft;
 BassKickDetector kickPhaseRight;
 BassBiquad gateHighpassLeft;
 BassBiquad gateHighpassRight;
-AudioAnalysis::OverlapWindow audioWindow;   // Corrected when new processing is active.
+AudioAnalysis::OverlapWindow audioWindow;   // Input-corrected.
 AudioAnalysis::OverlapWindow rawWindow;     // Always uncorrected: logged InRMS and calibration fit.
-// The silence gate listens ABOVE ~150 Hz (uncorrected). Measured 2026-11-19:
-// in silence the receiver chain emits short ~60 Hz rumble bursts up to about
+// The silence gate listens above ~150 Hz (uncorrected). Measured: in
+// silence the receiver chain emits short ~60 Hz rumble bursts up to about
 // -64 dBFS that would otherwise open the gate (and wake the tempo clock),
 // while music always has content above 150 Hz, even in breakdowns.
 constexpr float GATE_HIGHPASS_HZ = 150.0f;
@@ -733,14 +716,12 @@ float correctedRight[AUDIO_HOP_SAMPLES];
 ArduinoFFT<float> FFT(vReal, vImag, SAMPLES, SAMPLING_FREQ);
 
 // --- System State ---
-enum SystemMode { MODE_ANIMATION, MODE_I2S_MIC, MODE_ADC, MODE_VIDEOGAME, MODE_MOCAP };
+enum SystemMode { MODE_ANIMATION, MODE_I2S_MIC, MODE_ADC, MODE_VIDEOGAME };
 SystemMode currentMode = MODE_ANIMATION;
 
 bool i2sInstalled = false;
-// Beat clock (2026-12-03): tempo, phase and lock (beat F 0.54 -> ~0.80 on the
-// 16-song replay suite, against the TempoTracker it replaced, removed
-// 2026-12-04 with the OLD path). Its ~10 KB live on the heap, allocated once:
-// static DRAM was full until the gamepad software went (2026-12-25). If the
+// Beat clock: tempo, phase and lock (beat F ~0.80 on the 16-song
+// replay suite). Its ~10 KB live on the heap, allocated once. If the
 // allocation ever fails, the beat stays unknown (inactive).
 BeatTracker *beatTracker = nullptr;
 HitDetector hitDetector;      // Published hits (see HitDetector.h)
@@ -755,11 +736,11 @@ AudioFeatures audioFeatures;
 StrongBeatTracker strongBeats; // Strong (1/3) vs weak (2/4) beats, v6.
 bool uiPairNew = true;         // Serial "pair new|old" (shown on the debug line's Try: part).
 // The beat's place in an 8-beat phrase (v7). About 0.8 KB on the heap,
-// allocated once (static DRAM is full). uiPhrase off sends it as unknown.
+// allocated once. uiPhrase off sends it as unknown.
 PhraseTracker *phraseTracker = nullptr;
 PhraseTracker::Settings uiPhraseSettings; // Applied on every audio reset.
 bool uiPhrase = true;
-// v8 (try set 2026-12-04): voice level and syllables. About 1.4 KB on
+// Voice level and syllables. About 1.4 KB on
 // the heap, allocated once. uiVoice off sends voice 0 and no syllables;
 // uiSections off keeps the section-change count at 0.
 VoiceTracker *voiceTracker = nullptr;
@@ -846,11 +827,11 @@ bool configureI2SForMode(SystemMode mode) {
 
     const bool adc = (mode == MODE_ADC);
     i2s_config_t config = {};
-    // ESP32 drives BCK/WS but RECEIVES samples; grounded MD0/MD1 make ADC slave.
+    // ESP32 drives BCK/WS but receives samples; grounded MD0/MD1 make ADC slave.
     config.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX);
     config.sample_rate = SAMPLING_FREQ;
     config.bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT;
-    // Capture BOTH ADC channels; retain the existing INMP441 right-slot setting.
+    // Capture both ADC channels; retain the existing INMP441 right-slot setting.
     // INMP441 L/R must be HIGH for ONLY_RIGHT (LOW requires ONLY_LEFT).
     config.channel_format = adc ? I2S_CHANNEL_FMT_RIGHT_LEFT : I2S_CHANNEL_FMT_ONLY_RIGHT;
     // This handles the one-BCK I2S delay in hardware; it is unrelated to >> 8.
@@ -1028,8 +1009,8 @@ static void queueAudioDebug(const int32_t *words, size_t frames, size_t channels
     if (n > 0 && size_t(n) < sizeof(audioDebugText) - audioDebugLength) {
         audioDebugLength += size_t(n);
     }
-    // Try set (2026-12-04): the switches and what this hop sends, so a live
-    // capture can be checked against replay whatever card the cube shows.
+    // The switches and what this hop sends, so a live capture can be checked
+    // against replay whatever card the cube shows.
     // Ms: board time of this hop. Pair, Phrase: position/confidence (255 unknown).
     n = snprintf(audioDebugText + audioDebugLength, sizeof(audioDebugText) - audioDebugLength,
                  "Try: pair=%s phrase=%s voice=%s drops=%s Ms=%lu Pair=%u/%u Phrase=%u/%u "
@@ -1171,14 +1152,14 @@ static void acquireAudio(bool sd) {
         return;
     }
 
-    // RMS uses BOTH channel powers. The spectrum uses one intact dominant
+    // RMS uses both channel powers. The spectrum uses one intact dominant
     // channel per complete window, so we still perform only one float FFT.
-    // The FFT always runs on the UNCORRECTED window; the treble correction
+    // The FFT always runs on the uncorrected window; the treble correction
     // is applied to the display bands as a per-band gain (below). Rhythm,
     // attacks and calibration then see the same spectrum with the correction
     // on or off. (Running the FFT on the corrected window changed which
     // channel was dominant and jittered bands +/-20-30% per frame, which cut
-    // NEW BPM accuracy on the replay: Lay Low 99% -> 82%, Levels 88% -> 76%.)
+    // BPM accuracy on the replay: Lay Low 99% -> 82%, Levels 88% -> 76%.)
     // Gate and activity floor use the uncorrected input: the correction lifts
     // high-frequency hiss by up to ~30 dB, which must not open the gate.
     const float inputRMS = rawWindow.copyForFFT(vReal, vImag);
@@ -1197,7 +1178,7 @@ static void acquireAudio(bool sd) {
     const float scale = 255.0f * sensitivity / max(0.000001f, uiFullScaleRMS);
     const bool audible =
         (!isnan(measuredRMS) && !isinf(measuredRMS)) && gateLevelRMS > max(0.0f, gateRMS);
-    // AGC scales DISPLAY levels only. Detectors below keep the fixed scale.
+    // AGC scales display levels only. Detectors below keep the fixed scale.
     // Always track, so turning AGC on needs no settling delay.
     const float trackedGain =
         autoGain.update(measuredRMS, audible, AudioAnalysis::HopSeconds, uiAutoGainSettings);
@@ -1220,14 +1201,14 @@ static void acquireAudio(bool sd) {
         if (level > 0.0f) {
             level = 255.0f * powf(level / 255.0f, max(0.1f, uiSpectrumGamma));
         }
-        // Bound BEFORE smoothing on every source: no invisible >255 state.
+        // Bound before smoothing on every source: no invisible >255 state.
         binSm[band] = AudioAnalysis::smoothLevel(binSm[band], level, AudioAnalysis::HopSeconds,
                                                  uiBandAttackMs, uiBandReleaseMs);
         payload.fftResult[band] = uint8_t(binSm[band] < 1.0f ? 0 : lroundf(binSm[band]));
     }
     // Rhythm uses pre-EQ/pre-gamma bands. A modest calibrated activity floor
     // keeps a tiny electrical baseline from counting as music during silence.
-    // The activity floor uses the FIXED calibration, as before AGC existed.
+    // The activity floor uses the fixed calibration, as before AGC existed.
     const bool rhythmAudible = audible && inputRMS * scale >= 5.0f;
     const float kickRise = channels == 2 ?
         0.5f * (kickPhaseLeft.takeRise(uiKickMinRMS) + kickPhaseRight.takeRise(uiKickMinRMS)) :
@@ -1380,7 +1361,7 @@ static void acquireAudio(bool sd) {
 
 namespace {
     using CommandButtons::ModeButton;
-    constexpr uint8_t DFPLAYER_VOLUME = 30; // Of 30. Strongest signal, no overload (2026-12-23).
+    constexpr uint8_t DFPLAYER_VOLUME = 30; // Of 30. Strongest signal, no overload.
     using CubinaWire::Mode;
     ModeButton buttons[] = {
         ModeButton(COMMAND_BTN_ANIMATION), ModeButton(COMMAND_BTN_MIC),
@@ -1402,7 +1383,7 @@ namespace {
         // Only the two physical audio inputs are exposed by this build.
         // AudioBluetooth is the existing wire value 2 for the PCM1808 path;
         // it does not imply an ESP32 Bluetooth audio connection or a relay.
-        // Keep old SD/DJ requests on that SAME wired ADC input as well.
+        // Keep old SD/DJ requests on that same wired ADC input as well.
         if (m == Mode::AudioSD || m == Mode::AudioDJ) {
             m = Mode::AudioBluetooth;
         }
@@ -1447,18 +1428,18 @@ namespace {
     }
     // ---- Calibration profiles and commands over USB serial ----
     //
-    // A PROFILE describes one hardware configuration: an audio source feeding
+    // A profile describes one hardware configuration: an audio source feeding
     // a digitizer (e.g. "bt-pcm1808": Bluetooth receiver into this PCM1808
     // module; "mic-inmp441"; later "dj-pcm1808"). Each physical input (ADC,
     // Mic) is assigned one profile; selecting the input loads it. Profiles are
     // measured by tools/audio_replay/calibrate.py and stored in NVS under
-    // "cal-<name>". Correct per-profile data lets ONE visual tuning serve
+    // "cal-<name>". Correct per-profile data lets one visual tuning serve
     // every configuration. Expedient phase: once a configuration is final,
     // copy its values into compiledDefaults() below.
     //
     // One command per line; every reply starts with "CAL ":
     //   ping | link | mode adc|mic|player|anim | player next|volume N | ab new|old | debug on|off | get
-    //   set gate|corr_hz|agc_ref|kick_min VALUE | measure SECONDS
+    //   set gate|corr_hz|agc_ref|kick_min value | measure seconds
     //   profile | profile use NAME | save | load | defaults | forget
     constexpr const char *AssignmentNamespace = "cubina-audio";
     constexpr size_t ProfileNameBytes = 12;  // NVS namespaces are <= 15 chars with "cal-".
@@ -1468,7 +1449,7 @@ namespace {
         return currentMode == MODE_I2S_MIC;
     }
     // Compiled fallback values per physical input, used when a profile has
-    // never been saved. ADC: the 2026-11-19 PCM1808 module (low-pass measured
+    // never been saved. ADC: the PCM1808 module (low-pass measured
     // at 201 Hz by calibrate.py). Mic: INMP441, assumed flat.
     CalibrationValues compiledDefaults(bool mic) {
         return mic ? CalibrationValues{0.00010f, 0.0f, 0.0055f, 0.0003f}
@@ -1618,20 +1599,20 @@ namespace {
             reply("OK player volume", third);
         } else if (is(command, "phrase") && (is(argument, "on") || is(argument, "off"))) {
             // Beat in 8-beat phrase: sent (on) or unknown (off: the cube counts
-            // 8-beat cycles from an arbitrary beat, as before 2026-12-04).
+            // 8-beat cycles from an arbitrary beat).
             uiPhrase = is(argument, "on");
             reply("OK phrase", argument);
         } else if (is(command, "voice") && (is(argument, "on") || is(argument, "off"))) {
-            // v8 try set: voice level and syllables sent (on) or zero (off).
+            // Voice level and syllables sent (on) or zero (off).
             uiVoice = is(argument, "on");
             reply("OK voice", argument);
         } else if (is(command, "drops") && (is(argument, "on") || is(argument, "off"))) {
-            // v8 try set: section-change count sent (on) or held at 0 (off:
+            // Section-change count sent (on) or held at 0 (off:
             // Elastic cards then never restart their cycle on a drop).
             uiSections = is(argument, "on");
             reply("OK drops", argument);
         } else if (is(command, "pair") && (is(argument, "new") || is(argument, "old"))) {
-            // Strong/weak beats: with the treble backbeat cues (new, 2026-12-04)
+            // Strong/weak beats: with the treble backbeat cues (new)
             // or bass rise and midrange change only (old).
             uiPairNew = is(argument, "new");
             strongBeats.settings = is(argument, "new") ? StrongBeatTracker::Settings()
@@ -1696,7 +1677,7 @@ namespace {
             reply("ERR unknown", line);
         }
     }
-    // Background music for Tetris (trial, 2026-12-25). The render board reports
+    // Background music for Tetris (trial). The render board reports
     // the game over the return wire; a reboot or lost wire ends the music too.
     void pollRenderBoard() {
         while (Serial2.available() > 0) {
@@ -1719,8 +1700,8 @@ namespace {
             return;
         }
         wasTetris = tetris;
-        // A game with music always plays it, even over a song (owner,
-        // 2026-12-25). Afterward the songs start again if they were on.
+        // A game with music always plays it, even over a song. Afterward the
+        // songs start again if they were on.
         if (tetris) {
             player.start(DfPlayer::Tetris, DFPLAYER_VOLUME);
             gameMusic = true;
@@ -1765,7 +1746,7 @@ namespace {
                     demand(Mode::Animation);
                     break;
                 case 1:
-                    // The Mic button runs the DFPlayer (owner, 2026-12-23):
+                    // The Mic button runs the DFPlayer:
                     // first press starts it, later presses skip to the next
                     // song. The I2S mic is still on serial: "mode mic".
                     // In a game it goes back to the songs' visuals, which ends
@@ -1784,7 +1765,7 @@ namespace {
                     demand(Mode::AudioBluetooth, playerActive);
                     break;
                 case 3:
-                    // TEMPORARY: in an audio mode, Game steps back one routine so
+                    // Temporary: in an audio mode, Game steps back one routine so
                     // adjacent cards can be compared. Elsewhere it selects Game mode.
                     if (CubinaWire::audioMode(selected)) {
                         if (!i2sReady) break;  // Source not up yet: ignore.
@@ -1834,8 +1815,8 @@ namespace {
             if (CubinaWire::audioMode(selected)) {
                 acquireAudio(false); // Mic or the sole physical PCM1808 input.
             } else if (selected == Mode::Game) {
-                // No gamepads since 2026-12-25: the touch pad page plays the
-                // games. Neutral pads still tell the render board Game is live.
+                // The touch pad page plays the games. Neutral pads still tell
+                // the render board Game is live.
                 CommandState::publishGamepads(GamepadState(), GamepadState());
             } else if (selected == Mode::Depth && uint32_t(millis() - lastDepthRead) >= 33) {
                 static uint8_t bits[CubinaWire::DEPTH_BYTES];

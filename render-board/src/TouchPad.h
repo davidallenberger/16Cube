@@ -130,11 +130,11 @@ class PlaySession {
     // Games started from the page return to the show by themselves.
     static constexpr uint32_t IDLE_MS = 60000;   // connected, nobody touching
     // Puzzles need thinking time (Rubik's, 15 Puzzle, 2048), and a game the
-    // cube plays by itself (Watch) is worth a look (owner, 2026-12-21).
+    // cube plays by itself (Watch) is worth a look.
     static constexpr uint32_t THINK_MS = 180000;
     static constexpr uint32_t LOST_MS = 60000;   // no pad at all
-    // A message going around the cube (owner, 2026-12-21): it keeps going,
-    // tablet or not, until a minute passes with nobody touching.
+    // A message going around the cube: it keeps going, tablet or not, until a
+    // minute passes with nobody touching.
     static constexpr uint32_t SHOW_MS = 60000;
 
     void start(uint32_t now, bool startedFromPage, uint32_t idle = IDLE_MS) {

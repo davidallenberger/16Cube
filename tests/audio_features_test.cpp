@@ -1,7 +1,7 @@
 // Host test for AudioFeatures (song intensity and per-group presence).
 // Synthetic per-hop inputs, no FFT: checks the contract the renderer and the
 // protocol rely on. The tuning evidence (real songs) is in
-// docs/history/AUDIO_ROUTINE_REVIEW.md, "Song intensity and presence (2026-11-29)".
+// docs/history/AUDIO_ROUTINE_REVIEW.md, "Song intensity and presence".
 #include "AudioFeatures.h"
 #include <cmath>
 #include <cstdio>
@@ -215,7 +215,7 @@ static void testPresence() {
 }
 
 // A song starts at the typical intensity (not rising from 0), and a short
-// gap returns to where the song was (render section scale, 2026-11-29).
+// gap returns to where the song was (render section scale).
 static void testIntensityStart() {
     AudioFeatures f;
     float bands[16];

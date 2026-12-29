@@ -1,7 +1,7 @@
 #include "Asteroids3d.h"
 #include "UARTReceiver.h"
 
-// --- STATIC ALLOCATIONS ---
+// --- Static allocations ---
 float Asteroids3d::sPx = 0, Asteroids3d::sPy = 0, Asteroids3d::sPz = 0;
 float Asteroids3d::sVx = 0, Asteroids3d::sVy = 0, Asteroids3d::sVz = 0;
 float Asteroids3d::yaw = 0, Asteroids3d::pitch = 0;
@@ -10,7 +10,7 @@ bool Asteroids3d::shieldActive = false;
 uint32_t Asteroids3d::shieldStartTime = 0;
 uint32_t Asteroids3d::lastFireTime = 0;
 
-// --- MEMORY ARENA POINTERS ---
+// --- Memory arena pointers ---
 #define bullets ((Asteroids3d::Bullet*)(SharedAppMemory))
 #define asteroids ((Asteroids3d::Asteroid*)(SharedAppMemory + 1000))
 #define particles ((Asteroids3d::Particle*)(SharedAppMemory + 2000))
@@ -18,12 +18,12 @@ uint32_t Asteroids3d::lastFireTime = 0;
 int Asteroids3d::score = 0;
 uint32_t Asteroids3d::lastFrameTime = 0;
 
-// --- FILE-SCOPED WAVE MECHANICS ---
+// --- File-scoped wave mechanics ---
 static int currentWave = 1;
 static uint32_t waveTimer = 0;
 
 // =========================================================================
-// SCALABLE HARDWARE MATH
+// Scalable hardware math
 // =========================================================================
 constexpr float AST_VOL = (RNDR_X * RNDR_Y * RNDR_Z);
 constexpr float AST_LARGE_RAD = (RNDR_X * 0.22f); 
@@ -37,14 +37,14 @@ constexpr int   AST_SPAWN_COUNT = (AST_VOL >= 2000) ? 4 : 2;
 constexpr float AST_SAFE_ZONE = (RNDR_X <= 8) ? 7.0f : (AST_LARGE_RAD * 1.8f);
 constexpr float AST_BULLET_RANGE = ((RNDR_Z > RNDR_X ? RNDR_Z : RNDR_X) * 0.6f);
 
-// --- MATH HELPERS ---
+// --- Math helpers ---
 static void wrapBoundary(float& val, float maxVal) {
     while (val < 0.0f) val += maxVal;
     while (val >= maxVal) val -= maxVal;
 }
 
 // =========================================================================
-//                          GAME ENGINE LOGIC
+//                          Game engine logic
 // =========================================================================
 
 void Asteroids3d::spawnAsteroid(bool isLarge, float px, float py, float pz) {
@@ -380,7 +380,7 @@ void Asteroids3d::checkCollisions() {
                 score += asteroids[a].isLarge ? 10 : 25;
                 
                 // If it was large, break into two smaller ones
-                // If it was large, break into two smaller ones AND play split animation
+                // If it was large, break into two smaller ones and play split animation
                 if (asteroids[a].isLarge) {
                     spawnAsteroid(false, asteroids[a].px, asteroids[a].py, asteroids[a].pz);
                     spawnAsteroid(false, asteroids[a].px, asteroids[a].py, asteroids[a].pz);
@@ -521,7 +521,7 @@ void Asteroids3d::drawFrame() {
     setVoxel((int)tx, (int)ty, (int)tz, hullColor); // Tail
     setVoxel((int)nx, (int)ny, (int)nz, CRGB::Red); // Gun
 
-    // 5. Draw the Exhaust Trail (Original Stutter, NO Particles)
+    // 5. Draw the Exhaust Trail (Original Stutter, no Particles)
     if (thrusting && random8(10) > 3) { 
         // Just step one voxel further backward from the tail
         float ex = cx - (dx * 2.0f);
@@ -537,7 +537,7 @@ void Asteroids3d::drawFrame() {
 }
 
 // =========================================================================
-//                          OS INTEGRATION
+//                          OS integration
 // =========================================================================
 
 void Asteroids3d::run() {

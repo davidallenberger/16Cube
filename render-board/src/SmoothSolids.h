@@ -4,11 +4,10 @@
 #include "GeometryEngine.h"
 #include "TextureEngine.h"
 
-// Trials (owner, 2026-12-26): the tumbling Cylinder and Hemispheres with a
-// cleaner edge, to compare with the originals on the BurnCube. Size, turning
-// and colors are the originals' (Shapes.h, GeometryEngine.h). Only the edge
-// differs: theirs fades over about two lights in three steps, this one over
-// one light and evenly.
+// Trials: the tumbling Cylinder and Hemispheres with a cleaner edge, to compare
+// with the originals on the BurnCube. Size, turning and colors are the
+// originals' (Shapes.h, GeometryEngine.h). Only the edge differs: theirs fades
+// over about two lights in three steps, this one over one light and evenly.
 struct SmoothSolids {
     enum class Solid : uint8_t { Cylinder, Hemispheres };
 

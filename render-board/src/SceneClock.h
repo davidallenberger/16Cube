@@ -9,7 +9,7 @@
 //   scene time = anchor + (wall time - wall anchor) x speed
 //   delay(ms)  = waits ms / speed of real time
 //
-// At 100 % (the boot value) the scene clock IS the wall clock, so motion is
+// At 100 % (the boot value) the scene clock is the wall clock, so motion is
 // exactly the tuned speed. No effect source changes. FastLED's beat8 and
 // beatsin8 follow too (USE_GET_MILLISECOND_TIMER, SceneClock.cpp).
 //
@@ -20,7 +20,7 @@
 //     #undef micros
 //     #undef delay
 //     #endif
-// which removes the redirects for the rest of that file. Put that AFTER the
+// which removes the redirects for the rest of that file. Put that after the
 // file's effect includes: an inline effect function must compile the same
 // way in every file (one copy survives linking), or the slider could stop
 // working. Only files whose includes hold no effect code opt out at the top.

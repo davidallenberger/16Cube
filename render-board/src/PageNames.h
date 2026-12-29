@@ -1,8 +1,8 @@
 #pragma once
 #include <Arduino.h>
-// JavaScript both phone pages load (/names.js): what the shaders are called on the page
-// (owner, 2026-12-21: a shader is a paintbrush). The code, serial log and the
-// saved settings keep the code names (PaletteUtils::shaderName).
+// JavaScript both phone pages load (/names.js): what the shaders are called on
+// the page (a shader is a paintbrush). The code, serial log and the saved
+// settings keep the code names (PaletteUtils::shaderName).
 //   paint(name, color)  "Scatter" -> "Digital Glitter"; also inside
 //                       "Box · Scatter" and "Scatter + Party".
 static const char PAGE_NAMES_JS[] PROGMEM = R"JS(const PAINT={'Solid':'One Color','Uniform Cycle':'Rainbow Cycle','Spatial Gradient':'Spread','Linear Flow':'Flowing Spread',

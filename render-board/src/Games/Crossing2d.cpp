@@ -3,7 +3,7 @@
 #include "CrossingLogic.h"
 #include "Face2D.h"
 
-// Frogger (owner's name, 2026-12-20). Everything is drawn in 2x2 blocks.
+// Frogger (owner's name). Everything is drawn in 2x2 blocks.
 namespace {
     typedef CrossingLogic<Face2D::W, Face2D::H> Logic;
     constexpr int LIVES = 3;

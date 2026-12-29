@@ -20,7 +20,7 @@ namespace FloatingRingsMotion {
 
     struct Ring {Point3 center,u,v;float radius;};
     struct Settings {
-        float tubeVoxels=.8f; // Thicker (0.8 promoted, owner 2026-12-21; was 0.525).
+        float tubeVoxels=.8f; // Thickness, chosen by eye.
         float edgeClearanceFraction=.01f;
         float wanderFraction=.12f;
     };
@@ -198,11 +198,10 @@ public:
 
 
     // ==========================================
-    // WHAT THE HELIX (Continuous Capsule Sweeping)
+    // What the Helix (Continuous Capsule Sweeping)
     // ==========================================
     // Drawn as the true curve and softened up and down too, so the fully wound
-    // hold (7 lights sideways per layer) shows no stair steps (What The Helix
-    // Smooth promoted, owner 2026-12-20).
+    // hold (7 lights sideways per layer) shows no stair steps.
     static void animateWhatTheHelix(uint32_t durationMs, uint32_t moveMs) {
         uint32_t startTime = millis();
         uint32_t lastFrameTime = millis();
@@ -213,7 +212,7 @@ public:
         // moveMs is relative: 50 is full speed, 100 (BurnCube) half. No frame waits.
         float physicsMultiplier = 50.0f / (float)(moveMs > 0 ? moveMs : 50);
 
-        // 1. THE ELEGANT MASTER CLOCK 
+        // 1. The elegant master clock 
         float masterPhase = 0.0f;
         uint32_t pauseEndTime = 0; 
 
@@ -235,13 +234,13 @@ public:
 
             clearAll();
 
-            // 2. TORSION PENDULUM PHYSICS WITH TIME-STOP
+            // 2. Torsion pendulum physics with time-stop
             if (now < pauseEndTime) {
                 // Time is frozen. The frame renders perfectly still.
             } else {
                 float oldPhase = masterPhase;
                 
-                // APPLY THE PHYSICS MULTIPLIER TO THE TIME DELTA
+                // Apply the physics multiplier to the time delta
                 masterPhase += ((TWO_PI / 5500.0f) * deltaMs) * physicsMultiplier; 
                 
                 // If we just crossed the apex of the swing, snap to it and freeze time
@@ -259,7 +258,7 @@ public:
             // Twist Phase: Over-amplify and clamp 
             float rawTwist = sin(masterPhase) * 1.5f;
             
-            // INCREASED COILING: (PI * 3.0f) / 8.0f (Creates 3 full coils)
+            // Increased coiling: (PI * 3.0f) / 8.0f (Creates 3 full coils)
             float twistPhase = constrain(rawTwist, -1.0f, 1.0f) * ((PI * 3.0f) / 8.0f);
 
             // Rotation Phase: 2.5 full rotations before reversing
@@ -283,13 +282,13 @@ public:
             }
 
             showCube();
-            // The Texture clock NEVER stops, keeping the paint boiling!
+            // The Texture clock never stops, keeping the paint boiling!
             tex.advance(deltaMs);
-            yield(); // Smooth hardware yield, NO artificial delays
+            yield(); // Smooth hardware yield, no artificial delays
         }
     }
     // ==========================================
-    // VERTICAL STREAMER (Internal Engine)
+    // Vertical streamer (Internal Engine)
     // ==========================================
     // Each head wanders in steps of moveMs and its path travels down one light per
     // step. Frames between two steps draw the path part of the way, on the clock.
@@ -365,7 +364,7 @@ public:
                                          fabsf(currentY[i] - targetY[i]) < 0.05f;
                     if (redirect || arrived) {
                         // On contact, score twelve random destinations by their
-                        // clearance from other heads AND their destinations.
+                        // clearance from other heads and their destinations.
                         // Ordinary wandering keeps a single random destination.
                         // Cooldown gives a new direction time to separate heads;
                         // persistent contact can retry, without per-frame jitter.
@@ -548,7 +547,7 @@ public:
     // Digital rain across the whole XY footprint. A column's dark interval
     // sets the density, and its trail length scales with the render height.
     // ==========================================
-    // THE WILD MOUSE (Internal Engine)
+    // The wild mouse (Internal Engine)
     // ==========================================
     static void animateWildMouse(uint32_t durationMs, uint32_t moveMs) {
         uint32_t startTime = millis();
@@ -772,13 +771,13 @@ public:
     // lights per frame, so the path since the last frame is drawn too.
     // Each light on the path is at full brightness. Anti-aliasing it
     // flickered: a bird's light swelled from one light to eight and back as it
-    // moved between lights (owner, 2026-12-21).
+    // moved between lights.
     static void animateChunchunLissajous(uint32_t durationMs, const CRGBPalette16 &pal,
                                          uint8_t effectSpeed) {
         constexpr unsigned numBirds = RNDR_X > 8 ? 30 : 12;
-        // Birds pass over a light one after another, each switching it to its own
-        // color. Blend neighbors, or most palettes jump there and flicker (owner,
-        // 2026-12-21): the largest step falls from 151 to 51 of 255 in a typical one.
+        // Birds pass over a light one after another, each switching it to its
+        // own color. Blend neighbors, or most palettes jump there and flicker:
+        // the largest step falls from 151 to 51 of 255 in a typical one.
         CRGB colors[numBirds];
         for (unsigned i = 0; i < numBirds; ++i)
             colors[i] = PaletteUtils::fullValue(ColorFromPalette(pal, uint8_t(i * 255 / numBirds), 255, LINEARBLEND));
@@ -821,7 +820,7 @@ public:
         }
     }
     // ==========================================
-    // VECTOR ARMS (Auto-Scaling Anti-Aliased Rays)
+    // Vector arms (Auto-Scaling Anti-Aliased Rays)
     // ==========================================
       // Adapted from WLED's Colored Bursts (ldirko, Andrew Tuline).
       // keepRunning (optional) replaces the timer, as for Drift Rose: the
@@ -845,12 +844,12 @@ public:
             const uint8_t hueBase = uint8_t((now - startTime) * 29 / 1000);
             trail.fade(deltaMs);
 
-            // 1. ORIGIN CALCULATION (Upgraded to 16-bit sub-voxel precision)
+            // 1. Origin calculation (Upgraded to 16-bit sub-voxel precision)
             int32_t ox_fp = beatsin16(1 + speed, (int32_t)((RNDR_CX - 2.0f) * 256.0f), (int32_t)((RNDR_CX + 2.0f) * 256.0f));
             int32_t oy_fp = beatsin16(2 + speed, (int32_t)((RNDR_CY - 2.0f) * 256.0f), (int32_t)((RNDR_CY + 2.0f) * 256.0f));
             int32_t oz_fp = beatsin16(2 + speed, 0, (RNDR_Z - 1) * 256); 
 
-            // 2. RAY TRACING LOOP
+            // 2. Ray tracing loop
             for (size_t i = 0; i < numLines; i++) {
                 
                 // Scale the old 8-bit phases directly into the new 16-bit range
@@ -866,7 +865,7 @@ public:
                 CRGB rayColor = ColorFromPalette(RainbowColors_p, colorIndex, 255, LINEARBLEND);
                 rayColor.nscale8(trail.share(deltaMs));
 
-                // 3. DRAW ANTI-ALIASED 3D LINE
+                // 3. Draw anti-aliased 3D line
                 GeometryEngine::drawWuLine3D(ox_fp, oy_fp, oz_fp, dx_fp, dy_fp, dz_fp, rayColor);
             }
             showCube();
@@ -910,13 +909,12 @@ public:
         }
     }
 
-    // VOLUMETRIC DNA SPIRAL (SDF Anti-Aliased & Optimized)
+    // Volumetric DNA spiral (SDF Anti-Aliased & Optimized)
     // ==========================================
     // The strands are softened up and down too, as What The Helix, and the
     // missing rung glides with the strands instead of hopping a layer at a
     // time. The strands run on the outermost lights around a rounded square
-    // (dnaReach), so they fill the cube and the faces cut off only 3% of them
-    // (Smooth promoted, owner 2026-12-21).
+    // (dnaReach), so they fill the cube and the faces cut off only 3% of them.
     static void animateDNASpiral(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p, float speedMultiplier = 1.0f, float colorSpeed = 1.0f) {
         const uint32_t startTime = millis();
         uint32_t lastFrame = startTime;
@@ -961,8 +959,8 @@ public:
         }
     }
 
-    // ==========================================
-    // 3D DRIFT ROSE (Harmonic Fibonacci Mandala)
+    // ========================================== 3D drift rose (Harmonic
+    // Fibonacci Mandala)
     // ==========================================
     // Inspired by WLED's Drift Rose (Stepko, blazoncek).
     static void animateDriftRose3D(uint32_t durationMs, CRGBPalette16 pal = RainbowColors_p,
@@ -971,9 +969,9 @@ public:
                                    bool (*keepRunning)() = nullptr,
                                    uint8_t requestedSpokes = 0,
                                    bool brighter = false) {
-        // brighter (the animation card; promoted, owner 2026-12-21): full-value
-        // colors and a 0.35 boost, added up like the original. Simulated: 1.75x
-        // the light. A full boost made 45 lights a frame jump (2 originally).
+        // brighter: full-value colors and a 0.35 boost, added up like the
+        // original. Simulated: 1.75x the light. A full boost made 45 lights a
+        // frame jump (2 originally).
         uint32_t startTime = millis();
         uint32_t lastFrame = startTime;
 
@@ -991,7 +989,7 @@ public:
         float angleInc = TWO_PI * goldenRatio;
         
         float maxR_XY = min(RNDR_X, RNDR_Y) / 2.0f;
-        float maxR_Z  = RNDR_Z / 2.0f; // ALWAYS STRETCHED TO FULL VERTICAL VOLUME
+        float maxR_Z  = RNDR_Z / 2.0f; // Always stretched to full vertical volume
         
         if (maxR_XY < 1.0f) maxR_XY = 1.0f;
         if (maxR_Z < 1.0f) maxR_Z = 1.0f;
@@ -1014,7 +1012,7 @@ public:
         int32_t cy_fp = (int32_t)(RNDR_CY * 256.0f);
         int32_t cz_fp = (int32_t)(RNDR_CZ * 256.0f);
 
-        // 2. THE RENDER ENGINE
+        // 2. The render engine
         while (keepRunning ? keepRunning() :
                TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis();

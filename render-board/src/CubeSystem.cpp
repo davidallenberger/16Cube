@@ -40,7 +40,7 @@ bool teleportArmed = false;
 namespace {
     bool menuNeedsRedraw = true;
 
-    // These values remember the LAST command-board demand we have acted on.
+    // These values remember the last command-board demand we have acted on.
     // They are owned by the animation task; the receiver does not write them.
     //
     // appliedControl: Have we accepted any remote demand since render boot?
@@ -142,8 +142,8 @@ static constexpr int LAST_GAME = 14;
 static constexpr int LAST_MENU = 15;  // Diagnostics
 
 void CubeSystem::setup() {
-    // The render board consumes UART input. Bluetooth pairing and acquisition
-    // belong to the command board; no Bluepad32/NVS setup is performed here.
+    // The render board consumes UART input; all input acquisition belongs to
+    // the command board.
     RemoteInputs::begin();
     initAppMemory();
 #if CUBINA_WEB_REMOTE
@@ -252,7 +252,7 @@ void CubeSystem::touchCheckpoint(RemoteInputs::Control &c) {
 #endif
 
 void CubeSystem::frameCheckpoint() {
-    // This is the ANIMATION TASK's checkpoint, not the UART receive loop.
+    // This is the animation task's checkpoint, not the UART receive loop.
     //
     // UART task: validate packets and store their latest values under a mutex.
     // Animation task: copy those values here, choose the app, and escape from
@@ -348,10 +348,10 @@ void CubeSystem::frameCheckpoint() {
     if (c.linked &&
         (!appliedControl || c.session != appliedSession || c.revision != appliedRevision)) {
 
-        // Another demand for the SAME audio source means "next visual" only
+        // Another demand for the same audio source means "next visual" only
         // when audio is already the active app. First contact, command-board
         // reboot, and switching audio sources select/restart the current
-        // visual instead. Compare against the OLD demand before updating it.
+        // visual instead. Compare against the old demand before updating it.
         const bool advanceAudioRoutine =
             appliedControl && c.session == appliedSession && c.revision != appliedRevision &&
             c.mode == demandedMode && CubinaWire::audioMode(c.mode) &&
@@ -362,7 +362,7 @@ void CubeSystem::frameCheckpoint() {
             c.mode == demandedMode && c.mode == CubinaWire::Mode::Animation &&
             currentState == SYS_STATE_RUN_APP && selectedMenuIndex == 0;
 
-        // Mark the demand as handled BEFORE escaping the old app. Otherwise
+        // Mark the demand as handled before escaping the old app. Otherwise
         // the next checkpoint would see it as new and exit again forever.
         appliedControl = true;
         appliedSession = c.session;

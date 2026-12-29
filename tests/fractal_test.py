@@ -517,7 +517,7 @@ def main():
     code=code.replace('__MICE__',function(surfaces,'static void animateRecursiveCube('))
     code=code.replace('__PRIMESETTINGS__',surfaces[surfaces.index('    enum class PrimeStudy'):surfaces.index('    // Geometric auditions')])
     code=code.replace('__PRIMEDIRECTOR__',function(surfaces,'static void animatePrimeStudy('))
-    code=code.replace('__FIBSETTINGS__',surfaces[surfaces.index('    struct FibonacciSweepSettings'):surfaces.index('    // Golden scaffold (owner')])
+    code=code.replace('__FIBSETTINGS__',surfaces[surfaces.index('    struct FibonacciSweepSettings'):surfaces.index('    // Golden scaffold')])
     code=code.replace('__FIBDIRECTOR__',function(surfaces,'static void drawScaffold(')+'\n'+function(surfaces,'static void animateFibonacciSweep('))
     code=code.replace('__FIBENTRY__',function(surfaces,'static void animateFibonacci('))
     code=code.replace('__ADVANCE__',function(texture,'void advance('))

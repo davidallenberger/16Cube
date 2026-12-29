@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 
-// This header is the game-input contract shared by BOTH boards.
+// This header is the game-input contract shared by both boards.
 // It deliberately includes no Bluetooth, UART, Arduino, or FreeRTOS headers.
 // Games understand these values; only the producer knows which hardware
 // produced them, and only the UART modules know how they were transported.
@@ -16,7 +16,7 @@ constexpr uint8_t DpadLeft = 0x08;
 
 // These bits describe the extra buttons, separately from A/B/X/Y.
 // System usually means the controller's Home/PS/Xbox-logo button.
-// Select, Start, and Capture must NOT accidentally act as Home.
+// Select, Start, and Capture must not accidentally act as Home.
 constexpr uint8_t System = 0x01;
 constexpr uint8_t Select = 0x02;
 constexpr uint8_t Start = 0x04;
@@ -27,7 +27,7 @@ constexpr uint8_t Capture = 0x08;
 // still has a snapshot: connected is false and the other fields are neutral.
 enum ControllerRole { ROLE_NONE = -1, ROLE_MASTER = 0, ROLE_PLAYER_2 = 1 };
 
-// Filled by the touch pad page; Bluetooth gamepads were removed 2026-12-25.
+// Filled by the touch pad page; the command board sends it neutral.
 // Keep its fields stable: the UART encoder explicitly serializes them.
 // Do not transmit sizeof(GamepadState); C++ padding is not a wire format.
 struct GamepadState {

@@ -3,7 +3,7 @@
 //      those beats are strong, and counting survives a half-tempo blip
 //      (which flips the parity; the 16-pair memory takes about 12 s to
 //      follow).
-//   2. Backbeats (2026-12-04): equal kicks on every beat and a clap on every
+//   2. Backbeats: equal kicks on every beat and a clap on every
 //      second one. The clap beats are weak, also when the clap lands 25 ms
 //      early, and also when a snare body (180-300 Hz) fools the bass rise.
 //      Without the treble cues the last case comes out inverted.

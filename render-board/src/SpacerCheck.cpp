@@ -17,7 +17,7 @@ namespace SpacerCheck {
             uint32_t run = 0;           // Monotonic scene invocation number.
             uint32_t startedMs = 0;     // Time this invocation began drawing.
             uint32_t frames = 0;        // Actual pre-show inspections.
-            uint32_t badFrames = 0;     // Inspections with ANY nonblack spacer.
+            uint32_t badFrames = 0;     // Inspections with any nonblack spacer.
             uint32_t badSamples = 0;    // Nonblack spacer observations, not unique LEDs.
             uint32_t firstBadFrame = 0; // One-based frame number of the first observation.
             uint32_t maxScanUs = 0;     // Longest measured sparse scan, including interruptions.

@@ -1,11 +1,11 @@
 #pragma once
 
-// STANDALONE RENDER TEST: change ONLY this switch, then rebuild/flash render.
+// Standalone render test: change only this switch, then rebuild/flash render.
 // 0: compile out the board-to-board UART2 receiver and return neutral inputs.
 //    No receiver task, receive mutex, RX buffer, parser, or UART2 begin/read/write.
 // 1: compile the original receiver, unchanged.
 // USB Serial logging is separate and remains available in either build.
-// The default is deliberately OFF for this baseline experiment.
+// The default is deliberately off for this baseline experiment.
 #ifndef CUBINA_ENABLE_UART_RECEIVER
 #define CUBINA_ENABLE_UART_RECEIVER 0
 #endif
@@ -22,7 +22,7 @@
 // Render-side access to the latest validated command-board data.
 // The receiver owns synchronization. Audio reads use the frozen render-frame
 // copy; other accessors take their own mutex. Callers never manage a mutex.
-// Games can include this header without including Bluepad32 or BluetoothManager.
+// Games can include this header without knowing how the input arrived.
 namespace RemoteInputs {
     struct Control {
         bool linked = false;

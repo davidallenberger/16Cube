@@ -9,14 +9,14 @@
 #include "WebRemote.h"
 #endif
 
-// Message (owner, 2026-12-20). The cube's own text scroller draws it, so it
-// looks like every other message on the cube; this file only picks the
-// settings and keeps a background moving between messages.
+// Message. The cube's own text scroller draws it, so it looks like every other
+// message on the cube; this file only picks the settings and keeps a background
+// moving between messages.
 namespace {
     using MessageLogic::Settings;
 
-    // Plain text colors at full value (rule 19), white last (owner,
-    // 2026-12-26); after them come the PALETTES, flowing.
+    // Plain text colors at full value (rule 19), white last; after them come
+    // the PALETTES, flowing.
     const CRGB TEXT[MessageLogic::TEXT_COLORS] = {
         CRGB(255, 0, 0),   CRGB(255, 110, 0), CRGB(255, 230, 0), CRGB(0, 255, 40),
         CRGB(0, 220, 255),   CRGB(0, 40, 255),  CRGB(150, 0, 255), CRGB(255, 0, 140), CRGB(255, 255, 255)};
@@ -83,7 +83,7 @@ namespace {
     }
 
     // Nothing written and no background: a dim rainbow moves through the top
-    // and bottom layers, so the cube never looks dead (owner, 2026-12-26).
+    // and bottom layers, so the cube never looks dead.
     void drawWaiting(TextureState &rainbow) {
         const uint8_t keep = 255 - DIM_PERCENT * 255 / 100;
         for (uint8_t x = 0; x < RNDR_X; ++x) {

@@ -56,7 +56,7 @@ h1{font-size:26px;margin:0 0 6px}
 #knob{position:absolute;width:76px;height:76px;margin:-38px;border-radius:50%;background:#3b6cff88;pointer-events:none}
 #stop{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%);background:#5a2323;border-radius:14px;padding:14px 22px;
  text-align:center;pointer-events:none}
-/* 15 puzzle and 2048 (owner, 2026-12-21): the cube's board, with numbers. */
+/* 15 puzzle and 2048: the cube's board, with numbers. */
 #board{flex:1;min-width:0;display:flex;justify-content:center;gap:18px}
 #grid{position:relative;height:100%;aspect-ratio:1;max-width:72vw;touch-action:none;background:#000;border:1px solid #3a3a48;border-radius:16px;overflow:hidden}
 #grid .t{position:absolute;width:25%;height:25%;padding:3px;transition:left .13s,top .13s;pointer-events:none}
@@ -76,7 +76,7 @@ h1{font-size:26px;margin:0 0 6px}
 #looks button{padding:6px;aspect-ratio:1;font-size:15px}
 #looks button.on{border-color:#fff;box-shadow:0 0 0 2px #7fa0ff}
 #looks img{width:100%;image-rendering:pixelated;display:block}
-/* Piano (owner, 2026-12-26). */
+/* Piano. */
 #piano{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
 #pbar{display:flex;align-items:center;gap:10px}
 #pbar span{min-width:96px;text-align:center;font-weight:600}
@@ -87,7 +87,7 @@ h1{font-size:26px;margin:0 0 6px}
 #pkeys div{position:absolute;top:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;border-radius:0 0 8px 8px}
 #pkeys .wh{height:100%;background:linear-gradient(#e4e4e4,#fff 12%);border:1px solid #8a8a8a;border-top:0;color:#555;font-size:18px;padding-bottom:14px}
 #pkeys .bl{height:62%;background:linear-gradient(#111,#333 88%,#111);border:1px solid #000;border-top:0;box-shadow:2px 4px 6px #0007;z-index:1}
-/* Message (owner, 2026-12-20). The whole page scrolls (2026-12-21). */
+/* Message. The whole page scrolls. */
 #compose{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 330px;align-content:start;gap:10px;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 /* Room to scroll everything above the on-screen keyboard. */
 #compose.typing{padding-bottom:50vh}
@@ -118,7 +118,7 @@ h1{font-size:26px;margin:0 0 6px}
 #mhold{position:fixed;display:flex;gap:6px;padding:6px;background:#23232d;border:1px solid #5a5a70;border-radius:14px;z-index:5;box-shadow:0 6px 20px #000a}
 #mhold button{font-size:18px;padding:10px 14px}
 #mhold button.on{background:#3b6cff}
-/* The first app, four tiles in size (owner, 2026-12-21). */
+/* The first app, four tiles in size. */
 #tiles .hero{grid-column:span 2;grid-row:span 2;display:flex;flex-direction:column;font-size:28px;font-weight:700;border-color:#7a4cff}
 #tiles .hero i{flex:1;aspect-ratio:auto;min-height:0;background:#000 center/contain no-repeat}
 #tiles .hero small{font-size:16px;font-weight:400;color:#9a9aa8}
@@ -161,7 +161,7 @@ h1{font-size:26px;margin:0 0 6px}
 .vs button.on{background:#3b4a8a;border-color:#7fa0ff}
 #aspd{width:100%;height:40px;margin:0;accent-color:#3b6cff}
 #turn{display:none;position:fixed;inset:0;background:#0b0b0f;font-size:26px;align-items:center;justify-content:center;text-align:center}
-/* Horizontal only (owner, 2026-12-18). */
+/* Horizontal only. */
 @media (orientation:portrait){#turn{display:flex}}
 </style></head><body>
 <div id="pick"><h1>Cubina</h1><div class="sub" id="state">Connecting…</div>
@@ -196,20 +196,20 @@ const $=id=>document.getElementById(id),UP=1,DOWN=2,RIGHT=4,LEFT=8,A=16,B=32,X=6
 const GAMES={
  'Snake 2D':{mv:'swipe',b:[]},
  'Snake 3D':{mv:'swipe',b:[['Up',Y],['Down',A]]},
- // Slide to move, swipe down to drop (owner, 2026-12-20). ms: how quick the
+ // Slide to move, swipe down to drop. ms: how quick the
  // swipe must be. In 3D a slow slide down brings the piece toward you (deep).
  'Tetris 2D':{mv:'slide',drop:UP,ms:200,b:[['Turn left',B],['Turn right',A]]},
  'Tetris 3D':{mv:'slide',drop:L2|R2,ms:200,deep:true,watch:true,b:[['Tip',X],['Spin',A],['Tip back',B]]},
  // watch: a Watch button beside New game; the cube plays until you slide or
- // tap a button (owner, 2026-12-21).
+ // tap a button.
  // The paddle follows the finger: slow drags are precise, fast swipes go up to
- // 3x as far, and a flick glides to a stop (owner, 2026-12-20).
+ // 3x as far, and a flick glides to a stop.
  // At the start Launch plays Classic, Zoom thru the ball that smashes on
- // through the bricks and steers, Watch lets the cube play (owner, 2026-12-20).
+ // through the bricks and steers, Watch lets the cube play.
  // In a game any of them launches.
  'Breakout 2D':{mv:'paddle',b:[['Launch',A],['Zoom thru',X]]},
  'Breakout 3D':{mv:'paddle',b:[['Launch',A],['Zoom thru',X],['Watch',Y]]},
- // Shape Fun (owner, 2026-12-20): tap a shape, it lands on the cube and fades.
+ // Shape Fun: tap a shape, it lands on the cube and fades.
  'Shape Fun':{mv:'shapes',b:[]},
  'Piano':{mv:'piano',b:[]},
  'Frogger':{mv:'swipe',hint:'Swipe to hop. One hop for each swipe.',b:[]},
@@ -221,7 +221,7 @@ const GAMES={
 };
 // Order of the pictures in the sheet.
 const ICONS=['Tetris 3D','Tetris 2D','Breakout 3D','Breakout 2D','Snake 3D','Snake 2D','Rubiks','Frogger','Pacman','Shape Fun'];
-// Menu order: six across, Message first (owner, 2026-12-21), then the 2D
+// Menu order: six across, Message first, then the 2D
 // games and Rubik's.
 const MENU=['Text Message','Tetris 2D','Breakout 2D','Snake 2D','Frogger','Pacman','Rubiks','15 Puzzle','2048','Tetris 3D','Breakout 3D','Snake 3D','Shape Fun','Piano'];
 const OTHER={mv:'arrows',b:[['X',X],['Y',Y],['A',A],['B',B]]};
@@ -235,7 +235,7 @@ function connect(){
  w.onmessage=e=>{if(w!=ws)return;heard=now();if(e.data[0]!='{'){Snd.hear(e.data);return}st=JSON.parse(e.data);Snd.sync();if(playing&&cfg.mv=='cube')R.sync();rtt.push(heard-st.t);if(rtt.length>40)rtt.shift();show()};
  w.onclose=()=>{if(w==ws){ws=null;setTimeout(connect,400)}};
 }
-// Game sounds (owner, 2026-12-26). The cube says what to play (GameSound.h):
+// Game sounds. The cube says what to play (GameSound.h):
 // s3 once, l7 over and over (l0 stops it), x silence. A tune is played alone:
 // the loop waits for its end and a second tune follows it; l0 cuts it short.
 // They play here until the command board has its own DAC.
@@ -443,8 +443,8 @@ const R=(()=>{
   M=mul(about(0,dy*.009),mul(M,about(1,dx*.009)));hold.x=x;hold.y=y;follow();draw();if(now()-used>5000){used=now();send('use')}};
  cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{if(hold&&e.pointerId==hold.id){hold=null;level()}};
  addEventListener('resize',()=>draw());
- // The light cube shows the side that faces you here (owner, 2026-12-20), and
- // the view goes all the way around in every direction (owner, 2026-12-23).
+ // The light cube shows the side that faces you here, and
+ // the view goes all the way around in every direction.
  // When another side faces you more, by enough that it cannot flip back and
  // forth, the whole puzzle turns on the cube, and this view turns back by the
  // same quarters, so what you see here does not move.
@@ -473,7 +473,7 @@ const R=(()=>{
   // Take the cube's stickers only when they include every turn sent.
   sync(){if(st.game!=playing||st.turns||anim||queue.length||st.t<=sentAt||!st.cube)return;if(!ready()||text()!=st.cube){load(st.cube);draw()}}};
 })();
-// The 15 puzzle and 2048 (owner, 2026-12-21). The cube keeps the board; this
+// The 15 puzzle and 2048. The cube keeps the board; this
 // draws what it reports, with real numbers, and sends taps and swipes. Colors,
 // dots and pictures are TileLogic.h's; the host test compares them.
 const Tiles=(()=>{
@@ -491,7 +491,7 @@ const Tiles=(()=>{
   return'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#15151c"/>'+s+'</svg>').replace(/'/g,'%27')}
  function open(){shown='';was=[];grid.innerHTML='';$('bnote').textContent='';$('bcount').textContent='';$('bbest').textContent='';
   $('bname').textContent=cfg.kind=='f'?'Moves':'Score';$('looks').hidden=cfg.kind!='f';M.load().then(()=>{shown='';looks(0);sync()}).catch(()=>{})}
- // The numbered puzzle's button: its first tiles (owner, 2026-12-21: not "dots").
+ // The numbered puzzle's button: its first tiles (not "dots").
  const NUMBERS='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'+[1,2,5,6].map((n,i)=>{const x=i%2*51,y=(i>>1)*51;
   return'<rect x="'+x+'" y="'+y+'" width="48" height="48" rx="8" fill="'+ROWS[i>>1]+'"/><text x="'+(x+24)+'" y="'+(y+37)+'" font-family="system-ui" font-size="38" font-weight="800" text-anchor="middle" fill="#fff" stroke="#000" stroke-width="5" paint-order="stroke">'+n+'</text>'}).join('')+'</svg>');
  function looks(icon){const b=$('looks');if(!b.childElementCount||!b.querySelector('.art')&&M.pic(85)){b.innerHTML='';
@@ -525,10 +525,10 @@ const Tiles=(()=>{
  addEventListener('resize',()=>{if(playing&&cfg.mv=='board'){shown='';grid.dataset.look='';sync()}});
  return{open,sync,tile}
 })();
-// Piano (owner, 2026-12-26). The keys held go to the cube as one line of hex
+// Piano. The keys held go to the cube as one line of hex
 // (PianoLogic.h). Several fingers at once; sliding plays every key it meets.
 // The sound is made here until the command board has its own DAC; then the
-// recordings move there with all other audio (owner, 2026-12-26).
+// recordings move there with all other audio.
 const Keys=(()=>{
  const box=$('pkeys'),FIRST=21,isBlack=n=>[1,3,6,8,10].includes(n%12),NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
  // The cube's colors for the 12 notes (Piano.cpp).
@@ -618,7 +618,7 @@ function show(){
  if(key!=tileKey){tileKey=key;const g=$('tiles');g.innerHTML='';
   if(st){const b=document.createElement('button'),p=document.createElement('i'),c=document.createElement('small');b.className='hero';p.style.backgroundImage='url("'+STAR+'")';
    c.textContent=An.count()?An.count()+' to explore':'';b.append(p,'Animations',c);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();An.start()};g.append(b)}
-  // 2D games and Rubik's on the top row, 3D on the bottom (owner, 2026-12-20).
+  // 2D games and Rubik's on the top row, 3D on the bottom.
   const rank=n=>{const k=MENU.indexOf(n);return k<0?99:k};
   if(st)names.map((n,i)=>[n,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).forEach(([n,i])=>{const b=document.createElement('button');const k=ICONS.indexOf(n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}
    else if((GAMES[n]||{}).mv=='board'){const p=document.createElement('i');p.style.background='url('+Tiles.tile(GAMES[n].kind)+') center/100%';b.append(p)}
@@ -640,7 +640,7 @@ setInterval(()=>{ping();show();
  // A dead link can look open for a long time: replace it.
  if(ws&&!document.hidden&&now()-Math.max(heard,openedAt)>2500){const w=ws;ws=null;w.onclose=w.onmessage=w.onopen=null;try{w.close()}catch(e){}connect()}
 },250);
-// Message (owner, 2026-12-20): type a message, add pictures, pick colors and
+// Message: type a message, add pictures, pick colors and
 // a moving background; it is on the cube while they type, and Start over sends
 // it back to its beginning. Hold a
 // picture for its turn and shimmer choices. The preview draws the band of
@@ -662,7 +662,7 @@ const M=(()=>{
  // Text colors: INK, then PALS flowing through the letters.
  const OFF=BGS.length-1,HIP=2,LOOK={size:1,color:INK.length,bg:OFF,pal:0,speed:100};
  const PALS=['Rainbow','Party','Ocean','Lava','Forest','Heat','Cloud'];
- const MAX_TEXT=40; // letters and pictures together (owner, 2026-12-21)
+ const MAX_TEXT=40; // letters and pictures together
  const EXAMPLES=[['I ',[7,'C'],' YOU'],[[1,''],' CUBINA ',[1,'']],[[0,''],[3,''],[2,''],[4,''],[5,'']],['PEACE ',[9,'C'],' LOVE']];
  const ed=$('medit'),cv=$('mprev'),g=cv.getContext('2d'),hold=$('mhold');
  let art=null,cache={},set={...LOOK},starter=0,pieces=[],good='',range=null,menu=null,timer=0,shown=false;
@@ -687,8 +687,7 @@ const M=(()=>{
   else if(c.nodeName!='BR')walk(c)})})(ed);return out}
  const FIX={'‘':"'",'’':"'",'“':'"','”':'"','–':'-','—':'-','…':'...','\u00a0':' '};
  // Only plain letters, numbers and punctuation; nothing else gets in.
- // Changing the text sends the browser's cursor to its start (owner, 2026-12-26:
- // a space did that), so it is put back after the same letters.
+ // Changing the text sends the browser's cursor to its start (a space did that), so it is put back after the same letters.
  const plain=t=>[...t].map(ch=>FIX[ch]!=null?FIX[ch]:ch.charCodeAt(0)>=32&&ch.charCodeAt(0)<127&&ch!='`'?ch:'').join('');
  function clean(n){n.childNodes.forEach(c=>{if(c.nodeType==3){const t=plain(c.data);if(t==c.data)return;
    const s=getSelection(),at=s.rangeCount&&s.anchorNode==c?plain(c.data.slice(0,s.anchorOffset)).length:-1;c.data=t;if(at>=0)s.collapse(c,at)}
@@ -699,16 +698,16 @@ const M=(()=>{
   if(!fits(c)){ed.innerHTML=good;ed.querySelectorAll('.pic').forEach(s=>s.firstChild.src=face(s.dataset.i));caretEnd();buzz();note('That is as long as a message can be.');return}
   good=ed.innerHTML;pieces=ps;if(!starter)localStorage.setItem('last message',JSON.stringify(ps));follow();info();showNow()}
  // The last message stays until someone clears it, also after the page is
- // loaded again (owner, 2026-12-21).
+ // loaded again.
  function restore(){if(read().length)return;let ps=[];try{ps=JSON.parse(localStorage.getItem('last message'))||[]}catch(e){}
   if(Array.isArray(ps))ps.forEach(p=>{if(typeof p=='string')ed.append(p);else if(p&&PICS[p.i])ed.append(chip(p.i,/^C?[LR]?$/.test(p.m)?p.m:''))});ed.normalize();if(!read().length)unwritten()}
- // Nothing written: Ms. Pac-Man, CUBINA, Ms. Pac-Man (owner, 2026-12-26).
+ // Nothing written: Ms. Pac-Man, CUBINA, Ms. Pac-Man.
  // The first letter or picture takes its place.
  function fill(x){ed.innerHTML='';x.forEach(p=>typeof p=='string'?ed.append(p):ed.append(chip(p[0],p[1])))}
  function unwritten(){starter=1;fill(EXAMPLES[1])}
  function writing(){if(!starter)return;starter=0;ed.innerHTML='';range=null}
  function caretEnd(){const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);range=r.cloneRange();select(r)}
- // Only ABC opens the on-screen keyboard (owner, 2026-12-21): with input mode
+ // Only ABC opens the on-screen keyboard: with input mode
  // none, a tap on the line just moves the cursor. The browser takes a new
  // mode when the line gains focus. A real keyboard works either way.
  let typing=false;
@@ -772,7 +771,7 @@ const M=(()=>{
   $('mex').innerHTML='';EXAMPLES.forEach(x=>{const b=document.createElement('button');
    x.forEach(p=>{if(typeof p=='string')b.append(p);else{const im=document.createElement('img');im.src=face(p[0]);b.append(im)}});
    b.onclick=()=>{starter=0;fill(x);caretEnd();changed()};$('mex').append(b)})}
- // On the cube while it is typed (owner, 2026-12-21): every change goes up,
+ // On the cube while it is typed: every change goes up,
  // at most eight a second, and an empty line takes the message
  // down and leaves the background.
  const wire=k=>k+':'+[set.size,set.color,set.bg,set.pal].join(':')+':'+pieces.map(p=>typeof p=='string'?p:'`'+p.m+p.i+'`').join('');
@@ -784,7 +783,7 @@ const M=(()=>{
  function follow(){const c=count(pieces).cols,t=c+gap(),k=set.size+pieces.map(p=>typeof p=='string'?p:'`'+p.i+p.m).join('');if(k==shape)return;
   pos=total?pos%total:0;if(pos<c-1||pos>=t)pos=Math.max(0,c-1);shape=k;total=t}
  const step=()=>(st&&st.burn?150:95)*100/set.speed;
- // The slider also changes a message already going around (owner, 2026-12-21).
+ // The slider also changes a message already going around.
  let told=0;const tell=()=>{told=now();send('msgspeed:'+set.speed)};
  const speedText=()=>{$('mspeed').value=set.speed;$('mpct').textContent=set.speed+'%'};
  $('mspeed').oninput=()=>{set.speed=+$('mspeed').value;speedText();info();if(now()-told>150)tell()};
@@ -846,16 +845,15 @@ const M=(()=>{
   g.fillStyle='#3a3a48';for(let k=1;k<4;k++){const x=ox+(P-k*P/4)*sz;g.fillRect(x-1,oy,2,16*sz)}}
  return{
   open(){load().then(()=>{tray();
-   // Always starts with the usual look, not what the last person picked
-   // (owner, 2026-12-21): Flow in rainbow, Full, no background, 100 %
-   // (2026-12-26, so it is easy to read).
+   // Always starts with the usual look, not what the last person picked: Flow in rainbow, Full, no background, 100 %
+   // (so it is easy to read).
    Object.assign(set,LOOK);starter=0;
    speedText();up='';tell();restore();options();changed();draw()}).catch(()=>note('Could not load the pictures from the cube.'))},
   status:info,load,icon:()=>art&&icon(21),pic:id=>art&&icon(id),
   keys:e=>e.target==ed||ed.contains(e.target)};
 })();
 M.load().then(()=>tileKey='').catch(()=>{});
-// Animations (owner, 2026-12-21): the list opens first; a tap plays that one on
+// Animations: the list opens first; a tap plays that one on
 // the cube and opens its page. It has its own link, /show, which cannot
 // change the brightness (WebRemote.cpp). Left alone for a minute, the cube
 // goes back to random play by itself and this page back to the menu.

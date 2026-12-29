@@ -29,7 +29,7 @@ const CRGB BRICK_COLORS_2D[4] = {
 };
 
 // =========================================================================
-//                          MIRRORED RENDERING
+//                          Mirrored rendering
 // =========================================================================
 void Breakout2d::drawMirrored(int x, int z, CRGB col) {
     if (x >= 0 && x < RNDR_X && z >= 0 && z < RNDR_Z) {
@@ -46,7 +46,7 @@ void Breakout2d::drawMirrored(int x, int z, CRGB col) {
 }
 
 // =========================================================================
-//                          THE SUBMENU
+//                          The submenu
 // =========================================================================
 bool Breakout2d::runSubMenu() {
     int menuIndex = 0;
@@ -68,7 +68,7 @@ bool Breakout2d::runSubMenu() {
             }
 
             // A, B and Y take the shown mode; X is Zoom thru, so the tablet
-            // can pick without the arrows (owner, 2026-12-20).
+            // can pick without the arrows.
             if (activePad.a || activePad.b || activePad.x || activePad.y) {
                 currentMode = activePad.x ? MODE2D_OVERDRIVE : static_cast<Breakout2dMode>(menuIndex);
                 Serial.printf("[Breakout 2D] mode %s\n", currentMode == MODE2D_CLASSIC ? "Classic" : "Zoom thru");
@@ -84,7 +84,7 @@ bool Breakout2d::runSubMenu() {
         for(int px = 0; px < PADDLE; px++) drawMirrored(mid - PADDLE / 2 + px, 0, CRGB::Green);
 
        if (menuIndex == 0) { 
-            // --- CLASSIC MODE DIORAMA (2D) ---
+            // --- Classic mode diorama (2D) ---
             for(int z = 12; z <= 15; z++) {
                 CRGB col = BRICK_COLORS_2D[z - 12];
                 for(int x = 0; x < RNDR_X; x++) drawMirrored(x, z, col); 
@@ -92,7 +92,7 @@ bool Breakout2d::runSubMenu() {
             drawMirrored(mid + 3, 6, CRGB::White); 
         } 
         else if (menuIndex == 1) { 
-            // --- BREAKTHRU (OVERDRIVE) DIORAMA (2D) ---
+            // --- Breakthru (overdrive) diorama (2D) ---
             for(int z = 12; z <= 15; z++) {
                 CRGB col = BRICK_COLORS_2D[z - 12];
                 for(int x = 0; x < RNDR_X; x++) {
@@ -112,7 +112,7 @@ bool Breakout2d::runSubMenu() {
     }
 }
 // =========================================================================
-//                          GAME ENGINE
+//                          Game engine
 // =========================================================================
 void Breakout2d::resetLevel() {
     bricksRemaining = 0;
@@ -163,7 +163,7 @@ void Breakout2d::handleInput(GamepadState pad) {
     if (leftPressed)  paddleX += moveSpeed; 
 
 #if CUBINA_WEB_REMOTE
-    // The tablet: the paddle goes as far as the finger did (owner, 2026-12-20).
+    // The tablet: the paddle goes as far as the finger did.
     float nx, ny;
     if (WebRemote::takeNudge(nx, ny)) {
 #ifdef HARDWARE_BURNCUBE
@@ -215,7 +215,7 @@ void Breakout2d::updatePhysics() {
     ballX += velX;
     ballZ += velZ;
 
-    // --- WALL COLLISIONS ---
+    // --- Wall collisions ---
     bool hitX = false, hitZ = false;
 
     // Re-enable bouncing to allow horizontal speed to carry over into the descent
@@ -223,14 +223,14 @@ void Breakout2d::updatePhysics() {
     if (ballX >= RNDR_X - 1.0f) { ballX = RNDR_X - 1.0f; velX = -velX; hitX = true; }
     if (ballZ >= RNDR_Z - 1.0f) { ballZ = RNDR_Z - 1.0f; velZ = -velZ; hitZ = true; }
 
-    // THE FIX: Corner Trap Ejector
+    // The fix: Corner Trap Ejector
     if (hitZ && hitX) {
         float randX = random(15, 35) / 100.0f;
         if (ballX <= 0.0f) velX = randX;
         else velX = -randX;
     }
 
-// --- PADDLE COLLISION ---
+// --- Paddle collision ---
     if (ballZ < 1.0f && velZ < 0.0f) {
         // Tightened hit box: require visible overlap
         if (ballX + 0.5f >= paddleX && ballX + 0.5f <= paddleX + PADDLE) {
@@ -239,7 +239,7 @@ void Breakout2d::updatePhysics() {
             velZ = -velZ; 
             GameSound::play(GameSound::BreakoutPaddle);
 
-            // Apply hit-offset momentum AND randomness to BOTH modes
+            // Apply hit-offset momentum and randomness to both modes
             float hitOffsetX = (ballX + 0.5f) - (paddleX + PADDLE / 2.0f); 
             velX += hitOffsetX * 0.12f + ((random(0, 100) / 1000.0f) - 0.05f);
 
@@ -254,7 +254,7 @@ void Breakout2d::updatePhysics() {
         return;
     }
 
-    // --- BRICK COLLISIONS ---
+    // --- Brick collisions ---
     int currX = (int)ballX;
     int currZ = (int)ballZ;
 
@@ -288,7 +288,7 @@ void Breakout2d::updatePhysics() {
 }
 
 // =========================================================================
-//                          THE WIN REWARD
+//                          The win reward
 // =========================================================================
 void Breakout2d::playWinAnimation() {
     struct Particle2D { 
@@ -349,7 +349,7 @@ void Breakout2d::playWinAnimation() {
 }
 
 // =========================================================================
-//                          RENDER LOOPS
+//                          Render loops
 // =========================================================================
 void Breakout2d::drawFrame() {
     clearAll();

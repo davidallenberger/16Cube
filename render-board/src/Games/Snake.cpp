@@ -9,8 +9,8 @@ CRGBPalette16 Snake::snakePalette;
 #define sz ((int8_t*)(SharedAppMemory + 512))
 int Snake::snakeLen = 0;
 
-// Everything is a 2x2x2 block (owner, 2026-12-20): the game runs on a grid
-// half the size of the canvas in each direction.
+// Everything is a 2x2x2 block: the game runs on a grid half the size of the
+// canvas in each direction.
 static constexpr int GX = RNDR_X / 2, GY = RNDR_Y / 2, GZ = RNDR_Z / 2;
 static void block(int x, int y, int z, const CRGB &c) {
     for (int i = 0; i < 8; ++i) setVoxel(x * 2 + (i & 1), y * 2 + (i >> 1 & 1), z * 2 + (i >> 2), c);
@@ -51,8 +51,8 @@ void Snake::resetGame() {
     moveInterval = 300; // Start at a comfortable speed
     spawnApple();
 
-    // WILD MOUSE RANDOM PALETTE INJECTION
-    // 50/50 chance of a solid vibrant color vs a flowing organic gradient
+    // Wild mouse random palette injection 50/50 chance of a solid vibrant color
+    // vs a flowing organic gradient
     if (random8(2) == 0) {
         snakePalette = CRGBPalette16(PaletteUtils::getRandomVibrantColor());
     } else {
@@ -99,9 +99,9 @@ void Snake::handleInput(GamepadState pad) {
     } else if (downPressed) {
         if (dy == 0) { pDx = 0; pDy = -1; pDz = 0; }
     } else if (leftPressed) {
-        if (dx == 0) { pDx = 1; pDy = 0; pDz = 0; } // FLIPPED X POLARITY
+        if (dx == 0) { pDx = 1; pDy = 0; pDz = 0; } // Flipped X polarity
     } else if (rightPressed) {
-        if (dx == 0) { pDx = -1; pDy = 0; pDz = 0; } // FLIPPED X POLARITY
+        if (dx == 0) { pDx = -1; pDy = 0; pDz = 0; } // Flipped X polarity
     }
     
     // Z Axis Navigation (Y/X to raise, B/A to lower)
@@ -119,7 +119,7 @@ void Snake::updatePhysics() {
     int8_t ny = sy[0] + dy;
     int8_t nz = sz[0] + dz;
 
-    // --- SEAMLESS WRAPPING (Toroidal Space) ---
+    // --- Seamless wrapping (Toroidal Space) ---
     if (nx < 0) nx = GX - 1;
     else if (nx >= GX) nx = 0;
     

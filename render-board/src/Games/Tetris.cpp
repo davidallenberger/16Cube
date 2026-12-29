@@ -58,7 +58,7 @@ void Tetris::rotateBlocksZ(int8_t blocks[4][3]) {
 }
 
 // ==============================================================================
-// 3D SUPER ROTATION SYSTEM (PIVOTS & WALL KICKS)
+// 3D super rotation system (pivots & wall kicks)
 // ==============================================================================
 bool Tetris::tryRotate(uint8_t axis, bool reverse) {
     // 1. Lock the O-Block 
@@ -153,7 +153,7 @@ uint8_t Tetris::getNextShape() {
 }
 
 // ==============================================================================
-// 1. THE INTERACTIVE PLAYER LOOP
+// 1. The interactive player loop
 // ==============================================================================
 void Tetris::play() {
     Serial.println("Starting Interactive 3D Tetris...");
@@ -168,7 +168,7 @@ void Tetris::play() {
     
     while (true) {
 #if CUBINA_WEB_REMOTE
-        // The page's Watch: the cube plays until you do (owner, 2026-12-21).
+        // The page's Watch: the cube plays until you do.
         if (WebRemote::takeWatch()) {
             Serial.println("[Tetris 3D] watching");
             animate(4000000UL, SPEED_FAST, takenOver);
@@ -278,7 +278,7 @@ void Tetris::handleInput(GamepadState pad) {
     }
 }
 // ==============================================================================
-// 2. THE AUTONOMOUS AI LOOP
+// 2. The autonomous AI loop
 // ==============================================================================
 void Tetris::animate(uint32_t durationSeconds, SimSpeed speed, bool (*until)()) {
     isInteractiveMode = false;
@@ -394,7 +394,7 @@ void Tetris::animate(uint32_t durationSeconds, SimSpeed speed, bool (*until)()) 
 }
 
 // ==============================================================================
-// PIECE SPAWNING & DELLACHERIE AI 
+// Piece spawning & Dellacherie AI 
 // ==============================================================================
 void Tetris::spawnPiece(bool useAI) {
     currentShapeId = getNextShape();
@@ -651,7 +651,7 @@ void Tetris::findBestTarget() {
 long Tetris::calculateScore(int8_t testX, int8_t testY, int8_t testZ, int8_t blocks[4][3]) { return 0; }
 
 // ==============================================================================
-// COLLISION, MOVEMENT & RENDERING 
+// Collision, movement & rendering 
 // ==============================================================================
 bool Tetris::checkCollision(int8_t testX, int8_t testY, int8_t testZ, int8_t blocks[4][3]) {
     for (int layer = 0; layer < (isInteractiveMode ? 2 : 1); layer++) {
@@ -870,7 +870,7 @@ bool Tetris::lockAndCheck() {
 }
 
 // ==============================================================================
-// PLANE CLEARING & GAME OVER
+// Plane clearing & game over
 // ==============================================================================
 void Tetris::checkPlanes() {
     #ifdef TARGET_2026_CUBOID
@@ -1008,7 +1008,7 @@ void Tetris::run() {
 }
 
 void Tetris::renderIcon(TextureState& tex) {
-    // 1. THE INTERIOR SHAPES (Suspended deep inside the volume)
+    // 1. The interior shapes (Suspended deep inside the volume)
     // Yellow O-Block floating in the lower-middle
     setVoxel(3, 3, 6, CRGB::Yellow); setVoxel(4, 3, 6, CRGB::Yellow);
     setVoxel(3, 4, 6, CRGB::Yellow); setVoxel(4, 4, 6, CRGB::Yellow);
@@ -1017,7 +1017,7 @@ void Tetris::renderIcon(TextureState& tex) {
     setVoxel(3, 3, 8, CRGB::Cyan); setVoxel(3, 3, 9, CRGB::Cyan);
     setVoxel(3, 3, 10, CRGB::Cyan); setVoxel(3, 3, 11, CRGB::Cyan);
 
-    // 2. THE SIDE FACES (Glued to the outer glass at Z = 2)
+    // 2. The side faces (Glued to the outer glass at Z = 2)
     // Front Face (Y = 0): Blue J-Block
     setVoxel(2, 0, 3, CRGB::Blue); setVoxel(2, 0, 2, CRGB::Blue); 
     setVoxel(3, 0, 2, CRGB::Blue); setVoxel(4, 0, 2, CRGB::Blue);
@@ -1034,7 +1034,7 @@ void Tetris::renderIcon(TextureState& tex) {
     setVoxel(7, 2, 2, CRGB::Green); setVoxel(7, 3, 2, CRGB::Green); 
     setVoxel(7, 3, 3, CRGB::Green); setVoxel(7, 4, 3, CRGB::Green);
 
-    // 3. THE TOP FACE (Ceiling at Z = 15)
+    // 3. The top face (Ceiling at Z = 15)
     // Purple T-Block pressed against the top glass
     setVoxel(2, 4, 15, CRGB::Purple); setVoxel(3, 4, 15, CRGB::Purple);
     setVoxel(4, 4, 15, CRGB::Purple); setVoxel(3, 3, 15, CRGB::Purple);

@@ -12,7 +12,7 @@ namespace SendTiming {
     constexpr uint32_t StatusPeriodUs = 200000;
 
     // A task may wake a little later than requested. Scheduling each update
-    // from its ACTUAL wake time would add that lateness repeatedly and reduce
+    // from its actual wake time would add that lateness repeatedly and reduce
     // the average rate. Instead, preserve the intended sequence of deadlines.
     //
     // If an entire additional slot has already been missed, start a new

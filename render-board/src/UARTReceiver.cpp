@@ -21,21 +21,21 @@ static GamepadState touchPad;
 #include <freertos/task.h>
 #include <freertos/semphr.h>
 /*
- * UART RECEIVER AND THE ANIMATION AUDIO INTERFACE
+ * UART receiver and the animation audio interface
  *
  * Core 0 owns the UART driver and nonblocking byte parser. It validates COBS
  * framing, version, lengths and CRC-16 before accepting a packet. Ordering
  * checks reject old/duplicate sequences, old revisions, and contradictory
  * modes within one revision. A new session/revision clears source caches.
- * The binary protocol is version 4; its 38-byte audio payload is explicitly
- * encoded in shared/SharedProtocol.h. Never transmit sizeof(AudioPayload).
+ * The binary protocol (version, sizes and byte order) is defined and
+ * explicitly encoded in shared/SharedProtocol.h. Never transmit sizeof(AudioPayload).
  *
  * The receive task only caches input. It never draws, advances the musical
  * clock, selects an app, or exits an app. CubeSystem::frameCheckpoint(), on the
- * animation task, freezes the next frame BEFORE taking a same-task escape.
+ * animation task, freezes the next frame before taking a same-task escape.
  * All mutexes have been released before drawing or app exit begins.
  *
- * ANIMATION CONTRACT
+ * Animation contract
  * RemoteInputs::audio() returns one AudioFrame: flat volumeRaw/volumeSm/
  * volumeAvg, fftResult[16], usable bpm, bassKick/midAttack/highAttack, and
  * beatPulse(N)/beatAngle(N). It exposes no payload, counts, timestamps,
@@ -45,14 +45,14 @@ static GamepadState touchPad;
  * the musical clock eases toward slow idle motion. Clock interpretation lives
  * in AudioFrameClock.h, not in each BPM animation.
  *
- * PRIVATE STATE AND OWNERSHIP
+ * Private state and ownership
  * mutex: protects command authority, raw source caches, pending events,
  *        timestamps and packet statistics shared with the receive task.
  * ctl: last accepted mode, source readiness, boot session and demand revision.
  * audioValue: private AudioCache containing AudioPayload, kick counter,
  *             sender timestamp, local receipt time and a have-data flag.
  * pendingEvents: OR-latched kick and strongest general attack per group,
- *                with LOCAL receipt times to prevent delayed stale flashes.
+ *                with local receipt times to prevent delayed stale flashes.
  * audioGeneration: increments on a source reset; resets the musical clock
  *                  when the animation task next freezes a frame.
  * frameAudio/frameKick/frameStrength: render-task-owned frozen input. The
@@ -68,24 +68,24 @@ static GamepadState touchPad;
  * counters: accepted packets, authority/parser rejections and duplicates.
  *
  * beginFrame() copies the raw audio and drains pending events under the
- * mutex, then updates audioClock AFTER unlocking. The timer/trigonometric
+ * mutex, then updates audioClock after unlocking. The timer/trigonometric
  * work never holds the UART mutex. No heap allocation is introduced here.
  * Gamepad/depth behavior and buffer/task sizes remain unchanged.
  *
- * EVENTS
+ * Events
  * A dedicated kick-counter change maps to bassKick. General attack changes
  * map into three private groups using the same sixteen spectrum bands:
  *   bass: 0..3 (centers about 61..244 Hz)
  *   mid:  4..10 (about 305..2502 Hz)
  *   high: 11..15 (about 2563..15564 Hz)
  * These are musical groupings, not sharp filters or instrument classifiers.
- * A kick and general bass attack merge into ONE bassKick boolean. Multiple
+ * A kick and general bass attack merge into one bassKick boolean. Multiple
  * events between frames coalesce. General attack strength/masks may already
  * be aggregated by the sender; they are not exact per-instrument energies.
  * Lost metadata cannot be recovered from a count alone. The dedicated kick
  * count still recovers a pending bass event after a missed packet.
  *
- * SAFETY/LIMITS
+ * Safety/limits
  * Source freshness is 250 ms. Status packets do not refresh audio/gamepad/
  * depth ages. Source resets clear pending events; expired events are dropped.
  * unsigned local elapsed times handle millis() wrap. Sender timestamps are
@@ -187,10 +187,10 @@ void accept(const Packet &p) {
         return;
     }
 
-    // A repeated demand for the SAME audio source is "next card"
+    // A repeated demand for the same audio source is "next card"
     // (CommandState::repeatModeDemand): the stream continues, so keep its
     // values and the shared beat clock. Clearing here reset the clock to
-    // 12 BPM, a ~1.5 s tempo dip on every card change (live pass 2026-12-04).
+    // 12 BPM, a ~1.5 s tempo dip on every card change.
     const bool sameAudioSource = !newSession && p.mode == ctl.mode && audioMode(p.mode);
     if (newSession || (p.modeRevision != ctl.revision && !sameAudioSource)) {
         clearSources();
@@ -292,7 +292,7 @@ void sendReport() {
 }
 
 void task(void *) {
-    // This task is pinned to Core 0. Install the UART driver HERE, rather
+    // This task is pinned to Core 0. Install the UART driver here, rather
     // than in begin(), which CubeSystem calls from the animation task.
     //
     // On ESP32, installing a peripheral driver also assigns its interrupt
@@ -312,7 +312,7 @@ void task(void *) {
     uint32_t lastRejected = 0;
 
     for (;;) {
-        // Drain ALL currently buffered bytes. Never readBytes/readStringUntil.
+        // Drain all currently buffered bytes. Never readBytes/readStringUntil.
         while (Serial2.available() > 0) {
             int b = Serial2.read();
             if (b < 0) {
@@ -399,7 +399,7 @@ RemoteInputs::Control RemoteInputs::beginFrame() {
     uint32_t now = 0;
 
     xSemaphoreTake(mutex, portMAX_DELAY);
-    // Read time AFTER taking the mutex: a receiver publication while waiting
+    // Read time after taking the mutex: a receiver publication while waiting
     // must not appear to come from the future and fail unsigned age checks.
     now = millis();
     controlSnapshot = ctl;
@@ -509,7 +509,7 @@ RemoteInputs::Stats RemoteInputs::stats() {
 
 #else
 
-#pragma message("CUBINA: inter-board UART2 receiver COMPILED OUT for standalone render test")
+#pragma message("CUBINA: inter-board UART2 receiver compiled out for standalone render test")
 
 // The disabled build does not include CubeCore, AudioFrameClock or FreeRTOS
 // here, and does not instantiate any receiver state. Keep the public input

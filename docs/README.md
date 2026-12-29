@@ -24,7 +24,7 @@ changing a contract, default, deck membership, or wiring configuration.
 | [Backlog](ideas/BACKLOG.md) | What to build next, what was already tried |
 | [Sources](ideas/SOURCES.md) | Outside projects studied for ideas, and what may be reused |
 | [Credits](CREDITS.md) | Whose work this project uses or was inspired by |
-| [Games](ideas/GAMES.md) | Game ideas (not started) |
+| [Games](ideas/GAMES.md) | Games: how they are played, and ideas |
 
 [history/](history/README.md) holds the journals, research rounds and the
 dated state log. They record how decisions evolved and contain superseded
@@ -33,8 +33,8 @@ settings; use the pages above for current answers.
 ## Authority and boundaries
 
 The checked-in source and each board's `platformio.ini` determine behavior.
-This guide links to those files rather than treating old chat descriptions,
-commented demonstration calls, or an upstream WLED GIF as executable policy.
+This guide links to those files rather than treating old chat descriptions or
+an upstream WLED GIF as executable policy.
 WLED-inspired effects have intentionally diverged in several places to work
 in a sparse physical 3D display. “PS” identifies their lineage; it does not
 mean this repository embeds WLED's entire particle engine or UI.

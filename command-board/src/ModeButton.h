@@ -16,7 +16,7 @@ namespace CommandButtons {
         explicit ModeButton(int buttonPin) : pin(buttonPin) {
         }
 
-        // Emit once on the debounced DOWN edge. Holding a button never repeats
+        // Emit once on the debounced down edge. Holding a button never repeats
         // and has no alternate source-selection meaning. Disabled pins do not
         // access GPIO. Elapsed unsigned arithmetic handles millis() wrapping.
         Event poll() {

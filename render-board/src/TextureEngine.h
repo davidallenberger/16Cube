@@ -4,7 +4,7 @@
 #include "CuratedPalettes.h"
 
 // ==========================================
-// V2 ARCHITECTURE (THE BRUSHES)
+// V2 architecture (the brushes)
 // ==========================================
 enum ShaderMode {
     MODE_SOLID,           // Explicitly ignores time and space
@@ -58,10 +58,10 @@ namespace TextureDetail {
 
     // The last three of Soap's four noises repeat: the first depends on x and y
     // only, and the next two vary smoothly on a flat sheet. So on a big surface
-    // they are worked out once, on a grid, and read from there (2026-12-26:
-    // Box with Soap took 51 ms a frame). Only the last noise is per light.
-    // Small objects, each on its own clock, never fill enough of it to pay:
-    // the first 512 lights in a row on one clock use the plain way.
+    // they are worked out once, on a grid, and read from there (Box with Soap
+    // took 51 ms a frame). Only the last noise is per light. Small objects,
+    // each on its own clock, never fill enough of it to pay: the first 512
+    // lights in a row on one clock use the plain way.
     struct SoapSheets {
         static constexpr int shift = 13, step = 1 << shift;    // 1/8 of a noise cell.
         static constexpr int below = 10, cells = 41;           // From -81,920 to +245,760.
@@ -157,7 +157,7 @@ namespace TextureDetail {
 }
 
 // ==========================================
-// UNIFIED PALETTE UTILITIES
+// Unified palette utilities
 // ==========================================
 // Add this simple struct right above or inside PaletteUtils
 struct PaletteDescription {
@@ -269,11 +269,11 @@ public:
 #endif
     }
 
-    // Per-shader palette block lists (owner review, 2026-12-03; marks in
+    // Per-shader palette block lists (marks in
     // docs/PALETTE_REVIEW.md), in addition to the dark list. The busier the
     // shader, the more palettes lose legibility, so each list contains the
     // one before it: Distance Field = Noise Field, then Distortion Waves,
-    // then Soap. Scatter has its own list (owner, 2026-12-20, from the BurnCube:
+    // then Soap. Scatter has its own list (from the BurnCube:
     // palettes whose dark entries it sprinkles through the cube as dark
     // lights). Linear Flow and the other shaders block nothing. A blocked
     // palette is never picked at random for that shader, dark permission or
@@ -515,9 +515,8 @@ public:
     // Shape color pairs (Gray sentinel): c1 and c2, the two components of
     // Merkaba, Cylinder, Hourglass (cone), Hemispheres and Octahedron. The
     // owner's five hand-made splits plus Yellow / Fuchsia, the one generated
-    // candidate kept from the Shape Color Audition (owner, 2026-12-03; the
-    // rejected candidates are listed in docs/SHAPE_COLOR_REVIEW.md). Sorted
-    // by c1's hue.
+    // candidate kept from the Shape Color Audition (see
+    // docs/SHAPE_COLOR_REVIEW.md). Sorted by c1's hue.
     struct ShapeColorPair { const char *name; CRGB c1, c2; };
     static const ShapeColorPair *shapeColorPairs(uint8_t &count) {
         static const ShapeColorPair pairs[] = {
@@ -532,9 +531,9 @@ public:
         return pairs;
     }
 
-    // Symmetric ends (owner, 2026-12-03): Hemispheres color their two caps
-    // from pal[1] and pal[2]; both caps take c1 and the body takes c2
-    // (Cylinder's split). The Hourglass keeps the pair: top c1, bottom c2.
+    // Symmetric ends: Hemispheres color their two caps from pal[1] and pal[2];
+    // both caps take c1 and the body takes c2 (Cylinder's split). The Hourglass
+    // keeps the pair: top c1, bottom c2.
     static CRGBPalette16 mirrorShapeEnds(CRGBPalette16 pal) {
         pal[3] = pal[2];
         pal[2] = pal[1];
@@ -546,8 +545,7 @@ public:
         pal[0] = sentinel; // Keep the sentinel at Index 0 so GeometryEngine knows it's a hack
 
         if (sentinel == CRGB(CRGB::White)) {
-            // The Merkaba 4-Color Symmetry (the audition's four-color
-            // candidates were all rejected, owner 2026-12-03).
+            // The Merkaba 4-Color Symmetry.
             pal[1] = CRGB::Red;
             pal[2] = CRGB::Green;
             pal[3] = CRGB::Blue;
@@ -593,7 +591,7 @@ struct TextureState {
     uint8_t hX[16], hY[16], hZ[16];
     float mbX[3], mbY[3], mbZ[3];
 
-    // --- ADD THE DISTORTION WAVE CACHE ---
+    // --- Add the distortion wave cache ---
     uint32_t dwA, dwA2, dwA3;
     
     // Per-axis values, worked out once a frame instead of once a light.
@@ -606,7 +604,7 @@ struct TextureState {
     uint32_t dSq2_X[16], dSq2_Y[16], dSq2_Z[16];
 
    // ------------------------------------------
-    // THE PAINT + BRUSH CONSTRUCTOR
+    // The paint + brush constructor
     // ------------------------------------------
     TextureState(ShaderMode sm = MODE_SOLID, CRGBPalette16 pal = PartyColors_p, float speedMult = 1.0f, uint8_t s = (RNDR_X > 8 ? 64 : 128), bool db = true)
     //TextureState(ShaderMode sm, CRGBPalette16 pal = PartyColors_p, float speedMult = 1.0f, uint8_t s = (RNDR_X > 8 ? 64 : 128), bool db = true) 
@@ -615,7 +613,7 @@ struct TextureState {
     }
 
     // ------------------------------------------
-    // CLOCK ENGINE
+    // Clock engine
     // ------------------------------------------
     void advance(uint32_t deltaMs) {
         // Base speed: 0.2 phase units per millisecond (~3 phase per 15ms)
@@ -671,7 +669,7 @@ struct TextureState {
             int32_t cx1 = beatsin16(s2, 0, xMax); int32_t cy1 = beatsin16(s4, 0, yMax); int32_t cz1 = beatsin16(s3, 0, zMax);
             int32_t cx2 = beatsin16(s5, 0, xMax); int32_t cy2 = beatsin16(s3, 0, yMax); int32_t cz2 = beatsin16(s4, 0, zMax);
 
-            // PRE-CALCULATE ALL HEAVY MATH PER AXIS
+            // Pre-calculate all heavy math per axis
             // The matrix maxes out at 16, so we only run this loop 16 times!
             for (int i = 0; i < 16; i++) {
                 int32_t si = (i + 1) * waveScale;
@@ -736,13 +734,13 @@ struct TextureState {
         if (mode == MODE_LINEAR_FLOW) return getFlowColor(uint8_t(x * 11 + y * 7 + z * 13));
         
         if (mode == MODE_NOISE_FIELD) {
-            // 16-bit noise on fractional time (owner, 2026-12-03: Noise Field
-            // looked jerky). inoise8 moves in steps of 2 and sometimes steps
-            // back, and the x2 below made each light stall about half the
-            // frames, then jump 4 palette steps. Same field and scale; the
-            // values are stretched about 1.17x around the middle to match
-            // inoise8's spread (sd 33.6 vs 28.6).
-            // Off the lattice (owner, 2026-12-03: a full box looked blocky).
+            // 16-bit noise on fractional time (Noise Field looked jerky).
+            // inoise8 moves in steps of 2 and sometimes steps back, and the x2
+            // below made each light stall about half the frames, then jump 4
+            // palette steps. Same field and scale; the values are stretched
+            // about 1.17x around the middle to match inoise8's spread (sd 33.6
+            // vs 28.6).
+            // Off the lattice (a full box looked blocky).
             // At the default scale one noise cell is exactly the cube, and
             // Perlin noise is pinned to its middle value on the lattice, so
             // the pattern lined up with the box edges and slid straight up
@@ -898,7 +896,7 @@ private:
     }
 };
 
-// Box-only audition brushes. Deliberately separate from ShaderMode and every
+// Box-only study brushes. Deliberately separate from ShaderMode and every
 // production random picker until the owner accepts individual materials.
 namespace TextureStudies {
     enum class Brush { XorLattice, Voronoi, SymmetryFold };

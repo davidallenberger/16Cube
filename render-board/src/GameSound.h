@@ -1,8 +1,8 @@
 #pragma once
-// Game sounds (owner, 2026-12-26). A game says what happened; who plays it is
-// decided here. For now that is the browser of whoever is playing
-// (WebRemote.cpp, TouchPadPage.h). Later it is the command board, which mixes
-// the sounds with the music for its own DAC.
+// Game sounds. A game says what happened; who plays it is decided here. For now
+// that is the browser of whoever is playing (WebRemote.cpp, TouchPadPage.h).
+// Later it is the command board, which mixes the sounds with the music for its
+// own DAC.
 //
 // The recordings are not in git (some come from arcade games):
 // tools/pack_game_sounds.py packs them, in this order, and

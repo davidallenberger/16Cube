@@ -46,7 +46,7 @@ int main() {
     CHECK(!ok("msg:1:0:0:7:HI"));
     CHECK(!ok("msg:1:0:0:0:"));
     CHECK(!ok("nope"));
-    // With no text, only a background (owner, 2026-12-26).
+    // With no text, only a background.
     {
         MessageLogic::Settings s;
         CHECK(MessageLogic::parseLook("now:1:9:3:2:", s) && s.background == 3 && s.palette == 2 && s.color == 9);
@@ -74,7 +74,7 @@ int main() {
     CHECK(!ok((mixed + pic).c_str()));
     CHECK(ok((head + std::string(40, 'A')).c_str()));
     CHECK(!ok((head + std::string(41, 'A')).c_str()));
-    // The disco ball is gone (owner, 2026-12-21).
+    // The disco ball is gone.
     for (const MessageLogic::Picture &p : MessageLogic::PICTURES) CHECK(!std::strstr(p.name, "Disco"));
     // While it is typed: "now:" is the same message, shown at once.
     {

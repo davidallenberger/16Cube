@@ -1,4 +1,4 @@
-// Compile the production scanner against the REAL CubeCore strip arrays and
+// Compile the production scanner against the real CubeCore strip arrays and
 // mapper. Only Arduino/FastLED hardware services are stubbed on the host.
 #include <Arduino.h>
 #include <cassert>
@@ -142,7 +142,7 @@ int main() {
     expect(diagnosticSerial.lines.back(), "badFrames=265 badSamples=265");
     expect(diagnosticSerial.lines.back(), "out=0,index=16,frame=1,rgb=(1,255,3)");
 
-    // Multiple bad spacers are one bad FRAME, but several bad observations.
+    // Multiple bad spacers are one bad frame, but several bad observations.
     SpacerCheck::beginScene(scene("Multiple", "Ocean"));
     strip0[16] = CRGB(0, 128, 0);
     strip7[274] = CRGB(255, 0, 0);
@@ -153,7 +153,7 @@ int main() {
     assert(diagnosticSerial.lines.size() == 3);
     clearAll();
 
-    // A replaced invocation receives one interrupted summary on the NEXT
+    // A replaced invocation receives one interrupted summary on the next
     // begin call, outside showCube(). No destructor or stack unwinding needed.
     SpacerCheck::beginScene(scene("Abandoned", "Lava"));
     showCube();

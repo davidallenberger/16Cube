@@ -2,18 +2,18 @@
 // Frogger rules (files keep the first name, Crossing), without drawing or
 // hardware, so the host test can play them.
 //
-// Everything is 2x2 (owner, 2026-12-20): eight rows two lights high, from the
-// bottom: start, three road lanes, a safe strip, two river lanes, and the
-// homes along the top. Hop into every empty home to finish a level; landing
-// on the hedge between them or in a full home loses a life.
+// Everything is 2x2: eight rows two lights high, from the bottom: start, three
+// road lanes, a safe strip, two river lanes, and the homes along the top. Hop
+// into every empty home to finish a level; landing on the hedge between them or
+// in a full home loses a life.
 //
 // Across, the game counts single lights: the frog stands on two of them, and
 // traffic and logs creep one light at a time, so a frog riding a log can be
 // half a block off. Hops up and down move one row (two lights); hops across
-// move one light (owner, 2026-12-20).
+// move one light.
 //
 // A car has to stay on the frog for GRACE_MS before it counts, so a brush
-// or a quick hop past is forgiven (owner, 2026-12-21).
+// or a quick hop past is forgiven.
 #include <stdint.h>
 
 template <int W, int H>
@@ -45,8 +45,8 @@ class CrossingLogic {
              : r == TOP ? HOMES : SAFE;
     }
 
-    // Times are per light. A third of the first version's speed (owner,
-    // 2026-12-20); each level is 12 % quicker, down to 40 %.
+    // Times are per light. A third of the first version's speed; each level is
+    // 12 % quicker, down to 40 %.
     void start(int level, uint32_t now) {
         // Every road gap and every log fits the two-light frog with room.
         static const uint8_t LEN[LANES] = {3, 2, 4, 5, 6};

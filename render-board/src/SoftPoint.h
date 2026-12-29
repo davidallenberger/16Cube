@@ -2,13 +2,13 @@
 #include "CubeCore.h"
 #include <math.h>
 
-// Anti-aliased points that stay bright (owner, 2026-12-18). drawWuVoxel splits
-// one light's worth of color over up to eight lights, so the brightest of them
-// averages 41%. Here the nearest light gets the full color and the others keep
-// their proportion to it. The brighter light wins over a trail or another
-// point, so colors never add up to white (add = true sums them, as drawWuVoxel).
-// share (TrailFade) is the part of the color to add in this frame; the light
-// still shows at least the full color at once.
+// Anti-aliased points that stay bright. drawWuVoxel splits one light's worth of
+// color over up to eight lights, so the brightest of them averages 41%. Here
+// the nearest light gets the full color and the others keep their proportion to
+// it. The brighter light wins over a trail or another point, so colors never
+// add up to white (add = true sums them, as drawWuVoxel). share (TrailFade) is
+// the part of the color to add in this frame; the light still shows at least
+// the full color at once.
 namespace SoftPoint {
     inline void plot(int x, int y, int z, CRGB color, float level, bool add = false, uint8_t share = 255) {
         if (level < 0.02f || x < 0 || y < 0 || z < 0 || x >= RNDR_X || y >= RNDR_Y || z >= RNDR_Z) return;

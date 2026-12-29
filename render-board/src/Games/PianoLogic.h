@@ -1,7 +1,7 @@
 #pragma once
-// Piano (owner, 2026-12-26): the keys held on the tablet and the bars of
-// light they send up the cube. Pure logic, no clock or drawing, so
-// tests/piano_test.cpp runs all of it. Notes are MIDI numbers, 21 to 108.
+// Piano: the keys held on the tablet and the bars of light they send up the
+// cube. Pure logic, no clock or drawing, so tests/piano_test.cpp runs all of
+// it. Notes are MIDI numbers, 21 to 108.
 #include <stdint.h>
 #include <string.h>
 

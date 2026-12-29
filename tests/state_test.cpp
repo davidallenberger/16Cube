@@ -11,7 +11,7 @@ int main(){
     CommandState::publishGamepads(a,b);a.a=false;CommandState::publishGamepads(a,b);
     auto s=CommandState::takeForSend();assert(!s.pads[0].a && (s.presses[0]&1));
     assert(CommandState::takeForSend().presses[0]==0);
-    // New tap during a sender write survives into the NEXT snapshot.
+    // New tap during a sender write survives into the next snapshot.
     a.a=true;CommandState::publishGamepads(a,b);assert(CommandState::takeForSend().presses[0]&1);
     CommandState::selectMode(Mode::AudioBluetooth);assert(!CommandState::snapshot().ready);
     AudioPayload live = {};

@@ -1,18 +1,19 @@
-// Render-side replay: run the REAL audio routines on the Mac against a song.
+// Render-side replay: run the real audio routines on the Mac against a song.
 //
-// Input: a per-hop CSV written by tools/audio_replay (--csv). It is turned
+// Input: a per-hop csv written by tools/audio_replay (--csv). It is turned
 // into the 60 Hz packets the command board would send (latest payload per
 // frame, attacks retained between sends like CommandState), then fed through
 // the real UARTReceiver/AudioFrameClock into the real effects, which draw
 // with the real FastLED, texture, geometry, shape and particle engines.
 //
-// Output: one CSV row per rendered frame with what the routine DID (how much
+// Output: one csv row per rendered frame with what the routine did (how much
 // of the cube is lit, brightness, motion, where the light sits) next to the
 // audio it was given (volume, bands, events, tempo), plus the routine's own
 // debug detail whenever it reports one. Deterministic: the replay owns the
 // clock and seeds FastLED's random generator.
 //
-//   render_replay audio.csv "Routine Name" out.csv [--list] [--seed N] [--set CONTROL=VALUE ...]
+//   render_replay audio.csv "Routine Name" out.csv [--list] [--seed N] [--set
+//   control=value ...]
 
 #include "UARTReceiver.cpp"
 #include "Audio.cpp"
@@ -111,7 +112,7 @@ static bool loadHops(const char *path) {
     std::ifstream in(path);
     std::string line;
     if (!std::getline(in, line)) return false;
-    // Columns by header name: audio_replay's CSV gains and loses columns
+    // Columns by header name: audio_replay's csv gains and loses columns
     // (2026-12-04: three kick columns went with the old path, and fixed
     // positions silently read the phrase, voice and drops from the wrong
     // columns).
@@ -155,7 +156,7 @@ static bool loadHops(const char *path) {
         h.p.tempoPhase = uint16_t(at("phase"));
         h.p.tempoConfidence = uint8_t(at("confidence"));
         h.p.tempoFlags = uint8_t(at("flags"));
-        // v6 structure columns, when the CSV has them.
+        // v6 structure columns, when the csv has them.
         h.p.beatInPair = CubinaWire::BEAT_IN_PAIR_UNKNOWN;
         if (has("presenceHigh")) {
             h.p.beatInPair = uint8_t(at("beatInPair"));
@@ -165,13 +166,13 @@ static bool loadHops(const char *path) {
             h.p.presence[1] = uint8_t(at("presenceMid"));
             h.p.presence[2] = uint8_t(at("presenceHigh"));
         }
-        // v7 phrase columns, when the CSV has them.
+        // v7 phrase columns, when the csv has them.
         h.p.beatInPhrase = CubinaWire::BEAT_IN_PHRASE_UNKNOWN;
         if (has("phraseConfidence")) {
             h.p.beatInPhrase = uint8_t(at("beatInPhrase"));
             h.p.phraseConfidence = h.p.beatInPhrase < 8 ? uint8_t(at("phraseConfidence")) : 0;
         }
-        // v8 voice columns, when the CSV has them.
+        // v8 voice columns, when the csv has them.
         if (has("sectionCount")) {
             h.p.voice = uint8_t(at("voice"));
             h.p.syllableCount = uint8_t(at("syllableCount"));
@@ -194,7 +195,7 @@ static FILE *out = nullptr;
 static uint32_t session = 7;
 
 // Latest payload at the frame time; attacks since the previous frame are
-// merged (strongest strength, OR of bands), as the command board retains them.
+// merged (strongest strength, or of bands), as the command board retains them.
 static void sendFrame() {
     const double t = clockUs / 1e6;
     uint8_t strength = 0;
@@ -229,7 +230,7 @@ static void csvEscape(FILE *f, const std::string &s) {
     fputc('"', f);
 }
 
-static FILE *framesOut = nullptr; // --frames FILE
+static FILE *framesOut = nullptr; // --frames file
 
 void showCube() {
     // What the routine drew this frame.
@@ -310,7 +311,7 @@ int main(int argc, char **argv) {
     // --no-section-scale: the render adapter passes volume/FFT through unscaled (A/B).
     for (int i = 4; i < argc; ++i)
         if (std::string(argv[i]) == "--no-section-scale") RemoteInputs::Detail::sectionScale().enabled = false;
-    // --set NAME=VALUE overrides a render control, for gain sweeps.
+    // --set name=value overrides a render control, for gain sweeps.
     for (int i = 4; i + 1 < argc; ++i) {
         if (std::string(argv[i]) != "--set") continue;
         const std::string kv = argv[i + 1];
@@ -339,7 +340,7 @@ int main(int argc, char **argv) {
         else if (key == "sectionFloor") RemoteInputs::Detail::sectionScale().floorLevel = float(v);
         else { fprintf(stderr, "unknown control '%s'\n", key.c_str()); return 2; }
     }
-    // --frames FILE: also write every rendered frame (for side-by-side video).
+    // --frames file: also write every rendered frame (for side-by-side video).
     for (int i = 4; i + 1 < argc; ++i)
         if (std::string(argv[i]) == "--frames") framesOut = fopen(argv[i + 1], "wb");
     if (!loadHops(argv[1])) { fprintf(stderr, "cannot read %s\n", argv[1]); return 1; }

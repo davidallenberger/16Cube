@@ -6,12 +6,12 @@
 #include "AudioAnalysis.h"
 #include "HitDetector.h"
 
-// Song (section) intensity and per-group presence (2026-11-29).
+// Song (section) intensity and per-group presence.
 //
-// Both are measured BEFORE the AGC. The AGC lifts quiet breakdowns until
+// Both are measured before the AGC. The AGC lifts quiet breakdowns until
 // they look as bright as drops; these values keep the difference.
 //
-// INTENSITY, 0..1: "how big is this part of the song". Four parts, each
+// Intensity, 0..1: "how big is this part of the song". Four parts, each
 // compared with this song's own memory (0.5 = at the memory):
 //   1. Level: short pre-AGC loudness in dB.
 //   2. Low share: the low group's share of the spectrum (kicks and bass
@@ -29,7 +29,7 @@
 // vs 0.5-0.7). The weighted mix is stretched by `gain`, bounded to 0..1 and
 // smoothed (`responseSeconds`: 90% of a section change in about 3-10 s).
 //
-// PRESENCE, 0..1 per group (low 0-3, mid 4-10, high 11-15, as HitGroups):
+// Presence, 0..1 per group (low 0-3, mid 4-10, high 11-15, as HitGroups):
 // how much sustained, pitched sound the group holds (pads, vocals, chords,
 // bass lines high; drums low). Two cues, blended per group (`tonalWeight`):
 //   1. Sustain: the group's power in 8 blocks over `floorSeconds`; the 3rd
@@ -41,7 +41,7 @@
 // Mid matters most (the vocal/pad stand-in). Reference: librosa's
 // harmonic/percussive split (see docs/history/AUDIO_ROUTINE_REVIEW.md).
 //
-// SILENCE (the input silence gate): values hold for `silenceHoldSeconds`,
+// Silence (the input silence gate): values hold for `silenceHoldSeconds`,
 // then fall to 0 within about 2 s; after `forgetSeconds` the memories
 // restart for the next song.
 //
@@ -81,7 +81,7 @@ class AudioFeatures {
         float tonalLow = 0.65f;        // Tonality (1 - spectral flatness) that maps to 0 ...
         float tonalHigh = 0.85f;       // ... and to 1.
         float tonalWeight[Groups] = {0.0f, 0.75f, 0.5f}; // Tonality's share of presence.
-        // Constants above: automated replay sweeps 2026-11-29 on Levels,
+        // Constants above: automated replay sweeps on Levels,
         // Sandstorm and Lay Low; In My Place held out (see the review doc).
     };
 
@@ -166,7 +166,7 @@ class AudioFeatures {
             return values;
         }
         silentFor = 0.0f;
-        // Music resumes (2026-11-29, render-side section scale): a new song
+        // Music resumes (render-side section scale): a new song
         // starts at the typical value instead of rising from 0 over ~5-10 s,
         // and a short gap returns to where the song was. Otherwise every
         // song's opening and every pause would read as a breakdown.

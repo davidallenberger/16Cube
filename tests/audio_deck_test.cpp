@@ -127,7 +127,7 @@ void Audio::staticCartoons() { draw(34); }
 void Audio::audioRain() { draw(35); }
 void Audio::musicSheetLurchSmoothCalm() { draw(79); }
 void Audio::lattice() { draw(81); }
-// Try set (2026-12-04): voice cards.
+// Try set: voice cards.
 void Audio::syllableSparks() { draw(73); }
 void Audio::voiceFountain() { draw(74); }
 void Audio::keepAudioState() {}
@@ -185,7 +185,7 @@ int main() {
         seenShapes[selectedOctahedron] = true;
     }
     assert(seenShapes[0] && seenShapes[1]);
-    reset(); // Julia Volume is off (2026-12-03): playback starts at Waverly.
+    reset(); // Julia Volume is off: playback starts at Waverly.
     assert(std::strncmp(currentAudioRoutineName(), "Waverly ", 8) == 0);
     const unsigned rememberedLook = waverlyLook;
     stopPlayback();

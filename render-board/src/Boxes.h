@@ -92,7 +92,7 @@ public:
         pal = Shapes::applyShapeColorHacks(SHAPE_BOX, pal, sMode);
         animatePulseBoxSequenceInternal(iterations, travel, rMode, sMode, pal, moveMs);
     }
-    //If you just pass an HTMLColorCode, it implies SOLID
+    //If you just pass an HTMLColorCode, it implies solid
     static void animatePulseBoxSequence(uint8_t iterations, bool travel, RenderMode rMode, CRGB::HTMLColorCode colorCode, uint32_t moveMs = 44) {
         animatePulseBoxSequence(iterations, travel, rMode, CRGBPalette16(CRGB(colorCode)), MODE_SOLID, moveMs);
     }
@@ -120,7 +120,7 @@ public:
     }
 
     // Three boxes, each sliding around its own rectangle, on the clock.
-    // The moving faces are anti-aliased (owner, 2026-12-23, over crisp ones).
+    // The moving faces are anti-aliased (over crisp ones).
     static void animateMovingBoxes(uint32_t durationMs, float lightsPerSecond) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
@@ -157,7 +157,8 @@ public:
             }
         }
 
-        // 2. Initialize the persistent states BEFORE the loop so they can animate their phases
+        // 2. Initialize the persistent states before the loop so they can
+        // animate their phases
         TextureState tex[3] = {
             TextureState(plan[0].sMode, plan[0].palette, 1.0f),
             TextureState(plan[1].sMode, plan[1].palette, 1.0f),
@@ -278,8 +279,8 @@ public:
         }
     }
 
-    // Waving Cell Deep's colors: the Cones' six pairs (owner, 2026-12-26), then
-    // purple and orange. All at full value.
+    // Waving Cell Deep's colors: the Cones' six pairs, then purple and orange.
+    // All at full value.
     static constexpr uint8_t wavingCellPairs = 7;
     static PaletteUtils::ShapeColorPair wavingCellPair(uint8_t index) {
         uint8_t count;
@@ -288,8 +289,8 @@ public:
         return {"Purple / Orange", CRGB(90, 0, 255), CRGB(255, 120, 0)};
     }
 
-    // Trial (owner, 2026-12-26): Waving Cell in two strongly different colors
-    // for the BurnCube, where the usual one is hard to see. Nothing goes dark.
+    // Trial: Waving Cell in two strongly different colors for the BurnCube,
+    // where the usual one is hard to see. Nothing goes dark.
     // Calm: a quarter of the usual shift from front to back, so the layers seen
     // through each other mostly agree. Full: the usual shift, so the two colors
     // can be judged on their own.

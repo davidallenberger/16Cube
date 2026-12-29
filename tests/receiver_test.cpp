@@ -165,7 +165,7 @@ int main(){
         assert(exit == AppExit::Home);
     }
     assert(!teleportArmed);
-    teleportArmed=true;CubeSystem::frameCheckpoint(); // held Home must NOT jump twice
+    teleportArmed=true;CubeSystem::frameCheckpoint(); // held Home must not jump twice
     teleportArmed=false;
     // Valid rollover and signed revision/sequence comparisons within half-range.
     p.session=3;p.sequence=0xfffffffeu;p.modeRevision=0xfffffffeu;accept(p);
@@ -218,7 +218,7 @@ int main(){
     assert(audioAdvanceRequests == 0);
 
     // A repeated source demand asks the managed effect to return, once.
-    // Audio does NOT unwind/restart its OS app for this ordinary advance.
+    // Audio does not unwind/restart its OS app for this ordinary advance.
     ++p.sequence;
     ++p.modeRevision;
     accept(p);
@@ -326,7 +326,7 @@ int main(){
     assert(animationAdvanceRequests == 2); // A heartbeat never repeats Next
 
     // A next-card press on the same audio source keeps the beat clock. It
-    // used to reset to 12 BPM, a ~1.5 s tempo dip per card (live, 2026-12-04).
+    // used to reset to 12 BPM, a ~1.5 s tempo dip per card (live).
     // Another source still starts a fresh clock.
     Packet q = {};
     q.session = 12;

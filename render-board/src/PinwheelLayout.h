@@ -8,9 +8,9 @@ namespace PinwheelLayout {
     // and 10 arms), `progress` 0..1 of the way in from the previous layout
     // (1 = settled). Returns the arm count, old arms still fading out
     // included (at most 10). Used by Pinwheel Arms (Swirls).
-    // Each arm's rainbow color is lifted to full value before any fade
-    // (owner, 2026-12-03, after a still side-by-side: the raw Rainbow
-    // palette peaks at 67% on orange, yellow, teal and purple).
+    // Each arm's rainbow color is lifted to full value before any fade (after a
+    // still side-by-side: the raw Rainbow palette peaks at 67% on orange,
+    // yellow, teal and purple).
     inline int frame(int layout, float progress, uint8_t hue,
                      GeometryEngine::Point3 *frameDirections, CRGB *frameColors) {
         using GeometryEngine::Point3;

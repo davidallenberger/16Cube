@@ -4,22 +4,22 @@
 #include <stdint.h>
 
 // Where the current beat sits in an 8-beat phrase (two 4/4 bars), so that
-// 8-beat animation cycles start on beat 1 (owner, 2026-12-03/04).
+// 8-beat animation cycles start on beat 1.
 //
 // Beats are counted by StrongBeatTracker (one index per beat, by elapsed
 // time). Position 0 of the phrase is set by, in order of trust:
 //   1. A section change: low-band (0-3, 61-245 Hz) power over the last 1 s
-//      at least 6 dB above the 4 s before it (the bass back after a
-//      breakdown, a drop). Once the jump stops growing, its onset (the
-//      biggest 33 ms rise near the start of that second) is matched to the
-//      nearest counted beat, which becomes beat 1. Replay: such onsets land
-//      on beat 1 in 22 of 27 cases (chance 25%). Pickup (2026-12-04): when
-//      the next beat's bass is clearly louder, the onset was a bass hit on
-//      beat 4 before the full drop (Don't You Worry Child, C.R.E.A.M.), so
-//      beat 1 is the next beat; placing waits until that beat is heard.
+//      at least 6 dB above the 4 s before it (the bass back after a breakdown,
+//      a drop). Once the jump stops growing, its onset (the biggest 33 ms rise
+//      near the start of that second) is matched to the nearest counted beat,
+//      which becomes beat 1. Replay: such onsets land on beat 1 in 22 of 27
+//      cases (chance 25%). Pickup: when the next beat's bass is clearly louder,
+//      the onset was a bass hit on beat 4 before the full drop (Don't You Worry
+//      Child, C.R.E.A.M.), so beat 1 is the next beat; placing waits until that
+//      beat is heard.
 //   2. Until the first section change: the strong/weak beats, with beat 1
 //      on a strong beat.
-//   3. Bar cue (2026-12-04): which strong beat is beat 1, not 3. Spectral
+//   3. Bar cue: which strong beat is beat 1, not 3. Spectral
 //      change at each beat (16 log bands, the beat before vs the beat
 //      after: drums, bass and chords change at the bar line) is averaged
 //      per beat slot (index mod 4) over about 32 bars. Once every slot has
@@ -29,20 +29,19 @@
 //      count restarts from 0). A top
 //      slot on a weak beat decides nothing: Still D.R.E.'s most changed
 //      beat is 4, which would move a right beat 1.
-// A new position 0 takes effect at the next bar line it implies, never
-// mid-bar. After a section change, single strong/weak flips no longer move
-// it, but 16 strong/weak beats in a row against it do (2026-12-04): a song
-// that starts after silence often anchors on its first entry, which is not
-// always beat 1 (live: Still D.R.E. a beat off for a whole song).
-// Replay vs beat_this downbeats, 9 songs where the bar can be judged
-// (2026-12-04): beat 1 right on 82% of beats (strong/weak alone, with an
-// arbitrary bar: about 50%); about 0.8 re-alignments a minute. Pickup and
-// bar cue (2026-12-04, 15 songs with reliable bars at our tempo, after
-// silence): bar right +9 points on the 9 tuning songs (Lay Low +39, New
-// Religion +19, Don't You Worry Child +16), +16 on the 6 held out
-// (C.R.E.A.M. +81, Superstition +18, Veridis Quo +10), worst song -1; at
-// 6 dB louder or quieter it still beats the old rules by 5-12 points (held
-// out about 20). Beats unchanged.
+// A new position 0 takes effect at the next bar line it implies, never mid-bar.
+// After a section change, single strong/weak flips no longer move it, but 16
+// strong/weak beats in a row against it do: a song that starts after silence
+// often anchors on its first entry, which is not always beat 1 (live: Still
+// D.R.E. a beat off for a whole song).
+// Replay vs beat_this downbeats, 9 songs where the bar can be judged: beat 1
+// right on 82% of beats (strong/weak alone, with an arbitrary bar: about 50%);
+// about 0.8 re-alignments a minute. Pickup and bar cue (15 songs with reliable
+// bars at our tempo, after silence): bar right +9 points on the 9 tuning songs
+// (Lay Low +39, New Religion +19, Don't You Worry Child +16), +16 on the 6 held
+// out (C.R.E.A.M. +81, Superstition +18, Veridis Quo +10), worst song -1; at 6
+// dB louder or quieter it still beats the old rules by 5-12 points (held out
+// about 20). Beats unchanged.
 // Flags in tools/audio_replay (pickup 0 and cue off give the rules before).
 //
 // About 1 KB: allocate once on the heap on the command board.

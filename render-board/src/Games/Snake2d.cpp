@@ -56,7 +56,7 @@ void Snake2d::resetGame() {
     moveInterval = 250; 
     spawnApple();
 
-    // WILD MOUSE RANDOM PALETTE INJECTION
+    // Wild mouse random palette injection
     if (random8(2) == 0) {
         snakePalette = CRGBPalette16(PaletteUtils::getRandomVibrantColor());
     } else {
@@ -88,8 +88,8 @@ void Snake2d::handleInput(GamepadState pad) {
     bool rightPressed = pad.dpad & CubinaInput::DpadRight || pad.axisX > 200;
 
 #ifndef HARDWARE_BURNCUBE
-    // The desktop's front face runs right to left in x (owner, 2026-12-18:
-    // left and right were backwards). Breakout 2D and Tetris 2D do the same.
+    // The desktop's front face runs right to left in x (left and right were
+    // backwards). Breakout 2D and Tetris 2D do the same.
     const bool wasLeft = leftPressed;
     leftPressed = rightPressed;
     rightPressed = wasLeft;
@@ -113,7 +113,7 @@ void Snake2d::updatePhysics() {
     int8_t nx = sx[0] + dx;
     int8_t nz = sz[0] + dz;
 
-    // --- SEAMLESS WRAPPING (Toroidal Space) ---
+    // --- Seamless wrapping (Toroidal Space) ---
     if (nx < 0) nx = RNDR_X - 1;
     else if (nx >= RNDR_X) nx = 0;
     

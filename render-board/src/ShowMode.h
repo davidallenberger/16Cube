@@ -1,7 +1,7 @@
 #pragma once
-// Who runs the ambient deck in the phone builds (owner, 2026-12-21;
-// docs/ideas/WEB_REMOTE.md). Pure logic, tested by tests/touch_pad_test.cpp.
-// WebRemote.cpp owns the one ShowMode, under its lock. Real milliseconds.
+// Who runs the ambient deck in the phone builds (docs/ideas/WEB_REMOTE.md).
+// Pure logic, tested by tests/touch_pad_test.cpp. WebRemote.cpp owns the one
+// ShowMode, under its lock. Real milliseconds.
 //
 //   Show    random play: every animation once, in a new order each time.
 //           The cube starts here at power-on.
@@ -50,7 +50,7 @@ class ShowMode {
 // Random play: every card once, in a new order each time around, and never
 // the one now playing (a guest may have just picked it). Two decks, shuffled
 // apart: all the animations, then all the words and icons, because the two
-// are best seen from different distances (owner, 2026-12-21).
+// are best seen from different distances.
 class ShuffleDeal {
   public:
     static constexpr uint8_t MAX = 128;

@@ -1,6 +1,6 @@
 #pragma once
 
-// INTERNAL render adapter. Animation files include AudioFrame.h through
+// Internal render adapter. Animation files include AudioFrame.h through
 // UARTReceiver.h instead of this file. All interpretation of wire timing and
 // retained events belongs here; no animation should repeat these decisions.
 #include "AudioFrame.h"
@@ -9,9 +9,10 @@
 
 namespace RemoteInputs {
     namespace Detail {
-        // Section scale settings (2026-11-29). Replay on four songs: drops
-        // read intensity ~200-240, breakdowns ~30-65 (see docs/history/AUDIO_ROUTINE_REVIEW.md,
-        // "Section scale"). Tests and render_replay may switch it off.
+        // Section scale settings. Replay on four songs: drops read intensity
+        // ~200-240, breakdowns ~30-65 (see
+        // docs/history/AUDIO_ROUTINE_REVIEW.md, "Section scale"). Tests and
+        // render_replay may switch it off.
         struct SectionScale {
             bool enabled = true;
             float knee = 180.0f;    // Intensity (0..255) at and above which nothing changes.
@@ -50,7 +51,7 @@ namespace RemoteInputs {
 
                 if (locked) {
                     // Transmitted phase describes the latest audio packet.
-                    // Extrapolate using its LOCAL receipt age. Never subtract
+                    // Extrapolate using its local receipt age. Never subtract
                     // the command clock from the render clock.
                     const float age = float(uint32_t(now - receivedMs)) / 1000.0f;
                     const float ahead = float(payload.tempoPhase) / 65536.0f + age * estimate / 60.0f;
@@ -65,7 +66,7 @@ namespace RemoteInputs {
                         fraction = target;
                     }
                     if (payload.beatInPhrase < 8 && payload.phraseConfidence > 0) {
-                        // Align OUR beat count to the command board's phrase
+                        // Align our beat count to the command board's phrase
                         // (v7): move it forward by whole beats (0..7), never
                         // back, so beat counters in routines stay monotonic.
                         // Only once this clock's phase agrees with the packet's,
@@ -82,7 +83,7 @@ namespace RemoteInputs {
                         phraseConfidence = 0;
                     }
                     if (payload.beatInPair < 2 && payload.pairConfidence > 0) {
-                        // Align strong beats to OUR beat count: the command board's
+                        // Align strong beats to our beat count: the command board's
                         // strong/weak beat, advanced by the packet's age, minus
                         // this clock's position, rounded to whole beats.
                         const float command = float(payload.beatInPair) + ahead;
@@ -119,11 +120,10 @@ namespace RemoteInputs {
                         frame.presence[group] = payload.presence[group];
                     }
                     if (frame.spectrumCorrected && sectionScale().enabled) {
-                        // NEW only (OLD sends intensity 0). The AGC holds
-                        // smoothed volume near 60-70 in every section; this
-                        // gives the section size back to every routine at
-                        // once: 1.0 from drop-level intensity up, down to
-                        // `minimum` in the quietest breakdowns.
+                        // The AGC holds smoothed volume near 60-70 in every
+                        // section; this gives the section size back to every
+                        // routine at once: 1.0 from drop-level intensity up,
+                        // down to `minimum` in the quietest breakdowns.
                         const SectionScale &settings = sectionScale();
                         const float x = fminf(1.0f, float(payload.intensity) / fmaxf(1.0f, settings.knee));
                         const float scale = settings.minimum + (1.0f - settings.minimum) * x;
@@ -154,7 +154,7 @@ namespace RemoteInputs {
                 return frame;
             }
 
-            // Called on a COPY of the frozen frame. Event sensitivity changes
+            // Called on a copy of the frozen frame. Event sensitivity changes
             // event admission only, never volume, FFT levels, or the clock.
             // The dedicated bass detector has already made its own decision;
             // it remains a bass hit whenever sensitivity is positive. General
@@ -169,7 +169,7 @@ namespace RemoteInputs {
                 }
                 frame.dedicatedBassKick = kick;
                 if (frame.spectrumCorrected) {
-                    // NEW: the command board's unified hit detector already
+                    // The command board's unified hit detector already
                     // decided (song-relative strength, refractory). Every
                     // routine sees the same hits; sensitivity only enables
                     // them. Its low-group hits arrive as the kick.

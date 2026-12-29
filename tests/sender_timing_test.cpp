@@ -21,7 +21,7 @@ int main () {
     }
     assert (sent == 60);
 
-    // A long stall sends only current data, then schedules the NEXT slot.
+    // A long stall sends only current data, then schedules the next slot.
     assert (deadline.due (5000000));
     deadline.advance (5000000, SendTiming::AudioPeriodUs);
     assert (!deadline.due (5000000));

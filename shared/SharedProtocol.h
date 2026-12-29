@@ -24,17 +24,17 @@ struct AudioPayload {
     uint32_t attackCount;   // Cumulative general attacks during this command-board boot.
     uint8_t attackStrength; // Strongest pending attack, 0..255.
     uint16_t attackBands;   // Bit mask of contributing frequency bands.
-    // v6 (2026-11-29): slower musical structure, all 0 from OLD processing.
-    // Owner: strong/weak beats only; beat 1 vs 3 is not reliable yet.
+    // Slower musical structure (v6). Strong/weak beats only; beat 1 vs 3 is not
+    // reliable yet.
     uint8_t beatInPair;      // 0 strong beat (1 or 3 of the bar), 1 weak, BEAT_IN_PAIR_UNKNOWN if not known.
     uint8_t pairConfidence;  // 0..255; 0 whenever beatInPair is unknown.
     uint8_t intensity;      // 0..255 section intensity (breakdown low, drop high), before AGC.
     uint8_t presence[3];    // 0..255 steady (sustained) share of low, mid, high energy.
-    // v7 (2026-12-04): the beat's place in an 8-beat phrase (two 4/4 bars).
+    // The beat's place in an 8-beat phrase, two 4/4 bars (v7).
     uint8_t beatInPhrase;     // 0..7 (0 and 4 start a bar), BEAT_IN_PHRASE_UNKNOWN if not known.
     uint8_t phraseConfidence; // 0..255; 0 whenever beatInPhrase is unknown. 255: set by a
                               // section change (drop); lower: from strong/weak beats only.
-    // v8 (2026-12-04, try set): voice and section changes, all 0 from OLD processing.
+    // Voice and section changes (v8).
     uint8_t voice;         // 0..255: someone singing or speaking (VoiceTracker), smoothed.
     uint8_t syllableCount; // Wrapping count of syllable starts (each +1 is one syllable).
     uint8_t sectionCount;  // Wrapping count of section changes (drops) that set beat 1.
@@ -43,9 +43,9 @@ static_assert(offsetof(AudioPayload, fftResult) == 5, "Legacy audio offsets chan
 
 namespace CubinaWire {
     constexpr uint32_t BAUD = 921600;
-    // v5 (2026-11-20): PLAYBACK_BACK flag. v4 added SPECTRUM_CORRECTED, v3
-    // general attack fields. Any change: update and flash BOTH boards.
-    // v6 strong/weak and structure, v7 beat in phrase, v8 voice, syllables, sections.
+    // Any change to the packet: raise this, then update and flash both boards.
+    // v3 general attacks, v4 SPECTRUM_CORRECTED, v5 PLAYBACK_BACK, v6 strong/weak
+    // and structure, v7 beat in phrase, v8 voice, syllables, sections.
     constexpr uint8_t VERSION = 8;
     enum class Mode : uint8_t {
         Animation = 0,
@@ -59,10 +59,10 @@ namespace CubinaWire {
     enum class Type : uint8_t { Status = 0, Audio = 1, Gamepads = 2, Depth = 3 };
     constexpr uint8_t SOURCE_READY = 1;
     constexpr uint8_t PLAYBACK_HOLD = 2; // Temporary Depth-button debug latch.
-    // The latest same-mode demand (revision step) asked for the PREVIOUS
+    // The latest same-mode demand (revision step) asked for the previous
     // routine rather than the next. Temporary: the Game button sends it.
     constexpr uint8_t PLAYBACK_BACK = 4;
-    constexpr size_t DEPTH_BYTES = 16 * 16 * 16 / 8; // one occupancy BIT per voxel
+    constexpr size_t DEPTH_BYTES = 16 * 16 * 16 / 8; // one occupancy bit per voxel
     constexpr size_t HEADER_BYTES = 22;
     constexpr size_t MAX_PAYLOAD = DEPTH_BYTES;
     constexpr size_t MAX_RAW = HEADER_BYTES + MAX_PAYLOAD + 2;
@@ -301,7 +301,7 @@ namespace CubinaWire {
             return false;
         }
     };
-    // Compact mask used ONLY to remember short button presses between updates.
+    // Compact mask used only to remember short button presses between updates.
     // Bits 0..7 are A/B/X/Y/L1/L2/R1/R2; bits 8..11 are directions; bits
     // 12..19 hold miscButtons. Stick positions are continuous, not latched presses.
     inline uint32_t buttons(const GamepadState &s) {

@@ -8,7 +8,7 @@ namespace RemoteInputs {
         class AudioFrameClock;
     }
 
-    // This is the COMPLETE audio interface for an animation. Obtain one copy
+    // This is the complete audio interface for an animation. Obtain one copy
     // with RemoteInputs::audio() and use it throughout the frame. It contains
     // no wire payload, packet timestamps, event counters, or detector flags.
     // The separate Audio class is the collection of animation routines.
@@ -23,14 +23,14 @@ namespace RemoteInputs {
         // own high-band boost. Most effects never need to read this.
         bool spectrumCorrected = false;
 
-        // Slower musical structure (protocol v6, NEW processing; 0 from OLD).
+        // Slower musical structure (0 when unknown).
         // intensity: section loudness and fullness measured before AGC, so a
         // breakdown reads lower than a drop. presence: the steady (sustained)
         // share of the low (bands 0-3), mid (4-10) and high (11-15) energy;
         // mid is the vocal/pad stand-in. All 0 in silence.
         uint8_t intensity = 0;
-        // Multiplier already applied to the volume and fftResult fields above
-        // (NEW only): 1.0 in drops, smaller in breakdowns. Informational.
+        // Multiplier already applied to the volume and fftResult fields above:
+        // 1.0 in drops, smaller in breakdowns. Informational.
         float sectionScale = 1.0f;
         // This frame as sent, before sectionScale. Only for routines left
         // out of the section scale because it failed their replay checks
@@ -50,8 +50,7 @@ namespace RemoteInputs {
         // 0..255 trust in beatInPhrase(); 0 means unknown. 255: set by a
         // section change (a drop); lower: from strong/weak beats only.
         uint8_t phraseConfidence = 0;
-        // Voice (protocol v8, try set 2026-12-04; NEW only, 0 from OLD or
-        // with "voice off"): 0..255, someone singing or speaking, smoothed
+        // Voice (0 with "voice off"): 0..255, someone singing or speaking, smoothed
         // over ~0.3 s (replay: right about 4 times in 5, weak on guitar).
         // syllableCount counts syllable starts while there is voice, and
         // sectionCount section changes (drops that set beat 1). Both wrap at
@@ -71,7 +70,7 @@ namespace RemoteInputs {
         // the guess is often double the felt tempo; EDM is locked 61-98%.
         bool tempoLocked = false;
 
-        // Notices of actual sound changes, NOT predicted tempo ticks. These
+        // Notices of actual sound changes, not predicted tempo ticks. These
         // remain unchanged for the entire rendered frame; reading twice does
         // not consume them. A broad sound may set several at the same time.
         bool bassKick = false;
@@ -87,10 +86,10 @@ namespace RemoteInputs {
         // takes five seconds to travel from 0 to TWO_PI and start again.
         // An invalid zero period returns zero. The internal beat count keeps
         // multi-beat cycles continuous across individual beat boundaries.
-        // While the command board knows the phrase (beatInPhrase(), from
-        // 2026-12-04) the count is aligned to it, so cycles of 4, 8, 16 ...
+        // While the command board knows the phrase (beatInPhrase())
+        // the count is aligned to it, so cycles of 4, 8, 16 ...
         // beats start on beat 1 of a bar, and 8-beat cycles on beat 1 of the
-        // phrase. Re-aligning (after a drop, say) moves the count FORWARD by
+        // phrase. Re-aligning (after a drop, say) moves the count forward by
         // 0-7 whole beats in one frame, never back. Otherwise, and for other
         // cycle lengths, the origin is arbitrary.
         float beatAngle(uint16_t beatsPerCycle = 1) const {
@@ -109,14 +108,14 @@ namespace RemoteInputs {
             return 0.5f - 0.5f * cosf(beatAngle(beatsPerCycle));
         }
 
-        // On THIS frame's beat clock: 0 during a strong beat (beat 1 or 3 of
+        // On this frame's beat clock: 0 during a strong beat (beat 1 or 3 of
         // the bar), 1 during a weak beat (2 or 4), or 255 while unknown
         // (pairConfidence 0). Beat 1 and beat 3 are not told apart.
         uint8_t beatInPair() const {
             return pairConfidence ? uint8_t((wholeBeats + pairOffset) % 2u) : uint8_t(255);
         }
 
-        // On THIS frame's beat clock: the beat's place in an 8-beat phrase
+        // On this frame's beat clock: the beat's place in an 8-beat phrase
         // (two 4/4 bars), 0..7: 0 is beat 1 of the phrase, 4 beat 1 of its
         // second bar. 255 while unknown (phraseConfidence 0). Equal to
         // beatAngle(8)'s whole beat while known.

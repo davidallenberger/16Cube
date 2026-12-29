@@ -4,11 +4,10 @@
 #include <math.h>
 #include <stdint.h>
 
-// Is someone singing or speaking, and when do syllables start (try set,
-// owner 2026-12-04)?
+// Is someone singing or speaking, and when do syllables start?
 //
-// VOICE, 0..1: a logistic model over eleven cues from the board's own FFT
-// (61 Hz positions, the NEW input correction applied per display band),
+// Voice, 0..1: a logistic model over eleven cues from the board's own FFT
+// (61 Hz positions, the input correction applied per display band),
 // fitted on 12 songs against Demucs vocal stems (voice present = vocals
 // within 12 dB of the accompaniment). Every smoother is a one-pole average,
 // so the board matches the host prototype hop for hop. Cues, with the
@@ -22,12 +21,12 @@
 //   vowel-sibilant (-)  vowel and s/t bursts move together: drums, not words
 //   bar repetition (-)  the vowel-band envelope repeats one bar later: a loop
 //   plus small terms: the vowel and bass bands' swing, band balances.
-// Replay vs the stems (2026-12-04): AUC 0.80 pooled; 4 held-out songs 0.61-0.80
+// Replay vs the stems: AUC 0.80 pooled; 4 held-out songs 0.61-0.80
 // (Fire Audio's old mid-band swing: 0.52, chance). Weak on rock: guitar is
 // pitched and glides like a voice (Levee, Stairway: half the guitar passages read
 // as voice).
 //
-// SYLLABLE: a rise of the 300-3000 Hz level (15 ms over 120 ms followers)
+// Syllable: a rise of the 300-3000 Hz level (15 ms over 120 ms followers)
 // that peaks above its recent mean + 1 spread, while voice > 0.5, at most one
 // per 0.15 s; reported one hop (8 ms) after its peak. Replay vs the stems'
 // onsets within 70 ms: F 0.34; about 52 a minute in passages without voice
@@ -172,7 +171,7 @@ class VoiceTracker {
         }
         c[10] = hops >= 3 ? repetition : 0.0f;
 
-        // Fitted 2026-12-04 (scratch voice/model.json): z = sum(w * cue) + bias.
+        // The fitted model: z = sum(w * cue) + bias.
         static const float weights[Cues] = {-0.25293f, 0.55738f, -0.00814f, 13.06845f, 11.37070f, 5.13793f,
                                             0.04444f,  0.06755f, 0.04430f,  -1.64507f, -1.15835f};
         float z = -19.291449f;

@@ -9,7 +9,7 @@
 using namespace CubinaWire;
 
 namespace {
-    // A global ceiling for EVERY encoded packet, including mode demands,
+    // A global ceiling for every encoded packet, including mode demands,
     // gamepad packets and heartbeats. At most one new packet is submitted per
     // 16,667 us. This is separate from a source's desired update cadence.
     constexpr uint32_t MINIMUM_PACKET_INTERVAL_US = 16667;
@@ -88,7 +88,7 @@ namespace {
             const CommandSnapshot view = CommandState::snapshot ();
             const uint32_t now = micros ();
 
-            // Check the global limit BEFORE taking/clearing event latches.
+            // Check the global limit before taking/clearing event latches.
             // A new mode demand waits at most the remaining packet interval;
             // it cannot bypass this ceiling by generating extra Status frames.
             if (!packetDeadline.due(now)) {
@@ -107,7 +107,7 @@ namespace {
                 continue;
             }
 
-            // Take the LATEST complete state at transmission time. Acquisition
+            // Take the latest complete state at transmission time. Acquisition
             // can keep publishing while Serial2.write() runs on this task.
             // Only this copy operation consumes pending game-button latches.
             CommandSnapshot state = CommandState::takeForSend (dataDue);
@@ -138,7 +138,7 @@ namespace {
                     sent += count;
                 }
 
-                // Use the ACTUAL completion time of the write calls. The
+                // Use the actual completion time of the write calls. The
                 // earlier 'now' can be stale if a UART write had to wait.
                 // Scheduling from that old value could permit an immediate
                 // extra packet after a stall. Never replay missed slots.

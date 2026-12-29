@@ -69,7 +69,7 @@ namespace {
     struct Request { WebRemote::Action action; uint8_t line, index; uint32_t serial; };
     Request queue[kQueue];
     uint8_t queueHead = 0, queueCount = 0;
-    ShowMode show;                // random play at power-on (owner, 2026-12-21)
+    ShowMode show;                // random play at power-on
     bool jumpAtRandom = false;    // random play took over: start a new card
     uint8_t reqBrightness = 100;
     uint16_t reqSpeed = 100;
@@ -216,9 +216,10 @@ namespace {
         jumpAtRandom = now;
     }
 
-    // Commands are short text: next, prev, remix, go:<card>, random,
-    // hold:0|1, spd:25..400, use; only the owner's page: manage, guest,
-    // bri:0..100, save:0|1, clearsaved. Every value is clamped here AND again where it is used.
+    // Commands are short text: next, prev, remix, go:<card>, random, hold:0|1,
+    // spd:25..400, use; only the owner's page: manage, guest, bri:0..100,
+    // save:0|1, clearsaved. Every value is clamped here and again where it is
+    // used.
     void handleCommand(const char *msg, bool owner) {
         const uint32_t now = millis();
         if (!owner && !strcmp(msg, "use")) {
@@ -338,7 +339,7 @@ namespace {
             portEXIT_CRITICAL(&lock);
         } else if (!strncmp(msg, "msg:", 4) || !strncmp(msg, "now:", 4)) {
             // Checked again by the cube; only the newest one waits, and it
-            // ends the one showing (owner, 2026-12-20).
+            // ends the one showing.
             portENTER_CRITICAL(&lock);
             if (touch.claim(id, now)) {
                 copyText(message, sizeof(message), msg);
@@ -517,11 +518,11 @@ namespace {
         return n < size ? n : size - 1;
     }
 
-    // Out of memory must not restart the cube (2026-12-18: a page's unsent
-    // data used up the heap, one status message could not be allocated, and
-    // the board rebooted in the middle of a game; crash record decoded).
-    // Wi-Fi frees its buffers within moments, so C++ allocations wait for
-    // that, up to 2 s, before giving up as they did before.
+    // Out of memory must not restart the cube (a page's unsent data used up the
+    // heap, one status message could not be allocated, and the board rebooted
+    // in the middle of a game; crash record decoded). Wi-Fi frees its buffers
+    // within moments, so C++ allocations wait for that, up to 2 s, before
+    // giving up as they did before.
     void waitForMemory() {
         static uint32_t since = 0, last = 0;
         const uint32_t now = millis();
@@ -1147,7 +1148,7 @@ namespace WebRemote {
         // The text itself stays out of the log.
         Serial.printf("WebRemote: %s %s, %lu us, %u saved\n",
                       saving >= 0 ? (saving ? "saving on" : "saving off") : clear ? "saved messages cleared" : "message saved",
-                      ok ? "ok" : "FAILED", (unsigned long)took, unsigned(savedLog.count()));
+                      ok ? "ok" : "failed", (unsigned long)took, unsigned(savedLog.count()));
     }
 
     Controls takeControls(bool takeAction) {

@@ -50,7 +50,7 @@ void Tetris2d::renderIcon(TextureState& tex) {
 }
 
 // =========================================================================
-//                  THE MULTI-SURFACE PROJECTION ENGINE
+//                  The multi-surface projection engine
 // =========================================================================
 void Tetris2d::drawMirrored(int lx, int ly, CRGB color) {
     if(lx < 0 || lx >= W || ly < 0 || ly >= H) return;
@@ -113,7 +113,7 @@ void Tetris2d::drawPiece() {
 }
 
 // =========================================================================
-//                          GAME LOGIC
+//                          Game logic
 // =========================================================================
 void Tetris2d::shuffleBag() {
     for (int i = 0; i < 7; i++) bag[i] = i;
@@ -309,7 +309,8 @@ void Tetris2d::play() {
 
         if (activePad.connected) handleInput(activePad);
 
-        // Soft Drop gravity override (D-Pad Down, Left Stick Down, or ANY Front Bumper/Trigger)
+        // Soft Drop gravity override (D-Pad Down, Left Stick Down, or any Front
+        // Bumper/Trigger)
         unsigned long currentDropInterval = 600;
         if (activePad.connected && (activePad.dpad & CubinaInput::DpadDown || activePad.axisY > 200 || 
                           activePad.l1 || activePad.l2 || activePad.r1 || activePad.r2)) {

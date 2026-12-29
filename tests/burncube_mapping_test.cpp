@@ -1,6 +1,6 @@
 // BurnCube 16x16x16 mapping check, run on the Mac before any flash.
-// Compiles the REAL CubeCore.cpp with the burncube defines and checks every
-// voxel against an independent model of the installation (2026-12-12): four
+// Compiles the real CubeCore.cpp with the burncube defines and checks every
+// voxel against an independent model of the installation: four
 // Diff-Adv boxes; strip n is Brainboard output LED(n+1):
 //   - poles 1..16 are code X 0..15; runs start at the center and go outward:
 //       LED4: poles 2,1   LED3: poles 4,3   LED2: poles 6,5   LED1: poles 8,7

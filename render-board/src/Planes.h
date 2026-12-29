@@ -377,8 +377,7 @@ public:
     // Lights leave one face at random depths, then all move on to the opposite
     // face. One whole light every moveMs; the texture flows in between.
     static void animateSplat(uint32_t durationMs, uint32_t moveMs = 38) {
-        // Short holds after the splat and after the collapse (was 15; Splat
-        // Quick promoted, owner 2026-12-20).
+        // Short holds after the splat and after the collapse.
         constexpr int holdSteps = 8;
         moveMs = max(uint32_t(1), moveMs);
         const uint32_t startTime = millis();

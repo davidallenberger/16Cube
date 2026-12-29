@@ -11,26 +11,25 @@
 #endif
 
 // ========================================================
-//                 WIRING & PINS CONFIGURATION
+//                 Wiring & pins configuration
 // ========================================================
 #define LED_TYPE      WS2812
 
 #ifdef HARDWARE_BURNCUBE
-    // --- BURN CUBE (QuinLED Dig-Octa Brainboard32-8L v2) ---
-    // ===== ELECTRICAL PROTECTION: brightness ceiling + power cap =====
+    // --- BurnCube (QuinLED Dig-Octa Brainboard32-8L v2) ---
+    // ===== Electrical protection: brightness ceiling + power cap =====
     // BRIGHTNESS_CEILING and the cap protect the supplies and the AC circuit.
     // BRIGHTNESS is the viewing level: tune it by eye, at or under the ceiling.
     //
-    // Installation (2026-12-12): 4096 bulbs, 24 V, 1.44 W = 60 mA each at
-    // full white; four Mean Well HLG-480H-24 (20 A each), all on one 15 A /
-    // 120 V circuit.
+    // Installation: 4096 bulbs, 24 V, 1.44 W = 60 mA each at full white; four
+    // Mean Well HLG-480H-24 (20 A each), all on one 15 A / 120 V circuit.
     //
-    // CEILING 64 of 255: full white = 4096 x 60 mA x 64/255 = 61.7 A DC.
+    // Ceiling 64 of 255: full white = 4096 x 60 mA x 64/255 = 61.7 A DC.
     // Do not raise it without redoing this arithmetic.
     #define BRIGHTNESS_CEILING 64
-    // Viewing level: 64, or the burncube_half env's 32 (owner trial, 2026-12-16:
-    // 64 looked too bright under the backyard pavilion, where reflected light
-    // showed up the unlit bulbs). Full white at 32 = 30.8 A, under the cap.
+    // Viewing level: 64, or the burncube_half env's 32 (64 looked too bright
+    // under the backyard pavilion, where reflected light showed up the unlit
+    // bulbs). Full white at 32 = 30.8 A, under the cap.
     #ifdef BURNCUBE_VIEW_BRIGHTNESS
         #define BRIGHTNESS BURNCUBE_VIEW_BRIGHTNESS
     #else
@@ -38,9 +37,9 @@
     #endif
     static_assert(BRIGHTNESS <= BRIGHTNESS_CEILING, "BurnCube electrical ceiling");
     //
-    // POWER CAP: FastLED dims any frame that would draw more than this, for
-    // that frame only. At the ceiling, replayed content stays at or under it (2026-12-12
-    // replay of both decks, ~1.4M frames: worst lit-LED frame 44.8 A, the Box
+    // Power cap: FastLED dims any frame that would draw more than this, for
+    // that frame only. At the ceiling, replayed content stays at or under it
+    // (replay of both decks, ~1.4M frames: worst lit-LED frame 44.8 A, the Box
     // card, trimmed under 1% at most); it guards against full-white frames,
     // bugs and a raised BRIGHTNESS.
     //   15 A circuit x 80% continuous      = 12 A AC
@@ -70,8 +69,8 @@
     // hung yet simply stay dark; the data ends where the wiring does.
     struct BurnLine { uint8_t firstX; int8_t step; uint8_t poles; };
 
-    // Full 16x16x16 (2026-12-12): four Diff-Adv boxes (1-4 left to right),
-    // two lines each, two poles per line = 512 LEDs per output.
+    // Full 16x16x16: four Diff-Adv boxes (1-4 left to right), two lines each,
+    // two poles per line = 512 LEDs per output.
     static constexpr BurnLine kBurnLines[8] = {
         { 7, -1, 2},  // LED1, box 2 line 1: poles 8,7
         { 5, -1, 2},  // LED2, box 2 line 2: poles 6,5
@@ -113,7 +112,7 @@
     static const BurnXMap kBurnXMap;
 
 #else
-    // --- DESKTOP PROTOTYPE (Sacrificial Pixels) ---
+    // --- Desktop prototype (Sacrificial Pixels) ---
     #define BRIGHTNESS 32
     #define COLOR_ORDER   GRB
    
@@ -146,7 +145,7 @@
 
 
 // ========================================================
-//                 3D -> PHYSICAL MAPPING
+//                 3D -> physical mapping
 // ========================================================
 struct MappedPixel {
   uint8_t  strip;   
@@ -157,7 +156,7 @@ struct MappedPixel {
 // mapXYZ, setVoxel and getVoxel run for every light of every frame, so they
 // live in fast RAM; the build checks it (tools/fastled_i2s_iram.py says why).
 #ifdef HARDWARE_BURNCUBE
-// --- BURN CUBE MAPPING (table above) ---
+// --- BurnCube mapping (table above) ---
 static inline IRAM_ATTR MappedPixel mapXYZ(uint8_t x, uint8_t y, uint8_t z) {
   MappedPixel m{0, 0, false};
   if (x >= RNDR_X || y >= RNDR_Y || z >= RNDR_Z) return m;
@@ -176,7 +175,7 @@ static inline IRAM_ATTR MappedPixel mapXYZ(uint8_t x, uint8_t y, uint8_t z) {
 }
 
 #else
-// --- DESKTOP MAPPING (ALGEBRAICALLY OPTIMIZED) ---
+// --- Desktop mapping (algebraically optimized) ---
 static inline IRAM_ATTR MappedPixel mapXYZ(uint8_t x, uint8_t y, uint8_t z) {
   MappedPixel m{0, 0, false};
   if (x >= CUBE_SIZE || y >= CUBE_SIZE || z >= CUBE_SIZE) return m;
@@ -227,7 +226,7 @@ static inline IRAM_ATTR MappedPixel mapXYZ(uint8_t x, uint8_t y, uint8_t z) {
 #endif
 
 // ========================================================
-//                       CORE API
+//                       Core API
 // ========================================================
 void initCube() {
 #ifdef HARDWARE_BURNCUBE
@@ -338,12 +337,11 @@ namespace {
 }
 #endif
 
-// Health line (recovery, 2026-12-02): every 5 s, print free heap, the
-// lowest it has been, the largest free block, the least free stack each
-// task has had (bytes), and a full heap-integrity check, so memory
-// corruption or a stack overflow shows up in the serial log before (or as)
-// the LEDs go wrong. Off by default (adding it changes the build); enable
-// with -DCUBINA_HEALTH_LOG=1 when investigating.
+// Health line (recovery): every 5 s, print free heap, the lowest it has been,
+// the largest free block, the least free stack each task has had (bytes), and a
+// full heap-integrity check, so memory corruption or a stack overflow shows up
+// in the serial log before (or as) the LEDs go wrong. Off by default (adding it
+// changes the build); enable with -DCUBINA_HEALTH_LOG=1 when investigating.
 #ifndef CUBINA_HEALTH_LOG
 #define CUBINA_HEALTH_LOG 0
 #endif
@@ -364,12 +362,12 @@ static void logHealth() {
                   (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
                   (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA),
                   (unsigned)uxTaskGetStackHighWaterMark(nullptr),
-                  uart ? int(uxTaskGetStackHighWaterMark(uart)) : -1, intact ? "OK" : "CORRUPT");
+                  uart ? int(uxTaskGetStackHighWaterMark(uart)) : -1, intact ? "OK" : "corrupt");
 }
 
-// Where the time goes (2026-12-26, tools/cube_survey.py). A line typed over
+// Where the time goes (tools/cube_survey.py). A line typed over
 // USB is a command:
-//   time:1, time:0   one TIME line a second, on or off (off at power-on)
+//   time:1, time:0   one time line a second, on or off (off at power-on)
 //   manage, go:<n>, next, guest   as on the owner page; guest = random play
 // A frame is: draw (the card's own work, with any wait of its own), idle (the
 // 60 a second limit) and send (FastLED). worst = the longest frame.
@@ -458,7 +456,7 @@ void showCube () {
         }
     }
 
-    // Record the start BEFORE transmitting. LED-transfer time is part of
+    // Record the start before transmitting. LED-transfer time is part of
     // the frame budget; it is not added to a fresh 16,667-us wait afterward.
 #if CUBINA_CHECK_SPACERS
     // Read the actual CRGB spacer entries after the frame-rate wait, directly
@@ -512,8 +510,8 @@ void estimateRemotePower(uint8_t &ceiling, uint8_t &set, uint8_t &applied,
     leds += lens[n];
   }
   applied = set;  // the desktop has no power cap
-  // Desktop: 5 V seed pixels, 15 mA each at full white (owner, 2026-12-18),
-  // so 75 mW where FastLED's model counts 210.
+  // Desktop: 5 V seed pixels, 15 mA each at full white, so 75 mW where
+  // FastLED's model counts 210.
   litAmps = float(colorMw) * applied / 256.0f * (75.0f / 210.0f) / 5.0f / 1000.0f;
 #endif
   darkAmps = float(leds) * 0.001f;
@@ -585,7 +583,7 @@ IRAM_ATTR CRGB getVoxel(uint8_t x, uint8_t y, uint8_t z) {
 void debugVoxel(uint8_t x, uint8_t y, uint8_t z) {
   MappedPixel m = mapXYZ(x, y, z);
   Serial.printf("xyz(%d,%d,%d) -> ", x, y, z);
-  if (!m.ok) Serial.println("INVALID");
+  if (!m.ok) Serial.println("invalid");
   else Serial.printf("strip %d phys %d\n", m.strip, m.index);
 }
 
@@ -623,13 +621,13 @@ void fadeAll(uint8_t fadeAmt) {
 }
 
 // ========================================================
-//        SLOW WIRING LOOP (build env "wiring" only)
+//        Slow wiring loop (build env "wiring" only)
 // ========================================================
-// Recovery check (owner, 2026-12-02): a slow, endlessly repeating sequence
-// that uses only this file. It never starts CubeSystem, the UART link, the
-// audio deck or any animation, and it sends frames with FastLED.show()
-// directly, so only the LED outputs, the 3D mapping and the wiring are
-// exercised. Every step is announced on the serial monitor (115200).
+// Recovery check: a slow, endlessly repeating sequence that uses only this
+// file. It never starts CubeSystem, the UART link, the audio deck or any
+// animation, and it sends frames with FastLED.show() directly, so only the LED
+// outputs, the 3D mapping and the wiring are exercised. Every step is announced
+// on the serial monitor (115200).
 #if CUBINA_WIRING_LOOP
 namespace {
     void wiringShow() { FastLED.show(); }
@@ -648,9 +646,8 @@ namespace {
         Serial.println(text);
     }
 
-    // One fixed order everywhere (owner, 2026-12-02): R O Y G B I V W, so a
-    // color always names the same position: plane 0-7 and again 8-15, and
-    // output 0-7.
+    // One fixed order everywhere: R O Y G B I V W, so a color always names the
+    // same position: plane 0-7 and again 8-15, and output 0-7.
     const CRGB wiringColors[8] = {CRGB(255, 0, 0), CRGB(255, 80, 0), CRGB(255, 200, 0), CRGB(0, 255, 0),
                                   CRGB(0, 0, 255), CRGB(70, 0, 255), CRGB(190, 0, 255), CRGB(160, 160, 160)};
     const char *const wiringColorNames[8] = {"red", "orange", "yellow", "green", "blue", "indigo", "violet", "white"};
@@ -679,22 +676,22 @@ namespace {
 void runWiringLoopForever() {
     FastLED.setBrightness(BRIGHTNESS);
     for (uint32_t round = 1;; ++round) {
-        Serial.printf("\n=== WIRING LOOP round %lu ===\n", (unsigned long)round);
+        Serial.printf("\n=== Wiring loop round %lu ===\n", (unsigned long)round);
 
-        wiringStep("STEP 1: ALL OFF (10 s). Nothing at all should light, spacers included. Any flash = data/ground/power problem.");
+        wiringStep("Step 1: all off (10 s). Nothing at all should light, spacers included. Any flash = data/ground/power problem.");
         clearAll();
         wiringHold(10000);
 
-        wiringStep("STEP 2: TEST PATTERN (10 s). 16 X planes, R O Y G B I V W twice (x=0..7, x=8..15). Spacers must stay dark.");
+        wiringStep("Step 2: test pattern (10 s). 16 X planes, R O Y G B I V W twice (x=0..7, x=8..15). Spacers must stay dark.");
         clearAll();
         for (uint8_t x = 0; x < CUBE_SIZE; ++x) wiringPlane('x', x, wiringColors[x % 8]);
         wiringHold(10000);
 
-        wiringSweep('x', "STEP 3: X SWEEP, one plane at a time, 1.5 s each (x = 0..15), colored R O Y G B I V W twice.");
-        wiringSweep('y', "STEP 4: Y SWEEP, one plane at a time, 1.5 s each (y = 0..15), colored R O Y G B I V W twice.");
-        wiringSweep('z', "STEP 5: Z SWEEP, one layer at a time, 1.5 s each (z = 0..15), colored R O Y G B I V W twice.");
+        wiringSweep('x', "Step 3: X sweep, one plane at a time, 1.5 s each (x = 0..15), colored R O Y G B I V W twice.");
+        wiringSweep('y', "Step 4: Y sweep, one plane at a time, 1.5 s each (y = 0..15), colored R O Y G B I V W twice.");
+        wiringSweep('z', "Step 5: Z sweep, one layer at a time, 1.5 s each (z = 0..15), colored R O Y G B I V W twice.");
 
-        wiringStep("STEP 6: SOLID RED, GREEN, BLUE (4 s each), every light through the mapping. Checks color order; spacers dark.");
+        wiringStep("Step 6: solid red, green, blue (4 s each), every light through the mapping. Checks color order; spacers dark.");
         for (int c = 0; c < 3; ++c) {
             clearAll();
             const CRGB solid[3] = {wiringRed, wiringGreen, wiringBlue};
@@ -705,7 +702,7 @@ void runWiringLoopForever() {
         }
 
 #ifndef HARDWARE_BURNCUBE
-        wiringStep("STEP 7: RAW OUTPUTS, no mapping. Outputs 0..7 in R O Y G B I V W; each chain fills LED by LED over 8 s, then holds 3 s. Spacers WILL light here (expected).");
+        wiringStep("Step 7: raw outputs, no mapping. Outputs 0..7 in R O Y G B I V W; each chain fills LED by LED over 8 s, then holds 3 s. Spacers will light here (expected).");
         CRGB *const strips[8] = {strip0, strip1, strip2, strip3, strip4, strip5, strip6, strip7};
         const uint16_t lengths[8] = {STRIP0_LEN, STRIP1_LEN, STRIP2_LEN, STRIP3_LEN,
                                      STRIP4_LEN, STRIP5_LEN, STRIP6_LEN, STRIP7_LEN};

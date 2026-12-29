@@ -1,20 +1,20 @@
 // Offline replay of the command board's audio analysis.
 //
-// This compiles the UNMODIFIED production SignalAcquisition.cpp (the same way
+// This compiles the unmodified production SignalAcquisition.cpp (the same way
 // tests/audio_analysis_test.cpp does) against host stubs, links the real
 // arduinoFFT library from the PlatformIO cache, and feeds a 31,250 Hz stereo
-// float WAV through the production i2s_read -> acquireAudio() path. Every
+// float wav through the production i2s_read -> acquireAudio() path. Every
 // published AudioPayload is logged, one row per 256-sample hop.
 //
 // What this models, and what it does not:
 //   * Spotify-style loudness normalization (integrated BS.1770 loudness to a
-//     target, default -14 LUFS) stands in for "Spotify at a fixed volume".
-//   * --chain-db is ONE unknown scalar: Mac volume, Bluetooth receiver output
+//     target, default -14 lufs) stands in for "Spotify at a fixed volume".
+//   * --chain-db is one unknown scalar: Mac volume, Bluetooth receiver output
 //     and PCM1808 input level together. Calibrate it once against a hardware
 //     log (InRMS) of the same song. Until then, sweep it.
 //   * Samples are quantized to 24 bits in the upper bits of an int32 word,
 //     with deterministic white noise at --noise-dbfs, like the ADC's floor.
-//   * NOT modeled: the Bluetooth codec, the receiver's analog EQ/filtering,
+//   * Not modeled: the Bluetooth codec, the receiver's analog EQ/filtering,
 //     or UART packet coalescing (every hop is logged, not every 60 Hz send).
 
 #include "SignalAcquisition.cpp"
@@ -123,7 +123,7 @@ struct Row {
 };
 static std::vector<Row> rows;
 // --spectrum out.f32: per hop, the FFT magnitudes the board just computed
-// (positions 0-255, 61 Hz apart), with the NEW input correction applied per
+// (positions 0-255, 61 Hz apart), with the new input correction applied per
 // display band as AudioFeatures sees them, then 1 if audible else 0: 257
 // float32 per hop. For host prototypes of spectrum features.
 static FILE *spectrumFile = nullptr;
@@ -152,7 +152,7 @@ void CommandState::publishAudio(const AudioPayload &audio, uint32_t beats) {
     rows.back().voice = debugVoice;
 }
 
-// ---- WAV reading (32-bit float stereo, as written by afconvert LEF32) --------
+// ---- Wav reading (32-bit float stereo, as written by afconvert LEF32) --------
 static bool readWav(const char *path) {
     FILE *f = std::fopen(path, "rb");
     if (!f) return false;
@@ -197,7 +197,7 @@ static bool readWav(const char *path) {
     return false;
 }
 
-// ---- ITU-R BS.1770-4 integrated loudness (K-weighting at this sample rate) ---
+// ---- Itu-R BS.1770-4 integrated loudness (K-weighting at this sample rate) ---
 struct Biquad {
     double b0, b1, b2, a1, a2, z1 = 0, z2 = 0;
     double run(double x) {
@@ -219,7 +219,7 @@ static void kWeighting(double fs, Biquad &shelf, Biquad &hp) {
         shelf.a1 = 2 * ((A - 1) - (A + 1) * c) / a0;
         shelf.a2 = ((A + 1) - (A - 1) * c - 2 * sA * alpha) / a0;
     }
-    {   // RLB high-pass near 38 Hz.
+    {   // Rlb high-pass near 38 Hz.
         const double fc = 38.13547087602444, Q = 0.5003270373238773;
         const double w = 2 * M_PI * fc / fs, c = std::cos(w), alpha = std::sin(w) / (2 * Q);
         const double a0 = 1 + alpha;
@@ -283,7 +283,7 @@ static void usage() {
 int main(int argc, char **argv) {
     if (argc < 2) { usage(); return 2; }
     const char *wavPath = argv[1];
-    // Defaults model the CURRENT hardware: the module filter calibrate.py
+    // Defaults model the current hardware: the module filter calibrate.py
     // measured on 2026-11-19 (203 Hz, fit error 0.05 dB).
     double chainDb = 0, targetLufs = -14, noiseDbfs = -96, trueBpm = 0, padSeconds = 0, lowpassHz = 203;
     bool normalize = true;

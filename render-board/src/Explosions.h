@@ -62,7 +62,7 @@ class Explosions {
             if (iz < RNDR_Z) {
                 CRGB drawColor = particle.color;
 
-                // RESTORED: High-velocity particles burn white-hot
+                // Restored: High-velocity particles burn white-hot
                 float currentSpeed = abs(v.x) + abs(v.y) + abs(v.z);
                 if (currentSpeed > 15.0f) {
                     drawColor |= CRGB(180, 180, 180); // Inject pure white light into the base color
@@ -271,7 +271,7 @@ public:
     }
 
    // ==========================================
-    // THE FIREWORKS (Powered by Kinetic Engine)
+    // The fireworks (Powered by Kinetic Engine)
     // ==========================================
     static void animateFireworks(uint32_t durationMs) {
         uint32_t startTime = millis(), lastFrame = millis();
@@ -299,7 +299,7 @@ public:
 
             fadeAll(75);
 
-            // 1. RANDOM LAUNCHER (Only allow launches if time is NOT up)
+            // 1. Random launcher (Only allow launches if time is not up)
             if (!timeIsUp && random8(100) < 2) {
                 const int index = pool.firstFree();
                 if (index < pool.size()) {
@@ -319,7 +319,7 @@ public:
                 }
             }
 
-            // 2. DETONATION CHECK
+            // 2. Detonation check
             for (int i = 0; i < pool.size(); i++) {
                 if (pool[i].active && pool[i].type != Spark && pool[i].motion.velocity.z <= 0.0f) {
                     const uint8_t shell = pool[i].type;
@@ -400,17 +400,18 @@ public:
 
 
     // ==========================================
-    // THE ATOM SMASHER (Powered by Kinetic Engine)
+    // The atom smasher (Powered by Kinetic Engine)
     // ==========================================
     static void animateAtomSmasher(uint32_t durationMs = 15000, int targetCycles = 0) {
         uint32_t startTime = millis(), lastFrame = millis();
         float angleA = 0.0f, angleB = PI, zA = RNDR_Z - 1.0f, zB = 0.0f;
 
-        // FIX 1: Tucked the orbit radius in slightly to prevent Index 16 Out-Of-Bounds
+        // Fix 1: Tucked the orbit radius in slightly to prevent Index 16 Out-Of-Bounds
         float orbitRadius = min(RNDR_CX, RNDR_CY) - 1.5f;
 
-        // ELEVATED DETONATION: We shift the convergence point to the upper 3rd of the cube (65% height).
-        // This gives the explosion plenty of room to occupy the top before the 25.0f gravity pulls it down.
+        // Elevated detonation: We shift the convergence point to the upper 3rd
+        // of the cube (65% height). This gives the explosion plenty of room to
+        // occupy the top before the 25.0f gravity pulls it down.
         float targetZ = RNDR_Z * 0.60f;
 
         float speed = TWO_PI * 0.5f;

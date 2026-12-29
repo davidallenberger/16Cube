@@ -12,7 +12,6 @@ USB serial is a separate human-readable diagnostic/programming interface.
 ```mermaid
 flowchart LR
     PCM[INMP441 microphone / PCM1808 line input] --> ACQ[Command: SignalAcquisition]
-    PAD[Bluetooth gamepads] --> ACQ
     BTN[Physical mode buttons] --> ACQ
     ACQ --> CS[CommandState snapshot]
     CS --> TX[UARTSender]
@@ -21,6 +20,8 @@ flowchart LR
     FC --> APP[Ambient / Audio / Games / Depth]
     APP --> GE[Geometry + Textures + Particles]
     GE --> CORE[CubeCore voxel mapping]
+    PAGE[Touch pad web page] --> RX2[Render: WebRemote]
+    RX2 --> APP
     CORE --> LED[FastLED I2S parallel output]
 ```
 
@@ -34,22 +35,23 @@ flowchart LR
 Task placement and stack sizes live in `BoardConfig.h`,
 `SignalAcquisition.cpp`, `UARTSender.cpp`, and `UARTReceiver.cpp`. Declared
 stack sizes include 16,384 bytes for acquisition and 6,144 each for the sender
-and receiver; they are not a complete RAM budget. Bluetooth has its own stack
-on the command board. There is no Bluetooth pairing service on render.
+and receiver; they are not a complete RAM budget. Neither board runs a
+Bluetooth stack.
 
 ## Startup and applications
 
 Render [`main.cpp`](../../render-board/src/main.cpp) initializes USB Serial,
 `initCube()`, and an unconditional wiring check (rainbow hold and swept
 X-plane). `CubeSystem::setup()` then starts remote input, allocates scratch
-memory, and launches registry entry 0, Ambient Art. Much of the remainder of
-`main.cpp` is commented historical demonstration code; it is not the deck.
+memory, and launches registry entry 0, Ambient Art. That is all `main.cpp`
+does; the decks live in `TestDemo.cpp` and `TestDemoAudio.cpp`.
 
 [`CubeSystem.cpp`](../../render-board/src/CubeSystem.cpp) owns the application
 registry and three states: legacy-named boot diagnostics, menu, and running
-app. The registry contains Ambient Art, Tetris 3D/2D, Asteroids 3D, Breakout
-3D/2D, Snake 3D/2D, Rubiks, Diagnostics, Audio, and Depth Occupancy. The game
-mode initially highlights Breakout 2D. The menu exposes games/diagnostics;
+app. The registry contains Ambient Art, the games (Tetris, Breakout and Snake in
+3D and 2D, Rubiks, Frogger, Pacman, Shape Fun, Text Message, 15 Puzzle, 2048 and
+Piano), Diagnostics, Audio, and Depth Occupancy. The game mode initially
+highlights Breakout 2D. The menu exposes games and diagnostics;
 audio sources are chosen on the command board, not by the menu.
 
 Every call to `showCube()` first calls `CubeSystem::frameCheckpoint()`. The

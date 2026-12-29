@@ -8,7 +8,7 @@
 enum BreakoutMode {
     MODE_CLASSIC,
     MODE_OVERDRIVE, // The combined Steerable + Breakthru mode
-    MODE_WATCH      // Zoom thru at three times the speed, the cube playing (owner, 2026-12-21)
+    MODE_WATCH      // Zoom thru at three times the speed, the cube playing
 };
 
 class Breakout {
@@ -38,7 +38,7 @@ private:
     static int bricksRemaining;
     static bool ballInPlay;
     
-    // Paddle: 4x4 on the 16-wide canvas (owner, 2026-12-18), 3x3 on 10
+    // Paddle: 4x4 on the 16-wide canvas, 3x3 on 10
     static constexpr int PADDLE = RNDR_X >= 16 ? 4 : 3;
     static float paddleX;
     static float paddleY;
@@ -50,7 +50,7 @@ private:
     static float velX;
     static float velY;
     static float velZ;
-     // --- ON-HIT VISUAL REWARD SYSTEM ---
+     // --- On-hit visual reward system ---
     
     static uint8_t explosionCount;
 };

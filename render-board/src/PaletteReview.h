@@ -1,6 +1,6 @@
 #pragma once
 
-// Current Automated Palette Review (owner, 2026-12-03; animation deck, off;
+// Current Automated Palette Review (animation deck, off;
 // watch only). A full box showing every palette the random pickers may
 // choose (non-dark) on each of Linear Flow, Noise Field,
 // Distance Field, Distortion Waves and Soap that does not block it (the

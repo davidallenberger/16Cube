@@ -41,7 +41,7 @@ namespace GeometryEngine {
             return 255 - (abs_d * 255 / blur);
         }
         else if (mode == RENDER_WIREFRAME) {
-            // FIX: Ensure we are actually on the outer shell, not deep inside
+            // Fix: Ensure we are actually on the outer shell, not deep inside
             int abs_surf = abs(d_surface);
             if (abs_surf >= blur) return 0; 
             
@@ -96,8 +96,8 @@ namespace GeometryEngine {
         }
     }
 
-    // ==========================================
-    // 3D WU VOXEL (Sub-Voxel Anti-Aliasing)
+    // ========================================== 3D Wu voxel (Sub-Voxel
+    // Anti-Aliasing)
     // ==========================================
     inline void drawWuVoxel(int32_t x_fp, int32_t y_fp, int32_t z_fp, CRGB col, bool preserveColor = false) {
         int ix = x_fp >> 8;
@@ -556,8 +556,8 @@ namespace GeometryEngine {
         }
     }
 
-    // ==========================================
-    // 3D WU LINE (Fixed-Point Interpolation)
+    // ========================================== 3D Wu line (Fixed-Point
+    // Interpolation)
     // ==========================================
     inline void drawWuLine3D(int32_t x0_fp, int32_t y0_fp, int32_t z0_fp, int32_t x1_fp, int32_t y1_fp, int32_t z1_fp, CRGB col) {
         int32_t dx = x1_fp - x0_fp;
@@ -588,8 +588,8 @@ namespace GeometryEngine {
         }
     }
 
-    // ==========================================
-    // 3D SDF LINE (Mathematically Perfect Capsule)
+    // ========================================== 3D SDF line (Mathematically
+    // Perfect Capsule)
     // ==========================================
     inline void drawSdfLine3D(float x0, float y0, float z0, float x1, float y1, float z1, float radius, CRGB col, bool additive = true, bool preserveColor = false) {
         // 1. Line segment vector and squared length
@@ -601,7 +601,7 @@ namespace GeometryEngine {
         // Precompute the inverse length for fast multiplication later
         float invL2 = (l2 > 0.0001f) ? (1.0f / l2) : 0.0f;
 
-        // 2. AABB CULLING (The Ultimate Optimization)
+        // 2. AABB culling (The Ultimate Optimization)
         // We only check voxels that physically fall within the bounding box of the line.
         // We add 1.2f to the radius to account for the anti-aliasing blur falloff.
         float padding = radius + 1.2f; 
@@ -616,7 +616,7 @@ namespace GeometryEngine {
         float radiusSq = radius * radius;
         float paddedRadiusSq = padding * padding; 
 
-        // 3. TARGETED RENDER LOOP
+        // 3. Targeted render loop
         for (int z = minZ; z <= maxZ; z++) {
             float fz = (float)z;
             float pz_A = fz - z0; // Loop Hoisting: Calculate Z once per layer
@@ -648,7 +648,7 @@ namespace GeometryEngine {
                     float dZ = fz - projZ;
                     float distSq = dX*dX + dY*dY + dZ*dZ;
 
-                    // 4. DEFERRED SQUARE ROOT
+                    // 4. Deferred square root
                     if (distSq <= paddedRadiusSq) {
                         float dist = sqrtf(distSq);
                         
@@ -915,7 +915,7 @@ namespace GeometryEngine {
     }
 
     // ==========================================
-    // SPHERE
+    // Sphere
     // ==========================================
     // Visit the bounded volume of a sphere or a horizontally scaled sphere.
     // A coverage sampler can turn the squared distance into a shell, solid,
@@ -986,7 +986,7 @@ namespace GeometryEngine {
     }
 
     // ==========================================
-    // OVOID (The Pill / Capsule)
+    // Ovoid (The Pill / Capsule)
     // ==========================================
     inline void drawOvoid(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true) {
         if (radius < 0) return;
@@ -1040,7 +1040,7 @@ namespace GeometryEngine {
     }
 
    // ==========================================
-    // BOX
+    // Box
     // ==========================================
     inline void drawBox(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true, float aspectZ = 1.0f) {
         if (radius <= 0) return;
@@ -1238,7 +1238,7 @@ namespace GeometryEngine {
     }
 
     // ==========================================
-    // TETRAHEDRON (Fast Fixed-Point Z-Scale)
+    // Tetrahedron (Fast Fixed-Point Z-Scale)
     // ==========================================
     inline void drawTetrahedron(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true, float aspectZ = 1.0f) {
         if (radius < 0) return;
@@ -1361,7 +1361,7 @@ namespace GeometryEngine {
     }
 
     // ==========================================
-    // OCTAHEDRON (Fast Fixed-Point Z-Scale)
+    // Octahedron (Fast Fixed-Point Z-Scale)
     // ==========================================
     inline void drawOctahedron(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true, float aspectZ = 1.0f) {
         if (radius < 0) return;
@@ -1422,7 +1422,7 @@ namespace GeometryEngine {
     }
 
     // ==========================================
-    // MERKABA (Dynamically Centered)
+    // Merkaba (Dynamically Centered)
     // ==========================================
     inline void drawMerkaba(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState& tex, float rotX, float rotY, float rotZ, bool eraseBackground = true) {
         if (radius <= 0) return; 
@@ -1483,7 +1483,7 @@ namespace GeometryEngine {
     }
 
     // ==========================================
-    // TORUS (Dynamically Centered)
+    // Torus (Dynamically Centered)
     // ==========================================
   inline void drawTorus(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true) {
     if (radius <= 0) return;
@@ -1535,7 +1535,7 @@ namespace GeometryEngine {
 }
 
    // ==========================================
-    // CYLINDER (Dynamically Centered - Solid Color Hack)
+    // Cylinder (Dynamically Centered - Solid Color Hack)
     // ==========================================
     inline void drawCylinder(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true, float = 1.0f) {
         if (radius <= 0) return;
@@ -1601,7 +1601,7 @@ namespace GeometryEngine {
     }
 
     // ==========================================
-    // HEMISPHERE HOURGLASS (Dynamically Centered)
+    // Hemisphere hourglass (Dynamically Centered)
     // ==========================================
    inline void drawHemisphereHourglass(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true) {
     if (radius <= 0) return;
@@ -1670,7 +1670,7 @@ namespace GeometryEngine {
     }
 }
 // ==========================================
-    // HOURGLASS (Opposing Cones - Solid/Shell Only)
+    // Hourglass (Opposing Cones - Solid/Shell Only)
     // ==========================================
     inline void drawHourglass(float cx, float cy, float cz, float maxRadius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true, float aspectZ = 1.0f) {
         if (maxRadius <= 0) return;
@@ -1706,7 +1706,7 @@ namespace GeometryEngine {
 
                     float absZ = fabsf(fz);
                     
-                    // 1. THE DRAMATIC POINT TAPER MATH
+                    // 1. The dramatic point taper math
                     // A pure linear cone creates a fat "4-high" cylinder in the center due to matrix rasterization.
                     // We blend 70% linear with 30% square root. This physically forces the radius to 
                     // jump out immediately at layer 6 and 9, creating a razor-sharp 2-layer high point.
@@ -1740,7 +1740,7 @@ namespace GeometryEngine {
         }
     }
     // ==========================================
-    // SINE WAVES
+    // Sine waves
     // ==========================================
     inline float sineWaveHeight(float distance, float angleScale, uint16_t phase, float amplitude) {
         const uint16_t angle = uint16_t(int32_t(distance * angleScale));
@@ -1778,7 +1778,7 @@ namespace GeometryEngine {
     }
 
     // ==========================================
-    // THE 2026 SPLIT-CUBE: UNIVERSAL PUDDLE ENGINE
+    // The 2026 split-cube: universal puddle engine
     // ==========================================
 #ifdef TARGET_2026_CUBOID
     inline void drawSineWaveSplit2026(float passedAmplitude, int periodDegrees, uint16_t phaseBot, uint16_t phaseTop, uint8_t axisBot, uint8_t axisTop, bool invertBot, bool invertTop, const TextureState &tex) {

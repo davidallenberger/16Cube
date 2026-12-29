@@ -7,15 +7,14 @@ extern const unsigned char readableFont[];
 
 namespace Letters {
     // When set, a scroll ends early once this returns true: the message
-    // page's Stop or a newer message (owner, 2026-12-20). Unset otherwise.
+    // page's Stop or a newer message. Unset otherwise.
     extern bool (*stopWhen)();
     // When set, the milliseconds before each step, asked every step, so the
-    // message page's speed slider works while the text moves (owner,
-    // 2026-12-21). Unset otherwise.
+    // message page's speed slider works while the text moves. Unset otherwise.
     extern uint16_t (*stepDelay)();
     // When set, a scroll starts here and leaves here where it got to, so the
-    // text can change on the way without a jump (owner, 2026-12-21: show the
-    // message while it is typed). Unset otherwise.
+    // text can change on the way without a jump (show the message while it is
+    // typed). Unset otherwise.
     struct Place {
         int position = 0;
         uint32_t frame = 0, turn = 0, rainbow = 0, phase = 0;
@@ -23,7 +22,7 @@ namespace Letters {
     };
     extern Place *place;
 
-    // THE MASTER INTERNAL DIRECTOR
+    // The master internal director
     void scrollTextInternal(const char* text, uint32_t durationMs, uint16_t iterations, 
                             float xScale, float yScale, uint8_t scrollDelayMs,
                             ShaderMode fgMode, CRGBPalette16 fgPal,
@@ -31,7 +30,7 @@ namespace Letters {
                             bool overrideIconColor, uint8_t dimBackgroundPercent, bool rightToLeft);
 
     // ==========================================
-    // MODE 1: CYCLES (Loops the message N times)
+    // Loops the message N times
     // ==========================================
     
     // 1. FG Palette, BG Palette

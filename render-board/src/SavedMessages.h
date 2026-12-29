@@ -1,7 +1,7 @@
 #pragma once
-// Saving the messages people send, and the owner page's PIN (owner,
-// 2026-12-23). No hardware here, so tests/saved_messages_test.cpp runs it all.
-// WebRemote.cpp supplies the flash, the clock and the locking.
+// Saving the messages people send, and the owner page's PIN. No hardware here,
+// so tests/saved_messages_test.cpp runs it all. WebRemote.cpp supplies the
+// flash, the clock and the locking.
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>

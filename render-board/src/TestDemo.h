@@ -29,9 +29,9 @@ namespace TestDemo {
 
     // Development default: keep each selected animation running until Next.
     // Separate from the command-board Hold button and scoped to animation only.
-    // BurnCube (owner, 2026-12-14): no Next button there, so cards advance on
-    // their own. Phone builds: the page's Auto-play button decides instead
-    // (off at boot, so cards still wait for Next).
+    // BurnCube: no Next button there, so cards advance on their own. Phone
+    // builds: the page's Auto-play button decides instead (off at boot, so
+    // cards still wait for Next).
     inline bool &animationHoldUntilNext() {
 #if defined(HARDWARE_BURNCUBE) || CUBINA_WEB_REMOTE
         static bool enabled = false;
@@ -47,7 +47,7 @@ namespace TestDemo {
             return active;
         }
 #if CUBINA_WEB_REMOTE
-        // The ambient card now playing, in REAL time (phone remote builds).
+        // The ambient card now playing, in real time (phone remote builds).
         struct RemoteCard { bool active = false; uint32_t startMs = 0; uint32_t durationMs = 0; };
         inline RemoteCard &remoteCard() {
             static RemoteCard card;
@@ -77,7 +77,7 @@ namespace TestDemo {
         uint32_t durationMs = 30000; // 0 holds until the next button press.
     };
 
-    // Audio has its OWN approved list, order, timer and remembered selection.
+    // Audio has its own approved list, order, timer and remembered selection.
     // It never enters the art/billboard decks. Changing order keeps the current
     // routine and applies the new ordering to subsequent selection.
     AudioPlaybackSettings &audioPlayback();
@@ -137,7 +137,7 @@ namespace TestDemo {
     void runEngine(bool isTestMode);
 }
 
-// PRIVATE TestDemo building blocks. No task, allocation, timer or audio
+// Private TestDemo building blocks. No task, allocation, timer or audio
 // detection lives here. Both the normal weighted decks and the audio deck
 // use this same Fisher-Yates shuffle. The caller supplies its random picker.
 namespace TestDemo {

@@ -23,13 +23,13 @@ private:
     static void playGameOver();
     static void spawnAsteroid(bool isLarge, float px, float py, float pz);
 
-    // --- MATH & PHYSICS CONSTANTS ---
+    // --- Math & physics constants ---
     static constexpr float MAX_SPEED = 12.0f;
     static constexpr float THRUST_POWER = 18.0f;
     static constexpr float DRAG_COEFFICIENT = 0.99f; 
     static constexpr float BULLET_SPEED = 20.0f;
 
-    // --- THE SHIP ---
+    // --- The ship ---
     static float sPx, sPy, sPz;
     static float sVx, sVy, sVz;
     static float yaw, pitch; 
@@ -42,7 +42,7 @@ private:
     // Weapon Cooldown
     static uint32_t lastFireTime;
 
-    // --- ENTITY LIMITS ---
+    // --- Entity limits ---
     static const int MAX_BULLETS = 30;
     static const int MAX_ASTEROIDS = 15;
     static const int MAX_PARTICLES = 80;

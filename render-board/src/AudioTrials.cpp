@@ -1,6 +1,4 @@
-// Audio trial routines (2026-11-29). Seven new cards from the backlog
-// (docs/ideas/BACKLOG.md), written fresh from the ideas; render board only,
-// no protocol change. Each one is judged on the cube and kept or removed.
+// Audio routines drawn from the ideas in docs/ideas/BACKLOG.md.
 // Shared rules: continuous, obvious mappings (louder = bigger, fuller,
 // brighter), motion on the beat grid, never fully dark.
 #include "Audio.h"
@@ -21,9 +19,9 @@ namespace {
 
     // Whole beats from the shared beat clock (wraps of beatAngle(1)).
     // Beats come from the command board's running beat clock (shared audio
-    // state, owner 2026-11-30), not counted from the card's start, so 8-beat
-    // cycles carry across card switches. The count wraps every 960 beats
-    // (divisible by 2, 3, 4, 8, 16 and 24; about 8 minutes at 120 BPM).
+    // state), not counted from the card's start, so 8-beat cycles carry across
+    // card switches. The count wraps every 960 beats (divisible by 2, 3, 4, 8,
+    // 16 and 24; about 8 minutes at 120 BPM).
     struct BeatCounter {
         static constexpr uint16_t wrap = 960;
         uint32_t beats = 0;
@@ -98,7 +96,7 @@ namespace {
     constexpr unsigned Voxels = unsigned(RNDR_X) * RNDR_Y * RNDR_Z;
 
     // Name of the palette the picker just chose, for every debug line
-    // (owner rule, 2026-12-01: a bad palette must be identifiable).
+    // (owner rule: a bad palette must be identifiable).
     struct PaletteName {
         char text[40] = "";
         void note() { snprintf(text, sizeof(text), "%s", PaletteUtils::getPaletteNameBuffer()); }
@@ -153,17 +151,17 @@ namespace {
         }
     };
 
-    // Shared audio state (owner, 2026-11-30): one Cube Light helper for the
-    // whole audio deck, updated every frame by TestDemo::audioRoutineRunning
-    // whichever card is showing, so Music Sheet opens already
-    // matched to the song. Never stale: it starts over after a gap of more
-    // than 1 s in updates (audio mode left), on a change of audio source,
-    // and during silence longer than 3 s (the gap between songs).
+    // Shared audio state: one Cube Light helper for the whole audio deck,
+    // updated every frame by TestDemo::audioRoutineRunning whichever card is
+    // showing, so Music Sheet opens already matched to the song. Never stale:
+    // it starts over after a gap of more than 1 s in updates (audio mode left),
+    // on a change of audio source, and during silence longer than 3 s (the gap
+    // between songs).
     CubeLightAudio sharedCubeLight;
-    // Song-range loudness (owner, 2026-12-01): volumeSm against the song's
-    // own recent quiet and loud levels (each relaxing toward the current
-    // level over ~20 s), so quiet passages read small and loud ones big
-    // whatever the song's overall level. Shared, so a card opens matched.
+    // Song-range loudness: volumeSm against the song's own recent quiet and
+    // loud levels (each relaxing toward the current level over ~20 s), so quiet
+    // passages read small and loud ones big whatever the song's overall level.
+    // Shared, so a card opens matched.
     struct SongRange {
         float low = 0.0f, high = 0.0f;
         bool started = false;
@@ -187,8 +185,6 @@ namespace {
     CubinaWire::Mode sharedSource = CubinaWire::Mode::Animation;
 }
 
-// 1. Music Surface (sheet, Pond, Grain Crest looks) was removed after
-// audition (2026-11-30); the code is in git.
 
 void Audio::keepAudioState() {
     const uint32_t now = millis();
@@ -213,19 +209,18 @@ void Audio::keepAudioState() {
     debugIfQuiet(); // Every card shows the current BPM.
 }
 
-// 3. Beat-pulse wireframes (owner, 2026-11-30). Cube Division uses this
-// motion (BeatPulse): on each beat the wireframe
-// starts small and expands within ~0.2 beat to a size set by loudness, then
-// shrinks back and fades, gone by 3/4 of the beat, so no old wireframes
-// linger. A half-bright center light keeps the cube from going dark between
-// pulses. Lines are crisp: boxes use GeometryEngine::rasterFastBox in
+// 3. Beat-pulse wireframes. Cube Division uses this motion (BeatPulse): on each
+// beat the wireframe starts small and expands within ~0.2 beat to a size set by
+// loudness, then shrinks back and fades, gone by 3/4 of the beat, so no old
+// wireframes linger. A half-bright center light keeps the cube from going dark
+// between pulses. Lines are crisp: boxes use GeometryEngine::rasterFastBox in
 // wireframe mode.
 namespace {
     // Crisp box with whole-light corners, GeometryEngine's rasterFastBox
     // (as Freqwave uses), clamped to the canvas, colored by a shader at each
     // light. `mode`: RENDER_WIREFRAME (edges) or RENDER_SOLID (filled).
     // `fullValue`: lift each palette color to full value (its brightest
-    // channel at 255), as Static Cartoons once did (owner, 2026-12-02).
+    // channel at 255), as Static Cartoons once did.
     // Full value: PaletteUtils::fullValue (TextureEngine.h), the one copy.
     void shadedBox(int x0, int y0, int z0, int x1, int y1, int z1, RenderMode mode, const TextureState &texture,
                    float light, bool fullValue = false) {
@@ -272,51 +267,43 @@ namespace {
         }
     };
 
-    // Loudness as a 0..1 share: full at volumeSm 110 (Beat Builder replay,
-    // 2026-11-30: edge contact on 1-3% of pulses; at 100 it was 5-30%).
+    // Loudness as a 0..1 share: full at volumeSm 110 (Beat Builder replay: edge
+    // contact on 1-3% of pulses; at 100 it was 5-30%).
     float pulseLevel(const RemoteInputs::AudioFrame &audio) {
         return fminf(1.0f, float(audio.volumeSm) / 110.0f);
     }
 }
 
-// 3a. Beat Builder (one centered box pulsing per beat) was removed after
-// audition (2026-11-30); its pulse lives on in Cube Division. In git.
-
-// 3b. Cube Division Beat (owner, 2026-11-30; after Apotheneum's 1 -> 9 -> many
-// circles).
+// 3b. Cube Division Beat (after Apotheneum's 1 -> 9 -> many circles).
 // Why it works (owner: "clever expansion and recession on the beat based on
-// volume"; reuse BeatPulse for other beat cards): the beat decides WHEN, the
-// volume decides HOW FAR. Each beat restarts the pulse small; for the first
+// volume"; reuse BeatPulse for other beat cards): the beat decides when, the
+// volume decides how far. Each beat restarts the pulse small; for the first
 // fifth of the beat the box grows fast and eases into a peak that keeps
 // rising with the loudest moment (the kick lands at the beat, the loudness
 // swells just after it), so loud hits open wide and soft ones stay small.
 // It then recedes to 40% of that peak while fading out, gone by 3/4 of the
 // beat. The rest before the next beat leaves nothing stale on the cube, so
 // every beat reads as one clean breath sized by the music.
-// The cube is cut into equal cubic cells and every cell pulses
-// one shape on each beat (BeatPulse). Each cut is held for 8 beats: 1 cell,
-// 8 (2x2x2), 27 (3x3x3), then 1 again (a 24-beat cycle). The change is a
-// pickup: in the second half of the 8th beat the shapes split out of their
-// parent cell (or gather into the center before the single one), so the new
-// cut lands on beat 1. Loudness sets how much of its cell a shape reaches
-// at its peak (30-100%); a dark light always separates neighbors. Dropped
-// stages: 2x2x4 "16" (flat slabs) and 4x4x4 "64". The cycle counts beats
-// from the card's start (there is no bar detection).
-// Colors (owner, 2026-11-30): the static Spatial Gradient shader (it does
-// not move), from the TextureEngine helper getSmartPalette (any palette, or
-// 1 in 8 a single vibrant color), chosen again only when the number of
-// shapes changes. No white flash. Crisp wireframe boxes (rasterFastBox).
-// Auditioned and removed 2026-11-30: the single-color card with the white
-// flash, and filled-box and filled-sphere versions (in git).
+// The cube is cut into equal cubic cells and every cell pulses one shape on
+// each beat (BeatPulse). Each cut is held for 8 beats: 1 cell, 8 (2x2x2), 27
+// (3x3x3), then 1 again (a 24-beat cycle). The change is a pickup: in the
+// second half of the 8th beat the shapes split out of their parent cell (or
+// gather into the center before the single one), so the new cut lands on beat
+// 1. Loudness sets how much of its cell a shape reaches at its peak (30-100%);
+// a dark light always separates neighbors. Dropped stages: 2x2x4 "16" (flat
+// slabs) and 4x4x4 "64". The cycle counts beats from the card's start (there is
+// no bar detection).
+// Colors: the static Spatial Gradient shader (it does not move), from the
+// TextureEngine helper getSmartPalette (any palette, or 1 in 8 a single vibrant
+// color), chosen again only when the number of shapes changes. No white flash.
+// Crisp wireframe boxes (rasterFastBox).
 void Audio::cubeDivision() { cubeDivision(false); }
 
-// Alternate (owner, 2026-12-02): `fullValue` lifts the palette colors to
-// full value ("Cube Division Beat Full Value" card).
-// Elastic (owner, 2026-12-04; the try set's Cube Division Beat Elastic
-// replaced the shared-beat-count version, which is in git): the stages run
-// on PhraseSteps from the first stage when the card starts, 4-12 beats
-// each (repeat pulses are the spare beats; the pickup always takes the
-// last beat), so each split lands on beat 1 of the phrase without
+// Alternate: `fullValue` lifts the palette colors to full value ("Cube Division
+// Beat Full Value" card).
+// Elastic: the stages run on PhraseSteps from the first stage when the card
+// starts, 4-12 beats each (repeat pulses are the spare beats; the pickup always
+// takes the last beat), so each split lands on beat 1 of the phrase without
 // skipping, and a drop restarts at the single shape.
 void Audio::cubeDivision(bool fullValue) {
     const char *const name = fullValue ? "Cube Division Beat Full Value" : "Cube Division Beat";
@@ -395,8 +382,8 @@ void Audio::cubeDivision(bool fullValue) {
                         }
                         shadedBox(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], RENDER_WIREFRAME, texture, light, fullValue);
                     }
-        // Center seed only while no shape is lit (owner, 2026-12-03): it
-        // just shows the cube isn't dead between pulses or before a beat.
+        // Center seed only while no shape is lit: it just shows the cube isn't
+        // dead between pulses or before a beat.
         if (light <= 0.0f) {
             const CRGB seed = texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ));
             drawCenterSeed(fullValue ? PaletteUtils::fullValue(seed) : seed);
@@ -412,12 +399,11 @@ void Audio::cubeDivision(bool fullValue) {
     }
 }
 
-
-// 3d. Tetra Division Beat (audition, owner 2026-12-03): Cube Division
-// Beat's pulse on the tetrahedron gap-fill idea (the ambient Tetrahedron
-// Gap Fill cards). Three stages of 8 beats (a 24-beat cycle; each change
-// lands on beat 1), 1 -> 4 -> 8 (owner, 2026-12-03: the corner shapes are
-// the interesting part, so the center gets a third of the time, not half):
+// 3d. Tetra Division Beat: Cube Division Beat's pulse on the tetrahedron
+// gap-fill idea (the ambient Tetrahedron Gap Fill cards). Three stages of 8
+// beats (a 24-beat cycle; each change lands on beat 1), 1 -> 4 -> 8 (the corner
+// shapes are the interesting part, so the center gets a third of the time, not
+// half):
 //   1-8   the center tetrahedron grows from the center,
 //   9-16  the 4 corner pyramids it leaves empty grow in from their corners,
 //   17-24 all 8 corner pyramids grow in, leaving an octahedral opening.
@@ -430,11 +416,10 @@ void Audio::cubeDivision(bool fullValue) {
 // (owner: wireframes, not the soft solids), colored by the static Spatial
 // Gradient shader (getSmartPalette, chosen again on each stage change, as
 // Cube Division). Edges are computed here; GeometryEngine is unchanged.
-// Elastic (owner, 2026-12-04): the stages run on PhraseSteps, as Cube
+// Elastic: the stages run on PhraseSteps, as Cube
 // Division's: stage 1 at once when the card starts, 4-12 beats a stage so
 // each change lands on beat 1 of the phrase without skipping, and a drop
-// restarts at the tetrahedron. (Before: stages on the shared beat count,
-// which jumps forward when the phrase moves; in git.)
+// restarts at the tetrahedron.
 namespace {
     // Crisp one-light line: one light per step along the longest axis.
     void crispLine(GeometryEngine::Point3 a, GeometryEngine::Point3 b, const TextureState &texture, float light) {
@@ -523,8 +508,8 @@ void Audio::tetraDivision() {
         const int flip = (steps.cycleStep() / 3) % 2 ? -1 : 1; // Every other cycle uses the other corner set.
         clearAll();
         if (light > 0.0f) drawTetraStage(stage, flip, size, light, texture);
-        // Center seed only while nothing is lit (owner, 2026-12-03): it just
-        // shows the cube isn't dead; always on, it read as a stray core.
+        // Center seed only while nothing is lit: it just shows the cube isn't
+        // dead; always on, it read as a stray core.
         if (light <= 0.0f) drawCenterSeed(texture.getColor(uint8_t(RNDR_CX), uint8_t(RNDR_CY), uint8_t(RNDR_CZ)));
         char detail[200];
         snprintf(detail, sizeof(detail),
@@ -537,62 +522,42 @@ void Audio::tetraDivision() {
     }
 }
 
-// 3c. Beat Shapes (cube -> octahedron -> tetrahedron -> merkaba pulsing per
-// beat) was removed after audition (2026-11-30); the code is in git.
 
-// 4. The original Crystal (grew to a volume-set size, held, melted, regrew)
-// was replaced 2026-12-01 by the crystal-and-tetrahedra version (16.); in git.
 
-// 5. Rail Ride, Rail Ride Texture and a Rez Tunnel port (Cube Light) were
-// removed (owner, 2026-11-30): a tunnel only reads from one side of the
-// cube, breaking the rule that the effect must work from any viewpoint.
-// Cube Division Beat carries the idea. In git.
+// No tunnels here: a tunnel only reads from one side of the cube, and an
+// effect must work from any viewpoint. Cube Division Beat carries the idea.
 
-// 6. Build and Drop was removed after audition (2026-11-30); the code is in git.
 
-// 7. Singing Cube (standing-wave pools sized by raw loudness, its shape set
-// by the spectrum) and the Checker cards (Checker Blocks, Full, Swap, Swap
-// Loud, Faces, Faces Fade; Checker Tiles earlier) were removed 2026-12-01.
-// Cymatics (14.) carries Singing Cube's idea forward. In git.
 
-// 8. Box Music v2 (owner's direction, 2026-11-29): the full Box textures,
-// each with its own musical link; the shaders themselves are not changed
-// (their math is repeated here so TextureEngine stays as it is).
-//   0 Linear flow: the whole palette is always lit (owner, 2026-11-30);
-//     the slabs rock back and forth once per beat for 8 beats, louder
-//     swinging wider, then travel forward once per beat for 8. The travel
-//     is a lurch (owner, 2026-12-03; it read much smaller than the rock,
-//     which covered 1.3-4x the distance and reversed twice a beat, while
-//     the old step eased evenly over the whole beat at 1.7 lights): 85% of
-//     each step lands in the first 30% of the beat, the rest coasts, and
-//     the step is 1.3-3 lights by loudness (the rock's own scaling).
+// 8. Box Music: the full Box textures, each with its own musical link; the
+// shaders themselves are not changed (their math is repeated here so
+// TextureEngine stays as it is).
+//   0 Linear flow: the whole palette is always lit;
+//     the slabs rock back and forth once per beat for 8 beats, louder swinging
+//     wider, then travel forward once per beat for 8. The travel is a lurch (an
+//     even glide over the whole beat reads much smaller than the rock): 85% of
+//     each step lands in the first 30% of the beat, the rest coasts, and the
+//     step is 1.3-3 lights by loudness (the rock's own scaling).
 //   1 Distance field: the balls rock back and forth once per beat for 8
 //     beats, louder swinging wider, then travel along their orbits for 8;
 //     louder also makes them bigger until they merge.
-//   Both run a 24-beat cycle (owner, 2026-12-03; elastic 2026-12-04, see
-//   BoxStage):
-//     rock 8, travel 8, then freeze 8: the picture holds still and each
-//     beat every light's color moves 1/8 of the way along the card's own
-//     palette (owner, 2026-12-03: flat 8-color bands looked like a
-//     different palette from the drawing; dropped). Linear Flow flips
-//     half the palette each beat instead (owner, 2026-12-03: on its
-//     straight color ramp a 1/8 step only looked like more travel), on
-//     all 8 freeze beats (2026-12-04: the first flip looked skipped).
-//   Tartan, Tartan Cycle and Hiphotic were removed 2026-12-03 (owner:
-//   simplify; focus on palettes that work). In git.
+//   Both run a 24-beat cycle (elastic, see BoxStage):
+//     rock 8, travel 8, then freeze 8: the picture holds still and each beat
+//     every light's color moves 1/8 of the way along the card's own palette.
+//     Linear Flow flips half the palette each beat instead (on its straight
+//     color ramp a 1/8 step only looked like more travel), on all 8 freeze
+//     beats (the first flip looked skipped).
 //   Palettes: Linear Flow reads well with any palette and keeps the full
 //   random pick; Distance Field uses its shader's block list
-//   (PaletteUtils::paletteBlockedFor, owner review 2026-12-03).
+//   (PaletteUtils::paletteBlockedFor).
 namespace {
-    // Box Music's cycle (owner, 2026-12-03; was 16, earlier 4 + 4): rock,
-    // travel, freeze, 8 beats each (the freeze holds the picture still and
-    // only its colors step forward on each beat, see FreezeBands).
-    // Elastic (owner, 2026-12-04): the three run on PhraseSteps from the
-    // rock when the card starts, and only the rock stretches (4-12 beats)
-    // so the travel starts on beat 1 of the phrase; the travel and the
-    // freeze stay 8 beats, so the freeze's colors still make exactly one
-    // turn. A drop restarts at the rock. (Before: the stages came from the
-    // shared beat count, which jumps forward when the phrase moves; in git.)
+    // Box Music's cycle: rock, travel, freeze, 8 beats each (the freeze holds
+    // the picture still and only its colors step forward on each beat, see
+    // FreezeBands).
+    // Elastic: the three run on PhraseSteps from the rock when the card starts,
+    // and only the rock stretches (4-12 beats) so the travel starts on beat 1
+    // of the phrase; the travel and the freeze stay 8 beats, so the freeze's
+    // colors still make exactly one turn. A drop restarts at the rock.
     enum BoxStage { BoxRock = 0, BoxTravel = 1, BoxFreeze = 2 };
     const char *const boxStageNames[3] = {"rock", "travel", "freeze"};
     PhraseSteps::Limits boxLimits(uint32_t cycleStep) {
@@ -612,21 +577,20 @@ namespace {
         return step * flowed;
     }
 
-    // The freeze (owner, 2026-12-03): the picture holds still and on each
-    // beat every light's color moves 1/8 of the way along the card's own
-    // palette (its index or hue + 32), with a quick ~0.16-beat crossfade
-    // (about 80 ms at 120 BPM) so it snaps without flickering. The first
-    // freeze beat shows the picture exactly as drawn; the 8th step (back to
-    // the start) lands on the next cycle's first beat, so the colors make
-    // one full turn and the rock resumes on the original colors. (First
-    // version: flat 8-color bands, which looked like a different palette.)
-    // Linear Flow flips instead (owner, 2026-12-03): its colors are a
-    // straight ramp, so a 32 shift looked exactly like sliding the pattern
-    // ~1.7 lights (another travel step). It jumps half the palette (128)
-    // each beat, original and opposite colors in turn, as Cymatics flips.
+    // The freeze: the picture holds still and on each beat every light's color
+    // moves 1/8 of the way along the card's own palette (its index or hue +
+    // 32), with a quick ~0.16-beat crossfade (about 80 ms at 120 BPM) so it
+    // snaps without flickering. The first freeze beat shows the picture exactly
+    // as drawn; the 8th step (back to the start) lands on the next cycle's
+    // first beat, so the colors make one full turn and the rock resumes on the
+    // original colors. (First version: flat 8-color bands, which looked like a
+    // different palette.) Linear Flow flips instead: its colors are a straight
+    // ramp, so a 32 shift looked exactly like sliding the pattern ~1.7 lights
+    // (another travel step). It jumps half the palette (128) each beat,
+    // original and opposite colors in turn, as Cymatics flips.
     struct FreezeBands {
         uint8_t amount = 32; // Palette shift per beat; 128 flips.
-        // Linear Flow (owner, 2026-12-04: the first flip looked skipped):
+        // Linear Flow (the first flip looked skipped):
         // step on every freeze beat, the first included, so the 8 steps end
         // back on the drawn colors with the freeze and the rock starts
         // without one. Distance Field keeps its first freeze beat as drawn.
@@ -661,17 +625,13 @@ namespace {
     };
 }
 
-// Spotlight cards removed (owner, 2026-12-02: they did not work).
-// `look` 0 Linear Flow, 1 Distance Field. The fluid versions (MusicClock)
-// and Box Music Fluid (a domain-warped noise field) were removed 2026-12-03
-// (owner: Soap works better; in git).
+// `look`: 0 Linear Flow, 1 Distance Field.
 void Audio::boxMusic(uint8_t look) {
     look = look % 2;
     static const char *const names[] = {"flow", "distance"};
     const char *const name = names[look];
     // Distance Field draws from its shader's palette pool (dark and
-    // Distance Field block lists, owner review 2026-12-03); it replaced the
-    // 11-palette list scored the same day. Linear Flow blocks nothing.
+    // Distance Field block lists). Linear Flow blocks nothing.
     const CRGBPalette16 palette = look == 1 ? PaletteUtils::getSmartPalette(MODE_DISTANCE_FIELD) : PaletteUtils::getRandomPalette(false);
     char logName[48];
     snprintf(logName, sizeof(logName), "Box Music %s", name);
@@ -796,12 +756,11 @@ void Audio::boxMusic(uint8_t look) {
     }
 }
 
-// 1c. Music Sheet Lurch Smooth Calm (trial, owner 2026-12-04: "Music Sheet was never quite the same as the browser
-// version"). The waves are Peter Organisciak's wavy-sheet pattern with its
-// "Wavy base" preset (Cube Light, credit in 9. below), redrawn with this
-// deck's lessons. The motion already matched the browser
-// (tools/cube_light_compare); what the browser adds is a camera orbit that
-// speeds up on each beat and a glow that hides a soft, thick sheet.
+// 1c. Music Sheet Lurch Smooth Calm. The waves are Peter Organisciak's
+// wavy-sheet pattern with its "Wavy base" preset (Cube Light, credit in 9.
+// below), redrawn with this deck's lessons. The motion already matched the
+// browser (tools/cube_light_compare); what the browser adds is a camera orbit
+// that speeds up on each beat and a glow that hides a soft, thick sheet.
 //   Beat: the waves' clock idles at 0.4x and lurches on each beat (+3x on
 //     Cube Light's bass-onset envelope, gone in 0.25 s, as Vector Arms), so
 //     the sheet flows ~3 lights forward on a kick, then nearly pauses; the
@@ -817,13 +776,10 @@ void Audio::boxMusic(uint8_t look) {
 //     full-pool palette, solid 1 in 8, at 1x texture speed).
 //   Loudness and brightness: the preset's (volume 0-100 x 0.5, up to
 //     ~1.6x).
-// Kept over Music Sheet Lurch Smooth (owner, 2026-12-04), the jumpier
-// version (song-range loudness x 1.2, up to ~2.5x; colors lifted to full
-// value), removed the same day; `calm` below keeps its numbers. The crisp versions (Music Sheet Lurch and Lurch Calm, one whole light
-// per column) were auditioned and removed the same day: a crisp sine sheet
-// looked wrong next to our anti-aliasing (owner).
+// A crisp version, one whole light per column, looked wrong next to our
+// anti-aliased sheets; a jumpier one (loudness x 1.2) was too much.
 void Audio::musicSheetLurchSmoothCalm() {
-    constexpr bool calm = true; // false: the removed Smooth's loudness and full value.
+    constexpr bool calm = true; // false: jumpier loudness, full-value colors.
     const char *const name = "Music Sheet Lurch Smooth Calm";
     const TexturePlan plan = random(8) == 0
         ? TexturePlan{MODE_SOLID, PaletteUtils::getSmartPalette(MODE_SOLID, true)}
@@ -909,22 +865,16 @@ void Audio::musicSheetLurchSmoothCalm() {
     }
 }
 
-// Music Sheet Voice (trial, 2026-12-04: each sung syllable stepped the
-// palette) removed the same day (owner: too much going on to notice). In git.
-
-// 8b. Box Music Soap (audition, owner 2026-12-03): Soap's carried dye
-// (TextureEngine's SoapTextureState, unchanged) on a musical clock. Box
-// Music Fluid's noise re-forms in place ("boils") and is finer than 16
-// lights can show, so speeding it up reads as churning; Soap's colors keep
-// their shape while they travel, so a faster clock reads as the dye
-// racing. Soap's time runs at 0.5x (quiet) to 1x (loud, song range) of the
-// ambient card's rate, and each beat shoves it +3x on Cube Light's
-// bass-onset envelope (gone in 0.25 s), as Vector Arms' lurch. Silence
-// drifts at 0.3x. Palette (owner, 2026-12-03: some random picks were
-// illegible): Rainbow lifted to full value (rule 19) for both versions;
-// neighboring dye colors always differ in hue and nothing is dark.
-// Soap Extreme (0.15-1.2x exponential, +8x beat shove) was auditioned and
-// removed the same day (owner, 2026-12-03); in git.
+// 8b. Music Box: Soap: Soap's carried dye (TextureEngine's SoapTextureState,
+// unchanged) on a musical clock. A domain-warped noise field re-forms in place
+// ("boils") and is finer than 16 lights can show, so speeding it up reads as
+// churning; Soap's colors keep their shape while they travel, so a faster clock
+// reads as the dye racing. Soap's time runs at 0.5x (quiet) to 1x (loud, song
+// range) of the ambient card's rate, and each beat shoves it +3x on Cube
+// Light's bass-onset envelope (gone in 0.25 s), as Vector Arms' lurch. Silence
+// drifts at 0.3x. Palette (some random picks were illegible): Rainbow lifted to
+// full value (rule 19); neighboring dye colors always differ in hue and nothing
+// is dark.
 void Audio::boxSoap() {
     static_assert(SoapTextureState::ScratchBytes <= SHARED_APP_MEMORY_BYTES, "The Soap field must fit the animation arena");
     CRGBPalette16 palette = RainbowColors_p;
@@ -958,12 +908,7 @@ void Audio::boxSoap() {
     }
 }
 
-// 8d. Palette Audition (2026-12-03), a review card, removed the same day
-// once the owner finished (docs/PALETTE_REVIEW.md). Never committed.
 
-// 8c. Shader comparison cards (Soap, Distortion Waves, Box Music Fluid's
-// field; Rainbow, no audio) removed 2026-12-03 (owner: they view alike;
-// Soap and Distortion Waves stay in the ambient deck). In git.
 
 // 9. Cube Light routines
 //
@@ -995,24 +940,24 @@ namespace {
     constexpr float clScale = RNDR_Z / 10.0f; // Lights per Cube Light light, vertically.
 }
 
-// 9a. Static Cartoons: Peter Organisciak's tv-static pattern (Cube Light) with its "static
-// cartoons" preset. A black cube; on every beat a burst of glitches (17 on
-// 10^3) flashes at random lights, each a white center with pure red, green
-// and blue arms shooting out along three different axis directions. A
+// 9a. Static Cartoons: Peter Organisciak's tv-static pattern (Cube Light) with
+// its "static cartoons" preset. A black cube; on every beat a burst of glitches
+// (17 on 10^3) flashes at random lights, each a white center with pure red,
+// green and blue arms shooting out along three different axis directions. A
 // glitch snaps on in 15% of its life (0.3 s, +-40%) and fades out; the beat
 // stretches the arms (armLen 1 + beatArm x beat envelope); beatArm itself
-// sweeps 0 -> 4 -> 0 over 8 s (the preset's pingpong mod, 0.25 steps).
-// No ambient glitches, no gray background. Arms are 0.8 of the center and
-// taper outward as in Cube Light, but end on whole lights (no anti-aliased
-// tip; owner, 2026-12-01). Palettes are shown as designed.
-// Colors (owner, 2026-12-01): every 16 beats a new choice, each equally
-// likely: one of our non-dark random palettes (getRandomPalette(false)),
-// shown through the static Spatial Gradient shader (never moves) so each lit
-// light, center and arms alike, takes the field's color where it is and the
-// beats reveal parts of one hidden colored field; or Cube Light's classic
-// look (white centers, pure red/green/blue arms), which is just one more
-// choice and so comes up rarely. Every choice is logged and named in the
-// debug line, so a bad-looking palette can be identified.
+// sweeps 0 -> 4 -> 0 over 8 s (the preset's pingpong mod, 0.25 steps). No
+// ambient glitches, no gray background. Arms are 0.8 of the center and taper
+// outward as in Cube Light, but end on whole lights (no anti-aliased tip).
+// Palettes are shown as designed.
+// Colors: every 16 beats a new choice, each equally likely: one of our non-dark
+// random palettes (getRandomPalette(false)), shown through the static Spatial
+// Gradient shader (never moves) so each lit light, center and arms alike, takes
+// the field's color where it is and the beats reveal parts of one hidden
+// colored field; or Cube Light's classic look (white centers, pure
+// red/green/blue arms), which is just one more choice and so comes up rarely.
+// Every choice is logged and named in the debug line, so a bad-looking palette
+// can be identified.
 void Audio::staticCartoons() {
     struct Glitch { int8_t x, y, z; uint8_t dir[3]; uint32_t bornMs; float lifeMs; };
     static constexpr int8_t step[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -1047,7 +992,7 @@ void Audio::staticCartoons() {
     // Gradient look: the field's color at a light, scaled; classic: as given.
     const auto tint = [&](int x, int y, int z, CRGB classic, float level) {
         if (!gradient || x < 0 || x >= RNDR_X || y < 0 || y >= RNDR_Y || z < 0 || z >= RNDR_Z) return classic;
-        // The palette as designed (owner, 2026-12-01: no full-value lift).
+        // The palette as designed (no full-value lift).
         return scaled(texture.getColor(uint8_t(x), uint8_t(y), uint8_t(z)), level);
     };
     BeatCounter clock;
@@ -1095,7 +1040,7 @@ void Audio::staticCartoons() {
                 // aberration and falloff): in a see-through cube the bright
                 // center marks where each glitch is and the taper keeps near
                 // tips from hiding glitches behind. Whole lights only, no
-                // fractional tip (owner, 2026-12-01).
+                // fractional tip.
                 const int cells = int(lroundf(arm));
                 for (int k = 1; k <= cells; ++k) {
                     const float v = env * 0.8f * (1.0f - 0.15f * k / clScale);
@@ -1123,13 +1068,10 @@ void Audio::staticCartoons() {
 // spawn 1 drop/s ambient plus a burst of 20 on every beat (per 10x10 floor;
 // no loudness boost); fall speed 12.5 layers/s +-60% per drop, sped up by
 // the tempo (x 1 + bpm/120: double at 120 BPM); trail fade 0.52 per 60 fps
-// frame; 85-100% brightness per drop. Colors are ours, not Cube Light's
-// (owner, 2026-12-01): a new random palette from our pool every 16 beats,
+// frame; 85-100% brightness per drop. Colors are ours, not Cube Light's: a new random palette from our pool every 16 beats,
 // each drop keeping its own random spot in it.
-// Rain Sheet (the ambient Rain driven by these triggers through a control
-// hook) was auditioned and removed the same day: Audio Rain won. Merging the
-// two into one routine would not be natural (fading frame vs cleared frame,
-// per-drop speed and color vs texture color, time vs per-frame steps).
+// Audio Rain and the ambient Rain stay separate routines: they differ in
+// fading versus clearing, per-drop speed and color, and time versus steps.
 void Audio::audioRain() {
     struct Drop { uint8_t x, y; float z, vz; uint8_t index; float brightness; };
     constexpr float areaScale = float(RNDR_X * RNDR_Y) / 100.0f;
@@ -1197,28 +1139,24 @@ void Audio::audioRain() {
     }
 }
 
-// 10. Bouncing Balls Wave (owner, 2026-12-01; complete; was "Bouncing
-// Wave"; plays just before Bouncing Balls Audio). One
-// ball per floor column. Every 2 beats each ball resting on the floor is
-// kicked upward at once, by a strength read from Music Sheet-style waves at
-// its floor position: two crossing sine waves that keep flowing and slowly
-// turn between kicks, so each kick throws a new but related slice. After the
-// kick only gravity acts and nothing bounces: the airborne balls form the
-// wave's shape, which grows, peaks and falls apart (troughs land first,
-// peaks last). Gravity follows the tempo: a ball kicked to the average
-// height lands exactly 2 beats later, on the next kick; higher balls are
-// still up then and wait for the kick after. Loudness at the kick sets the
-// average height (taller when louder); the highest balls reach the ceiling
-// only on the loudest kicks. Colors (owner, 2026-12-01): a random non-solid
-// palette from our pool per visit, laid on the floor by the static Spatial
-// Gradient shader; each ball keeps its floor spot's color for good, never
-// changing with height or time (changing colors in flight would be a mess);
-// resting balls stay dim on the floor. Energy (owner,
-// 2026-12-01): Controls::bouncingWaveGain (1.5) multiplies every kick's
-// height, so the tallest balls may fly out of the top and fall back in, and
-// each ball flashes white for 90 ms as it leaves the floor. Flash (owner,
-// 2026-12-03): the dim flash won, starting at white 64 of 255 instead of
-// full white (Bouncing Balls Audio keeps 255); it replaced the full-flash card.
+// 10. Bouncing Balls Wave. One ball per floor column. Every 2 beats each ball
+// resting on the floor is kicked upward at once, by a strength read from Music
+// Sheet-style waves at its floor position: two crossing sine waves that keep
+// flowing and slowly turn between kicks, so each kick throws a new but related
+// slice. After the kick only gravity acts and nothing bounces: the airborne
+// balls form the wave's shape, which grows, peaks and falls apart (troughs land
+// first, peaks last). Gravity follows the tempo: a ball kicked to the average
+// height lands exactly 2 beats later, on the next kick; higher balls are still
+// up then and wait for the kick after. Loudness at the kick sets the average
+// height (taller when louder); the highest balls reach the ceiling only on the
+// loudest kicks. Colors: a random non-solid palette from our pool per visit,
+// laid on the floor by the static Spatial Gradient shader; each ball keeps its
+// floor spot's color for good, never changing with height or time (changing
+// colors in flight would be a mess); resting balls stay dim on the floor.
+// Energy: Controls::bouncingWaveGain (1.5) multiplies every kick's height, so
+// the tallest balls may fly out of the top and fall back in, and each ball
+// flashes white for 90 ms as it leaves the floor. The flash starts dim, at
+// white 64 of 255 (Bouncing Balls Audio uses 255).
 void Audio::bouncingWave() {
     constexpr uint8_t flashPeak = 64; // Launch flash white at its start.
     struct Ball { float z, v, g; bool flying; uint32_t launchMs; };
@@ -1254,8 +1192,8 @@ void Audio::bouncingWave() {
             ++kicks;
             const float bpm = audio.bpm > 0.0f ? fminf(200.0f, fmaxf(60.0f, audio.bpm)) : 120.0f;
             const float period = kickBeats * 60.0f / bpm; // Seconds between kicks.
-            // Gain (owner, 2026-12-01: more energetic hits) multiplies the
-            // height; the tallest balls may leave the top and fall back in.
+            // Gain (more energetic hits) multiplies the height; the tallest
+            // balls may leave the top and fall back in.
             average = gain * (1.0f + (maxAverage - 1.0f) * pulseLevel(audio));
             // Peak height h = v^2 / 2g, flight 2v / g = period: g = 8h / T^2.
             const float g = 8.0f * average / (period * period);
@@ -1307,39 +1245,26 @@ void Audio::bouncingWave() {
     }
 }
 
-// 11. Plasmoid Beat and 12. Plasmoid Beat Share (Plasmoid's field flashed,
-// or its lit share set, by the beat) were removed 2026-12-01: Plasmoid's
-// continuous volume response already follows the beat and looks less jerky.
-// In git.
 
-// 13. Audio Ripple (Cube Light's audio-ripple, compared with Freqwave) was
-// removed 2026-12-01: Freqwave won. In git.
 
-// 14. Cymatics (owner, 2026-12-01; was "Singing Cube 2", named for the
-// study of visible sound patterns: Chladni figures, standing waves). Grew
-// out of Singing Cube; keeps what worked there: pools of light from a 3D
-// standing wave, the two signs in two palette colors that swap on every
-// beat. Its winning part is the evolution: every 8 beats the standing wave
-// moves to the next mode, so the picture keeps changing. Fixes over
-// Singing Cube:
+// 14. Cymatics (named for the study of visible sound patterns: Chladni figures,
+// standing waves): pools of light from a 3D standing wave, the two signs in two
+// palette colors that swap on every beat. The picture evolves: every 8 beats
+// the standing wave moves to the next mode.
 //   1. Growth uses song-range loudness (SongRange): the shown share runs
 //      from ~4% of the cube in the song's quiet parts to ~65% in its loud
 //      parts (rises in ~1/6 s, settles over ~1.5 s), instead of following
 //      raw loudness, which barely moves within a song.
 //   2. The pool pattern steps every 8 beats through 1x1x1, 2x2x1, 2x2x2,
 //      3x3x2 lobes (as Cube Division steps), blending into the next over the
-//      first beat, instead of a spectrum-set shape that was the same every
-//      song.
+//      first beat.
 //   3. The color swap is a quick crossfade (~0.1 beat), not a hard flip.
-// Elastic (owner, 2026-12-04): the modes run on PhraseSteps: the first mode
-// at once when the card starts, 4-12 beats a mode so each change lands on
-// beat 1 of the phrase without skipping, and a drop restarts at 1x1x1
-// (blending from the mode on show). The color swap and hue step count the
-// card's own beats, so a phrase correction never flips colors mid-beat.
-// (Before: modes on the shared beat count; in git.)
-// Cymatics Ripple (Synesthesia Pop's bass ring every 2 beats, pushing the
-// pools outward) was auditioned and removed 2026-12-03: it overworked a
-// finished card (owner). In git.
+// Elastic: the modes run on PhraseSteps: the first mode at once when the card
+// starts, 4-12 beats a mode so each change lands on beat 1 of the phrase
+// without skipping, and a drop restarts at 1x1x1 (blending from the mode on
+// show). The color swap and hue step count the card's own beats, so a phrase
+// correction never flips colors mid-beat.
+// Leave it as it is: a bass ring pushing the pools outward overworked it.
 void Audio::cymatics() {
     const CRGBPalette16 palette = PaletteUtils::getRandomPalette(false);
     PaletteUtils::logPalette("Cymatics");
@@ -1415,13 +1340,9 @@ void Audio::cymatics() {
     }
 }
 
-// 15. Checker Bloom (a hollow checkerboard ball sized by song-range
-// loudness) was removed 2026-12-01 in favor of the planet cards (17.); in git.
-
-// 16. Crystal (owner, 2026-12-01; replaced the original Crystal; head of the
-// deck). A crystal and its negative space, made and unmade every 32 beats,
+// 16. Crystal. A crystal and its negative space, made and unmade every 32 beats,
 // four phases of 8 beats, one layer per beat; the second half mirrors the
-// first (owner, 2026-12-01, final):
+// first:
 //   1-8   The crystal (an octahedron in 1.5-light layers) grows from its
 //         seed until its points reach the outer faces (1-6), rests (7-8).
 //   9-16  The 8 corner tetrahedra it leaves empty grow in from the corners
@@ -1430,7 +1351,6 @@ void Audio::cymatics() {
 //         around beat 16), then the tetrahedra melt back (19-24).
 //   25-32 The crystal rests (25-26), then is unmade (27-32); the seed
 //         shows on beat 32 only.
-// One white pulse on every beat, rests included.
 // White pulses on every beat, rests included (owner: a beat with nothing
 // happening reads as dead): the crystal's outer surface, the tetrahedra's
 // inner surface and, when both are gone, the seed. At full size the
@@ -1439,10 +1359,8 @@ void Audio::cymatics() {
 // Colors: bands by layer, each layer keeping its color for the whole cycle;
 // the next cycle starts from a new place in the palette; one random palette
 // per visit; the tetrahedra use the other half of it. Volume plays no part. Idea from hex-wall's
-// snowflake pattern (concept only). Earlier versions (volume-sized crystal;
-// crystal kept while the corners cycle; a dark gap between them) are in git.
-// Elastic (owner, 2026-12-04; the try set's Crystal Elastic replaced the
-// shared-beat-count version, which is in git): the four phases run on
+// snowflake pattern (concept only).
+// Elastic: the four phases run on
 // PhraseSteps from "crystal grows" when the card starts. Growth and melting
 // stay one layer per beat; only the rests stretch or shrink (0-6 beats), so
 // each phase lands on beat 1 of the phrase without skipping, and a drop
@@ -1460,9 +1378,9 @@ void Audio::crystal() {
     const float maxEdge = minHalf + 1.0f + 0.01f;            // Points on the face lights.
     const int full = max(1, int(ceilf(maxEdge / 1.5f - 0.5f - 0.01f)));
     const float cornerStep = (cornerFar - maxEdge) / full;   // Same beat count as the crystal.
-    // Nominally a 32-beat cycle (owner, 2026-12-01: multi-step cycles total
-    // a multiple of 8, phases on 8-beat lines): four phases of 8 beats, each
-    // 6 steps (one layer per beat) then 2 beats of rest.
+    // Nominally a 32-beat cycle (multi-step cycles total a multiple of 8,
+    // phases on 8-beat lines): four phases of 8 beats, each 6 steps (one layer
+    // per beat) then 2 beats of rest.
     static const char *const phases[] = {"crystal grows", "corners grow", "corners melt", "crystal unmade"};
     int phase = 0, crystal = 0, corners = 0;
     PhraseSteps steps;
@@ -1482,9 +1400,9 @@ void Audio::crystal() {
         // New colors per cycle and per drop.
         const uint8_t cycleShift = uint8_t((steps.cycleStep() / 4 + steps.restartCount()) * 40);
         const int restBefore = int(steps.length()) - full; // Melting phases rest first.
-        // Mirrored (owner, 2026-12-01): building rests after each growth,
-        // unbuilding rests before each melt, so the second half is the first
-        // played backwards and the seed shows on beat 32 only.
+        // Mirrored: building rests after each growth, unbuilding rests before
+        // each melt, so the second half is the first played backwards and the
+        // seed shows on beat 32 only.
         switch (phase) {
         case 0: crystal = min(step, full); corners = 0; break;
         case 1: crystal = full; corners = min(step, full); break;
@@ -1518,9 +1436,9 @@ void Audio::crystal() {
                         surface = layer > size - 1.0f; // Every beat: the inner pulse.
                     }
                     // Fixed for the whole cycle: a layer keeps its color from
-                    // birth to unmaking (owner, 2026-12-01: colors drifting in
-                    // parts that were not changing were a distraction). Each
-                    // new 32-beat cycle starts from a new place in the palette.
+                    // birth to unmaking (colors drifting in parts that were not
+                    // changing were a distraction). Each new 32-beat cycle
+                    // starts from a new place in the palette.
                     CRGB color = paletteColor(palette, uint8_t(uint8_t(layer * 24 + cycleShift) + offset));
                     if (surface) color += scaled(CRGB(255, 255, 255), 0.6f * newest);
                     plot(x, y, z, scaled(color, 0.45f + 0.55f * fminf(1.0f, layer / fmaxf(1.0f, size))));
@@ -1545,19 +1463,17 @@ void Audio::crystal() {
     }
 }
 
-// 17. Tile Planet (owner, 2026-12-01; idea from Synesthesia's HEXOplanet by
-// Aiekick, concept only, its code is CC BY-NC-SA). A ball of radius 6 that
-// spins steadily about an axis tilted 35 degrees from vertical, the axis
-// itself circling slowly, so every side passes every viewer and the turning
-// is plain to see: the surface moves about 4 lights a second when quiet, up
-// to about 8 when loud, and rising columns sweep sideways as they go out.
-// It always tumbles, rising tiles included. Its surface is tiled 4x4 on
-// each of the six cube-sphere faces into four groups. On each beat one
-// group's tiles rise outward as columns: up in the first 0.2 beat, back
-// down by 0.8 beat, the groups taking turns (4 beats a round). Song-range
-// loudness sets how far the columns reach (1 to 3.5 lights).
-// Colors (owner, 2026-12-04: Tile Planet Palette Rainbow won and took the
-// name): a texture painted on the ball in the planet's own frame, so it
+// 17. Tile Planet (idea from Synesthesia's HEXOplanet by Aiekick, concept only,
+// its code is CC BY-NC-SA). A ball of radius 6 that spins steadily about an
+// axis tilted 35 degrees from vertical, the axis itself circling slowly, so
+// every side passes every viewer and the turning is plain to see: the surface
+// moves about 4 lights a second when quiet, up to about 8 when loud, and rising
+// columns sweep sideways as they go out. It always tumbles, rising tiles
+// included. Its surface is tiled 4x4 on each of the six cube-sphere faces into
+// four groups. On each beat one group's tiles rise outward as columns: up in
+// the first 0.2 beat, back down by 0.8 beat, the groups taking turns (4 beats a
+// round). Song-range loudness sets how far the columns reach (1 to 3.5 lights).
+// Colors: a texture painted on the ball in the planet's own frame, so it
 // tumbles with it, each column carrying the color of the surface spot it
 // rises from. Shader, one of four at random (owner's list): Uniform Cycle
 // (one color shifting over time), Spatial Gradient (a frozen 3D map),
@@ -1567,14 +1483,8 @@ void Audio::crystal() {
 // turn in ~2.6 s), taken as it starts to rise and held until it lands. All
 // colors lifted to full value (rule 19); shader, palette and the lift
 // color are named in the debug line.
-// History: began (2026-12-01) as a 3x3, radius-5 ball with a white flash on
-// the columns, then the wider Hexoplanet; at radius 6 the 3x3 tiles
-// flattened against the walls as comically big slabs, so 4x4 tiles won.
-// The slow three-axis tumble read as no movement (2026-12-02), so it spins
-// about the tilted axis. Until 2026-12-04 the groups wore four Rainbow or
-// Party colors, handing off every 8 beats (in git); the same day's trials
-// Palette Raise (the texture itself rising) and the still-ball Flow and
-// Cycle were removed.
+// Tried first: 3x3 tiles, which at radius 6 flattened against the walls as
+// big slabs, and a slow three-axis tumble, which read as no movement.
 void Audio::tilePlanet() {
     const char *const name = "Tile Planet";
     static const ShaderMode shaders[] = {MODE_UNIFORM_CYCLE, MODE_SPATIAL_GRADIENT, MODE_LINEAR_FLOW, MODE_HIPHOTIC};
@@ -1663,20 +1573,19 @@ void Audio::tilePlanet() {
     }
 }
 
-// 18. Rotating Planes (owner, 2026-12-01; trial at the head of the deck): a
-// port of Peter Organisciak's rotating-planes pattern (Cube Light, see 9.)
-// with the owner's settings: 4 planes, rotation 0.05 rev/s,
-// sweep 0.12, thickness 0.4, audio thickness gain 1.5, level -> speed 2.4,
-// beat -> speed kick 5.9, level -> sweep 2.5, beat -> sweep kick 6.0,
-// rainbow colors (our RainbowColors_p; each plane its own eighth-way hue).
-// Each plane's normal turns around the vertical axis while tilting, the
-// planes offset a quarter turn apart, and each slides back and forth through
-// the cube. Loudness speeds the turning and sliding and fattens the planes;
-// each beat kicks both (Cube Light's own bass-onset beat from the shared
-// CubeLightAudio, decaying over 0.25 s). Sizes scaled from Cube Light's
-// 10^3 (x1.6). Where planes cross, the brighter color wins. The planes fade
-// across their thickness, as in Cube Light: a good reason for the soft edge,
-// since a moving plane with a hard edge would pop lights on and off.
+// 18. Rotating Planes: a port of Peter Organisciak's rotating-planes pattern
+// (Cube Light, see 9.) with the owner's settings: 4 planes, rotation 0.05
+// rev/s, sweep 0.12, thickness 0.4, audio thickness gain 1.5, level -> speed
+// 2.4, beat -> speed kick 5.9, level -> sweep 2.5, beat -> sweep kick 6.0,
+// rainbow colors (our RainbowColors_p; each plane its own eighth-way hue). Each
+// plane's normal turns around the vertical axis while tilting, the planes
+// offset a quarter turn apart, and each slides back and forth through the cube.
+// Loudness speeds the turning and sliding and fattens the planes; each beat
+// kicks both (Cube Light's own bass-onset beat from the shared CubeLightAudio,
+// decaying over 0.25 s). Sizes scaled from Cube Light's 10^3 (x1.6). Where
+// planes cross, the brighter color wins. The planes fade across their
+// thickness, as in Cube Light: a good reason for the soft edge, since a moving
+// plane with a hard edge would pop lights on and off.
 namespace {
     // Rotating Planes' look, stepped once a frame: shared by the card and
     // the Lattice Mix guest (which keeps one, so its planes carry on).
@@ -1737,31 +1646,27 @@ void Audio::rotatingPlanes() {
     }
 }
 
-// Arms card (owner, 2026-12-01): Rotating Planes' audio scheme applied to
+// Arms card: Rotating Planes' audio scheme applied to
 // Vector Arms (19. below). The original (Streamers::animateVectorArms) looks
-// as before. Pinwheel Arms Audio was removed 2026-12-03; its layout table
-// stays in PinwheelLayout.h for Swirls.
+// as before.
 
-// 19. Vector Arms Audio (owner, 2026-12-01; trial): Vector Arms (Streamers)
-// with the music on its own path. 8 rainbow rays run from an origin
-// wandering near the middle (+-2 lights across, the full height) to tips
-// wandering the whole cube, as the original at the animation deck's effect
-// speed 132, with its trails.
-// Beat (owner, 2026-12-03, after Rotating Planes): the wander runs on a
-// musical clock that idles at 0.4x the original speed and lurches on each
-// beat (+3x on Cube Light's bass-onset envelope, gone in 0.25 s), so the
-// rays step a couple of lights forward along the path they already follow,
-// then nearly pause; the average stays close to the original's speed. At
-// 16 lights a smooth speed change moves things less than a light and the
-// beat vanishes, so the motion is concentrated into the beat.
-// Each ray is GeometryEngine's anti-aliased line (a solid core with a
-// one-light soft edge; owner, 2026-12-03: use the AA line, not a halo) at a
-// fixed 0.2-light core radius. Loudness no longer thickens the rays (owner,
-// 2026-12-03, final regression; it was 0.2-0.75 by song-range loudness,
-// first 0.4-1.5, too blurry). History: x2.4 loud / x5.9 beat on the wander swept too far; a
-// music-driven loop at each tip with loudness-driven crisp thickness
-// jittered ("spazzy", owner, 2026-12-03); a gentle 1-1.6x clock lost the
-// beat entirely. Hues drift around the rainbow on the musical clock.
+// 19. Vector Arms Audio: Vector Arms (Streamers) with the music on its own
+// path. 8 rainbow rays run from an origin wandering near the middle (+-2 lights
+// across, the full height) to tips wandering the whole cube, as the original at
+// the animation deck's effect speed 132, with its trails.
+// Beat (after Rotating Planes): the wander runs on a musical clock that idles
+// at 0.4x the original speed and lurches on each beat (+3x on Cube Light's
+// bass-onset envelope, gone in 0.25 s), so the rays step a couple of lights
+// forward along the path they already follow, then nearly pause; the average
+// stays close to the original's speed. At 16 lights a smooth speed change moves
+// things less than a light and the beat vanishes, so the motion is concentrated
+// into the beat.
+// Each ray is GeometryEngine's anti-aliased line (a solid core with a one-light
+// soft edge: use the AA line, not a halo) at a fixed 0.2-light core radius.
+// Loudness does not thicken the rays (0.4 lights and up is blurry). Tried and
+// dropped: x2.4 loud and x5.9 beat, which swept too far; a music-driven loop at
+// each tip, which jittered; a gentle 1-1.6x clock, which lost the beat. Hues
+// drift around the rainbow on the musical clock.
 void Audio::vectorArms() {
     PaletteUtils::logColor("Vector Arms Audio", "Rainbow, one hue per ray, drifting");
     const int rays = max(1, int(sqrtf(float(RNDR_X * RNDR_Y * RNDR_Z)) / 8.0f));
@@ -1781,8 +1686,8 @@ void Audio::vectorArms() {
         const float beat = sharedCubeLight.beat;
         const float rate = audio.volumeSm > 2 ? idleRate + beatKick * beat : idleRate;
         t += rate * dt;
-        // Fixed thickness (owner, 2026-12-03): volume no longer thickens the
-        // arms; the beat lurch is the card's music response.
+        // Fixed thickness: volume does not thicken the arms; the beat lurch is
+        // the card's music response.
         constexpr float radius = 0.2f; // AA line core radius, lights.
         fadeAll(55);
         const GeometryEngine::Point3 origin{wave(t, originHz[0], 0.0f, RNDR_CX - 2.0f, RNDR_CX + 2.0f),
@@ -1806,32 +1711,26 @@ void Audio::vectorArms() {
     }
 }
 
-// 20. Pinwheel Arms Audio was removed 2026-12-03 with Pinwheel Arms from
-// the audio deck (the original motion is already outstanding); in git.
-
-// 21. Air Dancers (owner idea, 2026-12-03): the car-lot inflatable tube men,
-// after Bouncing Balls Wave's appeal: the motion comes from physics, the
-// music only feeds it energy on a tempo-tuned schedule. Each tube is a chain
-// of light masses (Verlet) pinned at its blower: gravity pulls it down, air
-// pressure inside pushes each joint toward the line of the segment below it
-// (straightening) and out of the top. A sharp fold chokes the air above it,
-// so the top falls limp while pressure builds below (the tube's own vent is
-// shut), then the fold pops open and the top whips back up: the flail is
-// emergent, not scripted. The blower: song-range loudness keeps a steady
-// share of air, and every 2 beats a puff (sized by loudness, varied across
-// the tubes by a slowly turning wave, as Bouncing Balls Wave's kicks) stands
-// them up; between puffs they sag and fold. Gravity follows the tempo, so a
-// tube flops over in about the 2 beats between puffs. A slow turning breeze
-// gives the folds a common lean. Silence: the blower stops and the tubes lie
-// flopped where they fell (still lit: the cube isn't dead).
-// One card, "Air Dancer" (owner, 2026-12-03): 6 full-height tubes standing
-// in a ring on the floor, with Pinwheel Arms' color rule and thickness:
+// 21. Air Dancer: the car-lot inflatable tube men, after Bouncing Balls Wave's
+// appeal: the motion comes from physics, the music only feeds it energy on a
+// tempo-tuned schedule. Each tube is a chain of light masses (Verlet) pinned at
+// its blower: gravity pulls it down, air pressure inside pushes each joint
+// toward the line of the segment below it (straightening) and out of the top. A
+// sharp fold chokes the air above it, so the top falls limp while pressure
+// builds below (the tube's own vent is shut), then the fold pops open and the
+// top whips back up: the flail is emergent, not scripted. The blower:
+// song-range loudness keeps a steady share of air, and every 2 beats a puff
+// (sized by loudness, varied across the tubes by a slowly turning wave, as
+// Bouncing Balls Wave's kicks) stands them up; between puffs they sag and fold.
+// Gravity follows the tempo, so a tube flops over in about the 2 beats between
+// puffs. A slow turning breeze gives the folds a common lean. Silence: the
+// blower stops and the tubes lie flopped where they fell (still lit: the cube
+// isn't dead).
+// Six full-height tubes standing in a ring on the floor, with Pinwheel Arms'
+// color rule and thickness:
 // each dancer one solid rainbow hue, evenly spaced and drifting together at
 // Pinwheel's 21 hue steps a second; each segment GeometryEngine's
 // anti-aliased line at Pinwheel Arms' radius 0.24 (soft edge by request).
-// Auditioned and removed 2026-12-03 (in git): "Air Dancers" (tubes rooted at
-// the center along +-X, +-Y, +-Z, Pinwheel's 6-arm layout) and the crisp,
-// random-palette floor ring ("Air Dancer Lot").
 namespace {
     struct AirTube {
         static constexpr int MaxNodes = 12;
@@ -1901,17 +1800,12 @@ namespace {
 
 }
 
-// Complete (owner, 2026-12-03): the Bright audition won and took the name.
 // As tall and bright as the cube allows: colors lifted to full value
-// (paletteColor; the raw Rainbow palette peaks at 67% on orange, yellow,
-// teal and purple, "very obvious" on the dancers), the AA core 0.24 (a 0.5
-// core was tried and removed), tubes 15 lights long (to the top row; was
-// 14.5), puffs 1.0 + 2.0 x loudness^2 (was 0.9 + 0.9 x loudness), so loud
-// beats reach the top (sim: ~14.6 of 15) while typical ones stay near
-// 12-13. The plain version is in git.
-// Air Dancer No Audio (a constant blower and gusty wind; the same physics
-// flails on its own) was removed 2026-12-03: "the chaos isn't entertaining
-// without the music" (owner). In git.
+// (paletteColor; the raw Rainbow palette peaks at 67% on orange, yellow, teal
+// and purple), the AA core 0.24, tubes 15 lights long (to the top row), puffs
+// 1.0 + 2.0 x loudness^2, so loud beats reach the top (sim: ~14.6 of 15) while
+// typical ones stay near 12-13.
+// Without music the same physics only flails, so there is no ambient card.
 void Audio::airDancer() {
     using P = GeometryEngine::Point3;
     const char *const name = "Air Dancer";
@@ -1982,9 +1876,8 @@ void Audio::airDancer() {
     }
 }
 
-// Try set (owner, 2026-12-04; protocol v8): voice cards. Both need the
-// command board's voice level and syllable count; with "voice off" (or the
-// OLD path) the voice parts stay at rest and only the beat parts play.
+// Voice cards. Both need the command board's voice level and syllable count;
+// with "voice off" the voice parts stay at rest and only the beat parts play.
 namespace {
     // New syllables since the last frame (the count wraps at 256).
     struct SyllableCounter {
@@ -2220,17 +2113,15 @@ void Audio::syllableSparks() {
     }
 }
 
-// Lattice pictures (owner, 2026-12-04, after the Apotheneum video at
-// 1:10-1:20, where every hit cuts to a NEW picture: the cut is the beat).
-// Its cross hatch is lines on a surface; Tartan's crossing planes failed
-// here because a plane in a 16^3 volume is a wall (256 lights) that hides
-// everything behind it, lit 23-89% of the cube and drifting. So the cross
-// hatch here is made of rods, not planes: a sparse lattice of crisp
-// one-light rods along two of the three axes (three read as chaos, owner),
-// spacing 3-5, see-through from every side, each rod its own full-value
-// Rainbow hue. Used by the Lattice card below.
-//   Motions alternate (owner, 2026-12-04, after an 8-beat audition of each;
-//     Orbit, the lattice circling, was dropped): slide or scissor (a coin
+// Lattice pictures (after the Apotheneum video at 1:10-1:20, where every hit
+// cuts to a new picture: the cut is the beat). Its cross hatch is lines on a
+// surface; Tartan's crossing planes failed here because a plane in a 16^3
+// volume is a wall (256 lights) that hides everything behind it, lit 23-89% of
+// the cube and drifting. So the cross hatch here is made of rods, not planes: a
+// sparse lattice of crisp one-light rods along two of the three axes (three
+// read as chaos, owner), spacing 3-5, see-through from every side, each rod its
+// own full-value Rainbow hue. Used by the Lattice card below.
+//   Motions alternate: slide or scissor (a coin
 //     flip), then sway, then slide or scissor ... All on the beat clock:
 //       Slide: the whole lattice glides one spacing per 2 beats in a random
 //         direction: along one axis or a diagonal of two, either way, never
@@ -2239,10 +2130,9 @@ void Audio::syllableSparks() {
 //         one of its cross axes, one spacing per 2 beats.
 //       Sway: each rod sways sideways in a sine (1.5 lights), neighbors out
 //         of phase, one swing per 2 beats.
-//     Rods always stay straight (a Snake motion that bent them was
-//     dropped): every motion moves a whole rod sideways. Positions round to
-//     whole lights (crisp) and wrap around the cube. The serial log names
-//     each picture's motion and direction.
+//     Rods always stay straight: every motion moves a whole rod sideways.
+//     Positions round to whole lights (crisp) and wrap around the cube. The
+//     serial log names each picture's motion and direction.
 namespace {
     // One lattice picture: new rods and a motion, drawn at `t` beats since
     // it was rolled.
@@ -2355,8 +2245,7 @@ namespace {
     }
 }
 
-// Lattice (trial, owner 2026-12-04/05): Lattice Flip and Lattice Mix merged
-// into one card that follows the tempo (owner: the cuts are right above
+// Lattice: a card that follows the tempo (owner: the cuts are right above
 // ~100 BPM; below it they feel frenetic).
 //   Calm (the start, and below the tempo gate): one lattice moving
 //     continuously, no black, new rods every 8 beats (on the phrase's
@@ -2376,15 +2265,13 @@ namespace {
 //   Tempo gate, with hysteresis so a ~100 BPM song does not flip-flop:
 //     frenetic after the command board's tempo stays locked and above 104
 //     for 4 beats, calm after it stays below 96 or unlocked for 8 beats.
-//     Lock (owner, 2026-12-05): unlocked, the BPM is the tracker's guess;
+//     Lock: unlocked, the BPM is the tracker's guess;
 //     on Enya it was locked 1-6% of the time and read 133-166 for 66-85. Either change waits for the
 //     next bar line (beat 1 or 5 of the phrase) and starts with a lattice.
 //     Tempo detection can read half or double time; the BPM is in the
 //     debug line and the serial log to spot such songs.
 // Phrase position from the command board when known, else the beat count.
-// Earlier the same days: Lattice Flip alone (a new lattice each weak beat,
-// 0.2 s then 1.75 beats on, random then alternating motions; Orbit and a
-// rod-bending Snake dropped) and Lattice Mix (frenetic mode only).
+
 namespace {
     // Cube Division's look without its pickup: `cells` per side, each a
     // crisp wireframe box at `size` (0..1) of its cell, `light` bright.
@@ -2441,8 +2328,8 @@ void Audio::lattice() {
         const uint8_t inPhrase = audio.beatInPhrase();
         const int position = inPhrase == 255 ? int(clock.beats % 8u) : int(inPhrase);
         // Tempo gate: whole beats held above or below. Only a locked tempo
-        // counts as fast (owner, 2026-12-05: unlocked, the BPM is a guess,
-        // often double on beatless music such as Enya).
+        // counts as fast (unlocked, the BPM is a guess, often double on
+        // beatless music such as Enya).
         if (clock.tick) {
             fastFor = audio.tempoLocked && audio.bpm > fastBpm ? fastFor + 1 : 0;
             slowFor = !audio.tempoLocked || audio.bpm < slowBpm ? slowFor + 1 : 0;

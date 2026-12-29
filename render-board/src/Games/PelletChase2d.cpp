@@ -9,8 +9,8 @@ namespace {
     constexpr int LIVES = 3;
     static_assert(Logic::BYTES <= int(SHARED_APP_MEMORY_BYTES), "maze fits the arena");
 
-    // Colors from the arcade picture the owner chose (2026-12-20).
-    // Owner, 2026-12-20: player and walls as bright as they go, white dots.
+    // Colors from the arcade picture the owner chose.
+    // Owner: player and walls as bright as they go, white dots.
     const CRGB PLAYER(255, 255, 0);
     const CRGB CHASERS[Logic::CHASERS] = {CRGB(255, 0, 0), CRGB(255, 70, 150), CRGB(0, 255, 210), CRGB(255, 80, 0)};
     const CRGB MAZE(0, 0, 255), HOUSE(30, 8, 18), PELLET(110, 110, 110), EYES(110, 110, 130);
@@ -18,7 +18,7 @@ namespace {
     const CRGB SCARED(0, 0, 70);
 
     // A wall light with no open space around it: the inside of a block. It
-    // stays dark, so the maze, dots and chasers stand apart (owner, 2026-12-20).
+    // stays dark, so the maze, dots and chasers stand apart.
     bool inside(const Logic &game, int u, int z) {
         for (int dz = -1; dz <= 1; ++dz) for (int du = -1; du <= 1; ++du) {
             const int nu = u + du, nz = z + dz;
@@ -53,8 +53,8 @@ namespace {
             if (c.state == Logic::EYES) {
                 color = EYES;
             } else if (c.scared) {
-                // Blinks dark blue and white the whole time (owner, 2026-12-20),
-                // three times as fast once it is about to wear off.
+                // Blinks dark blue and white the whole time, three times as
+                // fast once it is about to wear off.
                 const uint32_t left = game.scareLeft();
                 const uint32_t half = left < Logic::FLASH_MS ? 100 : 300;
                 color = (left / half) % 2 ? CRGB(255, 255, 255) : SCARED;

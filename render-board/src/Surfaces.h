@@ -10,7 +10,7 @@
 class Surfaces {
 private:
     // ==========================================
-    // INTERNAL DIRECTORS
+    // Internal directors
     // ==========================================
 
     static void animateSineWaveInternal(uint32_t durationMs, Orientation axis, WaveShape shape, int period, ShaderMode sMode, CRGBPalette16 pal, float waveSpeed) {
@@ -31,7 +31,7 @@ private:
             uCenter = RNDR_CY; vCenter = RNDR_CZ;
         }
 
-        // Normal 1x color clock (owner, 2026-11-30: the old 4x was wrong).
+        // Normal 1x color clock (the old 4x was wrong).
         TextureState tex(sMode, pal, 1.0f);
 
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
@@ -87,7 +87,7 @@ private:
         else if (mode == SPLIT_2026_OPPOSING_Y) { aBot = 1; aTop = 1; outOfPhase = true; } 
         else if (mode == SPLIT_2026_RANDOM) { aBot = random8(3); aTop = random8(3); invBot = (random8(2) == 1); invTop = (random8(2) == 1); outOfPhase = (random8(2) == 1); }
 
-        TextureState tex(sMode, pal, 1.0f); // Normal 1x color clock (owner, 2026-11-30).
+        TextureState tex(sMode, pal, 1.0f); // Normal 1x color clock.
 
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - startTime), durationMs)) {
             uint32_t now = millis(); uint32_t deltaMs = now - lastFrame; lastFrame = now;
@@ -102,8 +102,7 @@ private:
 #endif
    
 
-  // Two rings with a soft edge, full color inside, as What The Helix (Wobbling
-  // Dish Smooth promoted, owner 2026-12-20).
+  // Two rings with a soft edge, full color inside, as What The Helix.
   static void animateWobblingDishInternal(uint32_t durationMs, float rpm, bool intersectCenter) {
     uint32_t startTime = millis(), lastFrame = millis();
 
@@ -117,7 +116,7 @@ private:
     float wobbleSpeed = TWO_PI * (rpm / 60.0f); 
     float ringRadius = fminf((float)RNDR_CX, (float)RNDR_CY) + 0.5f; 
 
-    // THE TILT FIX: Strictly 30 degrees
+    // The tilt fix: Strictly 30 degrees
     float maxTanCap = tanf(30.0f * PI / 180.0f); 
     float maxAllowedTan = intersectCenter ? (RNDR_CZ / ringRadius) : (RNDR_CZ / (2.0f * ringRadius));
     float actualTan = fminf(maxTanCap, maxAllowedTan);
@@ -125,16 +124,16 @@ private:
 
     float kissDistance = intersectCenter ? 0.0f : (2.0f * ringRadius * sinf(tiltAngle));
     
-    // STATIC CONSTANTS
+    // Static constants
     float sinTilt = sinf(-tiltAngle), cosTilt = cosf(-tiltAngle);
     float tanTilt = sinTilt / cosTilt;
     
-    // THE Z=1 FLOOR KISS CALCULATION (FIXED)
+    // The Z=1 floor kiss calculation (fixed)
     // Using absolute sinf() correctly finds the true geometric lowest point of the tilted torus
     float lowestTheoreticalZ = RNDR_CZ - (kissDistance / 2.0f) - (ringRadius * sinf(tiltAngle));
     float zElevation = 1.0f - lowestTheoreticalZ; 
 
-    // PRE-CALCULATED SQUARED BOUNDARIES
+    // Pre-calculated squared boundaries
     const float softEdge = 1.5f;                  // Black this far from the ring's center line.
     const float ringMargin = 2.5f; // Wide enough that no soft edge is cut off.
     const float zMargin = 2.0f;
@@ -160,7 +159,7 @@ private:
         
         clearAll();
 
-        // 1. DRAW THE SLATE GREY BASE FLOOR
+        // 1. Draw the slate grey base floor
         for(uint8_t x = 0; x < RNDR_X; x++){
             for(uint8_t y = 0; y < RNDR_Y; y++){
                 setVoxel(x, y, 0, floorColor); 
@@ -197,7 +196,7 @@ private:
                     float exact_z = RNDR_CZ + zElevation + off - vy1 * tanTilt;
 
                     
-                    // 3. THE RING RAYCASTER
+                    // 3. The ring raycaster
                     int z_min = max(1, (int)floorf(exact_z - zMargin));
                     int z_max = min((int)RNDR_Z - 1, (int)ceilf(exact_z + zMargin));
 
@@ -556,9 +555,9 @@ public:
         }
     };
 
-    // Golden scaffold (owner, 2026-12-18): four quarter-turn copies of a path
-    // whose segments shorten by 1/phi. It turns through every angle, so its lines
-    // are anti-aliased. Its corners are whole lights when square, so there every
+    // Golden scaffold: four quarter-turn copies of a path whose segments
+    // shorten by 1/phi. It turns through every angle, so its lines are
+    // anti-aliased. Its corners are whole lights when square, so there every
     // line lies exactly on a row: full brightness, nothing on its neighbors.
     // (GeometryEngine's drawGoldenScaffoldPlane blurs the square ones too.)
     static void drawScaffold(const GeometryEngine::PlaneFrame3D &plane,float halfU,float halfV,
@@ -743,7 +742,7 @@ public:
                                 figure==1 ? GeometryEngine::Point3{0,u,v} : GeometryEngine::Point3{v,0,u});
                             if (sample && !outside(previous.x,point.x,RNDR_CX) && !outside(previous.y,point.y,RNDR_CY) &&
                                 !outside(previous.z,point.z,RNDR_CZ)) {
-                                // Full value (owner, 2026-12-03, as Pinwheel
+                                // Full value (as Pinwheel
                                 // Arms): lift each Rainbow color so its
                                 // brightest channel is 255 (raw Rainbow peaks
                                 // at 67% on orange, yellow, teal and purple).
@@ -776,7 +775,7 @@ public:
     }
 
     // ==========================================
-    // PURE OVERLOADS (Intent Inference)
+    // Pure overloads (Intent Inference)
     // ==========================================
     
     // --- Hyperbolic Paraboloid ---
@@ -792,8 +791,8 @@ public:
 
     // --- Sine Waves ---
     // Every wave is on whole lights (Sine Wave Crisp promoted after the
-    // BurnCube comparison, owner 2026-12-20). The rocking sheet: a radial wave
-    // tipped around X (its Y edges rise and fall) or around Y.
+    // BurnCube comparison). The rocking sheet: a radial wave tipped around X
+    // (its Y edges rise and fall) or around Y.
     static void drawRockingWave(uint16_t phase, float angle, float amplitude, float angleScale,
                                 bool aroundY, const TextureState &tex) {
         const float sine = sinf(angle), cosine = cosf(angle);
@@ -837,7 +836,7 @@ public:
         const float angleScale = 65536.0f / extent;
         // Leave vertical room for the lifted edge of the rocking sheet.
         const float amplitude = min(RNDR_CZ - 0.5f, extent * 0.28f);
-        TextureState tex(shader, palette, 1.0f); // Normal 1x color clock (owner, 2026-11-30).
+        TextureState tex(shader, palette, 1.0f); // Normal 1x color clock.
         const uint32_t start = millis();
         uint32_t lastFrame = start;
         while (TestDemo::routineTimeRemaining(uint32_t(millis() - start), durationMs)) {

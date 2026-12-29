@@ -25,7 +25,7 @@ public:
         uint8_t speed = 80, intensity = 128, size = 1, color = 4;
         uint8_t arms = 3; // Share the existing particle budget across evenly spaced arms.
         bool starfield = false, trace = false;
-        // Owner, 2026-12-17: tumble in 3D instead of rocking +/-45 degrees.
+        // Tumble in 3D instead of rocking +/-45 degrees.
         // Degrees per second about x, y and z; unequal rates never repeat a pose.
         float tumbleX = 7.0f, tumbleY = 11.0f, tumbleZ = 4.0f;
         float rate = 1.0f; // Turning, tumbling and color together.
@@ -146,8 +146,7 @@ public:
                 }
                 auto color = ColorFromPalette(palette, index);
                 if (settings.starfield) color.nscale8(uint8_t(min(255.0f, 84.0f * p.life / p.decay)));
-                // Each star's nearest light at full color, as Black Hole (tried
-                // 2026-12-21, wanted after seeing it on the BurnCube, 2026-12-26).
+                // Each star's nearest light at full color, as Black Hole.
                 if (!settings.starfield) SoftPoint::draw(display.x, display.y, display.z, PaletteUtils::fullValue(color));
                 else if (size == 0) drawParticlePoint(display, color);
                 else if (settings.trace) drawSmooth(display, color, false);
@@ -157,11 +156,11 @@ public:
     }
 
     // ==========================================
-    // BLACK HOLE (Lissajous Orbits)
+    // Black hole (Lissajous Orbits)
     // ==========================================
     // Inspired by WLED's Black Hole (Stepko, Andrew Tuline).
     // The stars glide between lights at full color instead of hopping; the center
-    // stays one crisp light (Smooth promoted, owner 2026-12-21).
+    // stays one crisp light.
     static void animateBlackHole(uint32_t durationMs, CRGBPalette16 pal, ShaderMode sMode, BlackHoleOrbit orbitStyle = ORBIT_SYNC) {
         uint32_t startTime = millis();
         uint32_t lastFrame = millis();
@@ -184,17 +183,17 @@ public:
 
             tBase += (deltaMs / 1000.0f) * 1.5f; // Global orbit speed scalar
 
-            // 1. VOLUMETRIC FADE (The Comet Trails)
+            // 1. Volumetric fade (The Comet Trails)
             trail.fade(deltaMs);
 
-            // 2. THE SINGULARITY
+            // 2. The singularity
             // A persistent, crisp white dot at the dead center of the array
             int cx = (int)RNDR_CX;
             int cy = (int)RNDR_CY;
             int cz = (int)RNDR_CZ;
             setVoxel(cx, cy, cz, CRGB::White);
 
-            // 3. DRAW ORBITS
+            // 3. Draw orbits
             auto drawOrbit = [&](int count, float radiusMultiplier, int tier) {
                 for (int i = 0; i < count; i++) {
                     uint16_t phaseX, phaseY, phaseZ;

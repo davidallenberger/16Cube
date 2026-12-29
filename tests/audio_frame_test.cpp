@@ -115,7 +115,7 @@ int main() {
     RemoteInputs::beginFrame();
     assert(RemoteInputs::audio().beatAngle(10) != frozenAngle);
 
-    // Quiet packets keep audio fresh without making an OLD event fresh.
+    // Quiet packets keep audio fresh without making an old event fresh.
     ++payload.attackCount;
     payload.attackStrength = 200;
     payload.attackBands = 0x8000;
@@ -162,7 +162,7 @@ int main() {
     assert(RemoteInputs::audio().fftResult[7] == 0);
 
     // Production clock: ten beats take five seconds at 120 BPM. Once locked,
-    // check the FULL multi-beat cycle, not ten repetitions of one beat phase.
+    // check the full multi-beat cycle, not ten repetitions of one beat phase.
     // v4 flag reaches the flat frame only while the audio is fresh.
     {
         AudioFrameClock flagClock;
@@ -224,7 +224,7 @@ int main() {
         for (uint32_t time = 0; time <= 16000; time += 10) {
             const uint32_t beat = time / 500;
             // Phrase origin 3 beats in, then (from 10 s) one beat later, so each
-            // beat's place drops by one: the count must jump FORWARD 7 beats,
+            // beat's place drops by one: the count must jump forward 7 beats,
             // not back 1.
             const uint32_t origin = time < 10000 ? 3 : 4;
             music.tempoPhase = uint16_t((time % 500) * 65536u / 500);
@@ -258,8 +258,8 @@ int main() {
         music.tempoFlags = AUDIO_ACTIVE;
         assert(clock.update(music, true, 16010, 16010).beatInPhrase() == 255);
     }
-    // Section scale (NEW only): drops unchanged, breakdowns smaller, faint
-    // levels kept, unscaled() restores what was sent, OLD frames untouched.
+    // Section scale (corrected spectrum only): drops unchanged, breakdowns smaller, faint
+    // levels kept, unscaled() restores what was sent, old frames untouched.
     {
         AudioFrameClock scaleClock;
         AudioPayload music = payload;
@@ -277,7 +277,7 @@ int main() {
         music.intensity = 90; // Half the knee: scale 0.725.
         frame = scaleClock.update(music, true, 20, 20);
         assert(frame.volumeSm == 73);
-        music.tempoFlags = AUDIO_ACTIVE; // OLD: intensity is not sent, nothing scales.
+        music.tempoFlags = AUDIO_ACTIVE; // Old: intensity is not sent, nothing scales.
         music.intensity = 0;
         assert(scaleClock.update(music, true, 30, 30).volumeSm == 100);
         music.tempoFlags = AUDIO_ACTIVE | SPECTRUM_CORRECTED;
@@ -285,9 +285,9 @@ int main() {
         assert(scaleClock.update(music, true, 40, 40).volumeSm == 100);
         RemoteInputs::Detail::sectionScale().enabled = true;
     }
-    // NEW frames: the command board's unified hit detector already decided,
+    // New frames: the command board's unified hit detector already decided,
     // so any published group hit is admitted at every positive sensitivity
-    // (no render-side re-thresholding); 0 still turns hits off. OLD frames
+    // (no render-side re-thresholding); 0 still turns hits off. Old frames
     // keep the relative-strength threshold.
     {
         RemoteInputs::AudioFrame newFrame;

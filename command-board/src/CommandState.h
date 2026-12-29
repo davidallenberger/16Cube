@@ -20,7 +20,7 @@ struct CommandSnapshot {
 namespace CommandState {
     void begin();
     void selectMode(CubinaWire::Mode mode); // increments demand revision, clears stale data
-    // Request the next visual in the SAME mode, preserving live acquisition data,
+    // Request the next visual in the same mode, preserving live acquisition data,
     // readiness, capture time, and pending input events. Acquisition task only.
     // back = previous routine instead of next.
     void repeatModeDemand(bool back = false);

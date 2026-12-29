@@ -1,7 +1,7 @@
-// The animations as the phone pages list them: group, name and one sentence
-// (owner, 2026-12-21). Included by TestDemo.cpp inside its namespace. Order
-// does not matter; tests/card_index_test.py checks that every enabled card
-// is here once. Plain text: no quotes or backslashes.
+// The animations as the phone pages list them: group, name and one sentence.
+// Included by TestDemo.cpp inside its namespace. Order does not matter;
+// tests/card_index_test.py checks that every enabled card is here once. Plain
+// text: no quotes or backslashes.
 struct CardText { uint8_t concept; const char *group, *name, *text; };
 constexpr CardText kCardText[] = {
     {CONCEPT_SHAPE_BOX, "Shapes", "Box", "The whole cube filled with moving color"},

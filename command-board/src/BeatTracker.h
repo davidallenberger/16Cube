@@ -5,11 +5,11 @@
 #include <stdint.h>
 #include <string.h>
 
-// NEW beat clock (2026-12-03): an online, causal beat tracker in the style of
+// Beat clock: an online, causal beat tracker in the style of
 // BTrack (Stark/Davies/Plumbley: a cumulative beat score plus a tempo comb on
-// the onset autocorrelation), fed by the same linear band RMS as TempoTracker.
+// the onset autocorrelation), fed by linear band RMS.
 // Tuned offline on 16 owner songs against beat_this beats
-// (tools/audio_replay/rhythm_suite.py): beat F 0.54 -> ~0.80.
+// (tools/audio_replay/rhythm_suite.py): beat F ~0.80.
 //
 // Per hop (256 samples, 122 Hz):
 //   * Onset strength: positive log-band flux of the 16 bands, minus its 1 s
@@ -29,7 +29,7 @@
 //     the next beat is placed on the kicks instead.
 // Work: ~500 multiply-adds per hop for the autocorrelation, ~90 for the
 // score, ~15k every 0.5 s for the tempo and ~16k per beat for the forecast.
-// Memory: ~9 KB, kept OUT of TempoTracker (whose reset copies a temporary).
+// Memory: ~9 KB; allocate it on the heap.
 class BeatTracker {
   public:
     struct Output {
@@ -37,8 +37,8 @@ class BeatTracker {
         float phase = 0.0f;      // 0 at a beat, rising to just below 1 before the next.
         uint32_t beatCount = 0;  // Beats since reset; +1 at every phase wrap.
         float confidence = 0.0f; // 0..1 from tempo salience (not a probability).
-        bool active = false;     // Audible recently (as TempoTracker).
-        bool locked = false;     // Confidence hysteresis, as TempoTracker.
+        bool active = false;     // Audible recently.
+        bool locked = false;     // Confidence, with hysteresis.
         bool beat = false;       // A beat landed this hop.
     };
 
@@ -375,7 +375,7 @@ class BeatTracker {
     // its best point near one period after the last beat.
     //
     // This runs once per beat and costs (1.5 x period)^2 steps: ~14,000 at
-    // 93 BPM, the worst hop of slow songs (live 2026-12-04: Still D.R.E.
+    // 93 BPM, the worst hop of slow songs (live: Still D.R.E.
     // over the 8,192 us hop budget on 66% of lines). The loop is split where
     // it moves from the forecast to the score history, so neither half
     // branches per step; the result is bit-identical to the one loop.

@@ -7,7 +7,7 @@
 #endif
 
 namespace {
-    constexpr int KINDS = 10;  // ShapeType, in its order; TouchPadPage.h's SHAPES too
+    constexpr int KINDS = 10;  // ShapeType, in its order; TouchPadPage.h's shapes too
     constexpr uint32_t FADE_MS = 3000;
     constexpr int MAX_SHAPES = 12;  // the oldest goes when a thirteenth arrives
     const char *const NAMES[KINDS] = {"box", "sphere", "ovoid", "tetrahedron", "octahedron",

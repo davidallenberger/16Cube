@@ -2,9 +2,9 @@
 #include <stdint.h>
 #include <string.h>
 
-// Rules of the 15 puzzle and 2048 (owner, 2026-12-21). No drawing or
-// hardware: tests/face_games_test.cpp plays them. Both boards are 4 x 4,
-// cell 0 top left, cell 15 bottom right.
+// Rules of the 15 puzzle and 2048. No drawing or hardware:
+// tests/face_games_test.cpp plays them. Both boards are 4 x 4, cell 0 top left,
+// cell 15 bottom right.
 namespace TileLogic {
 
 constexpr int SIDE = 4, CELLS = SIDE * SIDE;
@@ -180,12 +180,11 @@ constexpr int PICTURE_COUNT = sizeof(PICTURES) / sizeof(PICTURES[0]);
 
 // Dots: a color for each row. Full value (rule 19).
 static const uint32_t ROW_COLORS[SIDE] = {0xFF0000, 0xFFC800, 0x00FF00, 0x0000FF};
-// 2048 (owner, 2026-12-21): red, orange, yellow, green, blue, indigo, violet,
-// white for 2 to 256. Blue leans to sky and indigo is the LEDs' pure
-// blue, so the two can be told apart. Then patterns: 512 red and blue
-// checks two lights wide (one light each would blur to purple), 1024 rainbow across,
-// 2048 rainbow up and down, 4096 a color that cycles, and past that the
-// cycling color around a white middle.
+// 2048: red, orange, yellow, green, blue, indigo, violet, white for 2 to 256.
+// Blue leans to sky and indigo is the LEDs' pure blue, so the two can be told
+// apart. Then patterns: 512 red and blue checks two lights wide (one light each
+// would blur to purple), 1024 rainbow across, 2048 rainbow up and down, 4096 a
+// color that cycles, and past that the cycling color around a white middle.
 constexpr int PLAIN = 8, CHECKS = 9, ACROSS = 10, UPRIGHT = 11, CYCLE = 12;
 static const uint32_t VALUE_COLORS[PLAIN] = {0xFF0000, 0xFF6400, 0xFFDC00, 0x00FF00, 0x0096FF,
                                              0x1E00FF, 0xAA00FF, 0xFFFFFF};

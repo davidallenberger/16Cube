@@ -144,7 +144,7 @@ static void hop () {
     acquireAudio (false);
 }
 
-// Unified hit detector (NEW): silence never hits; a sharp periodic burst in
+// Unified hit detector (new): silence never hits; a sharp periodic burst in
 // one group hits that group at the burst rate; the same music 20 dB quieter
 // gives the same hits (log onset strength); refractory limits the rate.
 static void hitDetectorChecks() {
@@ -184,7 +184,7 @@ static void hitDetectorChecks() {
     unsigned fastGroups = 0;
     const unsigned limited = run(1.0f, 8.0f, 1, 0.5f, fastGroups); // 8 Hz bursts, 0.5 s refractory
     assert(limited <= 40);
-    // Defaults (owner, 2026-11-29): no pause in any group.
+    // Defaults: no pause in any group.
     const HitDetector::Settings defaults;
     for (float r : defaults.refractorySeconds) assert(r == 0.0f);
     puts("Hit detector passed: silence/steady quiet, per-group hits at burst rate, level independence, refractory.");
@@ -277,7 +277,7 @@ int main () {
     assert (published.volumeRaw == normalVolume);
     assert (published.fftResult[0] > 0);
 
-    // Identical kick-band input on left: the tracker must see each NEW sample once.
+    // Identical kick-band input on left: the tracker must see each new sample once.
     BassKickDetector reference;
     reference.begin (SAMPLING_FREQ, KICK_PHASE_LOW_HZ, KICK_PHASE_HIGH_HZ);
     for (size_t i = 0; i < sampleIndex; ++i) {
@@ -321,7 +321,7 @@ int main () {
     hop ();
     assert (volumeSmFloat < previous && published.volumeRaw == 0);
 
-    // Smoothing is specified in elapsed AUDIO time, independent of FFT size.
+    // Smoothing is specified in elapsed audio time, independent of FFT size.
     const float once = AudioAnalysis::smoothLevel (100, 0, 0.016f, 16, 50);
     float twice = AudioAnalysis::smoothLevel (100, 0, 0.008f, 16, 50);
     twice = AudioAnalysis::smoothLevel (twice, 0, 0.008f, 16, 50);

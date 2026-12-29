@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 namespace RubiksTurn {
-    // Outward direction of each Rubiks::Face: UP DOWN FRONT BACK LEFT RIGHT.
+    // Outward direction of each Rubiks::Face: up down front back left right.
     static const int8_t NORMAL[6][3] = {{0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}, {-1, 0, 0}, {1, 0, 0}};
 
     inline void spin(int axis, int dir, int8_t v[3]) {

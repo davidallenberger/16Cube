@@ -45,9 +45,9 @@ namespace {
         return std::isfinite(gain) ? min(1.0f, max(0.0f, gain)) : Audio::Controls{}.midrangeBoostGain;
     }
 
-    // The midrange boost hand-compensated the old processing path. The new
-    // path's corrected spectrum is judged native: animations tune their own
-    // gain instead of patching the data. OLD keeps the boost for the A/B.
+    // Only for a spectrum the command board has not corrected (its input
+    // correction set to 0). A corrected spectrum is used as it is: animations
+    // tune their own gain instead of patching the data.
     bool midrangeBoostActive(const RemoteInputs::AudioFrame &audio) {
         return Audio::controls().midrangeBoostEnabled && !audio.spectrumCorrected;
     }
@@ -117,42 +117,29 @@ void Audio::animateDriftRose() {
         driftRoseReach, TestDemo::audioRoutineRunning, max(8, spokeCount));
 }
 
-// The comparison copies of Vector Arms and Pinwheel Arms left the audio deck
-// 2026-12-03 (Vector Arms Audio is complete; Pinwheel's original motion was
-// already outstanding). Both stay in the animation deck. In git.
-
-// Pinwheel Static and Pinwheel Static Bright (owner, 2026-12-03): the
-// 10 arms frozen, raw vs full-value Rainbow. Full value won and is now
-// Pinwheel Arms' color (PinwheelLayout); the stills left the deck. In git.
-
-// Fire Audio (complete, owner 2026-12-03; the winner of three versions):
+// Fire Audio:
 // music as energy in a physical system. Volume is the fuel: a quiet song
 // burns low and red, a loud one tall and yellow. Each beat throws a log on:
 // the flame flares, then settles back over ~0.4 s, and a puff of sparks
 // shoots up. Silence lets the fire die out. Strong: the music's impact is
 // 25% larger. Voice: singing warms the flame and lifts it a little.
-// The plain 2026-12-02 version, the Strong-only card and the mid-band voice
-// cue (retired 2026-12-04, below) are in git.
 namespace {
     int fireLastBeat = -1;
     float fireSurge = 0.0f;
     uint32_t fireLastMs = 0;
     int firePendingSparks = 0;
-    // Strong (owner, 2026-12-03): the music's impact 25% larger.
+    // Strong: the music's impact 25% larger.
     float fireVolumeBaseline = -1.0f; // Recent volume fuel, ~12 s memory (a song section).
     constexpr float FIRE_STRONG_GAIN = 1.25f;
-    // Voice (owner, 2026-12-03; voice model since 2026-12-04): singing
-    // warms the flame's colors. The first version read the mid bands'
-    // syllable-rate swing, which replay found to be chance at telling voice
-    // from music (AUC 0.52; tint 18% with and without singing). It now uses
-    // the command board's voice level and syllables (v8, VoiceTracker; AUC
-    // 0.82; tint 25% while singing, 9% without). The owner retired the old
-    // cue 2026-12-04; it is in git.
+    // Voice: singing warms the flame's colors, using the command board's
+    // voice level and syllables (VoiceTracker; AUC 0.82; tint 25% while
+    // singing, 9% without). The mid bands' syllable-rate swing cannot tell
+    // voice from music (AUC 0.52), so do not go back to it.
     float voiceWarmth = 0.0f;
     uint32_t voiceLastMs = 0;
     constexpr float VOICE_MAX_WARMTH = 0.6f; // Cap: a tint, never a recolor.
-    // Each syllable also lifts the flame a little (owner, 2026-12-03): up to
-    // +0.15 fuel, under half a beat's flare, on top of the Strong fuel.
+    // Each syllable also lifts the flame a little: up to +0.15 fuel, under half
+    // a beat's flare, on top of the Strong fuel.
     constexpr float VOICE_LIFT = 0.15f;
     uint8_t fireLastSyllables = 0;
     bool fireSyllablesSeen = false;
@@ -204,7 +191,7 @@ namespace {
         snprintf(detail, sizeof(detail), "%s palette=Fire fuel=%.0f%% surge=%.0f%% baseline=%.0f%% voice=%.0f%% fullVol=%d%s",
                  "Fire Audio", double(fuel * 100.0f), double(fireSurge * 100.0f),
                  double(max(0.0f, fireVolumeBaseline) * 100.0f), double(VOICE_MAX_WARMTH * voiceWarmth * 100.0f),
-                 fullVolume, kicked ? " KICK" : "");
+                 fullVolume, kicked ? " kick" : "");
         Audio::debug(audio, detail);
         return fuel;
     }
@@ -370,8 +357,8 @@ namespace {
 }
 
 // Every audio card reports (source, BPM, volume) even if its routine never
-// calls debug (owner, 2026-12-01: always show the current BPM). Called every
-// frame from keepAudioState; reports only when the card has been silent.
+// calls debug (always show the current BPM). Called every frame from
+// keepAudioState; reports only when the card has been silent.
 void Audio::debugIfQuiet() {
     if (uint32_t(millis() - lastDebugCallMs) >= 600) debug(RemoteInputs::audio());
 }
@@ -495,8 +482,8 @@ void Audio::animatePuddlePeak() {
             controls().maxCubeEdge, controls().puddlePeakDensity);
 }
 
-// Alternate (owner, 2026-12-02): Puddle Peak's burst lands on every beat of
-// the beat clock instead of on detected peaks; size still follows volume.
+// Alternate: Puddle Peak's burst lands on every beat of the beat clock instead
+// of on detected peaks; size still follows volume.
 void Audio::animatePuddleBeat() {
     puddles(true, PuddleShape(random(3)), controls().peakAttackSensitivity,
             controls().maxCubeEdge, controls().puddlePeakDensity, true);
@@ -514,7 +501,7 @@ void Audio::puddles(bool peakDetect, PuddleShape shape, float sensitivity, uint8
 
     // Ordinary Puddles' 250-ms exponential fade and frame-rounded 34-ms
     // cadence leave roughly six full-brightness shapes' worth on screen.
-    // Use that as the reference footprint of ONE accepted peak. This is a
+    // Use that as the reference footprint of one accepted peak. This is a
     // starting artistic match, not a promise of identical average occupancy:
     // peak bursts are synchronized to sounds, and can be far apart.
     constexpr float REFERENCE_BURST_SHAPES = 6.0f;
@@ -537,7 +524,7 @@ void Audio::puddles(bool peakDetect, PuddleShape shape, float sensitivity, uint8
 
         if (elapsed > 0) {
             // Match ordinary Puddles' fade, so the two effects differ mainly
-            // in WHEN a line appears rather than in how long it remains.
+            // in when a line appears rather than in how long it remains.
             const float remaining = expf(-float(elapsed) / PUDDLE_FADE_TIME_MS);
             const uint8_t fade = uint8_t(min(255.0f, max(1.0f, 255.0f * (1.0f - remaining))));
             fadeAll(fade);
@@ -571,8 +558,8 @@ void Audio::puddles(bool peakDetect, PuddleShape shape, float sensitivity, uint8
             // Peak uses a separate size gain because its sensitivity controls
             // event admission. Apply the size gain before voxel quantization.
             const float response = peakDetect ? 1.25f : sensitivity;
-            // Puddle Peak is left out of the section scale (2026-11-29 replay:
-            // smaller bursts made it 3-5 points darker in music).
+            // Puddle Peak is left out of the section scale (smaller bursts made
+            // it 3-5 points darker in music).
             const uint8_t level = peakDetect ? audio.unscaled().volumeSm : audio.volumeSm;
             const uint8_t volume = uint8_t(min(255.0f, level * response));
             // Original regime: one solid hue per spawn/burst, retained while
@@ -590,7 +577,7 @@ void Audio::puddles(bool peakDetect, PuddleShape shape, float sensitivity, uint8
             if (peakDetect) {
                 // Preserve the same relative footprint on a smaller canvas.
                 // Compare this shape with its equivalent on the reference
-                // 16^3 cube at the SAME volume. Otherwise a shorter line on a
+                // 16^3 cube at the same volume. Otherwise a shorter line on a
                 // small canvas would incorrectly be counted as a full line.
                 // Size/volume information is retained: quiet sounds still
                 // draw smaller shapes; density does not compensate it away.
@@ -615,7 +602,7 @@ void Audio::puddles(bool peakDetect, PuddleShape shape, float sensitivity, uint8
                 shapeCount = unsigned(ceilf(fminf(requested, float(shapeLimit))));
             }
 
-            // All shapes in this burst appear in this SAME frame. Random
+            // All shapes in this burst appear in this same frame. Random
             // positions add coverage, while their shared spawn time ties them
             // to one audible event. Nothing spawns between accepted events.
             for (unsigned item = 0; item < shapeCount; ++item) {
@@ -666,7 +653,7 @@ void Audio::animateAttackMonitor() {
         }
         clearAll();
         if (flashing) {
-            // Fixed location/size/brightness isolates WHEN an attack arrives.
+            // Fixed location/size/brightness isolates when an attack arrives.
             // The short visible hold is presentation, not another detector.
             for (uint8_t z = RNDR_Z / 2 - 2; z < RNDR_Z / 2 + 2; ++z) {
                 for (uint8_t y = RNDR_Y / 2 - 2; y < RNDR_Y / 2 + 2; ++y) {
@@ -739,9 +726,9 @@ void Audio::animateAudioDataMonitor() {
                 for (uint8_t y = 0; y < RNDR_Y; ++y) setVoxel(x, y, RNDR_Z - 1, CRGB(90, 90, 90));
             }
         }
-        // v8 (try set): a magenta center column as tall as the voice level,
-        // its top white for 80 ms on each syllable; the cube's 4 vertical
-        // edges yellow for 300 ms on each section change (drop).
+        // A magenta center column as tall as the voice level, its top white for
+        // 80 ms on each syllable; the cube's 4 vertical edges yellow for 300 ms
+        // on each section change (drop).
         if (!monitorCountsSeen) {
             monitorSyllables = audio.syllableCount;
             monitorSections = audio.sectionCount;
@@ -965,7 +952,7 @@ void Audio::bpm(BpmSpatialMode mode, float sensitivity) {
         // This divides the shared clock without changing the BPM estimate.
         const uint16_t beatsPerCycle = mode == BPM_CHECKERBOARD ?
             max(uint16_t(1), controls().checkerBeatsPerCycle) : 1;
-        // beatPulse is zero on the beat, so 1 - pulse peaks ON each beat.
+        // beatPulse is zero on the beat, so 1 - pulse peaks on each beat.
         const float onBeat = 1.0f - audio.beatPulse(beatsPerCycle);
         const float cycle = audio.beatAngle(beatsPerCycle) / 6.283185307f;
         const uint8_t beat = uint8_t(64.0f + onBeat * 191.0f);
@@ -1029,7 +1016,7 @@ void Audio::waverly(ShaderMode mode, CRGBPalette16 palette,
         const float gain = std::isfinite(controls().waverlySensitivity) ?
             min(8.0f, max(0.0f, controls().waverlySensitivity)) : 1.5f;
 
-        // Capture shared events on EVERY display pass, including passes
+        // Capture shared events on every display pass, including passes
         // between slower geometry updates. No private detector or beat ticks.
         // Broad sounds may carry both flags; they refresh one pulse, not two.
         if (audio.midAttack || audio.highAttack) {
@@ -1099,7 +1086,7 @@ void Audio::waverly(ShaderMode mode, CRGBPalette16 palette,
                         const uint8_t mx = RNDR_X - 1 - x;
                         const uint8_t my = RNDR_Y - 1 - y;
                         const uint8_t mz = RNDR_Z - 1 - z;
-                        // Copy the COLOR with the geometry, preserving exact
+                        // Copy the color with the geometry, preserving exact
                         // full-inversion symmetry for every texture choice.
                         CRGB lower = getVoxel(x, y, z);
                         lower += color;
@@ -1146,10 +1133,9 @@ namespace {
 // Inspired by WLED's Funky Plank (adapted there by Will Tatam).
 void Audio::animateFunkyPlank() {
     constexpr uint32_t rowPeriodMs = 64;
-    // Lower bounds. OLD keeps the range seen in the original ADC log. NEW
-    // (corrected spectrum) uses the reference-song spread so every color is
-    // used and the top one is rare (about 10/15/15/15/15/12/10/8 percent).
-    // Provisional until the third audition song is in.
+    // Lower bounds. For a corrected spectrum they follow the reference songs'
+    // spread, so every color is used and the top one is rare (about
+    // 10/15/15/15/15/12/10/8 percent).
     constexpr uint8_t oldBucketStarts[] = {7, 12, 20, 28, 36, 44, 52};
     constexpr uint8_t newBucketStarts[] = {22, 31, 38, 44, 51, 61, 78};
     // Stronger reads brighter: deep indigo up through warm white, so a loud
@@ -1168,8 +1154,8 @@ void Audio::animateFunkyPlank() {
         const uint32_t now = millis();
         if (uint32_t(now - lastRowMs) >= rowPeriodMs) {
             lastRowMs = now;
-            // Left out of the section scale (2026-11-29 replay): its level
-            // buckets left breakdowns dark ~1% of music time (0.1% unscaled).
+            // Left out of the section scale: its level buckets left breakdowns
+            // dark ~1% of music time (0.1% unscaled).
             const auto audio = RemoteInputs::audio().unscaled();
             uint8_t bins[16];
             const bool compensated = displaySpectrum(audio, bins);
@@ -1188,8 +1174,8 @@ void Audio::animateFunkyPlank() {
                 levels[group] = level;
                 buckets[group] = bucketNames[bucket];
             }
-            // Sign of life (owner, 2026-11-29): where a row is dark, the rim
-            // outline (top and bottom rings, four corner columns) stays dimly lit.
+            // Sign of life: where a row is dark, the rim outline (top and
+            // bottom rings, four corner columns) stays dimly lit.
             const CRGB outline(10, 10, 28);
             for (int y = 0; y < RNDR_Y; ++y) {
                 for (int x = 0; x < RNDR_X; ++x) {
@@ -1294,8 +1280,8 @@ void Audio::frequencyPlanes(bool discs) {
 
 void Audio::frequencyCubes() { frequencyCubes(false); }
 
-// Alternate (owner, 2026-12-02): `inward` anchors each band's cube at the
-// cube's outer corner, so the 8 cubes grow from the corners toward the center.
+// Alternate: `inward` anchors each band's cube at the cube's outer corner, so
+// the 8 cubes grow from the corners toward the center.
 void Audio::frequencyCubes(bool inward) {
     constexpr int noiseFloor = 6;
     constexpr uint32_t rainbowEight[] = {
@@ -1368,11 +1354,11 @@ void Audio::freqwave(FreqwaveShape shape) {
     constexpr int quietVolume = 2;
     const float halfSpan = min(RNDR_CX, min(RNDR_CY, RNDR_CZ));
     const float smoothVoxelsPerMs = 0.008f * halfSpan / 7.5f;
-    // Spheres keep growing past the faces (owner, 2026-12-01): full
-    // brightness until they touch the nearest face, then fading to nothing
-    // as they reach the corners, so the wave seems to carry on out of the
-    // cube (on the faces: circles widening to the edges, then into the
-    // corners). Was: removed at 8 lights with a one-light fade.
+    // Spheres keep growing past the faces: full brightness until they touch the
+    // nearest face, then fading to nothing as they reach the corners, so the
+    // wave seems to carry on out of the cube (on the faces: circles widening to
+    // the edges, then into the corners). Was: removed at 8 lights with a
+    // one-light fade.
     const float sphereFadeStart = halfSpan;
     const float sphereExit = sqrtf(RNDR_CX * RNDR_CX + RNDR_CY * RNDR_CY + RNDR_CZ * RNDR_CZ) + 0.5f;
     constexpr int historySize = 16;
@@ -1443,8 +1429,8 @@ void Audio::freqwave(FreqwaveShape shape) {
             fronts[frontCount++] = {drawRadius, color};
         }
         clearAll();
-        // Sign of life (owner, 2026-11-29): the smallest shape stays dimly lit
-        // at the center in the last emitted color (dim white before any).
+        // Sign of life: the smallest shape stays dimly lit at the center in the
+        // last emitted color (dim white before any).
         {
             CRGB core = lastColor;
             core.nscale8(40);
@@ -1676,9 +1662,6 @@ void Audio::drawGeqBars(bool inward) {
 
 namespace {
 enum class CornerFront { Plane, Sphere, Box };
-
-// A peak-sized, discharging, beat-timed trial was auditioned and dropped
-// 2026-11-28 (owner kept this look); see git history before 2026-11-28.
 void drawCornerBurst(CornerFront shape) {
     enum class Phase { Waiting, Crest, Traveling };
     constexpr int farX = RNDR_X - 1, farY = RNDR_Y - 1, farZ = RNDR_Z - 1;
@@ -1718,9 +1701,9 @@ void drawCornerBurst(CornerFront shape) {
     while (TestDemo::audioRoutineRunning()) {
         const auto audio = RemoteInputs::audio();
         const uint32_t now = millis();
-        // Left out of the section scale (2026-11-29 replay): scaled, its
-        // fronts stopped launching in breakdowns and the cube went dark in
-        // 11-14% of music time (5-9% unscaled).
+        // Left out of the section scale: scaled, its fronts stopped launching
+        // in breakdowns and the cube went dark in 11-14% of music time (5-9%
+        // unscaled).
         const int volume = audio.unscaled().volumeSm;
         const float fill = attachedDepth(volume);
         const CRGB rainbow = CHSV(uint8_t(uint32_t(now - started) / 25), 255, 255);

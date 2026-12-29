@@ -30,7 +30,7 @@ public:
         float hotParticleRadius = 1.55f; // Hot particles overlap, then narrow as they cool.
         bool logTiming = true;
         uint8_t turbulence = 120; // Local rolling motion through the body of the flame.
-        // Audio hooks (Fire Audio, 2026-12-02). All optional: null keeps the
+        // Audio hooks (Fire Audio). All optional: null keeps the
         // timed animation exactly as before.
         bool (*keepRunning)() = nullptr; // Replaces the timer.
         float (*fuel)() = nullptr;       // 0-1.25 per step: share of launches kept, and flame height (above 1: taller and hotter).
