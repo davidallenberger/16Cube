@@ -61,51 +61,50 @@ audition has its own per-palette Next stepping.
 | 31 | Pipes | Streamers.h | Independent vertical pipe motion with its own coloring. |
 | 32 | Waffles (was Recursive Cube) | Surfaces.h / GeometryEngine.h | Eight synchronized crisp rainbow mice; immediate start and deeper recursive rectangles. Faster drawing 2026-12-26, same picture. Its own 40 ms frame wait removed. |
 | 33 | Wild Mouse | Streamers.h | Wandering heads with solid or independently selected palette materials. |
-| 34 | PS Spray | Streamers.h | Disabled (owner 2026-12-17: a mess at both cube sizes). Position and aim randomized on entry. |
-| 35 | Comets | Streamers.h | Volume-scaled 3D heads with fading rainbow trails. |
-| 36 | Drift Rose 3D | Streamers.h | Non-audio shared irregular petal/rose geometry; full-value Rainbow and a partial (0.35) brightness boost for each anti-aliased point, 1.75x the light (Brighter promoted, owner 2026-12-21). A full boost flickered. The audio Drift Rose Volume is unchanged. |
-| 37 | Vector Arms | Streamers.h | Vector-driven arms with its preserved color treatment. |
-| 38 | Plasma Arms | Streamers.h | Rainbow plasma-field arm presentation. |
-| 39 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; full disc tumbling slowly in 3D, sized each frame to fill the cube (owner 2026-12-17; was a +/-45 degree rock). Each star's nearest light is at full brightness and full-value color, as Black Hole: about 1.7 to 2 times the light (tried and dropped 2026-12-21; promoted after seeing Galaxy on the BurnCube, owner 2026-12-26). BurnCube only: 125% speed (owner 2026-12-21). |
-| 40 | Black Hole | Swirls.h | Orbital stars around the center, distinct from PS Galaxy: they glide between lights at full color (`SoftPoint.h`); full-value Rainbow; the center stays one crisp light (Smooth promoted, original deleted, owner 2026-12-21). |
-| 41 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
-| 42 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |
-| 43 | Tornado | Swirls.h | Spinning funnel/helix geometry with selected palette. Drew about 10 frames a second until 2026-12-23, too few to follow its arms. |
-| 44 | Atomic Orbits | Swirls.h | Four rainbow-traced orbits, central cycling sphere, shared tumble/ellipse renderer. |
-| 45 | Ribbons (was Coprime Weave) | Surfaces.h / GeometryEngine.h | Three broad ribbons with 2.5/3.5/5.5-second periods and shared tumble. |
-| 46 | Pinwheel Arms (was Prime Symmetry) | Surfaces.h / GeometryEngine.h | Interacting 3/5/7-arm figures in orthogonal planes. Faster drawing 2026-12-26, same picture. Its own 40 ms frame wait removed. |
-| 47 | Growing Pinwheel (was Pinwheel Arms) | Swirls.h | Progressive 4 → 6 → 8 → 10 arms with transitions. |
-| 48 | Atom Smasher | Explosions.h | Incoming particles meet and launch a destruction burst. |
-| 49 | Fireworks | Explosions.h | Random selection across the implemented burst families. |
-| 50 | PS Impact | Explosions.h | Falling colored meteor, kinetic tail, and floor splash. |
-| 51 | Scatter-Gather (was Vapor Burst / Reform) | SculptureBurst.h / ParticleEngine.h / GeometryEngine.h | Complete: 170 independent ballistic sparks explode and reform; full-value rainbow, 2.4s motion / 0.6s hold. |
-| 52 | Flying Boxes | Boxes.h | Moving box with newly selected materials during its lifecycle. |
-| 53 | Voronoi | Boxes.h / TextureEngine.h | Original fractured crystal treatment at 1×; fixed full-value Rainbow colors. Faster drawing 2026-12-26, same picture. |
-| 54 | Kaleidoscope | Kaleidoscope.h / GeometryEngine.h | 50/50 hexagon/star or hexagon/diamond on entry; six interleaved outward-expanding contours, 1.25-voxel boundary blend. Slow on purpose (0.8 layers a second); the shape math is worked out once per run. |
-| 55 | Lattice (was Box: XOR Lattice; renamed by owner 2026-12-21) | Boxes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. Faster drawing 2026-12-26, same picture. |
-| 56 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes, on the clock since 2026-12-23, moving faces anti-aliased (owner idea, chosen over crisp on the desktop 2026-12-23, for both cubes; go back to crisp if it bothers on the BurnCube). |
-| 57 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. No wait between frames since 2026-12-23 (owner). |
-| 58 | Bouncing Balls | Balls.h | Strand-oriented bouncing scene, one ball per floor column; not the same as Bouncing Ball. Each ball is colored by a still Spatial Gradient of the palette at full value (owner, 2026-12-18; before, all balls shared one palette color). |
-| 59 | PS Box | Balls.h | 200 reference balls; 250 ms displayed-color transition. |
-| 60 | Bouncing Ball | Balls.h | Multiple material-bearing bodies; gravity, contacts, bounded energy reinjection. No wait between frames since 2026-12-23 (owner). |
-| 61 | Lava Lamp | Balls.h | Palette-colored evolving volumetric blobs/metaballs; speed 1.0x or 0.3x (the 2.5x choice was removed, owner 2026-12-17). |
-| 62 | Color Twinkles | Patterns.h | Independent colored sparkle/twinkle population. |
-| 63 | Rain | Patterns.h | Falling textured/colored rain presentation. On the clock since 2026-12-23. |
-| 64 | Random Fall | Patterns.h | Falling points with a faster return journey. On the clock since 2026-12-23. |
-| 65 | Breathing (was BPM Volumetric) | Patterns.h | Ambient musical-rate mathematical pulse pattern; not live audio input. |
-| 66 | The Matrix | Patterns.h | Original narrow green rain trails with pale tips. |
-| 67 | PS Fire | Flows.h | Compact hot embers, floor-area emitters, shared wind and local turbulence. |
-| 68 | PS Waterfall | Flows.h | Existing approved particle Waterfall; procedural trial removed. |
-| 69 | PS Volcano | Flows.h | Deck sets plumeWidthScale=1.5; single wider jet. |
-| 70 | Eye of Sauron | EyeOfSauron.h | Radial fire with black through-volume pupil. |
-| 71 | Tetris | Games/ | Autonomous Tetris animation; distinct from interactive registry app. |
-| 72 | Rubiks Cube | Games/ | Autonomous scramble-and-solve show. |
-| 73 | Text: F Yeah | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 74 | Text: Just Yes | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 75 | Text: Cubina | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 76 | Text: Pizza | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
-| 77 | Icons: CW | Letters.cpp / Icons.cpp | Clockwise wrapped icon sequence. |
-| 78 | Text: FYB | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 34 | Comets | Streamers.h | Volume-scaled 3D heads with fading rainbow trails. |
+| 35 | Drift Rose 3D | Streamers.h | Non-audio shared irregular petal/rose geometry; full-value Rainbow and a partial (0.35) brightness boost for each anti-aliased point, 1.75x the light (Brighter promoted, owner 2026-12-21). A full boost flickered. The audio Drift Rose Volume is unchanged. |
+| 36 | Vector Arms | Streamers.h | Vector-driven arms with its preserved color treatment. |
+| 37 | Plasma Arms | Streamers.h | Rainbow plasma-field arm presentation. |
+| 38 | PS Galaxy | Swirls.h | Two or three spiral arms chosen equally; full disc tumbling slowly in 3D, sized each frame to fill the cube (owner 2026-12-17; was a +/-45 degree rock). Each star's nearest light is at full brightness and full-value color, as Black Hole: about 1.7 to 2 times the light (tried and dropped 2026-12-21; promoted after seeing Galaxy on the BurnCube, owner 2026-12-26). BurnCube only: 125% speed (owner 2026-12-21). |
+| 39 | Black Hole | Swirls.h | Orbital stars around the center, distinct from PS Galaxy: they glide between lights at full color (`SoftPoint.h`); full-value Rainbow; the center stays one crisp light (Smooth promoted, original deleted, owner 2026-12-21). |
+| 40 | PS Attractor | Swirls.h | Deck enables AgeColor; Move/Swallow remain off. |
+| 41 | Cyclone | Swirls.h | Organized winding streamers; volume-based footprint. |
+| 42 | Tornado | Swirls.h | Spinning funnel/helix geometry with selected palette. Drew about 10 frames a second until 2026-12-23, too few to follow its arms. |
+| 43 | Atomic Orbits | Swirls.h | Four rainbow-traced orbits, central cycling sphere, shared tumble/ellipse renderer. |
+| 44 | Ribbons (was Coprime Weave) | Surfaces.h / GeometryEngine.h | Three broad ribbons with 2.5/3.5/5.5-second periods and shared tumble. |
+| 45 | Pinwheel Arms (was Prime Symmetry) | Surfaces.h / GeometryEngine.h | Interacting 3/5/7-arm figures in orthogonal planes. Faster drawing 2026-12-26, same picture. Its own 40 ms frame wait removed. |
+| 46 | Growing Pinwheel (was Pinwheel Arms) | Swirls.h | Progressive 4 → 6 → 8 → 10 arms with transitions. |
+| 47 | Atom Smasher | Explosions.h | Incoming particles meet and launch a destruction burst. |
+| 48 | Fireworks | Explosions.h | Random selection across the implemented burst families. |
+| 49 | PS Impact | Explosions.h | Falling colored meteor, kinetic tail, and floor splash. |
+| 50 | Scatter-Gather (was Vapor Burst / Reform) | SculptureBurst.h / ParticleEngine.h / GeometryEngine.h | Complete: 170 independent ballistic sparks explode and reform; full-value rainbow, 2.4s motion / 0.6s hold. |
+| 51 | Flying Boxes | Boxes.h | Moving box with newly selected materials during its lifecycle. |
+| 52 | Voronoi | Boxes.h / TextureEngine.h | Original fractured crystal treatment at 1×; fixed full-value Rainbow colors. Faster drawing 2026-12-26, same picture. |
+| 53 | Kaleidoscope | Kaleidoscope.h / GeometryEngine.h | 50/50 hexagon/star or hexagon/diamond on entry; six interleaved outward-expanding contours, 1.25-voxel boundary blend. Slow on purpose (0.8 layers a second); the shape math is worked out once per run. |
+| 54 | Lattice (was Box: XOR Lattice; renamed by owner 2026-12-21) | Boxes.h / TextureEngine.h | Rainbow/Party only; integer block shifts with 400 ms crossfades. Faster drawing 2026-12-26, same picture. |
+| 55 | Moving Boxes | Boxes.h | Multiple independently painted moving boxes, on the clock since 2026-12-23, moving faces anti-aliased (owner idea, chosen over crisp on the desktop 2026-12-23, for both cubes; go back to crisp if it bothers on the BurnCube). |
+| 56 | Rolling Ball | Balls.h | Textured moving sphere, solid or shell. No wait between frames since 2026-12-23 (owner). |
+| 57 | Bouncing Balls | Balls.h | Strand-oriented bouncing scene, one ball per floor column; not the same as Bouncing Ball. Each ball is colored by a still Spatial Gradient of the palette at full value (owner, 2026-12-18; before, all balls shared one palette color). |
+| 58 | PS Box | Balls.h | 200 reference balls; 250 ms displayed-color transition. |
+| 59 | Bouncing Ball | Balls.h | Multiple material-bearing bodies; gravity, contacts, bounded energy reinjection. No wait between frames since 2026-12-23 (owner). |
+| 60 | Lava Lamp | Balls.h | Palette-colored evolving volumetric blobs/metaballs; speed 1.0x or 0.3x (the 2.5x choice was removed, owner 2026-12-17). |
+| 61 | Color Twinkles | Patterns.h | Independent colored sparkle/twinkle population. |
+| 62 | Rain | Patterns.h | Falling textured/colored rain presentation. On the clock since 2026-12-23. |
+| 63 | Random Fall | Patterns.h | Falling points with a faster return journey. On the clock since 2026-12-23. |
+| 64 | Breathing (was BPM Volumetric) | Patterns.h | Ambient musical-rate mathematical pulse pattern; not live audio input. |
+| 65 | The Matrix | Patterns.h | Original narrow green rain trails with pale tips. |
+| 66 | PS Fire | Flows.h | Compact hot embers, floor-area emitters, shared wind and local turbulence. |
+| 67 | PS Waterfall | Flows.h | Existing approved particle Waterfall; procedural trial removed. |
+| 68 | PS Volcano | Flows.h | Deck sets plumeWidthScale=1.5; single wider jet. |
+| 69 | Eye of Sauron | EyeOfSauron.h | Radial fire with black through-volume pupil. |
+| 70 | Tetris | Games/ | Autonomous Tetris animation; distinct from interactive registry app. |
+| 71 | Rubiks Cube | Games/ | Autonomous scramble-and-solve show. |
+| 72 | Text: F Yeah | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 73 | Text: Just Yes | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 74 | Text: Cubina | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 75 | Text: Pizza | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
+| 76 | Icons: CW | Letters.cpp / Icons.cpp | Clockwise wrapped icon sequence. |
+| 77 | Text: FYB | Letters.cpp / Icons.cpp | Fixed text/icon marquee with dimmed textured background. |
 | Disabled | Ovoid | Shapes.h (disabled) |  |
 | Disabled | Torus | Shapes.h (disabled) |  |
 | Disabled | Icons: CCW | TestDemo.cpp / retained experiment |  |
@@ -325,7 +324,7 @@ scaffold auditions below.
 ## Recursive scaffold auditions
 
 **Recursive Cube** and **Wild Mouse** are adjacent at Wild Mouse's original
-Streamers position: **Pipes → Recursive Cube → Wild Mouse → PS Spray**.
+Streamers position: **Pipes → Recursive Cube → Wild Mouse → Comets**.
 **Fibonacci Scaffold** follows **DNA Spiral** and precedes Chunchun
 (Liss). The spiral variant is disabled (owner, 2026-12-03); every sweep uses
 the scaffold. Spiral sweep and geometry code remain available for later.

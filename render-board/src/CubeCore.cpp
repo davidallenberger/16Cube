@@ -605,12 +605,6 @@ void getPerimeterCoords(uint8_t p, uint8_t& u, uint8_t& w) {
 #endif
 }
 
-void setVoxelByAxis(uint8_t u, uint8_t w, uint8_t h, uint8_t axis, CRGB color) {
-    if (axis == 1) setVoxel(u, h, w, color);
-    else if (axis == 0) setVoxel(h, u, w, color);
-    else setVoxel(u, w, h, color);
-}
-
 void fadeAll(uint8_t fadeAmt) {
 #ifdef HARDWARE_BURNCUBE
   for (uint8_t n = 0; n < 8; ++n) {

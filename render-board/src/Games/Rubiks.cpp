@@ -542,20 +542,6 @@ void Rubiks::playStartBlink(uint16_t interval_ms) {
     }
 }
 
-void Rubiks::testInitialState() {
-    init(); 
-    
-    uint32_t start_time = millis();
-    while (millis() - start_time < 30000) {
-        drawStaticCube();
-        showCube();
-        delay(15); 
-    }
-    
-    clearAll();
-    showCube();
-}
-
 void Rubiks::run() {
     init();
 #if CUBINA_WEB_REMOTE

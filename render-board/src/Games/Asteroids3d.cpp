@@ -43,19 +43,6 @@ static void wrapBoundary(float& val, float maxVal) {
     while (val >= maxVal) val -= maxVal;
 }
 
-static void rotate3D(float& x, float& y, float& z, float pPitch, float pYaw) {
-    // 1. Rotate around Y axis (Pitch)
-    float x1 = x * cos(pPitch) - z * sin(pPitch);
-    float z1 = x * sin(pPitch) + z * cos(pPitch);
-    float y1 = y;
-    
-    // 2. Rotate around Z axis (Yaw)
-    float x2 = x1 * cos(pYaw) - y1 * sin(pYaw);
-    float y2 = x1 * sin(pYaw) + y1 * cos(pYaw);
-    
-    x = x2; y = y2; z = z1;
-}
-
 // =========================================================================
 //                          GAME ENGINE LOGIC
 // =========================================================================

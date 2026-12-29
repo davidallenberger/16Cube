@@ -108,7 +108,7 @@ permission. Direct palette loads (the former Palette Audition card) are not filt
 Not every effect uses the general catalog. Fixed Rainbow/ROYGBIV, fire heat,
 paired component colors, ocean water, and per-particle hue policies remain
 intentional. Waverly keeps its own approved Rainbow/Party/native looks.
-Plasma Arms, Vector Arms, Drift Rose, Comets, Spray, Pipes, Ghost Rider, DNA,
+Plasma Arms, Vector Arms, Drift Rose, Comets, Pipes, Ghost Rider, DNA,
 and other self-managed effects have their own policies; enabling WLED does
 not rewrite their internal palettes. The active dispatch and implementation
 are the source of truth; an opening “Internal” label is not proof of a random

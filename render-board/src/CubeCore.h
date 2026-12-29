@@ -101,7 +101,6 @@ CRGB getVoxel(uint8_t x, uint8_t y, uint8_t z);
 void getPerimeterCoords(uint8_t p, uint8_t& u, uint8_t& w);
 
 // Globally available perimeter-to-3D axis mapping
-void setVoxelByAxis(uint8_t u, uint8_t w, uint8_t h, uint8_t axis, CRGB color);
 
 // Debugging
 void debugVoxel(uint8_t x, uint8_t y, uint8_t z);

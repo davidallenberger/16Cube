@@ -155,23 +155,6 @@ namespace GeometryEngine {
         return sqrtf(radial*radial+height*height)-tubeRadius;
     }
 
-    // Finite undulating sheet, with gradient-corrected normal distance so
-    // crest slopes do not change its apparent thickness. Inputs use voxels.
-    inline float wavePatchDistance(Point3 p,Point3 center,Point3 u,Point3 v,
-                                   float halfU,float halfV,float amplitude,float phase,float thickness) {
-        const float x=p.x-center.x,y=p.y-center.y,z=p.z-center.z;
-        const float a=x*u.x+y*u.y+z*u.z,b=x*v.x+y*v.y+z*v.z;
-        const Point3 n{u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x};
-        const float c=x*n.x+y*n.y+z*n.z;
-        const float first=.34f*a+phase,second=.27f*b-.7f*phase;
-        const float height=amplitude*(.65f*sinf(first)+.35f*sinf(second));
-        const float da=amplitude*.65f*.34f*cosf(first),db=amplitude*.35f*.27f*cosf(second);
-        const float normal=max(0.0f,fabsf(c-height)/sqrtf(1+da*da+db*db)-thickness);
-        const float edgeU=max(0.0f,fabsf(a)-halfU),edgeV=max(0.0f,fabsf(b)-halfV);
-        return sqrtf(normal*normal+edgeU*edgeU+edgeV*edgeV);
-    }
-
-
     // Explicit one-voxel point for crisp grid-aligned paths. Round once, with
     // no fractional halo; retain a whole hue when samples share the voxel.
     inline void drawCrispVoxel(Point3 p, CRGB color) {
@@ -259,15 +242,6 @@ namespace GeometryEngine {
             const float angleA=twistA*sinf(1.8f*zz+phaseA),ca=cosf(angleA),sa=sinf(angleA),da=1.8f*twistA*cosf(1.8f*zz+phaseA);
             const float qx=ca*x+sa*yy,qy=-sa*x+ca*yy;
             return {{qx,qy,zz},add(add(mul(jx,ca),jyy,sa),jzz,qy*da),add(add(mul(jx,-sa),jyy,ca),jzz,-qx*da),jzz};
-        }
-        Point3 materialPoint(Point3 p) const {
-            const float px=constrain(p.x/extent,-.99999f,.99999f),py=constrain(p.y/extent,-.99999f,.99999f),pz=constrain(p.z/extent,-.99999f,.99999f);
-            const Point3 s{px/(sqrtf(1-px*px)*Compact),py/(sqrtf(1-py*py)*Compact),pz/(sqrtf(1-pz*pz)*Compact)};
-            float x=s.x*u.x+s.y*u.y+s.z*u.z,y=s.x*v.x+s.y*v.y+s.z*v.z,z=s.x*w.x+s.y*w.y+s.z*w.z;
-            y-=d*sinf(2.5f*x+pd);x-=c*sinf(2.5f*z+pc);z-=a*sinf(2*x+pa)+b*sinf(2*y+pb);
-            const float angleB=twistB*sinf(1.8f*x+phaseB),cb=cosf(angleB),sb=sinf(angleB),yy=cb*y+sb*z,zz=-sb*y+cb*z;
-            const float angleA=twistA*sinf(1.8f*zz+phaseA),ca=cosf(angleA),sa=sinf(angleA);
-            return {ca*x+sa*yy,-sa*x+ca*yy,zz};
         }
         Point3 worldPoint(Point3 q) const {
             const float aa=twistA*sinf(1.8f*q.z+phaseA),ca=cosf(aa),sa=sinf(aa);
@@ -556,58 +530,6 @@ namespace GeometryEngine {
             }
         }
         return lit;
-    }
-
-    // Opt-in cleanup for a single continuous object sampled on a coarse grid.
-    // Four caller-owned bit masks, no heap/stack frame or full-color copy; retains the largest
-    // face-connected component and removes detached raster/AA specks.
-    inline unsigned keepLargestVoxelComponent(uint8_t* scratch,uint8_t minimumCoreBrightness=1) {
-        constexpr unsigned Count=RNDR_X*RNDR_Y*RNDR_Z,Bytes=(Count+7)/8;
-        if(!scratch)return 0;
-        uint8_t* remaining=scratch;uint8_t* component=scratch+Bytes;
-        uint8_t* largest=scratch+2*Bytes;uint8_t* all=scratch+3*Bytes;
-        for(unsigned i=0;i<4*Bytes;++i)scratch[i]=0;
-        const auto has=[](const uint8_t* bits,unsigned i){return (bits[i>>3]>>(i&7))&1;};
-        const auto mark=[](uint8_t* bits,unsigned i){bits[i>>3]|=uint8_t(1u<<(i&7));};
-        const auto remove=[](uint8_t* bits,unsigned i){bits[i>>3]&=uint8_t(~(1u<<(i&7)));};
-        for(unsigned i=0;i<Count;++i){const CRGB c=getVoxel(i%RNDR_X,(i/RNDR_X)%RNDR_Y,i/(RNDR_X*RNDR_Y));
-            if(c.r||c.g||c.b)mark(all,i);
-            if(max(c.r,max(c.g,c.b))>=minimumCoreBrightness)mark(remaining,i);}
-        unsigned best=0;
-        for(unsigned seed=0;seed<Count;++seed){
-            if(!has(remaining,seed))continue;
-            for(unsigned j=0;j<Bytes;++j)component[j]=0;
-            mark(component,seed);remove(remaining,seed);unsigned size=1;bool changed=true;
-            while(changed){changed=false;
-                for(unsigned sweep=0;sweep<2;++sweep)for(unsigned n=0;n<Count;++n){
-                    const unsigned i=sweep?Count-1-n:n;if(!has(remaining,i))continue;
-                    const unsigned x=i%RNDR_X,y=(i/RNDR_X)%RNDR_Y,z=i/(RNDR_X*RNDR_Y);
-                    const bool adjacent=(x&&has(component,i-1))||(x+1<RNDR_X&&has(component,i+1))||
-                        (y&&has(component,i-RNDR_X))||(y+1<RNDR_Y&&has(component,i+RNDR_X))||
-                        (z&&has(component,i-RNDR_X*RNDR_Y))||(z+1<RNDR_Z&&has(component,i+RNDR_X*RNDR_Y));
-                    if(adjacent){mark(component,i);remove(remaining,i);++size;changed=true;}
-                }
-            }
-            if(size>best){best=size;for(unsigned j=0;j<Bytes;++j)largest[j]=component[j];}
-        }
-        // Keep AA around the chosen core, but do not reattach another bright
-        // island via a barely visible one-voxel bridge.
-        for(unsigned i=0;i<Count;++i){const CRGB color=getVoxel(i%RNDR_X,(i/RNDR_X)%RNDR_Y,i/(RNDR_X*RNDR_Y));
-            if(max(color.r,max(color.g,color.b))>=minimumCoreBrightness&&!has(largest,i))remove(all,i);}
-        bool changed=true;
-        while(changed){changed=false;
-            for(unsigned sweep=0;sweep<2;++sweep)for(unsigned n=0;n<Count;++n){
-                const unsigned i=sweep?Count-1-n:n;if(!has(all,i)||has(largest,i))continue;
-                const unsigned x=i%RNDR_X,y=(i/RNDR_X)%RNDR_Y,z=i/(RNDR_X*RNDR_Y);
-                if((x&&has(largest,i-1))||(x+1<RNDR_X&&has(largest,i+1))||
-                   (y&&has(largest,i-RNDR_X))||(y+1<RNDR_Y&&has(largest,i+RNDR_X))||
-                   (z&&has(largest,i-RNDR_X*RNDR_Y))||(z+1<RNDR_Z&&has(largest,i+RNDR_X*RNDR_Y))){
-                    mark(largest,i);++best;changed=true;
-                }
-            }
-        }
-        for(unsigned i=0;i<Count;++i)if(!has(largest,i))setVoxel(i%RNDR_X,(i/RNDR_X)%RNDR_Y,i/(RNDR_X*RNDR_Y),CRGB(0,0,0));
-        return best;
     }
 
     // Draw an ellipse centered at center. Orthogonal semi-axis vectors set

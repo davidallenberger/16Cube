@@ -1233,10 +1233,6 @@ float Audio::trackShapeSize(float previous, float target, float retained) {
     return level - target < 1.0f ? target : level;
 }
 
-void Audio::animateFrequencyPlanes() {
-    frequencyPlanes(false);
-}
-
 void Audio::frequencyPlanes(bool discs) {
     constexpr int bands = 8;
     constexpr int noiseFloor = 6;
@@ -1803,18 +1799,6 @@ void drawCornerBurst(CornerFront shape) {
     }
 }
 } // namespace
-
-void Audio::animateCornerBurst() {
-    drawCornerBurst(CornerFront::Plane);
-}
-
-void Audio::animateCornerBurstSphere() {
-    drawCornerBurst(CornerFront::Sphere);
-}
-
-void Audio::animateCornerBurstBox() {
-    drawCornerBurst(CornerFront::Box);
-}
 
 void Audio::cornerBurst(uint8_t shape) {
     const CornerFront fronts[] = {CornerFront::Plane, CornerFront::Sphere, CornerFront::Box};

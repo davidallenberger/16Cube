@@ -192,7 +192,6 @@ namespace {
         CONCEPT_SCENE_PS_BOX,
         CONCEPT_SCENE_ATOM_SMASHER, CONCEPT_SCENE_FIREWORKS,
         CONCEPT_SCENE_LAVA_LAMP,
-        CONCEPT_SCENE_PS_SPRAY,
         CONCEPT_SCENE_THE_MATRIX,
         CONCEPT_SCENE_PS_ATTRACTOR, CONCEPT_SCENE_PS_WATERFALL,
         CONCEPT_SCENE_PS_VOLCANO,
@@ -287,7 +286,6 @@ namespace {
         CONCEPT_SCENE_VECTOR_ARMS,
         CONCEPT_SCENE_DRIFT_ROSE,
         CONCEPT_SCENE_COMETS,
-        CONCEPT_SCENE_PS_SPRAY,
         CONCEPT_SCENE_WILD_MOUSE,
         CONCEPT_SCENE_RECURSIVE_CUBE,
         CONCEPT_SCENE_PIPES,
@@ -403,7 +401,6 @@ namespace {
         /* PS Box */ { true, 1 },
         /* Atom Smasher */ { true, 1 }, /* Fireworks */ { true, 1 },
         /* Lava Lamp */ { true, 2 },
-        /* PS Spray */ { false, 1 }, // Owner, 2026-12-17: disabled, a mess at both sizes.
         /* The Matrix */ { true, 1 },
         /* PS Attractor */ { true, 1 }, /* PS Waterfall */ { true, 1 },
         /* PS Volcano */ { true, 1 }, /* PS Fire */ { true, 1 },
@@ -446,7 +443,6 @@ namespace {
         "PS Ghost Rider", "PS Box",
         "Atom Smasher", "Fireworks",
         "Lava Lamp",
-        "PS Spray",
         "The Matrix",
         "PS Attractor", "PS Waterfall",
         "PS Volcano", "PS Fire", "Growing Pinwheel",
@@ -1096,7 +1092,6 @@ namespace {
             case CONCEPT_SCENE_HEMISPHERES_SMOOTH: displayShader = "Solid, one-light edge"; displayColor = "Two colors (choice follows)"; break;
             case CONCEPT_SCENE_WAVING_CELL_DEEP: displayShader = "Waving Cell"; displayColor = "Two colors (choice follows)"; break;
             case CONCEPT_SCENE_PS_GALAXY: displayColor = "Rainbow (ID 11) / spiral color sweep, full value"; break;
-            case CONCEPT_SCENE_PS_SPRAY: displayColor = "Party (ID 6) / hue advances at emission"; break;
             case CONCEPT_SCENE_PS_ATTRACTOR: displayColor = "Rainbow (ID 11) / spatial and age wave"; break;
             case CONCEPT_SCENE_PS_VOLCANO: displayColor = "Red / Orange Red / Orange / Yellow by age"; break;
             case CONCEPT_SCENE_ATOMIC_ORBITS: displayColor = "Rainbow (ID 11) rings / cycling HSV nucleus"; break;
@@ -1389,15 +1384,6 @@ namespace {
                     WebRemote::publishVariant(0, "Version", "Two arms 50%|Three arms 50%", settings.arms - 2);
 #endif
                     Swirls::animatePSGalaxy(durationMs, settings);
-                    break;
-                }
-                case CONCEPT_SCENE_PS_SPRAY: {
-                    Streamers::SpraySettings settings;
-                    // Leave room at the walls and floor for the spray to develop.
-                    settings.leftRight = random8(38, 218);
-                    settings.upDown = random8(38, 218);
-                    settings.angle = random8(32);
-                    Streamers::animateSpray(durationMs, settings);
                     break;
                 }
                 case CONCEPT_SCENE_PS_ATTRACTOR: {

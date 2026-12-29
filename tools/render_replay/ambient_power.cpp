@@ -92,11 +92,6 @@ void getPerimeterCoords(uint8_t p, uint8_t &u, uint8_t &w) {
     else if (p < 3 * side) { u = side - (p - 2 * side); w = side; }
     else { u = 0; w = side - (p - 3 * side); }
 }
-void setVoxelByAxis(uint8_t u, uint8_t w, uint8_t h, uint8_t axis, CRGB color) {
-    if (axis == 1) setVoxel(u, h, w, color);
-    else if (axis == 0) setVoxel(h, u, w, color);
-    else setVoxel(u, w, h, color);
-}
 
 // ---------------------------------------------------------------- frame loop
 struct StopRun {};

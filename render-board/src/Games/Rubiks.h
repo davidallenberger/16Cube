@@ -33,7 +33,6 @@ public:
 
     // Autonomous Shows
     static void runScrambleAndSolveShow();
-    static void testInitialState();
 
 private:
     static void init();

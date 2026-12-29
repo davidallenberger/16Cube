@@ -324,40 +324,6 @@ public:
         }
     }
 
-    static void animateWavingCell(uint32_t durationMs) {
-        TextureState texture(MODE_WAVING_CELL, RainbowColors_p);
-        const uint32_t started = millis();
-        uint32_t previous = started;
-        while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
-            const uint32_t now = millis();
-            texture.advance(now - previous);
-            previous = now;
-            for (uint8_t y = 0; y < RNDR_Y; ++y) drawPlane(1, y, texture);
-            showCube();
-            yield();
-        }
-    }
-
-    static void animateSoapTexture(uint32_t durationMs) {
-        static_assert(SoapTextureState::ScratchBytes <= SHARED_APP_MEMORY_BYTES,
-                      "The Soap field must fit the animation arena");
-        const auto palette = PaletteUtils::getSmartPalette(MODE_SOAP);
-        SoapTextureState soap(palette, SharedAppMemory, uint32_t(random16()) << 12);
-        const uint32_t started = millis();
-        uint32_t previous = started;
-        while (TestDemo::routineTimeRemaining(uint32_t(millis() - started), durationMs)) {
-            const uint32_t now = millis();
-            soap.advance(now - previous);
-            previous = now;
-            const auto colorAt = [&soap](uint8_t x, uint8_t y, uint8_t z) {
-                return soap.getColor(x, y, z);
-            };
-            for (uint8_t y = 0; y < RNDR_Y; ++y) GeometryEngine::paintPlane(1, y, colorAt);
-            showCube();
-            yield();
-        }
-    }
-
     //These animations only make sense with an automatic color selection done internally
 
     static void animateBounce(uint32_t durationMs, uint32_t moveMs) {

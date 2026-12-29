@@ -154,7 +154,7 @@ matter: a struct's default is not necessarily the active deck setting.
 | Fireworks, Atom Smasher, PS Impact | `Explosions.h`; shared particle infrastructure and scene-specific bursts/tails |
 | Smashing Planes | `Planes.h`; plane lifecycle plus destruction particles |
 | PS Volcano / PS Waterfall / PS Fire | `Flows.h`; different emission and simulation strategies |
-| PS Spray / PS Ghost Rider | `Streamers.h`; nozzle/path-driven trails |
+| PS Ghost Rider | `Streamers.h`; path-driven trail |
 | PS Attractor / PS Galaxy | `Swirls.h`; attraction versus persistent spiral geometry |
 | PS Box / bouncing scenes | `Balls.h`; distinct physics and rendering choices |
 | PS GEQ | `ParticleEffects.h/.cpp`; frequency launches, replicated nozzle layouts, custom compact pool |

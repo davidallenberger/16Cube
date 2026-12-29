@@ -534,10 +534,10 @@ def main():
     pinwheel=ids.index('CONCEPT_SCENE_PINWHEEL_ARMS')
     assert ids[pinwheel+1:pinwheel+4]==['CONCEPT_SCENE_PRIME_SYMMETRY','CONCEPT_SCENE_COPRIME_WEAVE','CONCEPT_SCENE_ATOMIC_ORBITS']
     mouse=ids.index('CONCEPT_SCENE_WILD_MOUSE')
-    assert ids[mouse-1:mouse+3]==['CONCEPT_SCENE_PS_SPRAY','CONCEPT_SCENE_WILD_MOUSE','CONCEPT_SCENE_RECURSIVE_CUBE','CONCEPT_SCENE_PIPES']
+    assert ids[mouse-1:mouse+3]==['CONCEPT_SCENE_COMETS','CONCEPT_SCENE_WILD_MOUSE','CONCEPT_SCENE_RECURSIVE_CUBE','CONCEPT_SCENE_PIPES']
     dna=ids.index('CONCEPT_SCENE_DNA_SPIRAL')
     assert ids[dna-1]=='CONCEPT_SCENE_FIBONACCI'
-    assert len(ids)==len(set(ids))==91
+    assert len(ids)==len(set(ids))==90
     julia=ids.index('CONCEPT_SCENE_JULIA')
     assert ids[julia-1]=='CONCEPT_SCENE_FRACTAL_CAVERN' # descending playback
     assert '/* Fractal Cavern */ { true, 1 }' in demo

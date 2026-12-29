@@ -49,8 +49,8 @@ a physical viewing orientation still depends on the built cube.
 [`CubeCore.cpp`](../../render-board/src/CubeCore.cpp) map coordinates directly
 to physical CRGB output arrays. There is no obligatory separate 4,096-entry
 logical framebuffer. Effects must use the voxel API so physical wiring details
-stay out of their geometry. `getPerimeterCoords()` and `setVoxelByAxis()`
-support face wrapping and axis-oriented drawing.
+stay out of their geometry. `getPerimeterCoords()`
+supports face wrapping.
 
 ### Desktop
 

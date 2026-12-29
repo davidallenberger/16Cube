@@ -125,7 +125,6 @@ void Audio::airDancer() { draw(65); }
 void Audio::boxSoap() { draw(63); }
 void Audio::staticCartoons() { draw(34); }
 void Audio::audioRain() { draw(35); }
-void Audio::wavyBase() { draw(29); }
 void Audio::musicSheetLurchSmoothCalm() { draw(79); }
 void Audio::lattice() { draw(81); }
 // Try set (2026-12-04): voice cards.
@@ -401,9 +400,6 @@ void Audio::animateSurroundGEQ() { draw(11); }
 
 void Audio::animateJulia() { draw(0); }
 
-void Audio::animateCornerBurst() { draw(6); }
-void Audio::animateCornerBurstSphere() { draw(6); }
-void Audio::animateCornerBurstBox() { draw(6); }
 void Audio::animateDriftRose() { draw(7); }
 void Audio::animateCylinder() { selectedOctahedron = false; draw(16); }
 void Audio::animateOctahedron() { selectedOctahedron = true; draw(16); }

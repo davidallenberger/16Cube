@@ -113,7 +113,7 @@ integration. Firmware compilation does not establish visual quality. Hardware
 audition must cover the actual changed scene, Next during/after it, source
 switches, silence, and relevant larger-canvas behavior. For a shared particle
 engine change, regress its consumers together: Impact, Volcano, Waterfall,
-Fire, Box, Ghost Rider, Spray, Attractor, Galaxy, PS GEQ, Fireworks, Atom
+Fire, Box, Ghost Rider, Attractor, Galaxy, PS GEQ, Fireworks, Atom
 Smasher, and Smashing Planes as applicable to the changed helper.
 
 ## Diagnosing failures

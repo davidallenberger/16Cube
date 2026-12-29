@@ -122,7 +122,6 @@ class Audio {
     // (noise field removed 2026-12-01).
     static void boxMusic(uint8_t look);
     static void boxSoap(); // Audition (2026-12-03): Soap's carried dye on a musical clock.
-    static void wavyBase();
     // Trial (2026-12-04): Music Sheet with a beat lurch, anti-aliased as
     // Rocking Sine Wave, at Music Sheet's own loudness and colors.
     static void musicSheetLurchSmoothCalm();
@@ -166,7 +165,6 @@ class Audio {
     static void voiceFountain();
     static void syllableSparks();
     static void animateFunkyPlank();
-    static void animateFrequencyPlanes();
     static void frequencyPlanes(bool discs);
     static void frequencyCubes();
     static void frequencyCubes(bool inward); // From the 8 outer corners inward.
@@ -186,9 +184,6 @@ class Audio {
     static void animateParticleGeqPairedBands();
     // Eight band hoses spraying outward from the center (new audition).
     static bool displaySpectrum(const RemoteInputs::AudioFrame& audio, uint8_t (&bins)[16]);
-    static void animateCornerBurst();
-    static void animateCornerBurstSphere();
-    static void animateCornerBurstBox();
     // Shape 0 plane, 1 sphere, 2 box.
     static void cornerBurst(uint8_t shape);
 

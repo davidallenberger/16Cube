@@ -812,4 +812,5 @@ frequency lanes whose brightness follows each bin, dark in silence.
 
 **Tried and removed**
 - Both audio versions removed: their continuous chaos hid any one sound.
-  The ambient versions stay.
+  The ambient PS Attractor stays;
+  PS Spray was deleted later.

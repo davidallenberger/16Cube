@@ -48,23 +48,6 @@ namespace ParticleEffectSupport {
     // Seven evenly spaced WLED emission opportunities per ten 60 Hz steps.
     inline bool wledFrameDue(uint32_t tick) { return ((tick % 10) * 7) % 10 < 7; }
 
-    inline void bounceEmitter(Motion& emitter, float step, float speed) {
-        advance(emitter, step, {}, 1.0f);
-        auto& p = emitter.position;
-        auto& v = emitter.velocity;
-        if (p.x >= 0 && p.x <= RNDR_X - 1 && p.y >= 0 && p.y <= RNDR_Y - 1 &&
-            p.z >= 0 && p.z <= RNDR_Z - 1) return;
-        // Redistribute the nozzle's heading at a wall, reflecting each outward component.
-        const float elevation = sample(-1.0f, 1.0f);
-        v = GeometryEngine::helixPoint({}, speed * sqrtf(1.0f - elevation * elevation),
-                                       sample(0, TWO_PI), speed * elevation);
-        if (p.x < 0 || p.x > RNDR_X - 1) v.x = p.x < 0 ? fabsf(v.x) : -fabsf(v.x);
-        if (p.y < 0 || p.y > RNDR_Y - 1) v.y = p.y < 0 ? fabsf(v.y) : -fabsf(v.y);
-        if (p.z < 0 || p.z > RNDR_Z - 1) v.z = p.z < 0 ? fabsf(v.z) : -fabsf(v.z);
-        p = {constrain(p.x, 0.0f, RNDR_X - 1.0f), constrain(p.y, 0.0f, RNDR_Y - 1.0f),
-             constrain(p.z, 0.0f, RNDR_Z - 1.0f)};
-    }
-
     inline void stepSpray(Pool& pool, Side xSide, Side ySide, bool ground,
                           float bounce, float roughness, bool collisions, float step = dt) {
         for (int i = 0; i < pool.size(); ++i) {

@@ -727,7 +727,7 @@ int main() {
     input[0].values.fftResult[1] = 21;
     input[0].values.fftResult[3] = 85;
     input[0].values.fftResult[15] = 6;
-    render(&Audio::animateFrequencyPlanes);
+    render(+[] { Audio::frequencyPlanes(false); });
     const int middle = RNDR_Z / 2;
     for (int y = 0; y < RNDR_Y; ++y) {
         for (int x = 0; x < RNDR_X; ++x) {
@@ -760,7 +760,7 @@ int main() {
     assert(getVoxel(RNDR_X / 2, RNDR_Y / 2, middle + 1).r == 255);
     assert(getVoxel(RNDR_X / 2, RNDR_Y / 2, middle - 2).r == 255);
 
-    for (const auto drawPlanes : {&Audio::animateFrequencyPlanes, +[] { Audio::frequencyPlanes(true); }}) {
+    for (const auto drawPlanes : {+[] { Audio::frequencyPlanes(false); }, +[] { Audio::frequencyPlanes(true); }}) {
         makeStream(12);
         for (auto &sample : input) {
             for (auto &bin : sample.values.fftResult) bin = 0;
@@ -970,20 +970,20 @@ int main() {
     for (unsigned i = 0; i < input.size(); ++i) {
         input[i].values.volumeSm = i == 3 || i == 4 ? 0 : 80;
     }
-    render(&Audio::animateCornerBurst);
+    render(+[] { Audio::cornerBurst(0); });
     const int crestDepth = furthestBurstVoxel();
     assert(crestDepth > 0 && crestDepth < (RNDR_X + RNDR_Y + RNDR_Z - 3) * 0.7f);
     for (unsigned i = 3; i < input.size(); ++i) input[i].values.volumeSm = 0;
-    render(&Audio::animateCornerBurst);
+    render(+[] { Audio::cornerBurst(0); });
     assert(furthestBurstVoxel() > crestDepth);
     input.resize(55, input.back());
-    render(&Audio::animateCornerBurst);
+    render(+[] { Audio::cornerBurst(0); });
     assert(furthestBurstVoxel() == -1);
     assert(writeCounts.back() == 1);
 
     // Every shape starts at the clockwise bottom corner.
-    for (auto draw : {&Audio::animateCornerBurst, &Audio::animateCornerBurstSphere,
-                      &Audio::animateCornerBurstBox}) {
+    for (auto draw : {+[] { Audio::cornerBurst(0); }, +[] { Audio::cornerBurst(1); },
+                      +[] { Audio::cornerBurst(2); }}) {
         makeStream(1);
         input[0].values.volumeSm = 80;
         render(draw);
