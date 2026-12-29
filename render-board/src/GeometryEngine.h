@@ -1,5 +1,6 @@
 #pragma once
 #include "CubeCore.h"
+#include "Easing.h"
 #include "TextureEngine.h"
 
 enum SplitWaveMode2026 {
@@ -213,7 +214,7 @@ namespace GeometryEngine {
         static Point3 mul(Point3 p,float t){return {p.x*t,p.y*t,p.z*t};}
         StirredMaterialField(float seconds,float halfExtent) {
             const float t=seconds*2.7f;
-            const float ramp=constrain(seconds/1.6f,0.f,1.f),power=ramp*ramp*(3-2*ramp);
+            const float power=Easing::smoothStep(seconds/1.6f);
             a=power*(.75f+.32f*sinf(t*.83f));b=power*.50f*cosf(t*.71f);
             c=power*(.67f+.28f*sinf(t*.67f+1));d=power*.64f*cosf(t*.79f);
             pa=t*1.13f;pb=-t*.97f;pc=t*.89f;pd=-t*1.07f;
@@ -255,7 +256,7 @@ namespace GeometryEngine {
         static float materialHue(Point3 q) {
             // Eight equal original octants; narrow smooth joins are carried
             // with the material too. No hue scrolling or world-space recolor.
-            const auto side=[](float v){float t=constrain(.5f+v/.10f,0.f,1.f);return t*t*(3-2*t);};
+            const auto side=[](float v){return Easing::smoothStep(.5f+v/.10f);};
             return 32*(side(q.x)+2*side(q.y)+4*side(q.z));
         }
         FractalSample operator()(Point3 p) const {
@@ -985,58 +986,80 @@ namespace GeometryEngine {
         });
     }
 
+    // Visit every light with its place seen from a turned shape: relative to
+    // (cx, cy, cz), rotated by the angles (degrees), in 1/256 of a light.
+    // aspectZ above 1 stretches the shape along Z. The shapes below differ only
+    // in what they do with that place. Whole-number math, for speed.
+    // PER_LIGHT builds a shape's own code into the loop; left to itself the
+    // chip's compiler makes a function call for every light.
+    #define PER_LIGHT __attribute__((always_inline))
+    template <typename Visit>
+    PER_LIGHT inline void rasterRotated(float cx, float cy, float cz, float rotX, float rotY, float rotZ, float aspectZ,
+                              Visit visit) {
+        const uint16_t angX = (uint32_t)(rotX * 182.0444f);
+        const uint16_t angY = (uint32_t)(rotY * 182.0444f);
+        const uint16_t angZ = (uint32_t)(rotZ * 182.0444f);
+        const int16_t cxf = cos16(angX), sxf = sin16(angX);
+        const int16_t cyf = cos16(angY), syf = sin16(angY);
+        const int16_t czf = cos16(angZ), szf = sin16(angZ);
+        const int32_t cx_fp = (int32_t)(cx * 256.0f);
+        const int32_t cy_fp = (int32_t)(cy * 256.0f);
+        const int32_t cz_fp = (int32_t)(cz * 256.0f);
+        // One division here, a multiplication per light.
+        const int32_t invAspect_fp = (int32_t)((1.0f / aspectZ) * 256.0f);
+
+        for (uint8_t x = 0; x < RNDR_X; x++) {
+            const int16_t x0 = (x * 256) - cx_fp;
+            const int32_t x0_cyf = (int32_t)x0 * cyf, x0_syf = (int32_t)x0 * syf;
+            for (uint8_t y = 0; y < RNDR_Y; y++) {
+                const int16_t y0 = (y * 256) - cy_fp;
+                const int32_t y0_cxf = (int32_t)y0 * cxf, y0_sxf = (int32_t)y0 * sxf;
+                for (uint8_t z = 0; z < RNDR_Z; z++) {
+                    int16_t z0 = (z * 256) - cz_fp;
+                    if (aspectZ != 1.0f) z0 = (int16_t)((z0 * invAspect_fp) >> 8);
+
+                    const int16_t ry1 = (y0_cxf - (int32_t)z0 * sxf) >> 15;
+                    const int16_t rz1 = (y0_sxf + (int32_t)z0 * cxf) >> 15;
+                    const int16_t rx2 = (x0_cyf + (int32_t)rz1 * syf) >> 15;
+                    const int16_t rz2 = (-x0_syf + (int32_t)rz1 * cyf) >> 15;
+
+                    const int16_t rx = (((int32_t)rx2 * czf) - ((int32_t)ry1 * szf)) >> 15;
+                    const int16_t ry = (((int32_t)rx2 * szf) + ((int32_t)ry1 * czf)) >> 15;
+                    visit(x, y, z, rx, ry, rz2);
+                }
+            }
+        }
+    }
+
     // ==========================================
     // Ovoid (The Pill / Capsule)
     // ==========================================
     inline void drawOvoid(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true) {
         if (radius < 0) return;
-        
-        float h = radius * 1.25f; 
 
-        uint16_t angX = (uint32_t)(rotX * 182.0444f), angY = (uint32_t)(rotY * 182.0444f), angZ = (uint32_t)(rotZ * 182.0444f);
-        int16_t cxf = cos16(angX), sxf = sin16(angX), cyf = cos16(angY), syf = sin16(angY), czf = cos16(angZ), szf = sin16(angZ);
-        
-        int32_t cx_fp = (int32_t)(cx * 256.0f), cy_fp = (int32_t)(cy * 256.0f), cz_fp = (int32_t)(cz * 256.0f);
+        float h = radius * 1.25f;
 
-        for (uint8_t x = 0; x < RNDR_X; x++) {
-            int16_t x0 = (x * 256) - cx_fp;
-            int32_t x0_cyf = (int32_t)x0 * cyf, x0_syf = (int32_t)x0 * syf;
-            for (uint8_t y = 0; y < RNDR_Y; y++) {
-                int16_t y0 = (y * 256) - cy_fp;
-                int32_t y0_cxf = (int32_t)y0 * cxf, y0_sxf = (int32_t)y0 * sxf;
-                for (uint8_t z = 0; z < RNDR_Z; z++) {
-                    int16_t z0 = (z * 256) - cz_fp;
+        rasterRotated(cx, cy, cz, rotX, rotY, rotZ, 1.0f,
+                      [&](uint8_t x, uint8_t y, uint8_t z, int16_t rx, int16_t ry, int16_t rz) PER_LIGHT {
+            float fx = (float)rx / 256.0f;
+            float fy = (float)ry / 256.0f;
+            float fz = (float)rz / 256.0f;
 
-                    int16_t ry1 = (y0_cxf - (int32_t)z0 * sxf) >> 15;
-                    int16_t rz1 = (y0_sxf + (int32_t)z0 * cxf) >> 15;
-                    int16_t rx2 = (x0_cyf + (int32_t)rz1 * syf) >> 15;
-                    int16_t rz2 = (-x0_syf + (int32_t)rz1 * cyf) >> 15;
+            float pz_clamped = constrain(fz, -h, h);
+            float dz = fz - pz_clamped;
+            float dist3D = sqrtf(fx*fx + fy*fy + dz*dz);
 
-                    int16_t rx = (((int32_t)rx2 * czf) - ((int32_t)ry1 * szf)) >> 15;
-                    int16_t ry = (((int32_t)rx2 * szf) + ((int32_t)ry1 * czf)) >> 15;
-                    int16_t rz = rz2;
+            int d_surface = (int)roundf((dist3D - radius) * 2.0f);
+            uint8_t coverage = getCoverage(d_surface, 0, mode == RENDER_WIREFRAME ? RENDER_SHELL : mode, 2);
 
-                    float fx = (float)rx / 256.0f;
-                    float fy = (float)ry / 256.0f;
-                    float fz = (float)rz / 256.0f;
-
-                    float pz_clamped = constrain(fz, -h, h);
-                    float dz = fz - pz_clamped;
-                    float dist3D = sqrtf(fx*fx + fy*fy + dz*dz);
-                    
-                    int d_surface = (int)roundf((dist3D - radius) * 2.0f);
-                    uint8_t coverage = getCoverage(d_surface, 0, mode == RENDER_WIREFRAME ? RENDER_SHELL : mode, 2);
-
-                    if (coverage > 0) {
-                        CRGB color = tex.getColor(x, y, z);
-                        if (coverage < 255) color.nscale8(coverage);
-                        setVoxel(x, y, z, color);
-                    } else if (eraseBackground) {
-                        setVoxel(x, y, z, CRGB::Black);
-                    }
-                }
+            if (coverage > 0) {
+                CRGB color = tex.getColor(x, y, z);
+                if (coverage < 255) color.nscale8(coverage);
+                setVoxel(x, y, z, color);
+            } else if (eraseBackground) {
+                setVoxel(x, y, z, CRGB::Black);
             }
-        }
+        });
     }
 
    // ==========================================
@@ -1049,59 +1072,36 @@ namespace GeometryEngine {
         float ry = radius;
         float rz = radius * aspectZ; // Native Z-Stretch 
 
-        uint16_t angX = (uint32_t)(rotX * 182.0444f), angY = (uint32_t)(rotY * 182.0444f), angZ = (uint32_t)(rotZ * 182.0444f);
-        int16_t cxf = cos16(angX), sxf = sin16(angX), cyf = cos16(angY), syf = sin16(angY), czf = cos16(angZ), szf = sin16(angZ);
-        
-        int32_t cx_fp = (int32_t)(cx * 256.0f), cy_fp = (int32_t)(cy * 256.0f), cz_fp = (int32_t)(cz * 256.0f);
+        rasterRotated(cx, cy, cz, rotX, rotY, rotZ, 1.0f,
+                      [&](uint8_t x, uint8_t y, uint8_t z, int16_t rx_rot, int16_t ry_rot, int16_t rz_rot) PER_LIGHT {
+            // Evaluate physical bounds using the rotated coordinate space
+            float dx = fabsf((float)rx_rot / 256.0f);
+            float dy = fabsf((float)ry_rot / 256.0f);
+            float dz = fabsf((float)rz_rot / 256.0f);
 
-        for (uint8_t x = 0; x < RNDR_X; x++) {
-            int16_t x0 = (x * 256) - cx_fp;
-            int32_t x0_cyf = (int32_t)x0 * cyf, x0_syf = (int32_t)x0 * syf;
-            for (uint8_t y = 0; y < RNDR_Y; y++) {
-                int16_t y0 = (y * 256) - cy_fp;
-                int32_t y0_cxf = (int32_t)y0 * cxf, y0_sxf = (int32_t)y0 * sxf;
-                for (uint8_t z = 0; z < RNDR_Z; z++) {
-                    int16_t z0 = (z * 256) - cz_fp;
+            float sd_x = dx - rx;
+            float sd_y = dy - ry;
+            float sd_z = dz - rz;
 
-                    int16_t ry1 = (y0_cxf - (int32_t)z0 * sxf) >> 15;
-                    int16_t rz1 = (y0_sxf + (int32_t)z0 * cxf) >> 15;
-                    int16_t rx2 = (x0_cyf + (int32_t)rz1 * syf) >> 15;
-                    int16_t rz2 = (-x0_syf + (int32_t)rz1 * cyf) >> 15;
+            float d1 = sd_x, d2 = sd_y, d3 = sd_z, t;
+            // Sort descending to find the primary face and secondary edge distances
+            if (d1 < d2) { t = d1; d1 = d2; d2 = t; }
+            if (d1 < d3) { t = d1; d1 = d3; d3 = t; }
+            if (d2 < d3) { t = d2; d2 = d3; d3 = t; }
 
-                    int16_t rx_rot = (((int32_t)rx2 * czf) - ((int32_t)ry1 * szf)) >> 15;
-                    int16_t ry_rot = (((int32_t)rx2 * szf) + ((int32_t)ry1 * czf)) >> 15;
-                    int16_t rz_rot = rz2;
+            int d_surface = (int)roundf(d1 * 2.0f);
+            int d_edge = (int)roundf(d2 * 2.0f);
 
-                    // Evaluate physical bounds using the rotated coordinate space
-                    float dx = fabsf((float)rx_rot / 256.0f);
-                    float dy = fabsf((float)ry_rot / 256.0f);
-                    float dz = fabsf((float)rz_rot / 256.0f);
+            uint8_t coverage = getCoverage(d_surface, d_edge, mode, 2);
 
-                    float sd_x = dx - rx;
-                    float sd_y = dy - ry;
-                    float sd_z = dz - rz;
-
-                    float d1 = sd_x, d2 = sd_y, d3 = sd_z, t;
-                    // Sort descending to find the primary face and secondary edge distances
-                    if (d1 < d2) { t = d1; d1 = d2; d2 = t; }
-                    if (d1 < d3) { t = d1; d1 = d3; d3 = t; }
-                    if (d2 < d3) { t = d2; d2 = d3; d3 = t; }
-
-                    int d_surface = (int)roundf(d1 * 2.0f);
-                    int d_edge = (int)roundf(d2 * 2.0f);
-
-                    uint8_t coverage = getCoverage(d_surface, d_edge, mode, 2);
-
-                    if (coverage > 0) {
-                        CRGB color = tex.getColor(x, y, z);
-                        if (coverage < 255) color.nscale8(coverage); 
-                        setVoxel(x, y, z, color);
-                    } else if (eraseBackground) {
-                        setVoxel(x, y, z, CRGB::Black);
-                    }
-                }
+            if (coverage > 0) {
+                CRGB color = tex.getColor(x, y, z);
+                if (coverage < 255) color.nscale8(coverage);
+                setVoxel(x, y, z, color);
+            } else if (eraseBackground) {
+                setVoxel(x, y, z, CRGB::Black);
             }
-        }
+        });
     }
 
 
@@ -1242,61 +1242,33 @@ namespace GeometryEngine {
     // ==========================================
     inline void drawTetrahedron(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true, float aspectZ = 1.0f) {
         if (radius < 0) return;
-        uint16_t angX = (uint32_t)(rotX * 182.0444f), angY = (uint32_t)(rotY * 182.0444f), angZ = (uint32_t)(rotZ * 182.0444f);
-        int16_t cxf = cos16(angX), sxf = sin16(angX), cyf = cos16(angY), syf = sin16(angY), czf = cos16(angZ), szf = sin16(angZ);
         int16_t ir = radius * 256.0f;
-        
-        int32_t cx_fp = (int32_t)(cx * 256.0f), cy_fp = (int32_t)(cy * 256.0f), cz_fp = (int32_t)(cz * 256.0f);
-        
-        // Optimize slow division into a fast fixed-point multiplier
-        int32_t invAspect_fp = (int32_t)((1.0f / aspectZ) * 256.0f);
 
-        for (uint8_t x = 0; x < RNDR_X; x++) {
-            int16_t x0 = (x * 256) - cx_fp;
-            int32_t x0_cyf = (int32_t)x0 * cyf, x0_syf = (int32_t)x0 * syf;
-            for (uint8_t y = 0; y < RNDR_Y; y++) {
-                int16_t y0 = (y * 256) - cy_fp;
-                int32_t y0_cxf = (int32_t)y0 * cxf, y0_sxf = (int32_t)y0 * sxf;
-                for (uint8_t z = 0; z < RNDR_Z; z++) {
-                    int16_t z0 = (z * 256) - cz_fp;
-                    
-                    // Fast optional stretch
-                    if (aspectZ != 1.0f) z0 = (int16_t)((z0 * invAspect_fp) >> 8); 
-
-                    int16_t ry1 = (y0_cxf - (int32_t)z0 * sxf) >> 15;
-                    int16_t rz1 = (y0_sxf + (int32_t)z0 * cxf) >> 15;
-                    int16_t rx2 = (x0_cyf + (int32_t)rz1 * syf) >> 15;
-                    int16_t rz2 = (-x0_syf + (int32_t)rz1 * cyf) >> 15;
-
-                    int16_t rx = (((int32_t)rx2 * czf) - ((int32_t)ry1 * szf)) >> 15;
-                    int16_t ry = (((int32_t)rx2 * szf) + ((int32_t)ry1 * czf)) >> 15;
-                    int16_t rz = rz2;
-
-                    int16_t v[4] = {(int16_t)(-rx - ry - rz), (int16_t)(-rx + ry + rz), (int16_t)(rx - ry + rz), (int16_t)(rx + ry - rz)};
-                    int16_t max1 = -32767, max2 = -32767;
-                    for (int i = 0; i < 4; i++) {
-                        if (v[i] > max1) { max2 = max1; max1 = v[i]; }
-                        else if (v[i] > max2) { max2 = v[i]; }
-                    }
-
-                    int d_surface = (max1 - ir) / 128;
-                    int d_edge = (max2 - ir) / 128;
-                   
-                    //uint8_t coverage = getCoverage(d_surface, d_edge, mode, 2);
-                    // Safely soften the wireframe aliasing by widening the blur kernel when stretched
-                    int blurRadius = (aspectZ > 1.2f && mode == RENDER_WIREFRAME) ? 3 : 2;
-                    uint8_t coverage = getCoverage(d_surface, d_edge, mode, blurRadius);
-
-                    if (coverage > 0) {
-                        CRGB color = tex.getColor(x, y, z);
-                        if (coverage < 255) color.nscale8(coverage);
-                        setVoxel(x, y, z, color);
-                    } else if (eraseBackground) {
-                        setVoxel(x, y, z, CRGB::Black);
-                    }
-                }
+        rasterRotated(cx, cy, cz, rotX, rotY, rotZ, aspectZ,
+                      [&](uint8_t x, uint8_t y, uint8_t z, int16_t rx, int16_t ry, int16_t rz) PER_LIGHT {
+            int16_t v[4] = {(int16_t)(-rx - ry - rz), (int16_t)(-rx + ry + rz), (int16_t)(rx - ry + rz), (int16_t)(rx + ry - rz)};
+            int16_t max1 = -32767, max2 = -32767;
+            for (int i = 0; i < 4; i++) {
+                if (v[i] > max1) { max2 = max1; max1 = v[i]; }
+                else if (v[i] > max2) { max2 = v[i]; }
             }
-        }
+
+            int d_surface = (max1 - ir) / 128;
+            int d_edge = (max2 - ir) / 128;
+
+            //uint8_t coverage = getCoverage(d_surface, d_edge, mode, 2);
+            // Safely soften the wireframe aliasing by widening the blur kernel when stretched
+            int blurRadius = (aspectZ > 1.2f && mode == RENDER_WIREFRAME) ? 3 : 2;
+            uint8_t coverage = getCoverage(d_surface, d_edge, mode, blurRadius);
+
+            if (coverage > 0) {
+                CRGB color = tex.getColor(x, y, z);
+                if (coverage < 255) color.nscale8(coverage);
+                setVoxel(x, y, z, color);
+            } else if (eraseBackground) {
+                setVoxel(x, y, z, CRGB::Black);
+            }
+        });
     }
 
     enum class CornerPyramidMode {FourCorners,EightCorners};
@@ -1365,60 +1337,32 @@ namespace GeometryEngine {
     // ==========================================
     inline void drawOctahedron(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true, float aspectZ = 1.0f) {
         if (radius < 0) return;
-        uint16_t angX = (uint32_t)(rotX * 182.0444f), angY = (uint32_t)(rotY * 182.0444f), angZ = (uint32_t)(rotZ * 182.0444f);
-        int16_t cxf = cos16(angX), sxf = sin16(angX), cyf = cos16(angY), syf = sin16(angY), czf = cos16(angZ), szf = sin16(angZ);
         int16_t ir = radius * 256.0f;
-        
-        int32_t cx_fp = (int32_t)(cx * 256.0f), cy_fp = (int32_t)(cy * 256.0f), cz_fp = (int32_t)(cz * 256.0f);
-        
-        // Optimize slow division into a fast fixed-point multiplier
-        int32_t invAspect_fp = (int32_t)((1.0f / aspectZ) * 256.0f);
 
-        for (uint8_t x = 0; x < RNDR_X; x++) {
-            int16_t x0 = (x * 256) - cx_fp;
-            int32_t x0_cyf = (int32_t)x0 * cyf, x0_syf = (int32_t)x0 * syf;
-            for (uint8_t y = 0; y < RNDR_Y; y++) {
-                int16_t y0 = (y * 256) - cy_fp;
-                int32_t y0_cxf = (int32_t)y0 * cxf, y0_sxf = (int32_t)y0 * sxf;
-                for (uint8_t z = 0; z < RNDR_Z; z++) {
-                    int16_t z0 = (z * 256) - cz_fp;
-                    
-                    // Fast optional stretch
-                    if (aspectZ != 1.0f) z0 = (int16_t)((z0 * invAspect_fp) >> 8);
+        rasterRotated(cx, cy, cz, rotX, rotY, rotZ, aspectZ,
+                      [&](uint8_t x, uint8_t y, uint8_t z, int16_t rx, int16_t ry, int16_t rz) PER_LIGHT {
+            int16_t abs_rx = abs(rx), abs_ry = abs(ry), abs_rz = abs(rz);
+            int d_surface = ((abs_rx + abs_ry + abs_rz) - ir) / 128;
+            int d_edge = min(abs_rx, min(abs_ry, abs_rz)) / 128;
 
-                    int16_t ry1 = (y0_cxf - (int32_t)z0 * sxf) >> 15;
-                    int16_t rz1 = (y0_sxf + (int32_t)z0 * cxf) >> 15;
-                    int16_t rx2 = (x0_cyf + (int32_t)rz1 * syf) >> 15;
-                    int16_t rz2 = (-x0_syf + (int32_t)rz1 * cyf) >> 15;
+            //uint8_t coverage = getCoverage(d_surface, d_edge, mode, 2);
+            // Safely soften the wireframe aliasing by widening the blur kernel when stretched
+            int blurRadius = (aspectZ > 1.2f && mode == RENDER_WIREFRAME) ? 3 : 2;
+            uint8_t coverage = getCoverage(d_surface, d_edge, mode, blurRadius);
 
-                    int16_t rx = (((int32_t)rx2 * czf) - ((int32_t)ry1 * szf)) >> 15;
-                    int16_t ry = (((int32_t)rx2 * szf) + ((int32_t)ry1 * czf)) >> 15;
-                    int16_t rz = rz2;
-
-                    int16_t abs_rx = abs(rx), abs_ry = abs(ry), abs_rz = abs(rz);
-                    int d_surface = ((abs_rx + abs_ry + abs_rz) - ir) / 128;
-                    int d_edge = min(abs_rx, min(abs_ry, abs_rz)) / 128;
-
-                    //uint8_t coverage = getCoverage(d_surface, d_edge, mode, 2);
-                    // Safely soften the wireframe aliasing by widening the blur kernel when stretched
-                    int blurRadius = (aspectZ > 1.2f && mode == RENDER_WIREFRAME) ? 3 : 2;
-                    uint8_t coverage = getCoverage(d_surface, d_edge, mode, blurRadius);
-
-                    if (coverage > 0) {
-                        CRGB color;
-                        if (tex.mode == MODE_SOLID && tex.palette[0] == CRGB(CRGB::Gray)) {
-                            color = (rx > 0) ? tex.palette[1] : tex.palette[2]; 
-                        } else {
-                            color = tex.getColor(x, y, z);
-                        }
-                        if (coverage < 255) color.nscale8(coverage); 
-                        setVoxel(x, y, z, color);
-                    } else if (eraseBackground) {
-                        setVoxel(x, y, z, CRGB::Black);
-                    }
-                } 
-            } 
-        } 
+            if (coverage > 0) {
+                CRGB color;
+                if (tex.mode == MODE_SOLID && tex.palette[0] == CRGB(CRGB::Gray)) {
+                    color = (rx > 0) ? tex.palette[1] : tex.palette[2];
+                } else {
+                    color = tex.getColor(x, y, z);
+                }
+                if (coverage < 255) color.nscale8(coverage);
+                setVoxel(x, y, z, color);
+            } else if (eraseBackground) {
+                setVoxel(x, y, z, CRGB::Black);
+            }
+        });
     }
 
     // ==========================================
@@ -1426,60 +1370,38 @@ namespace GeometryEngine {
     // ==========================================
     inline void drawMerkaba(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState& tex, float rotX, float rotY, float rotZ, bool eraseBackground = true) {
         if (radius <= 0) return; 
-        uint16_t angX = (uint32_t)(rotX * 182.0444f), angY = (uint32_t)(rotY * 182.0444f), angZ = (uint32_t)(rotZ * 182.0444f);
-        int16_t cxf = cos16(angX), sxf = sin16(angX), cyf = cos16(angY), syf = sin16(angY), czf = cos16(angZ), szf = sin16(angZ);
         int16_t ir = (int16_t)(radius * 256.0f); 
         const int16_t LINE_THICKNESS = 400;  
-        
-        int32_t cx_fp = (int32_t)(cx * 256.0f), cy_fp = (int32_t)(cy * 256.0f), cz_fp = (int32_t)(cz * 256.0f);
 
-        for (uint8_t x = 0; x < RNDR_X; x++) {
-            int16_t x0 = (x * 256) - cx_fp;
-            int32_t x0_cyf = (int32_t)x0 * cyf, x0_syf = (int32_t)x0 * syf;
-            for (uint8_t y = 0; y < RNDR_Y; y++) {
-                int16_t y0 = (y * 256) - cy_fp;
-                int32_t y0_cxf = (int32_t)y0 * cxf, y0_sxf = (int32_t)y0 * sxf;
-                for (uint8_t z = 0; z < RNDR_Z; z++) {
-                    int16_t z0 = (z * 256) - cz_fp;
+        rasterRotated(cx, cy, cz, rotX, rotY, rotZ, 1.0f,
+                      [&](uint8_t x, uint8_t y, uint8_t z, int16_t rx, int16_t ry, int16_t rz) PER_LIGHT {
+            int16_t d1 = max4(-rx-ry-rz, -rx+ry+rz, rx-ry+rz, rx+ry-rz) - ir;
+            int16_t d2 = max4(rx+ry+rz, rx-ry-rz, -rx+ry-rz, -rx-ry+rz) - ir;
 
-                    int16_t ry1 = (y0_cxf - (int32_t)z0 * sxf) >> 15;
-                    int16_t rz1 = (y0_sxf + (int32_t)z0 * cxf) >> 15;
-                    int16_t rx2 = (x0_cyf + (int32_t)rz1 * syf) >> 15;
-                    int16_t rz2 = (-x0_syf + (int32_t)rz1 * cyf) >> 15;
+            int16_t d_union = min(d1, d2);
+            int16_t abs_d = abs(d_union);
 
-                    int16_t rx = (((int32_t)rx2 * czf) - ((int32_t)ry1 * szf)) >> 15;
-                    int16_t ry = (((int32_t)rx2 * szf) + ((int32_t)ry1 * czf)) >> 15;
-                    int16_t rz = rz2;
-
-                    int16_t d1 = max4(-rx-ry-rz, -rx+ry+rz, rx-ry+rz, rx+ry-rz) - ir;
-                    int16_t d2 = max4(rx+ry+rz, rx-ry-rz, -rx+ry-rz, -rx-ry+rz) - ir;
-
-                    int16_t d_union = min(d1, d2);
-                    int16_t abs_d = abs(d_union);
-
-                    if (abs_d < LINE_THICKNESS) {
-                        uint8_t brightness = map(abs_d, 0, LINE_THICKNESS, 255, 0); 
-                        CRGB color;
-                        if (tex.mode == MODE_SOLID && tex.palette[0] == CRGB(CRGB::White)) {
-                            uint8_t octant = ((rx > 0) << 2) | ((ry > 0) << 1) | (rz > 0);
-                            uint8_t pair = (octant < 4) ? octant : (~octant & 0x07);
-                            CRGB pairColors[4] = { tex.palette[1], tex.palette[2], tex.palette[3], tex.palette[4] };
-                            color = pairColors[pair];
-                        } 
-                        else if (tex.mode == MODE_SOLID && tex.palette[0] == CRGB(CRGB::Gray)) {
-                            color = (d1 < d2) ? tex.palette[1] : tex.palette[2];
-                        } else {
-                            color = tex.getColor(x, y, z);
-                        }
-
-                        color.nscale8(brightness); 
-                        setVoxel(x, y, z, color);
-                    } else if (eraseBackground) {
-                        setVoxel(x, y, z, CRGB::Black);
-                    }
+            if (abs_d < LINE_THICKNESS) {
+                uint8_t brightness = map(abs_d, 0, LINE_THICKNESS, 255, 0);
+                CRGB color;
+                if (tex.mode == MODE_SOLID && tex.palette[0] == CRGB(CRGB::White)) {
+                    uint8_t octant = ((rx > 0) << 2) | ((ry > 0) << 1) | (rz > 0);
+                    uint8_t pair = (octant < 4) ? octant : (~octant & 0x07);
+                    CRGB pairColors[4] = { tex.palette[1], tex.palette[2], tex.palette[3], tex.palette[4] };
+                    color = pairColors[pair];
                 }
+                else if (tex.mode == MODE_SOLID && tex.palette[0] == CRGB(CRGB::Gray)) {
+                    color = (d1 < d2) ? tex.palette[1] : tex.palette[2];
+                } else {
+                    color = tex.getColor(x, y, z);
+                }
+
+                color.nscale8(brightness);
+                setVoxel(x, y, z, color);
+            } else if (eraseBackground) {
+                setVoxel(x, y, z, CRGB::Black);
             }
-        }
+        });
     }
 
     // ==========================================
@@ -1487,117 +1409,74 @@ namespace GeometryEngine {
     // ==========================================
   inline void drawTorus(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true) {
     if (radius <= 0) return;
-    uint16_t angX = (uint32_t)(rotX * 182.0444f), angY = (uint32_t)(rotY * 182.0444f), angZ = (uint32_t)(rotZ * 182.0444f);
-    int16_t cxf = cos16(angX), sxf = sin16(angX), cyf = cos16(angY), syf = sin16(angY), czf = cos16(angZ), szf = sin16(angZ);
     
-    int32_t cx_fp = (int32_t)(cx * 256.0f), cy_fp = (int32_t)(cy * 256.0f), cz_fp = (int32_t)(cz * 256.0f);
     float tube_radius = 1.5f;
 
-    for (uint8_t x = 0; x < RNDR_X; x++) {
-        int16_t x0 = (x * 256) - cx_fp;
-        int32_t x0_cyf = (int32_t)x0 * cyf, x0_syf = (int32_t)x0 * syf;
-        for (uint8_t y = 0; y < RNDR_Y; y++) {
-            int16_t y0 = (y * 256) - cy_fp;
-            int32_t y0_cxf = (int32_t)y0 * cxf, y0_sxf = (int32_t)y0 * sxf;
-            for (uint8_t z = 0; z < RNDR_Z; z++) {
-                int16_t z0 = (z * 256) - cz_fp;
+    rasterRotated(cx, cy, cz, rotX, rotY, rotZ, 1.0f,
+                  [&](uint8_t x, uint8_t y, uint8_t z, int16_t rx, int16_t ry, int16_t rz) PER_LIGHT {
+        float fx = (float)rx / 256.0f;
+        float fy = (float)ry / 256.0f;
+        float fz = (float)rz / 256.0f;
 
-                int16_t ry1 = (y0_cxf - (int32_t)z0 * sxf) >> 15;
-                int16_t rz1 = (y0_sxf + (int32_t)z0 * cxf) >> 15;
-                int16_t rx2 = (x0_cyf + (int32_t)rz1 * syf) >> 15;
-                int16_t rz2 = (-x0_syf + (int32_t)rz1 * cyf) >> 15;
+        float dist2D = sqrtf(fx*fx + fz*fz);
+        float q = dist2D - radius;
+        float dist3D = sqrtf(q*q + fy*fy);
 
-                int16_t rx = (((int32_t)rx2 * czf) - ((int32_t)ry1 * szf)) >> 15;
-                int16_t ry = (((int32_t)rx2 * szf) + ((int32_t)ry1 * czf)) >> 15;
-                int16_t rz = rz2;
+        int d_surface = (int)roundf((dist3D - tube_radius) * 2.0f);
+        uint8_t coverage = getCoverage(d_surface, d_surface, mode == RENDER_WIREFRAME ? RENDER_SHELL : mode, 2);
 
-                float fx = (float)rx / 256.0f;
-                float fy = (float)ry / 256.0f;
-                float fz = (float)rz / 256.0f;
-
-                float dist2D = sqrtf(fx*fx + fz*fz); 
-                float q = dist2D - radius;
-                float dist3D = sqrtf(q*q + fy*fy); 
-                
-                int d_surface = (int)roundf((dist3D - tube_radius) * 2.0f);
-                uint8_t coverage = getCoverage(d_surface, d_surface, mode == RENDER_WIREFRAME ? RENDER_SHELL : mode, 2);
-
-                if (coverage > 0) {
-                    CRGB color = tex.getColor(x, y, z);
-                    if (coverage < 255) color.nscale8(coverage);
-                    setVoxel(x, y, z, color);
-                } else if (eraseBackground) {
-                    setVoxel(x, y, z, CRGB::Black);
-                }
-            }
+        if (coverage > 0) {
+            CRGB color = tex.getColor(x, y, z);
+            if (coverage < 255) color.nscale8(coverage);
+            setVoxel(x, y, z, color);
+        } else if (eraseBackground) {
+            setVoxel(x, y, z, CRGB::Black);
         }
-    }
-}
+    });
+  }
 
    // ==========================================
     // Cylinder (Dynamically Centered - Solid Color Hack)
     // ==========================================
     inline void drawCylinder(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true, float = 1.0f) {
         if (radius <= 0) return;
-        uint16_t angX = (uint32_t)(rotX * 182.0444f), angY = (uint32_t)(rotY * 182.0444f), angZ = (uint32_t)(rotZ * 182.0444f);
-        int16_t cxf = cos16(angX), sxf = sin16(angX), cyf = cos16(angY), syf = sin16(angY), czf = cos16(angZ), szf = sin16(angZ);
         
         float half_height = (RNDR_Z / 2.0f) - 0.5f; 
         float thickness_radius = radius * 0.707106f; 
-        
-        int32_t cx_fp = (int32_t)(cx * 256.0f), cy_fp = (int32_t)(cy * 256.0f), cz_fp = (int32_t)(cz * 256.0f);
 
-        for (uint8_t x = 0; x < RNDR_X; x++) {
-            int16_t x0 = (x * 256) - cx_fp;
-            int32_t x0_cyf = (int32_t)x0 * cyf, x0_syf = (int32_t)x0 * syf;
-            for (uint8_t y = 0; y < RNDR_Y; y++) {
-                int16_t y0 = (y * 256) - cy_fp;
-                int32_t y0_cxf = (int32_t)y0 * cxf, y0_sxf = (int32_t)y0 * sxf;
-                for (uint8_t z = 0; z < RNDR_Z; z++) {
-                    int16_t z0 = (z * 256) - cz_fp;
+        rasterRotated(cx, cy, cz, rotX, rotY, rotZ, 1.0f,
+                      [&](uint8_t x, uint8_t y, uint8_t z, int16_t rx, int16_t ry, int16_t rz) PER_LIGHT {
+            float fx = (float)rx / 256.0f;
+            float fy = (float)ry / 256.0f;
+            float fz = (float)rz / 256.0f;
 
-                    int16_t ry1 = (y0_cxf - (int32_t)z0 * sxf) >> 15;
-                    int16_t rz1 = (y0_sxf + (int32_t)z0 * cxf) >> 15;
-                    int16_t rx2 = (x0_cyf + (int32_t)rz1 * syf) >> 15;
-                    int16_t rz2 = (-x0_syf + (int32_t)rz1 * cyf) >> 15;
+            float dist2D = sqrtf(fx*fx + fy*fy);
+            float d_body = dist2D - thickness_radius;
+            float d_cap = fabsf(fz) - half_height;
 
-                    int16_t rx = (((int32_t)rx2 * czf) - ((int32_t)ry1 * szf)) >> 15;
-                    int16_t ry = (((int32_t)rx2 * szf) + ((int32_t)ry1 * czf)) >> 15;
-                    int16_t rz = rz2;
+            int d_surface = (int)roundf(max(d_body, d_cap) * 2.0f);
+            int d_edge = (int)roundf(min(d_body, d_cap) * 2.0f);
 
-                    float fx = (float)rx / 256.0f;
-                    float fy = (float)ry / 256.0f;
-                    float fz = (float)rz / 256.0f;
+            uint8_t coverage = getCoverage(d_surface, d_edge, mode, 2);
 
-                    float dist2D = sqrtf(fx*fx + fy*fy);
-                    float d_body = dist2D - thickness_radius;
-                    float d_cap = fabsf(fz) - half_height;
-                    
-                    int d_surface = (int)roundf(max(d_body, d_cap) * 2.0f);
-                    int d_edge = (int)roundf(min(d_body, d_cap) * 2.0f);
-                    
-                    uint8_t coverage = getCoverage(d_surface, d_edge, mode, 2);
-
-                    if (coverage > 0) {
-                        CRGB color;
-                        if (tex.cylinderCaps) {
-                            const TextureState &material = d_cap > d_body ? *tex.cylinderCaps : tex;
-                            color = material.getColor(x, y, z);
-                        } else if (tex.mode == MODE_SOLID && tex.palette[0] == CRGB(CRGB::Gray)) {
-                            bool isEndCap = (d_cap > d_body);
-                            bool isMatrixBoundary = (x == 0 || x == RNDR_X - 1 || y == 0 || y == RNDR_Y - 1 || z == 0 || z == RNDR_Z - 1);
-                            color = (isEndCap || isMatrixBoundary) ? tex.palette[1] : tex.palette[2];
-                        } else {
-                            color = tex.getColor(x, y, z);
-                        }
-                        if (coverage < 255) color.nscale8(coverage);
-                        setVoxel(x, y, z, color);
-                    } else if (eraseBackground) {
-                        setVoxel(x, y, z, CRGB::Black);
-                    }
+            if (coverage > 0) {
+                CRGB color;
+                if (tex.cylinderCaps) {
+                    const TextureState &material = d_cap > d_body ? *tex.cylinderCaps : tex;
+                    color = material.getColor(x, y, z);
+                } else if (tex.mode == MODE_SOLID && tex.palette[0] == CRGB(CRGB::Gray)) {
+                    bool isEndCap = (d_cap > d_body);
+                    bool isMatrixBoundary = (x == 0 || x == RNDR_X - 1 || y == 0 || y == RNDR_Y - 1 || z == 0 || z == RNDR_Z - 1);
+                    color = (isEndCap || isMatrixBoundary) ? tex.palette[1] : tex.palette[2];
+                } else {
+                    color = tex.getColor(x, y, z);
                 }
+                if (coverage < 255) color.nscale8(coverage);
+                setVoxel(x, y, z, color);
+            } else if (eraseBackground) {
+                setVoxel(x, y, z, CRGB::Black);
             }
-        }
+        });
     }
 
     // ==========================================
@@ -1605,139 +1484,96 @@ namespace GeometryEngine {
     // ==========================================
    inline void drawHemisphereHourglass(float cx, float cy, float cz, float radius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true) {
     if (radius <= 0) return;
-    uint16_t angX = (uint32_t)(rotX * 182.0444f), angY = (uint32_t)(rotY * 182.0444f), angZ = (uint32_t)(rotZ * 182.0444f);
-    int16_t cxf = cos16(angX), sxf = sin16(angX), cyf = cos16(angY), syf = sin16(angY), czf = cos16(angZ), szf = sin16(angZ);
     
     float max_radius = radius; 
-    int32_t cx_fp = (int32_t)(cx * 256.0f), cy_fp = (int32_t)(cy * 256.0f), cz_fp = (int32_t)(cz * 256.0f);
 
-    for (uint8_t x = 0; x < RNDR_X; x++) {
-        int16_t x0 = (x * 256) - cx_fp;
-        int32_t x0_cyf = (int32_t)x0 * cyf, x0_syf = (int32_t)x0 * syf;
-        for (uint8_t y = 0; y < RNDR_Y; y++) {
-            int16_t y0 = (y * 256) - cy_fp;
-            int32_t y0_cxf = (int32_t)y0 * cxf, y0_sxf = (int32_t)y0 * sxf;
-            for (uint8_t z = 0; z < RNDR_Z; z++) {
-                int16_t z0 = (z * 256) - cz_fp;
+    rasterRotated(cx, cy, cz, rotX, rotY, rotZ, 1.0f,
+                  [&](uint8_t x, uint8_t y, uint8_t z, int16_t rx, int16_t ry, int16_t rz) PER_LIGHT {
+         float fx = (float)rx / 256.0f;
+         float fy = (float)ry / 256.0f;
+         float fz = (float)rz / 256.0f;
 
-                int16_t ry1 = (y0_cxf - (int32_t)z0 * sxf) >> 15;
-                int16_t rz1 = (y0_sxf + (int32_t)z0 * cxf) >> 15;
-                int16_t rx2 = (x0_cyf + (int32_t)rz1 * syf) >> 15;
-                int16_t rz2 = (-x0_syf + (int32_t)rz1 * cyf) >> 15;
+         float sphere_center_z = (fz > 0) ? max_radius : -max_radius;
+         float dz = fz - sphere_center_z;
 
-                int16_t rx = (((int32_t)rx2 * czf) - ((int32_t)ry1 * szf)) >> 15;
-                int16_t ry = (((int32_t)rx2 * szf) + ((int32_t)ry1 * czf)) >> 15;
-                int16_t rz = rz2;
+         float dist3D = sqrtf(fx*fx + fy*fy + dz*dz);
 
-                float fx = (float)rx / 256.0f;
-                float fy = (float)ry / 256.0f;
-                float fz = (float)rz / 256.0f;
+         float d_sphere = dist3D - max_radius;
+         float d_cap = fabsf(fz) - max_radius;
 
-                float sphere_center_z = (fz > 0) ? max_radius : -max_radius;
-                float dz = fz - sphere_center_z;
-                
-                float dist3D = sqrtf(fx*fx + fy*fy + dz*dz);
-                
-                float d_sphere = dist3D - max_radius; 
-                float d_cap = fabsf(fz) - max_radius;   
-                
-                //int d_surface = (int)roundf(max(d_sphere, d_cap) * 2.0f);
-                //int d_edge = (int)roundf(min(fabsf(d_sphere), fabsf(d_cap)) * 2.0f); 
-                int d_surface = (int)roundf(max(d_sphere, d_cap) * 2.0f);
-                int d_edge = (int)roundf(min(d_sphere, d_cap) * 2.0f);
-                
-                uint8_t coverage = getCoverage(d_surface, d_edge, mode, 2);
+         //int d_surface = (int)roundf(max(d_sphere, d_cap) * 2.0f);
+         //int d_edge = (int)roundf(min(fabsf(d_sphere), fabsf(d_cap)) * 2.0f);
+         int d_surface = (int)roundf(max(d_sphere, d_cap) * 2.0f);
+         int d_edge = (int)roundf(min(d_sphere, d_cap) * 2.0f);
 
-               if (coverage > 0) {
-                    CRGB color;
-                   if (tex.mode == MODE_SOLID && tex.palette[0] == CRGB(CRGB::Gray)) {
-                        if (d_cap > d_sphere) {
-                            color = (fz > 0) ? tex.palette[1] : tex.palette[2]; // The Caps
-                        } else {
-                            color = tex.palette[3]; // The Body uses the 3rd Accent Color!
-                        }
-                    } else {
-                        color = tex.getColor(x, y, z);
-                    }
-                    
-                    if (coverage < 255) color.nscale8(coverage);
-                    setVoxel(x, y, z, color);
-                } else if (eraseBackground) {
-                    setVoxel(x, y, z, CRGB::Black);
-                }
-            }
-        }
-    }
-}
+         uint8_t coverage = getCoverage(d_surface, d_edge, mode, 2);
+
+        if (coverage > 0) {
+             CRGB color;
+            if (tex.mode == MODE_SOLID && tex.palette[0] == CRGB(CRGB::Gray)) {
+                 if (d_cap > d_sphere) {
+                     color = (fz > 0) ? tex.palette[1] : tex.palette[2]; // The Caps
+                 } else {
+                     color = tex.palette[3]; // The Body uses the 3rd Accent Color!
+                 }
+             } else {
+                 color = tex.getColor(x, y, z);
+             }
+
+             if (coverage < 255) color.nscale8(coverage);
+             setVoxel(x, y, z, color);
+         } else if (eraseBackground) {
+             setVoxel(x, y, z, CRGB::Black);
+         }
+    });
+   }
 // ==========================================
     // Hourglass (Opposing Cones - Solid/Shell Only)
     // ==========================================
     inline void drawHourglass(float cx, float cy, float cz, float maxRadius, RenderMode mode, const TextureState &tex, float rotX, float rotY, float rotZ, bool eraseBackground = true, float aspectZ = 1.0f) {
         if (maxRadius <= 0) return;
         
-        uint16_t angX = (uint32_t)(rotX * 182.0444f), angY = (uint32_t)(rotY * 182.0444f), angZ = (uint32_t)(rotZ * 182.0444f);
-        int16_t cxf = cos16(angX), sxf = sin16(angX), cyf = cos16(angY), syf = sin16(angY), czf = cos16(angZ), szf = sin16(angZ);
         
         float half_height = (RNDR_Z / 2.0f) - 0.5f; 
-        
-        int32_t cx_fp = (int32_t)(cx * 256.0f), cy_fp = (int32_t)(cy * 256.0f), cz_fp = (int32_t)(cz * 256.0f);
 
-        for (uint8_t x = 0; x < RNDR_X; x++) {
-            int16_t x0 = (x * 256) - cx_fp;
-            int32_t x0_cyf = (int32_t)x0 * cyf, x0_syf = (int32_t)x0 * syf;
-            for (uint8_t y = 0; y < RNDR_Y; y++) {
-                int16_t y0 = (y * 256) - cy_fp;
-                int32_t y0_cxf = (int32_t)y0 * cxf, y0_sxf = (int32_t)y0 * sxf;
-                for (uint8_t z = 0; z < RNDR_Z; z++) {
-                    int16_t z0 = (z * 256) - cz_fp;
+        rasterRotated(cx, cy, cz, rotX, rotY, rotZ, 1.0f,
+                      [&](uint8_t x, uint8_t y, uint8_t z, int16_t rx, int16_t ry, int16_t rz) PER_LIGHT {
+            float fx = (float)rx / 256.0f;
+            float fy = (float)ry / 256.0f;
+            float fz = (float)rz / 256.0f;
 
-                    int16_t ry1 = (y0_cxf - (int32_t)z0 * sxf) >> 15;
-                    int16_t rz1 = (y0_sxf + (int32_t)z0 * cxf) >> 15;
-                    int16_t rx2 = (x0_cyf + (int32_t)rz1 * syf) >> 15;
-                    int16_t rz2 = (-x0_syf + (int32_t)rz1 * cyf) >> 15;
+            float absZ = fabsf(fz);
 
-                    int16_t rx = (((int32_t)rx2 * czf) - ((int32_t)ry1 * szf)) >> 15;
-                    int16_t ry = (((int32_t)rx2 * szf) + ((int32_t)ry1 * czf)) >> 15;
-                    int16_t rz = rz2;
+            // 1. The dramatic point taper math
+            // A pure linear cone creates a fat "4-high" cylinder in the center due to matrix rasterization.
+            // We blend 70% linear with 30% square root. This physically forces the radius to
+            // jump out immediately at layer 6 and 9, creating a razor-sharp 2-layer high point.
+            float normZ = absZ / half_height;
+            float targetRadius = maxRadius * ((normZ * 0.7f) + (sqrtf(normZ) * 0.3f));
 
-                    float fx = (float)rx / 256.0f;
-                    float fy = (float)ry / 256.0f;
-                    float fz = (float)rz / 256.0f;
+            float dist2D = sqrtf(fx*fx + fy*fy);
+            float d_body = dist2D - targetRadius;
+            float d_cap = absZ - half_height;
 
-                    float absZ = fabsf(fz);
-                    
-                    // 1. The dramatic point taper math
-                    // A pure linear cone creates a fat "4-high" cylinder in the center due to matrix rasterization.
-                    // We blend 70% linear with 30% square root. This physically forces the radius to 
-                    // jump out immediately at layer 6 and 9, creating a razor-sharp 2-layer high point.
-                    float normZ = absZ / half_height;
-                    float targetRadius = maxRadius * ((normZ * 0.7f) + (sqrtf(normZ) * 0.3f));
-                    
-                    float dist2D = sqrtf(fx*fx + fy*fy);
-                    float d_body = dist2D - targetRadius;
-                    float d_cap = absZ - half_height; 
-                    
-                    int d_surface = (int)roundf(max(d_body, d_cap) * 2.0f);
-                    
-                    // Wireframe math safely bypassed, pass 0 to edge
-                    uint8_t coverage = getCoverage(d_surface, 0, mode, 2);
+            int d_surface = (int)roundf(max(d_body, d_cap) * 2.0f);
 
-                    if (coverage > 0) {
-                        CRGB color;
-                        if (tex.mode == MODE_SOLID && tex.palette[0] == CRGB(CRGB::Gray)) {
-                            color = (fz > 0) ? tex.palette[1] : tex.palette[2];
-                        } else {
-                            color = tex.getColor(x, y, z);
-                        }
-    
-                        if (coverage < 255) color.nscale8(coverage);
-                        setVoxel(x, y, z, color);
-                    } else if (eraseBackground) {
-                        setVoxel(x, y, z, CRGB::Black);
-                    }
+            // Wireframe math safely bypassed, pass 0 to edge
+            uint8_t coverage = getCoverage(d_surface, 0, mode, 2);
+
+            if (coverage > 0) {
+                CRGB color;
+                if (tex.mode == MODE_SOLID && tex.palette[0] == CRGB(CRGB::Gray)) {
+                    color = (fz > 0) ? tex.palette[1] : tex.palette[2];
+                } else {
+                    color = tex.getColor(x, y, z);
                 }
+
+                if (coverage < 255) color.nscale8(coverage);
+                setVoxel(x, y, z, color);
+            } else if (eraseBackground) {
+                setVoxel(x, y, z, CRGB::Black);
             }
-        }
+        });
     }
     // ==========================================
     // Sine waves

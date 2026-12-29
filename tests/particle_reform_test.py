@@ -56,7 +56,7 @@ def main():
     support+='namespace ParticleEngine{using GeometryEngine::Point3;'+ '\n'.join(engine_parts)+'}\n'
     harness=harness.replace('__GEOMETRY__','\n'.join(parts)).replace('__PATTERNS__',support+function((SRC/'SculptureBurst.h').read_text(),'class SculptureBurst')+';')
     with tempfile.TemporaryDirectory(prefix='cubina-reform-') as tmp:
-        source=Path(tmp)/'test.cpp';source.write_text(harness+CHECKS)
+        source=Path(tmp)/'test.cpp';source.write_text('#include "'+str(SRC/'Easing.h')+'"\n'+harness+CHECKS)
         for size in (16,10):
             binary=Path(tmp)/str(size)
             subprocess.run([os.environ.get('CXX','clang++'),'-std=c++11','-O2','-fsanitize=address,undefined',f'-DCANVAS={size}',str(source),'-o',str(binary)],check=True)
