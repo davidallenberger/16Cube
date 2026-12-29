@@ -264,14 +264,8 @@ public:
                 spawnClock -= 60;
                 if (spawned < count) {
                     const uint8_t ballSize = size == 31 ? random8(maxSize) + 1 : size * maxSize / 31;
-                    CRGB color = ColorFromPalette(palette, random8());
                     // Keep the C9 hue and saturation at full value for every ball.
-                    const int peak = max(max(color.r, color.g), color.b);
-                    if (peak > 0) {
-                        color.r = color.r * 255 / peak;
-                        color.g = color.g * 255 / peak;
-                        color.b = color.b * 255 / peak;
-                    }
+                    const CRGB color = PaletteUtils::fullValue(ColorFromPalette(palette, random8()));
                     pool[spawned++] = {true, ballSize,
                         {{sample(0, RNDR_X - 1), sample(0, RNDR_Y - 1), sample(0, RNDR_Z - 1)}, {0, 0, 0}},
                         color};
@@ -361,10 +355,7 @@ public:
                 }
                 currentVoxels[written++] = {index, color};
                 // Keep the visible peak at full value, but retain the raw fade state.
-                const int peak = max(max(color.r, color.g), color.b);
-                if (peak > 0 && peak < 255) {
-                    color = CRGB(color.r * 255 / peak, color.g * 255 / peak, color.b * 255 / peak);
-                }
+                color = PaletteUtils::fullValue(color);
                 const int x = index % RNDR_X, y = index / RNDR_X % RNDR_Y, z = index / (RNDR_X * RNDR_Y);
                 setVoxel(x, y, z, getVoxel(x, y, z) + color);
             }
@@ -411,9 +402,7 @@ public:
         ParticlePool<Ball> balls(count);
         const int solidCount = random8(1, count);
         const uint8_t solidHue = random8();
-        const auto sample = [](float low, float high) {
-            return low + (high - low) * (random16() / 65536.0f);
-        };
+        using ParticleEffectSupport::sample;
         const auto mechanicalEnergy = [gravity](const Ball& ball) {
             const auto& v = ball.motion.velocity;
             const float height = ball.motion.position.z - ball.radius;

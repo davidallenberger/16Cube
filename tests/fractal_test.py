@@ -137,6 +137,7 @@ void showCube() {
     ++frames;
     if(stopAt && frames==stopAt) TestDemo::Detail::animationDurationHeld()=false;
 }
+__FULL_VALUE__
 namespace GeometryEngine {
 __GEOMETRY__
 }
@@ -509,7 +510,7 @@ def main():
     surfaces=(SRC/'Surfaces.h').read_text()
     settings=surfaces[surfaces.index('    enum class FractalLook'):surfaces.index('    // One director for')]
     texture=(SRC/'TextureEngine.h').read_text()
-    code=HARNESS.replace('__GEOMETRY__',geometry).replace('__SETTINGS__',settings)
+    code='#include "Easing.h"\n'+HARNESS.replace('__GEOMETRY__',geometry).replace('__FULL_VALUE__','struct PaletteUtils {'+function(texture,'static CRGB fullValue(')+'};').replace('__SETTINGS__',settings)
     code=code.replace('__SCENE__',function(surfaces,'static void animateFractalVolume('))
     code=code.replace('__CAVERN__',function(surfaces,'static void animateFractalCavern('))
     code=code.replace('__SCULPTURE__',function(surfaces,'static void animateFractalSculpture('))

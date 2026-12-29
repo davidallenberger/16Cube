@@ -14,12 +14,7 @@ namespace {
     const CRGB LOG(255, 110, 0), WATER(0, 0, 70), GRASS(0, 45, 0), HEDGE(0, 110, 0);
 
     // The frog cycles through the rainbow at full value.
-    CRGB frogColor() {
-        CRGB c;
-        hsv2rgb_rainbow(CHSV(uint8_t(millis() / 8), 255, 255), c);
-        const uint8_t peak = max(c.r, max(c.g, c.b));
-        return CRGB(c.r * 255 / peak, c.g * 255 / peak, c.b * 255 / peak);
-    }
+    CRGB frogColor() { return Face2D::fullHue(uint8_t(millis() / 8)); }
     void square(int u, int z, const CRGB &c) {
         for (int i = 0; i < 4; ++i) Face2D::dot(u + (i & 1), z + (i >> 1), c);
     }

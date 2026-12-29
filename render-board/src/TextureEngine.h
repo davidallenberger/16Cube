@@ -1,5 +1,6 @@
 #pragma once
 #include "CubeCore.h"
+#include "Easing.h"
 
 #include "CuratedPalettes.h"
 
@@ -186,9 +187,7 @@ class PaletteUtils {
 public:
     // A color at full value: scaled so its brightest channel is 255, hue
     // and saturation kept; black stays black. The one place for this
-    // (owner rule 19: new cards lift palette colors to peak 255). Used by
-    // the audio cards (AudioTrials.cpp); TextureStudies::BoxBrush keeps a
-    // copy so its study tests can compile that namespace alone.
+    // (rule 19: new cards lift palette colors to peak 255).
     static CRGB fullValue(CRGB color) {
         const uint8_t peak = max(color.r, max(color.g, color.b));
         if (!peak) return color;
@@ -941,18 +940,11 @@ namespace TextureStudies {
                 seeds[i][2]=RNDR_CZ+sinf(tilt)*v;
             }
         }
-        static float smooth(float a,float b,float v) {float t=constrain((v-a)/(b-a),0.0f,1.0f);return t*t*(3-2*t);}
-        // Same as PaletteUtils::fullValue, kept here on purpose: the ambient
-        // study tests compile the TextureStudies namespace on its own.
-        static CRGB fullValue(CRGB color) {
-            const uint8_t peak=max(color.r,max(color.g,color.b));
-            if(peak){color.r=uint8_t(unsigned(color.r)*255/peak);color.g=uint8_t(unsigned(color.g)*255/peak);color.b=uint8_t(unsigned(color.b)*255/peak);}
-            return color;
-        }
+        static float smooth(float a,float b,float v) {return Easing::smoothStep((v-a)/(b-a));}
         static CHSV seedHSV(const CRGBPalette16& palette,unsigned seed) {
             CRGB color=ColorFromPalette(palette,uint8_t(seed*32),255);
             if(!max(color.r,max(color.g,color.b)))color=ColorFromPalette(RainbowColors_p,uint8_t(seed*32),255);
-            return rgb2hsv_approximate(fullValue(color));
+            return rgb2hsv_approximate(PaletteUtils::fullValue(color));
         }
         void prepareColors(const CRGBPalette16& palette) const {
             if(cachedPalette==&palette)return;
@@ -960,7 +952,7 @@ namespace TextureStudies {
             // HSV endpoints keep uniform interiors continuous with edge blends.
             for(unsigned i=0;i<8;++i) {
                 cellHues[i]=seedHSV(palette,i);
-                hsv2rgb_rainbow(cellHues[i],cellColors[i]);cellColors[i]=fullValue(cellColors[i]);
+                hsv2rgb_rainbow(cellHues[i],cellColors[i]);cellColors[i]=PaletteUtils::fullValue(cellColors[i]);
             }
             cachedPalette=&palette;
         }
@@ -970,7 +962,7 @@ namespace TextureStudies {
             if(first>second){const unsigned swap=first;first=second;second=swap;amount=255-amount;}
             if(!amount)return cellColors[first];if(amount==255)return cellColors[second];
             const CHSV mixed=blend(cellHues[first],cellHues[second],amount,SHORTEST_HUES);
-            CRGB result;hsv2rgb_rainbow(mixed,result);return fullValue(result);
+            CRGB result;hsv2rgb_rainbow(mixed,result);return PaletteUtils::fullValue(result);
         }
         CRGB sample(float x,float y,float z,const CRGBPalette16& palette) const {
             Brush mode=brush;
@@ -1017,7 +1009,7 @@ namespace TextureStudies {
                         const float weight=1-smooth(0,width,distances[i]-first);
                         red+=weight*cellColors[i].r;green+=weight*cellColors[i].g;blue+=weight*cellColors[i].b;total+=weight;
                     }
-                    color=fullValue(CRGB(uint8_t(lroundf(red/total)),uint8_t(lroundf(green/total)),uint8_t(lroundf(blue/total))));
+                    color=PaletteUtils::fullValue(CRGB(uint8_t(lroundf(red/total)),uint8_t(lroundf(green/total)),uint8_t(lroundf(blue/total))));
                 }
                 color.nscale8(uint8_t(255*constrain(settings.intensity,0.0f,1.0f)));
                 return color;

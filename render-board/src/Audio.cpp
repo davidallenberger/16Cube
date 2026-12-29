@@ -1,4 +1,5 @@
 #include "Audio.h"
+#include "Easing.h"
 #include "JuliaRenderer.h"
 #include "Streamers.h"
 #include "Swirls.h"
@@ -209,8 +210,7 @@ namespace {
         }
         const uint8_t syllables = uint8_t(audio.syllableCount - fireLastSyllables);
         fireLastSyllables = audio.syllableCount;
-        float t = fminf(1.0f, fmaxf(0.0f, (audio.voiceLevel() - 0.35f) / 0.45f));
-        const float bed = 0.7f * t * t * (3.0f - 2.0f * t);
+        const float bed = 0.7f * Easing::smoothStep((audio.voiceLevel() - 0.35f) / 0.45f);
         fireSyllableBump *= expf(-dt / 0.15f);
         if (syllables) fireSyllableBump = 0.3f;
         voiceWarmth = audio.volumeSm <= 2 ? 0.0f : fminf(1.0f, bed + fireSyllableBump);

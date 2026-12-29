@@ -19,12 +19,7 @@ namespace {
     // u rightward and v downward from the top left light.
     void light(int u, int v, const CRGB &c) { Face2D::dot(u, Face2D::H - 1 - v, c); }
 
-    CRGB fullHue(uint8_t hue) {
-        CRGB c;
-        hsv2rgb_rainbow(CHSV(hue, 255, 255), c);
-        const uint8_t peak = max(c.r, max(c.g, c.b));
-        return CRGB(c.r * 255 / peak, c.g * 255 / peak, c.b * 255 / peak);
-    }
+    using Face2D::fullHue;
 
     // A colored frame around 1 to 4 white dots, its top left light at u, v.
     void dotTile(int u, int v, const CRGB &frame, int dots) {

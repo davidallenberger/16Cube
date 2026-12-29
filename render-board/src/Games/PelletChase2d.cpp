@@ -35,14 +35,7 @@ namespace {
                     case Logic::WALL: if (!inside(game, u, z)) Face2D::dot(u, z, maze); break;
                     case Logic::PELLET: Face2D::dot(u, z, PELLET); break;
                     case Logic::HOUSE: Face2D::dot(u, z, HOUSE); break;
-                    case Logic::BIG: {
-                        CRGB c;
-                        hsv2rgb_rainbow(CHSV(uint8_t(millis() / 5 + u * 8 + z * 8), 255, 255), c);
-                        const uint8_t peak = max(c.r, max(c.g, c.b));  // full value
-                        c.r = c.r * 255 / peak; c.g = c.g * 255 / peak; c.b = c.b * 255 / peak;
-                        Face2D::dot(u, z, c);
-                        break;
-                    }
+                    case Logic::BIG: Face2D::dot(u, z, Face2D::fullHue(uint8_t(millis() / 5 + u * 8 + z * 8))); break;
                     default: break;
                 }
             }

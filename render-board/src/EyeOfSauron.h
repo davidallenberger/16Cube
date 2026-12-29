@@ -1,5 +1,6 @@
 #pragma once
 #include "CubeCore.h"
+#include "Easing.h"
 #include "GeometryEngine.h"
 #include "TextureEngine.h"
 #include "TestDemo.h"
@@ -36,7 +37,7 @@ public:
             const Gaze& from = gaze[next - 1];
             const Gaze& to = gaze[next];
             const float t = float(gazeTime - from.ms) / (to.ms - from.ms);
-            const float eased = t * t * (3.0f - 2.0f * t);
+            const float eased = Easing::smoothStep(t);
             const float angle = (from.degrees + (to.degrees - from.degrees) * eased) * (PI / 180.0f);
             const float gazeX = sinf(angle), gazeY = cosf(angle);
             const float pupilZ = (from.height + (to.height - from.height) * eased) * (sphereRadius / 8.0f);

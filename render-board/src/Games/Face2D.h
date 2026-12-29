@@ -3,7 +3,8 @@
 // the front and back faces at once, each reading left to right for someone
 // standing in front of it. u counts rightward, z upward.
 #include "CubeCore.h"
-#include "UARTReceiver.h"
+#include "GameInput.h"
+#include "TextureEngine.h"
 
 namespace Face2D {
     constexpr int W = RNDR_X;
@@ -21,11 +22,14 @@ namespace Face2D {
 #endif
     }
 
-    // Player one if there, else player two.
-    inline GamepadState pad() {
-        const GamepadState p1 = RemoteInputs::gamepad(ROLE_MASTER);
-        return p1.connected ? p1 : RemoteInputs::gamepad(ROLE_PLAYER_2);
+    // A rainbow hue at full value.
+    inline CRGB fullHue(uint8_t hue) {
+        CRGB c;
+        hsv2rgb_rainbow(CHSV(hue, 255, 255), c);
+        return PaletteUtils::fullValue(c);
     }
+
+    inline GamepadState pad() { return GameInput::activePad(); }
 
     struct Dir {
         int8_t du, dz;
@@ -40,7 +44,7 @@ namespace Face2D {
         if (p.dpad & CubinaInput::DpadLeft) return {-1, 0};
         if (p.dpad & CubinaInput::DpadRight) return {1, 0};
         const int x = p.axisX, y = p.axisY;
-        if (abs(x) <= 200 && abs(y) <= 200) return {0, 0};
+        if (abs(x) <= GameInput::STICK_THRESHOLD && abs(y) <= GameInput::STICK_THRESHOLD) return {0, 0};
         if (abs(x) > abs(y)) return {int8_t(x > 0 ? 1 : -1), 0};
         return {0, int8_t(y > 0 ? -1 : 1)};
     }

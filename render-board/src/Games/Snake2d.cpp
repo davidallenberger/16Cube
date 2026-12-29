@@ -1,5 +1,6 @@
 #include "Snake2d.h"
 #include "UARTReceiver.h"
+#include "GameInput.h"
 
 CRGBPalette16 Snake2d::snakePalette;
 
@@ -82,27 +83,22 @@ void Snake2d::playGameOver() {
 void Snake2d::handleInput(GamepadState pad) {
     if (!pad.connected) return;
 
-    bool upPressed    = pad.dpad & CubinaInput::DpadUp    || pad.axisY < -200;
-    bool downPressed  = pad.dpad & CubinaInput::DpadDown  || pad.axisY > 200;
-    bool leftPressed  = pad.dpad & CubinaInput::DpadLeft  || pad.axisX < -200;
-    bool rightPressed = pad.dpad & CubinaInput::DpadRight || pad.axisX > 200;
+    GameInput::Directions held = GameInput::held(pad);
 
 #ifndef HARDWARE_BURNCUBE
     // The desktop's front face runs right to left in x (left and right were
     // backwards). Breakout 2D and Tetris 2D do the same.
-    const bool wasLeft = leftPressed;
-    leftPressed = rightPressed;
-    rightPressed = wasLeft;
+    std::swap(held.left, held.right);
 #endif
 
     // Up/Down manipulates the Z axis in our 2D grid
-    if (upPressed) {
+    if (held.up) {
         if (dz == 0) { pDx = 0; pDz = 1; }
-    } else if (downPressed) {
+    } else if (held.down) {
         if (dz == 0) { pDx = 0; pDz = -1; }
-    } else if (leftPressed) {
+    } else if (held.left) {
         if (dx == 0) { pDx = -1; pDz = 0; } // True Left
-    } else if (rightPressed) {
+    } else if (held.right) {
         if (dx == 0) { pDx = 1; pDz = 0; }  // True Right
     }
 }
@@ -177,9 +173,7 @@ void Snake2d::run() {
     
     while (true) {
         if (millis() - lastFrame >= 16) {
-            GamepadState p1 = RemoteInputs::gamepad (ROLE_MASTER);
-            GamepadState p2 = RemoteInputs::gamepad (ROLE_PLAYER_2);
-            GamepadState activePad = p1.connected ? p1 : p2; 
+            const GamepadState activePad = GameInput::activePad();
             
             if (activePad.connected && activePad.miscButtons) {
                 break;

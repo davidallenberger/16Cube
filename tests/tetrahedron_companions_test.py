@@ -7,7 +7,7 @@ sys.path.insert(0,str(ROOT/'tests'))
 from render_regression_test import function
 s=(ROOT/'render-board/src/Shapes.h').read_text();g=(ROOT/'render-board/src/GeometryEngine.h').read_text()
 geometry='\n'.join([function(g,'struct Point3')+';',function(g,'inline uint8_t getCoverage('),function(g,'inline void drawTetrahedron('),function(g,'struct FractalSample')+';',function(g,'enum class CornerPyramidMode')+';',function(g,'inline FractalSample tetrahedronCornerPyramidField('),function(g,'inline uint8_t tetrahedronCornerPyramidWireCoverage(')])
-sequence=function(s,'namespace ShapeTiming')+'\n'+function(s,'namespace TetrahedronCompanions')
+sequence='#include "'+str(ROOT/'render-board/src/Easing.h')+'"\n'+function(s,'namespace ShapeTiming')+'\n'+function(s,'namespace TetrahedronCompanions')
 code=r'''
 #include <algorithm>
 #include <cassert>

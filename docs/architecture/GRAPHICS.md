@@ -240,3 +240,17 @@ only after checking pool rejection, stack/arena use, and measured timing.
 Replicating a source can cheaply increase visible area without multiplying
 simulation state, but correlated copies and additive overlap are visible
 tradeoffs. Physical appearance remains part of validation.
+
+## Shared helpers
+
+Use these instead of pasting the math into a new card or game:
+
+| Need | Helper |
+| --- | --- |
+| A color at full value (rule 19) | `PaletteUtils::fullValue()` in `TextureEngine.h` |
+| Soft start and stop, 0 to 1 | `Easing::smoothStep()` in `Easing.h` |
+| A random number in a range | `ParticleEffectSupport::sample()` |
+| The active player's pad, directions held | `GameInput` in `Games/GameInput.h` |
+| Drawing and steering on one flat face, a full-value rainbow hue | `Face2D` in `Games/Face2D.h` |
+
+`GameInput::heldOnCube()` includes the BurnCube's quarter turn; `held()` does not.

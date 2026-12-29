@@ -220,7 +220,8 @@ def main():
     geometry=(SRC/'GeometryEngine.h').read_text();textures=(SRC/'TextureEngine.h').read_text();planes=(SRC/'Planes.h').read_text();flows=(SRC/'Flows.h').read_text()
     parts=[function(geometry,'struct TumbleRotation')+';',function(geometry,'struct PlaneFrame3D')+';',function(geometry,'inline void drawHingedWall('),function(geometry,'inline void foldedWallFrames('),'template<class Material>\n'+function(geometry,'inline void drawPlanePatch('),'template<class Field,class Material>\n'+function(geometry,'inline unsigned rasterFractalVolume(')]
     support=(SRC/'AnimationStudySupport.h').read_text();support=support[support.index('namespace AmbientMotion {'):]
-    brush=textures[textures.index('namespace TextureStudies {'):]
+    brush='#include "'+str(SRC/'Easing.h')+'"\nstruct PaletteUtils {'+function(textures,'static CRGB fullValue(')+'};\n'
+    brush+=textures[textures.index('namespace TextureStudies {'):]
     code=HARNESS.replace('__GEOMETRY__','\n'.join(parts)).replace('__SUPPORT__',support).replace('__TEXTURES__',brush)
     hinge=planes[planes.index('namespace HingeMotion {'):planes.index('class Planes {')]
     hinge+='struct HingeHarness {'+function(planes,'static inline uint8_t getDimSize(')+function(planes,'static void drawCrispFold(')+function(planes,'static bool animateWallAcrossCorner(')+'};'

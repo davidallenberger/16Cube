@@ -2,6 +2,7 @@
 #include "GameSound.h"
 #include "Tetris.h"
 #include "UARTReceiver.h"
+#include "GameInput.h"
 #if CUBINA_WEB_REMOTE
 #include "WebRemote.h"
 
@@ -10,8 +11,7 @@ namespace {
     bool takenOver() {
         WebRemote::keepWatching();
         WebRemote::takeWatch();    // already watching
-        const GamepadState p1 = RemoteInputs::gamepad(ROLE_MASTER);
-        const GamepadState p = p1.connected ? p1 : RemoteInputs::gamepad(ROLE_PLAYER_2);
+        const GamepadState p = GameInput::activePad();
         return p.connected && (p.dpad || p.a || p.b || p.x || p.y || p.l1 || p.l2 || p.r1 || p.r2 ||
                                abs(p.axisX) > 200 || abs(p.axisY) > 200);
     }
@@ -188,9 +188,7 @@ void Tetris::play() {
             showCube();
         }
 
-        GamepadState p1 = RemoteInputs::gamepad (ROLE_MASTER);
-        GamepadState p2 = RemoteInputs::gamepad (ROLE_PLAYER_2);
-        GamepadState activePad = p1.connected ? p1 : p2;
+        const GamepadState activePad = GameInput::activePad();
 
         erasePiece();
 
@@ -238,25 +236,13 @@ void Tetris::handleInput(GamepadState pad) {
     if (newPress || now - lastMoveTime > 150) {
         int8_t dx = 0, dy = 0;
         
-        bool upPressed    = pad.dpad & CubinaInput::DpadUp    || pad.axisY < -200;
-        bool downPressed  = pad.dpad & CubinaInput::DpadDown  || pad.axisY > 200;
-        bool leftPressed  = pad.dpad & CubinaInput::DpadLeft  || pad.axisX < -200;
-        bool rightPressed = pad.dpad & CubinaInput::DpadRight || pad.axisX > 200;
+        const GameInput::Directions held = GameInput::heldOnCube(pad);
 
-#ifdef HARDWARE_BURNCUBE
-        // 90-degree CW hardware rotation map
-        bool tempUp = upPressed;
-        upPressed = leftPressed;
-        leftPressed = downPressed;
-        downPressed = rightPressed;
-        rightPressed = tempUp;
-#endif
-
-        if (rightPressed) dx = -1;
-        else if (leftPressed) dx = 1;
+        if (held.right) dx = -1;
+        else if (held.left) dx = 1;
         
-        if (upPressed) dy = 1;
-        else if (downPressed) dy = -1;
+        if (held.up) dy = 1;
+        else if (held.down) dy = -1;
 
         if (dx != 0 || dy != 0) {
             tryMove(dx, dy, 0);

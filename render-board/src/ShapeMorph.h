@@ -1,4 +1,5 @@
 #pragma once
+#include "Easing.h"
 #include "GeometryEngine.h"
 #include "AnimationStudySupport.h"
 
@@ -28,13 +29,11 @@ public:
         const float slot=settings.holdSeconds+settings.secondsPerTransition;
         const unsigned visit=unsigned(floorf(seconds/slot));
         const float local=seconds-visit*slot;
-        float blend=constrain((local-settings.holdSeconds)/settings.secondsPerTransition,0.f,1.f);
-        blend=blend*blend*(3-2*blend);
+        const float blend=Easing::smoothStep((local-settings.holdSeconds)/settings.secondsPerTransition);
         return {blend,local<settings.holdSeconds};
     }
     static float materialBlend(float morph,const Settings& settings) {
-        float t=constrain((morph-settings.paletteFadeStart)/(settings.paletteFadeEnd-settings.paletteFadeStart),0.f,1.f);
-        return t*t*(3-2*t);
+        return Easing::smoothStep((morph-settings.paletteFadeStart)/(settings.paletteFadeEnd-settings.paletteFadeStart));
     }
     static void drawFrame(float seconds,const Settings& settings,const State& state,const TextureState& texture,const TextureState* nextTexture=nullptr,float growth=1.f) {
         const Pose frame=pose(seconds,settings);
@@ -76,8 +75,7 @@ public:
             }
         },[&](float seconds){
             if(seconds<settings.secondsPerTransition) {
-                float growth=seconds/settings.secondsPerTransition;
-                growth=growth*growth*(3-2*growth);
+                const float growth=Easing::smoothStep(seconds/settings.secondsPerTransition);
                 drawFrame(0,settings,state,texture,nullptr,growth);
             }else drawFrame(seconds-settings.secondsPerTransition,settings,state,texture,&nextTexture);
         },sizeof(State)+2*sizeof(TextureState),0,false);

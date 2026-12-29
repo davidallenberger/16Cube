@@ -1,6 +1,7 @@
 #include "Breakout2d.h"
 #include "GameSound.h"
 #include "UARTReceiver.h"
+#include "GameInput.h"
 #if CUBINA_WEB_REMOTE
 #include "WebRemote.h"
 #endif
@@ -54,9 +55,7 @@ bool Breakout2d::runSubMenu() {
     uint32_t lastInputTime = millis();
 
     while (true) {
-        GamepadState p1 = RemoteInputs::gamepad (ROLE_MASTER);
-        GamepadState p2 = RemoteInputs::gamepad (ROLE_PLAYER_2);
-        GamepadState activePad = p1.connected ? p1 : p2;
+        const GamepadState activePad = GameInput::activePad();
 
         if (activePad.connected && millis() - lastInputTime > 200) {
             if (activePad.dpad & (CubinaInput::DpadRight | CubinaInput::DpadDown) || activePad.axisX > 200 || activePad.axisY > 200) {
@@ -402,9 +401,7 @@ void Breakout2d::run() {
     while (true) {
         if (millis() - lastFrame >= FRAME_DELAY) {
             
-            GamepadState p1 = RemoteInputs::gamepad (ROLE_MASTER);
-            GamepadState p2 = RemoteInputs::gamepad (ROLE_PLAYER_2);
-            GamepadState activePad = p1.connected ? p1 : p2; 
+            const GamepadState activePad = GameInput::activePad();
             
             if (activePad.connected && activePad.miscButtons) {
                 break;

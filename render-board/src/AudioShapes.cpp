@@ -1,4 +1,5 @@
 #include "Audio.h"
+#include "Easing.h"
 #include "GeometryEngine.h"
 #include "Shapes.h"
 
@@ -107,7 +108,7 @@ struct Audio::VolumeCubes {
             logCubes();
         }
         const float progress = min(1.0f, float(now - colorStartedMs) / cubeColorFadeMs);
-        const float eased = progress * progress * (3.0f - 2.0f * progress);
+        const float eased = Easing::smoothStep(progress);
         color = blend(CRGB(rainbowColors[previousColor]), CRGB(rainbowColors[targetColor]),
                       uint8_t(255.0f * eased));
     }

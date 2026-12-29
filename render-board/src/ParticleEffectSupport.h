@@ -13,6 +13,7 @@ namespace ParticleEffectSupport {
     constexpr float referenceVelocity = 42.0f / 64.0f;
     constexpr float referenceGravity = referenceVelocity * 42.0f / 16.0f;
 
+    // A random number from low up to high.
     inline float sample(float low, float high) {
         return low + (high - low) * (random16() / 65536.0f);
     }

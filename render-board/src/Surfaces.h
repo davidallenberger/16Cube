@@ -746,13 +746,7 @@ public:
                                 // Arms): lift each Rainbow color so its
                                 // brightest channel is 255 (raw Rainbow peaks
                                 // at 67% on orange, yellow, teal and purple).
-                                CRGB color=texture.getFlowColor(uint8_t(figure*85+t*42));
-                                const uint8_t peak=max(color.r,max(color.g,color.b));
-                                if (peak>0) {
-                                    color.r=uint8_t(unsigned(color.r)*255/peak);
-                                    color.g=uint8_t(unsigned(color.g)*255/peak);
-                                    color.b=uint8_t(unsigned(color.b)*255/peak);
-                                }
+                                const CRGB color=PaletteUtils::fullValue(texture.getFlowColor(uint8_t(figure*85+t*42)));
                                 GeometryEngine::drawSdfLine3D(center.x+previous.x,center.y+previous.y,center.z+previous.z,
                                     center.x+point.x,center.y+point.y,center.z+point.z,.24f,color,false,true);
                             }

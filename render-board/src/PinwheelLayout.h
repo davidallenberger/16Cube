@@ -1,7 +1,9 @@
 #pragma once
 // Pinwheel Arms' arm layouts (4, 6, 8 and 10 arms) and the morph between
 // them, used by Swirls::animatePinwheelArms.
+#include "Easing.h"
 #include "GeometryEngine.h"
+#include "TextureEngine.h"
 
 namespace PinwheelLayout {
     // Arm directions and colors for Pinwheel layout `layout` (0-3: 4, 6, 8
@@ -45,21 +47,14 @@ namespace PinwheelLayout {
         const CRGBPalette16 palette(RainbowColors_p);
         const int arms = 4 + 2 * layout;
         const auto armColor = [&](int arm, int count) {
-            CRGB color = ColorFromPalette(palette, uint8_t(hue + (arm / 2) * 256 / (count / 2)), 255, LINEARBLEND);
-            const uint8_t peak = max(color.r, max(color.g, color.b));
-            if (peak > 0) {
-                color.r = uint8_t(unsigned(color.r) * 255 / peak);
-                color.g = uint8_t(unsigned(color.g) * 255 / peak);
-                color.b = uint8_t(unsigned(color.b) * 255 / peak);
-            }
-            return color;
+            return PaletteUtils::fullValue(
+                ColorFromPalette(palette, uint8_t(hue + (arm / 2) * 256 / (count / 2)), 255, LINEARBLEND));
         };
         int frameArms = arms;
         if (progress < 1.0f) {
             const int oldLayout = (layout + 3) % 4;
             const int oldArms = 4 + 2 * oldLayout;
-            const float t = fmaxf(0.0f, progress);
-            const float mix = t * t * (3.0f - 2.0f * t);
+            const float mix = Easing::smoothStep(progress);
             const uint8_t weight = uint8_t(lroundf(255.0f * mix));
             uint16_t carried = 0;
             for (int arm = 0; arm < arms; ++arm) {

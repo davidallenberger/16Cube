@@ -45,10 +45,9 @@ namespace {
         }
     }
 
-    // Rule 19: new colors at full value.
+    // Rule 19: new colors at full value. Black becomes white, so a shape shows.
     CRGB full(CRGB c) {
-        const uint8_t peak = max(c.r, max(c.g, c.b));
-        return peak ? CRGB(c.r * 255 / peak, c.g * 255 / peak, c.b * 255 / peak) : CRGB(255, 255, 255);
+        return c.r || c.g || c.b ? PaletteUtils::fullValue(c) : CRGB(255, 255, 255);
     }
     float between(float a, float b) { return a + (b - a) * random(1001) / 1000.0f; }
 

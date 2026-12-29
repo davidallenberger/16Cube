@@ -51,7 +51,7 @@ stage "$command_src" "$command_include" "$work/command" \
     SourceAdapters.cpp SourceAdapters.h ModeButton.h DfPlayer.h
 stage "$render_src" "$render_include" "$work/render" \
     CubeCore.cpp CubeCore.h CubeSystem.cpp CubeSystem.h \
-    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h TouchPad.h SoundQueue.h GameSound.h ShowMode.h AudioFrame.h AudioFrameClock.h PhraseSteps.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h JuliaRenderer.h BpmRenderer.h
+    TestDemo.h TestDemoAudio.cpp SpacerCheck.h SpacerCheck.cpp UARTReceiver.cpp UARTReceiver.h TouchPad.h SoundQueue.h GameSound.h ShowMode.h AudioFrame.h AudioFrameClock.h PhraseSteps.h MidrangeBoost.h Audio.cpp AudioTrials.cpp Audio.h Depth.cpp Depth.h GeometryEngine.h PinwheelLayout.h Easing.h JuliaRenderer.h BpmRenderer.h
 # Stub Drift Rose for the host audio checks. The firmware build compiles
 # the actual Streamers effects.
 cat > "$work/render/Streamers.h" <<'EOF'
@@ -143,6 +143,13 @@ ASAN_OPTIONS=detect_leaks=0 "$work/face_games_test"
 "$CXX" -std=c++11 -Wall -Wextra -fsanitize=address,undefined -g -O1 tests/message_test.cpp \
     -o "$work/message_test"
 ASAN_OPTIONS=detect_leaks=0 "$work/message_test"
+
+# Which way a player is holding, on the desktop cube and on the BurnCube.
+for cube in HARDWARE_DESKTOP HARDWARE_BURNCUBE; do
+    "$CXX" "${common[@]}" -D"$cube" -I "$render_src" -fsanitize=address,undefined -g \
+        tests/game_input_test.cpp -o "$work/game_input_$cube"
+    ASAN_OPTIONS=detect_leaks=0 "$work/game_input_$cube"
+done
 
 "$CXX" -std=c++11 -Wall -Wextra -fsanitize=address,undefined -g -O1 tests/piano_test.cpp \
     -o "$work/piano_test"

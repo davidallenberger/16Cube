@@ -1,5 +1,6 @@
 #include "Snake.h"
 #include "UARTReceiver.h"
+#include "GameInput.h"
 
 CRGBPalette16 Snake::snakePalette;
 
@@ -79,28 +80,16 @@ void Snake::playGameOver() {
 void Snake::handleInput(GamepadState pad) {
     if (!pad.connected) return;
 
-    bool upPressed    = pad.dpad & CubinaInput::DpadUp    || pad.axisY < -200;
-    bool downPressed  = pad.dpad & CubinaInput::DpadDown  || pad.axisY > 200;
-    bool leftPressed  = pad.dpad & CubinaInput::DpadLeft  || pad.axisX < -200;
-    bool rightPressed = pad.dpad & CubinaInput::DpadRight || pad.axisX > 200;
-
-#ifdef HARDWARE_BURNCUBE
-    // 90-degree CW hardware rotation map
-    bool tempUp = upPressed;
-    upPressed = leftPressed;
-    leftPressed = downPressed;
-    downPressed = rightPressed;
-    rightPressed = tempUp;
-#endif
+    const GameInput::Directions held = GameInput::heldOnCube(pad);
 
     // X / Y Axis Navigation (D-Pad or Left Stick)
-    if (upPressed) {
+    if (held.up) {
         if (dy == 0) { pDx = 0; pDy = 1; pDz = 0; }
-    } else if (downPressed) {
+    } else if (held.down) {
         if (dy == 0) { pDx = 0; pDy = -1; pDz = 0; }
-    } else if (leftPressed) {
+    } else if (held.left) {
         if (dx == 0) { pDx = 1; pDy = 0; pDz = 0; } // Flipped X polarity
-    } else if (rightPressed) {
+    } else if (held.right) {
         if (dx == 0) { pDx = -1; pDy = 0; pDz = 0; } // Flipped X polarity
     }
     
@@ -191,9 +180,7 @@ void Snake::run() {
     
     while (true) {
         if (millis() - lastFrame >= 16) {
-            GamepadState p1 = RemoteInputs::gamepad (ROLE_MASTER);
-            GamepadState p2 = RemoteInputs::gamepad (ROLE_PLAYER_2);
-            GamepadState activePad = p1.connected ? p1 : p2; 
+            const GamepadState activePad = GameInput::activePad();
             
             if (activePad.connected && activePad.miscButtons) {
                 break; // Exit to menu

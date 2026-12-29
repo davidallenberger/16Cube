@@ -1,5 +1,6 @@
 #include "Asteroids3d.h"
 #include "UARTReceiver.h"
+#include "GameInput.h"
 
 // --- Static allocations ---
 float Asteroids3d::sPx = 0, Asteroids3d::sPy = 0, Asteroids3d::sPz = 0;
@@ -173,26 +174,14 @@ void Asteroids3d::handleInput(GamepadState pad) {
     uint32_t now = millis();
     float dt = 0.016f; // Assumption for input scaling
 
-    bool upPressed    = pad.dpad & CubinaInput::DpadUp    || pad.axisY < -200;
-    bool downPressed  = pad.dpad & CubinaInput::DpadDown  || pad.axisY > 200;
-    bool leftPressed  = pad.dpad & CubinaInput::DpadLeft  || pad.axisX < -200;
-    bool rightPressed = pad.dpad & CubinaInput::DpadRight || pad.axisX > 200;
-
-#ifdef HARDWARE_BURNCUBE
-    // 90-degree CW hardware rotation map (Up->Right, Right->Down, Down->Left, Left->Up)
-    bool tempUp = upPressed;
-    upPressed = leftPressed;
-    leftPressed = downPressed;
-    downPressed = rightPressed;
-    rightPressed = tempUp;
-#endif
+    const GameInput::Directions held = GameInput::heldOnCube(pad);
 
     // 1. Rotation (Pitch and Yaw via D-Pad / Left Stick)
     float turnSpeed = 3.5f;
-    if (upPressed)    pitch -= turnSpeed * dt;
-    if (downPressed)  pitch += turnSpeed * dt;
-    if (leftPressed)  yaw -= turnSpeed * dt;
-    if (rightPressed) yaw += turnSpeed * dt;
+    if (held.up)    pitch -= turnSpeed * dt;
+    if (held.down)  pitch += turnSpeed * dt;
+    if (held.left)  yaw -= turnSpeed * dt;
+    if (held.right) yaw += turnSpeed * dt;
 
     // 2. Shield (Y Button)
     bool wasShieldActive = shieldActive;
@@ -553,9 +542,7 @@ void Asteroids3d::run() {
             lastFrameTime = now;
             if (dt > 0.05f) dt = 0.05f; // Prevent tunneling
 
-            GamepadState p1 = RemoteInputs::gamepad (ROLE_MASTER);
-            GamepadState p2 = RemoteInputs::gamepad (ROLE_PLAYER_2);
-            GamepadState activePad = p1.connected ? p1 : p2; 
+            const GamepadState activePad = GameInput::activePad();
             
             if (activePad.connected && activePad.miscButtons) {
                 break; // Escape to OS Menu

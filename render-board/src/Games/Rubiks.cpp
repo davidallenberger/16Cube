@@ -1,6 +1,7 @@
 #include "Rubiks.h"
 #include "GameSound.h"
 #include "UARTReceiver.h"
+#include "GameInput.h"
 #include "AppMemory.h"
 #include "RubiksTurn.h"
 #if CUBINA_WEB_REMOTE
@@ -574,32 +575,18 @@ void Rubiks::run() {
             if (report()) playStartBlink();
         }
 #endif
-        GamepadState p1 = RemoteInputs::gamepad (ROLE_MASTER);
-        GamepadState p2 = RemoteInputs::gamepad (ROLE_PLAYER_2);
-        GamepadState activePad = p1.connected ? p1 : p2;
+        const GamepadState activePad = GameInput::activePad();
 
        if (activePad.connected && millis() - lastInputTime > 200) {
             bool moved = false;
             
-            bool upPressed    = activePad.dpad & CubinaInput::DpadUp    || activePad.axisY < -200;
-            bool downPressed  = activePad.dpad & CubinaInput::DpadDown  || activePad.axisY > 200;
-            bool leftPressed  = activePad.dpad & CubinaInput::DpadLeft  || activePad.axisX < -200;
-            bool rightPressed = activePad.dpad & CubinaInput::DpadRight || activePad.axisX > 200;
+            const GameInput::Directions held = GameInput::heldOnCube(activePad);
 
-        #ifdef HARDWARE_BURNCUBE
-            // 90-degree CW hardware rotation map
-            bool tempUp = upPressed;
-            upPressed = leftPressed;
-            leftPressed = downPressed;
-            downPressed = rightPressed;
-            rightPressed = tempUp;
-        #endif
-
-            if (rightPressed) {
+            if (held.right) {
                 currentAxis = static_cast<SelAxis>((currentAxis + 1) % 3);
                 currentSlice = 0; 
                 moved = true;
-            } else if (leftPressed) {
+            } else if (held.left) {
                 currentAxis = static_cast<SelAxis>((currentAxis + 2) % 3);
                 currentSlice = 0;
                 moved = true;
@@ -610,10 +597,10 @@ void Rubiks::run() {
                 if (currentAxis == AXIS_Z) maxSlices = 5;
             #endif
 
-            if (upPressed) {
+            if (held.up) {
                 currentSlice = (currentSlice + 1) % maxSlices;
                 moved = true;
-            } else if (downPressed) {
+            } else if (held.down) {
                 currentSlice = (currentSlice + maxSlices - 1) % maxSlices;
                 moved = true;
             }

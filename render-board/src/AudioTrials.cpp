@@ -3,6 +3,7 @@
 // brighter), motion on the beat grid, never fully dark.
 #include "Audio.h"
 #include "AppMemory.h"
+#include "Easing.h"
 #include "GeometryEngine.h"
 #include "PhraseSteps.h"
 #include "TestDemo.h"
@@ -35,7 +36,7 @@ namespace {
             fraction = fminf(1.0f, fmaxf(0.0f, position - float(whole)));
             started = true;
         }
-        float eased() const { return fraction * fraction * (3.0f - 2.0f * fraction); }
+        float eased() const { return Easing::smoothStep(fraction); }
     };
 
     // Smoothed volume as 0..1 (volumeSm 100 = full, as other routines).
@@ -50,10 +51,7 @@ namespace {
         return seconds;
     }
 
-    float smoothStep(float t) {
-        t = fminf(1.0f, fmaxf(0.0f, t));
-        return t * t * (3.0f - 2.0f * t);
-    }
+    using Easing::smoothStep;
 
     CRGB scaled(CRGB color, float amount) {
         color.nscale8(uint8_t(255.0f * fminf(1.0f, fmaxf(0.0f, amount))));

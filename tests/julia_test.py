@@ -227,7 +227,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='cubina-julia-') as directory:
         folder=Path(directory)
         for canvas in (16,10):
-            compile_and_run(folder,'julia_'+str(canvas),HARNESS.replace('__JULIA__',code),'-DCANVAS='+str(canvas))
+            compile_and_run(folder,'julia_'+str(canvas),'#include "Easing.h"\n'+HARNESS.replace('__JULIA__',code),'-DCANVAS='+str(canvas))
         compile_and_run(folder,'descending',ORDER.replace('__SELECT__',demo[start:end]).replace('__STOP__',function(demo,'void Detail::stopAnimation()')).replace('__ADVANCE__',function(demo,'void Detail::advanceAnimation()')))
     print('Descending selection: last-first, disabled cards and wrap pass.')
 

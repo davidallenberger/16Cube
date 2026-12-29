@@ -1,6 +1,7 @@
 #include "Tetris2d.h"
 #include "GameSound.h"
 #include "UARTReceiver.h"
+#include "GameInput.h"
 
 // Standard 2D bounding-box matrices (4x4)
 static const int8_t SHAPES_2D[7][4][4] = {
@@ -253,23 +254,18 @@ void Tetris2d::handleInput(GamepadState pad) {
     // A new press moves at once, so the tablet's slide steps all count;
     // holding repeats.
     static int8_t lastSide = 0;
-    const int8_t side = (pad.dpad & CubinaInput::DpadRight || pad.axisX > 200) ? 1 :
-                        (pad.dpad & CubinaInput::DpadLeft || pad.axisX < -200) ? -1 : 0;
+    const GameInput::Directions held = GameInput::held(pad);
+    const int8_t side = held.right ? 1 : held.left ? -1 : 0;
     const bool newPress = side && side != lastSide;
     lastSide = side;
     if (newPress || now - lastMoveTime > 150) {
         int8_t dx = 0;
         
-        bool rightPressed = pad.dpad & CubinaInput::DpadRight || pad.axisX > 200;
-        bool leftPressed  = pad.dpad & CubinaInput::DpadLeft || pad.axisX < -200;
-
 #ifdef HARDWARE_BURNCUBE
-        if (rightPressed) dx = 1;
-        else if (leftPressed) dx = -1;
+        dx = side;
 #else
         // Maintain the original mirrored math for the Desktop cube
-        if (rightPressed) dx = -1;
-        else if (leftPressed) dx = 1;
+        dx = -side;
 #endif
 
         if (dx != 0) {
@@ -285,7 +281,7 @@ void Tetris2d::handleInput(GamepadState pad) {
     }
     
     // Hard Drop (Up on D-Pad)
-    if ((pad.dpad & CubinaInput::DpadUp || pad.axisY < -200) && (now - lastInputTime > 300)) {
+    if (held.up && (now - lastInputTime > 300)) {
         while (tryMove(0, -1)) {}
         lastDropTime = 0; // Force immediate lock
         lastInputTime = now;
@@ -303,9 +299,7 @@ void Tetris2d::play() {
     lastInputTime = millis();
     
     while (true) {
-        GamepadState p1 = RemoteInputs::gamepad (ROLE_MASTER);
-        GamepadState p2 = RemoteInputs::gamepad (ROLE_PLAYER_2);
-        GamepadState activePad = p1.connected ? p1 : p2;
+        const GamepadState activePad = GameInput::activePad();
 
         if (activePad.connected) handleInput(activePad);
 

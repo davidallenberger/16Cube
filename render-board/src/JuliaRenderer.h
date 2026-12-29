@@ -1,6 +1,7 @@
 #pragma once
 #include "TestDemo.h"
 #include "CubeCore.h"
+#include "Easing.h"
 
 #include <math.h>
 
@@ -55,7 +56,7 @@ class JuliaRenderer {
             const uint32_t colorAge = uint32_t(frameStart - started) % colorStepMs;
             float transition = cycleColors && colorAge > colorHoldMs ?
                 float(colorAge - colorHoldMs) / float(colorStepMs - colorHoldMs) : 0.0f;
-            transition = transition * transition * (3.0f - 2.0f * transition);
+            transition = Easing::smoothStep(transition);
             // Do color math seven times per frame, outside the voxel loop.
             for (uint8_t i = 0; i < colorCount; ++i) {
                 const uint8_t current = (i + colorOffset) % colorCount;

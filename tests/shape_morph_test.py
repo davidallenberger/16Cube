@@ -89,7 +89,7 @@ struct PaletteUtils{
  __STATIC_PICKER__
  static void logTexture(const char*,const TexturePlan&){}
 };bool PaletteUtils::fullPool=false;bool PaletteUtils::dark=false;
-struct SerialStub{void println(const char*){} template<class... T>void printf(const char*,T...){}} Serial;\n'''+function((SRC/'ShapeMorph.h').read_text(),'class ShapeMorph')+';')
+struct SerialStub{void println(const char*){} template<class... T>void printf(const char*,T...){}} Serial;\n#include "'''+str(SRC/'Easing.h')+'"\n'+function((SRC/'ShapeMorph.h').read_text(),'class ShapeMorph')+';')
     harness=harness.replace('__STATIC_PICKER__',function((SRC/'TextureEngine.h').read_text(),'static TexturePlan getRandomStaticTexturePlan('))
     with tempfile.TemporaryDirectory(prefix='cubina-crystal-') as tmp:
         source=Path(tmp)/'test.cpp';source.write_text(harness+CHECKS)

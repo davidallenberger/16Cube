@@ -1,6 +1,7 @@
 #pragma once
 #include "TestDemo.h"
 #include "CubeCore.h"
+#include "Easing.h"
 #include "TextureEngine.h"
 #include "GeometryEngine.h"
 #include "AnimationStudySupport.h"
@@ -23,7 +24,6 @@ namespace ShapeTiming {
 // Artistic sequence only; shape coverage remains in GeometryEngine.
 namespace TetrahedronCompanions {
     struct Frame {float main,companions,eight;bool inverted;unsigned stage;};
-    inline float ease(float t){return t*t*(3-2*t);}
     inline Frame sample(float seconds,float mainSeconds,uint32_t moveMs,bool sequential=false,bool alternateEight=false){
         const float companionSeconds=.8f*mainSeconds;
         const float holdSeconds=ShapeTiming::expansionHoldMs(moveMs)*.001f;
@@ -41,7 +41,7 @@ namespace TetrahedronCompanions {
             sequential?companionSeconds:mainSeconds};
         unsigned stage=0;
         while(stage<4&&t>=durations[stage])t-=durations[stage++];
-        const float progress=ease(constrain(t/durations[stage],0.f,1.f));
+        const float progress=Easing::smoothStep(t/durations[stage]);
         Frame result{0,0,0,bool(visit%2),stage};
         if(sequential){
             if(stage==0)result.main=progress;

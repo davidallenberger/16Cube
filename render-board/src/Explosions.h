@@ -3,6 +3,7 @@
 #include "CubeCore.h"
 #include "GeometryEngine.h"
 #include "ParticleEngine.h"
+#include "ParticleEffectSupport.h"
 #include "TextureEngine.h"
 
 #include <math.h>
@@ -120,9 +121,7 @@ public:
         uint8_t lastHue = random8();
         bool emitTrail = false;
 
-        auto sample = [](float low, float high) {
-            return low + (high - low) * (random16() / 65536.0f);
-        };
+        using ParticleEffectSupport::sample;
         auto emit = [&](const Particle& spark) {
             int slot = sparks.firstFree();
             if (slot == sparks.size()) {
