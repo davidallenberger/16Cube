@@ -58,6 +58,12 @@ namespace GeometryEngine {
         return 0;
     }
 
+    // A filled shape's edge that fades evenly over one light. `distance` is in
+    // lights, negative inside. Finer than getCoverage's three steps over two.
+    inline uint8_t oneLightEdge(float distance) {
+        return uint8_t(constrain(0.5f - distance, 0.0f, 1.0f) * 255.0f);
+    }
+
     inline void drawFastLine3D(int x0, int y0, int z0, int x1, int y1, int z1, const TextureState &tex) {
         int dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
         int steps = max(abs(dx), max(abs(dy), abs(dz)));
@@ -1454,10 +1460,11 @@ namespace GeometryEngine {
             float d_body = dist2D - thickness_radius;
             float d_cap = fabsf(fz) - half_height;
 
-            int d_surface = (int)roundf(max(d_body, d_cap) * 2.0f);
+            const float surface = max(d_body, d_cap);
+            int d_surface = (int)roundf(surface * 2.0f);
             int d_edge = (int)roundf(min(d_body, d_cap) * 2.0f);
 
-            uint8_t coverage = getCoverage(d_surface, d_edge, mode, 2);
+            uint8_t coverage = mode == RENDER_SOLID ? oneLightEdge(surface) : getCoverage(d_surface, d_edge, mode, 2);
 
             if (coverage > 0) {
                 CRGB color;
@@ -1501,12 +1508,11 @@ namespace GeometryEngine {
          float d_sphere = dist3D - max_radius;
          float d_cap = fabsf(fz) - max_radius;
 
-         //int d_surface = (int)roundf(max(d_sphere, d_cap) * 2.0f);
-         //int d_edge = (int)roundf(min(fabsf(d_sphere), fabsf(d_cap)) * 2.0f);
-         int d_surface = (int)roundf(max(d_sphere, d_cap) * 2.0f);
+         const float surface = max(d_sphere, d_cap);
+         int d_surface = (int)roundf(surface * 2.0f);
          int d_edge = (int)roundf(min(d_sphere, d_cap) * 2.0f);
 
-         uint8_t coverage = getCoverage(d_surface, d_edge, mode, 2);
+         uint8_t coverage = mode == RENDER_SOLID ? oneLightEdge(surface) : getCoverage(d_surface, d_edge, mode, 2);
 
         if (coverage > 0) {
              CRGB color;
