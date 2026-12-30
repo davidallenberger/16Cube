@@ -96,6 +96,10 @@ namespace TestDemo {
     void requestNext(Deck deck);
     // Temporary (Game button in audio modes): step back one audio routine.
     void requestPrevious();
+    // The Music page, for the audio routine now playing: Remix (its next version,
+    // and new colors where they vary), and a version tapped, as published.
+    void audioRemix();
+    void audioPick(uint8_t line, uint8_t option);
 
 #if CUBINA_WEB_REMOTE
     // Phone remote, ambient deck. The caller (frameCheckpoint) then unwinds

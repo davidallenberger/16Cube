@@ -53,7 +53,13 @@ with a drawing and a sentence. The same list and card page serve both apps
   (`RenderReport.h`); the command board then listens to the sound input
   chosen on the owner's page. **Both boards need this version.**
 - The card page shows what the cube hears: beats a minute, silence, or that the
-  command board does not answer. No Remix, colors or speed: the music decides.
+  command board does not answer. No speed: the music decides.
+- Where a routine picks among versions when it starts (Breathe's four shapes,
+  Puddle Beat's directions, the equalizers' layouts, Waverly's paintbrush and
+  colors...), each is a button. They are the `Choice` tables in
+  `TestDemoAudio.cpp`: one string gives the roll's chances, the log's name and
+  the buttons. Remix shows the next version, or new colors where they vary.
+  Routines that are always the same have no Remix (owner, 2026-12-30).
 - A minute with nobody at the page: while music plays, the audio animations go
   on, a new one every 30 s; after a minute of quiet, random play returns
   (`MusicVisit` in `ShowMode.h`). Started with the command board's button, they

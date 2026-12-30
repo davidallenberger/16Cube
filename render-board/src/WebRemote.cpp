@@ -106,7 +106,7 @@ namespace {
         float litAmps = 0, darkAmps = 0;
         bool held = false, ambient = true;
         uint8_t musicCard = 0, bpm = 0, input = 0, askedInput = 0;
-        bool inputMeasured = false;
+        bool inputMeasured = false, remix = false;
         WebRemote::Heard heard = WebRemote::Heard::NoLink;
         uint16_t fps10 = 0, gapMs = 0;  // frames a second x 10, longest gap; the last second
         uint32_t cardSerial = 0;
@@ -603,14 +603,14 @@ namespace {
             "\"sp\":%d,\"sn\":%d,\"cp\":%d,\"cn\":%d,"
             "\"step\":%d,\"total\":%d,\"left\":%ld,\"dur\":%lu,\"serial\":%lu,"
             "\"held\":%d,\"holdReq\":%d,\"ambient\":%d,\"mode\":%d,\"strip\":\"%s\","
-            "\"music\":%u,\"heard\":%u,\"bpm\":%u,\"inp\":%u,\"ask\":%u,\"meas\":%d,"
+            "\"music\":%u,\"heard\":%u,\"bpm\":%u,\"inp\":%u,\"ask\":%u,\"meas\":%d,\"remix\":%d,"
             "\"ceil\":%u,\"briSet\":%u,\"briApplied\":%u,\"briPct\":%u,"
             "\"supply\":\"" CUBINA_SUPPLY_TEXT "\",\"lit\":%.1f,\"dark\":%.1f,\"spd\":%u,"
             "\"fps\":%.1f,\"gap\":%u,\"heap\":%u,\"heapMin\":%u,\"heapBlock\":%u,\"clients\":%u}",
             s.shaderPos, s.shaderCount, s.colorPos, s.colorCount,
             s.step, s.total, long(leftMs), (unsigned long)s.cardDurationMs,
             (unsigned long)s.cardSerial, s.held, hold, s.ambient, int(mode), s.strip,
-            s.musicCard, unsigned(s.heard), s.bpm, s.input, s.askedInput, s.inputMeasured,
+            s.musicCard, unsigned(s.heard), s.bpm, s.input, s.askedInput, s.inputMeasured, s.remix,
             s.ceiling, s.setBrightness, s.appliedBrightness, bri,
             s.litAmps, s.darkAmps, spd, s.fps10 / 10.0f, unsigned(s.gapMs),
             unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
@@ -705,7 +705,7 @@ h1{font-size:24px;margin:4px 0 2px}
 .big{font-size:36px;font-variant-numeric:tabular-nums;margin:8px 0}
 .row{display:flex;gap:10px;margin:10px 0}
 button{flex:1;font-size:20px;padding:18px 0;border:0;border-radius:12px;background:#24243a;color:#fff}
-button:active{background:#3b3b60}
+button:active{background:#3b3b60}button:disabled{opacity:.35}
 #hold{font-size:17px}#hold.on{background:#3d5afe}
 .card{background:#16161f;border-radius:12px;padding:12px;margin:12px 0}
 label{display:flex;justify-content:space-between;font-size:15px;color:#c8c8d4}
@@ -817,8 +817,8 @@ function show(){
  $('fps').style.color=st.fps&&st.fps<20?'#f55':'';
  $('mode').textContent=st.mode==2?'':'Guest mode: '+(st.mode?'someone is using the guest page.':'random play.')+' Tap anything to take over.';
  review();messages();sound();
- look('s','shader','Paintbrush: '+paint(st.shader,st.color),st.sp,st.sn);
- look('c','color','Color: '+st.color,st.cp,st.cn);
+ look('s','shader',st.music?'':'Paintbrush: '+paint(st.shader,st.color),st.sp,st.sn);
+ look('c','color',st.music?'':'Color: '+st.color,st.cp,st.cn);$('remix').disabled=!!st.music&&!st.remix;
  $('detail').textContent=st.detail;
  const key=JSON.stringify([st.serial,st.variants]);
  if(key!=varKey){varKey=key;showVariants()}
@@ -849,7 +849,8 @@ function showVariants(){
  for(const v of st.variants||[]){
   const d=document.createElement('div');d.append(v.label+': ');
   v.options.split('|').forEach((o,i)=>{
-   if(v.label=='Textures'||/ \+ /.test(o))o=paint(o);
+   if(v.label=='Paintbrush')o=o.replace(/^(.*?)( \d+%)$/,(_,n,p)=>paint(n,'any')+p);
+   else if(v.label=='Textures'||/ \+ /.test(o))o=paint(o);
    if(v.tap){
     const b=document.createElement('button');b.textContent=o;b.className=i==v.sel?'on':'';
     b.onclick=()=>send('pick:'+v.line+':'+i+':'+serial);d.append(b);return;
@@ -1544,6 +1545,17 @@ namespace WebRemote {
         status.shaderCount = status.colorCount = 0;
         status.step = int16_t(step);
         status.total = int16_t(total);
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void publishMusicCard(const char *name, bool remix) {
+        portENTER_CRITICAL(&lock);
+        copyText(status.name, sizeof(status.name), name);
+        status.shader[0] = status.color[0] = status.speed[0] = status.speedConstant[0] = status.detail[0] = 0;
+        for (auto &v : status.variants) v.options[0] = 0;
+        status.strip[0] = 0;
+        status.shaderCount = status.colorCount = 0;
+        status.remix = remix;
         portEXIT_CRITICAL(&lock);
     }
 

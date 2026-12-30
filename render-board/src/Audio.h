@@ -94,7 +94,7 @@ class Audio {
     // retention belong to the audio adapter, not to the animation.
     static void animatePuddlePeak();
     // Puddle Peak's bursts on the beat clock instead of on peaks.
-    static void animatePuddleBeat();
+    static void animatePuddleBeat(PuddleShape shape);
 
 
     // Main reusable puddle loop. Call directly to supply sensitivity/geometry
@@ -149,7 +149,8 @@ class Audio {
     // Tile Planet: a tumbling ball tiled 4x4 per face whose groups rise as
     // columns in turn on the beat (after Synesthesia's HEXOplanet), under a
     // tumbling texture; a rising tile turns one held Rainbow color.
-    static void tilePlanet();
+    // Shader 0 Uniform Cycle, 1 Spatial Gradient, 2 Linear Flow, 3 Hiphotic.
+    static void tilePlanet(uint8_t shader);
     // Rotating Planes' audio scheme (loudness speeds a musical clock, each
     // beat kicks it) on Vector Arms.
     static void vectorArms();

@@ -166,6 +166,14 @@ h1{font-size:26px;margin:0 0 6px}
 #anone{background:#3a2a10;border-radius:10px;padding:10px 14px;margin:0 14px 10px;font-size:17px}
 #aspd{width:100%;height:40px;margin:0;accent-color:#3b6cff}
 #turn{display:none;position:fixed;inset:0;background:#0b0b0f;font-size:26px;align-items:center;justify-content:center;text-align:center}
+/* A phone on its side: the picture moves beside the name, so that all four
+   buttons show without scrolling. */
+@media(max-height:480px){#abar{padding:6px 14px}#acard{padding:0 14px 10px;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#acard>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) 96px;column-gap:10px;grid-template-rows:auto 1fr;align-self:start}
+#acard h2{font-size:21px;margin:0 0 2px}#atext{font-size:15px;line-height:1.2;margin-bottom:8px}
+#apic{grid-column:2;grid-row:1/3}#apic svg{height:70px;margin-bottom:8px}
+.r2,#aleft{grid-column:1/3}.r2{gap:8px;margin-bottom:6px}.r2 button{font-size:18px;padding:11px 4px}
+.opt{padding:7px 12px;margin-bottom:8px}.opt>span{margin-bottom:4px}.vs{gap:6px}.vs button{font-size:16px;padding:9px 11px}}
 /* Horizontal only. */
 @media (orientation:portrait){#turn{display:flex}}
 </style></head><body>
@@ -884,8 +892,10 @@ const An=(()=>{
  // Each animation's own small drawing (AnimationArt.h, MusicArt.h).
  const art=n=>{const a=mu?musicArt:animationArt;return'<svg viewBox="0 0 100 60">'+(a[n]?a[n]():'')+'</svg>'};
  let w=null,s=null,open=false,seen=0,used=0,told=0,last=0,drag=0,varKey='',spy=0;
- const say=m=>{used=now();if(w&&w.readyState==1)w.send(m)};
- function link(){if(!open||w)return;const x=w=new WebSocket('ws://'+location.host+'/show');seen=now();x.onopen=check;
+ // An animation tapped before the link is up goes out as soon as it is.
+ let late='',lateAt=0;
+ const say=m=>{used=now();if(w&&w.readyState==1)w.send(m);else if(/^(music|go):/.test(m)){late=m;lateAt=now()}};
+ function link(){if(!open||w)return;const x=w=new WebSocket('ws://'+location.host+'/show');seen=now();x.onopen=()=>{if(late&&now()-lateAt<5000)x.send(late);late='';check()};
   x.onmessage=e=>{if(x!=w)return;seen=now();s=JSON.parse(e.data);draw()};
   x.onclose=()=>{if(x==w){w=null;setTimeout(link,500)}}}
  function load(){url.forEach((u,k)=>{if(!lists[k])get(k).then(c=>{lists[k]=c;if(open&&k==mu){cards=c;list();draw()}}).catch(()=>setTimeout(load,1500))})}
@@ -916,11 +926,11 @@ const An=(()=>{
   if($('aname').textContent!=name){$('aname').textContent=name;$('atext').textContent=c?c[2]:'';$('apic').innerHTML=c?art(c[1]):''}
   const auto=!s.holdReq;$('aauto').textContent='Auto-play '+(auto?'On':'Off');$('aauto').className=auto?'on':'';
   $('aleft').textContent=auto?'Next one in '+Math.ceil(s.left/1000)+' s':'Stays on this one until you choose another.';
-  const p=!mu&&s.sn>1,k=!mu&&s.cn>1;$('apaint').hidden=!p;$('acolor').hidden=!k;$('afix').hidden=mu||p||k;
+  const p=!mu&&s.sn>1,k=!mu&&s.cn>1;$('apaint').hidden=!p;$('acolor').hidden=!k;$('afix').hidden=mu||p||k;$('aremix').hidden=!!mu&&!s.remix;
   if(p)pos('apn',paint(s.shader,s.color),s.sp,s.sn);
   if(k){pos('acn',s.color.replace(/^Solid /,'').replace(/ \(ID \d+\)/g,''),s.cp,s.cn);if($('astrip').dataset.c!=s.strip){$('astrip').dataset.c=s.strip;$('astrip').innerHTML=(s.strip.match(/.{6}/g)||[]).map(h=>'<i style="background:#'+h+'"></i>').join('')}}
   if(!drag)$('aspd').value=s.spd;$('aspdv').textContent=$('aspd').value+'%';
-  const key=JSON.stringify([s.serial,mu?0:s.variants]);if(key!=varKey){varKey=key;versions()}}
+  const key=JSON.stringify([s.serial,s.variants]);if(key!=varKey){varKey=key;versions()}}
  function pos(id,text,at,n){$(id).textContent=text;const x=document.createElement('small');x.textContent=at>=0?at+1+' of '+n:n+' to try';$(id).append(x)}
  // What the owner says is plugged in (CubinaWire::InputId).
  const INPUTS=['','Bluetooth','the Mac cable','the DFPlayer','the microphone'];
@@ -933,10 +943,10 @@ const An=(()=>{
   if(h&&INPUTS[s.inp]){const i=document.createElement('small');i.textContent='from '+INPUTS[s.inp];box.append(i)}}
  // The card's own choices: direction, version, motion... Box's textures are
  // the Paintbrush arrows.
- function versions(){const box=$('avars'),serial=s.serial;box.textContent='';if(mu)return;
+ function versions(){const box=$('avars'),serial=s.serial;box.textContent='';
   for(const v of s.variants){if(!v.tap||v.label=='Textures')continue;
    const d=document.createElement('div'),t=document.createElement('span'),r=document.createElement('div');d.className='opt';t.textContent=v.label;r.className='vs';d.append(t,r);
-   v.options.split('|').forEach((o,i)=>{const b=document.createElement('button');b.textContent=o.replace(/ \d+%$/,'');b.className=i==v.sel?'on':'';b.onclick=()=>{buzz();say('pick:'+v.line+':'+i+':'+serial)};r.append(b)});box.append(d)}}
+   v.options.split('|').forEach((o,i)=>{const b=document.createElement('button');o=o.replace(/ \d+%$/,'');b.textContent=v.label=='Paintbrush'?paint(o,'any'):o;b.className=i==v.sel?'on':'';b.onclick=()=>{buzz();say('pick:'+v.line+':'+i+':'+serial)};r.append(b)});box.append(d)}}
  $('aprev').onclick=()=>say('prev');$('anext').onclick=()=>say('next');$('aremix').onclick=()=>say('remix');
  $('arnd').onclick=()=>{buzz();say(mu?'musicrandom':'random');card(true)};
  $('aauto').onclick=()=>say('hold:'+(s&&s.holdReq?0:1));
@@ -954,8 +964,8 @@ const An=(()=>{
   if(w&&!document.hidden&&now()-seen>3000){const x=w;w=null;x.onclose=x.onmessage=null;try{x.close()}catch(e){}link()}draw()},500);
  const ic=document.createElement('link');ic.rel='icon';ic.href=STAR;document.head.append(ic);
  return{count:k=>lists[k]?lists[k].length:0,load,
-  start(k){mu=k;cards=lists[k];spy=last=0;$('astar').src=k?NOTE:STAR;$('aall').textContent=k?'‹ All music animations':'‹ All animations';
-   for(const id of['aremix','aspeed'])$(id).hidden=!!k;$('ahear').hidden=!k;$('aname').textContent='';if(cards)list();
+  start(k){late='';mu=k;cards=lists[k];spy=last=0;$('astar').src=k?NOTE:STAR;$('aall').textContent=k?'‹ All music animations':'‹ All animations';
+   $('aspeed').hidden=!!k;$('ahear').hidden=!k;$('aname').textContent='';if(cards)list();
    if(st&&st.game)send('exit');open=true;used=now();s=null;$('pick').hidden=true;$('anim').hidden=false;card(false);load();link()}}
 })();
 An.load();

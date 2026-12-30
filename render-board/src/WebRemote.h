@@ -43,6 +43,9 @@ namespace WebRemote {
     void publishCard(const char *name, int step, int total, const char *shader,
                      const char *color, const char *speed, const char *speedConstant,
                      const char *detail);
+    // Render task: a music animation instead (AudioCardText.h's name). Clears
+    // the versions too. remix: the page offers Remix.
+    void publishMusicCard(const char *name, bool remix);
     // Render task, after publishCard (which clears them): one line of named
     // variations, "A|B|C", with the one now playing (-1 = several at once).
     constexpr uint8_t kVariantLines = 3;

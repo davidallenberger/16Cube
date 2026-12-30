@@ -259,10 +259,10 @@ void Audio::crystal() {
 // color are named in the debug line.
 // Tried first: 3x3 tiles, which at radius 6 flattened against the walls as
 // big slabs, and a slow three-axis tumble, which read as no movement.
-void Audio::tilePlanet() {
+void Audio::tilePlanet(uint8_t choice) {
     const char *const name = "Tile Planet";
     static const ShaderMode shaders[] = {MODE_UNIFORM_CYCLE, MODE_SPATIAL_GRADIENT, MODE_LINEAR_FLOW, MODE_HIPHOTIC};
-    const ShaderMode shader = shaders[random(4)];
+    const ShaderMode shader = shaders[choice % 4];
     const CRGBPalette16 palette = PaletteUtils::getSmartPalette(shader, true);
     PaletteUtils::logTexture(name, shader, PaletteUtils::lastPaletteDescription());
     PaletteName paletteName;

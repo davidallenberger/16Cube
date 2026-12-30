@@ -1007,38 +1007,19 @@ int main() {
 
     // Same geometry across every named look, independent of texturing. Real
     // receiver snapshots, silence, dimensions, symmetry, cadence and work cap.
-    assert(WAVERLY_LOOK_COUNT == 11);
-    // Every allowed palette-driven mechanism is crossed with Rainbow and Party,
-    // without duplicates. Forbidden/frozen shaders cannot enter this table.
-    unsigned coverage[5][5] = {};
-    for (unsigned i = 0; i < WAVERLY_LOOK_COUNT; ++i) {
-        const auto &look = waverlyLooks[i];
-        if (look.shader == MODE_HIPHOTIC) {
-            assert(i == 10 && !look.columnGradient);
-            continue;
-        }
-        assert(look.palette == 0 || look.palette == 4);
-        unsigned group = 0;
-        if (!look.columnGradient) {
-            if (look.shader == MODE_LINEAR_FLOW) group = 1;
-            else if (look.shader == MODE_NOISE_FIELD) group = 2;
-            else if (look.shader == MODE_DISTANCE_FIELD) group = 3;
-            else if (look.shader == MODE_DISTORTION_WAVES) group = 4;
-            else assert(false && "Excluded shader in audition");
-        }
-        ++coverage[group][look.palette];
-    }
-    for (const auto &group : coverage) {
-        for (unsigned palette = 0; palette < 5; ++palette) {
-            assert(group[palette] == unsigned(palette == 0 || palette == 4));
-        }
+    // Forbidden and frozen shaders cannot enter the table; Rainbow or Party.
+    assert(optionCount(waverlyChoices[0]) == int(sizeof(waverlyShaders) / sizeof(waverlyShaders[0])));
+    assert(optionCount(waverlyChoices[1]) == 2);
+    for (const ShaderMode shader : waverlyShaders) {
+        assert(shader == MODE_LINEAR_FLOW || shader == MODE_NOISE_FIELD || shader == MODE_DISTANCE_FIELD ||
+               shader == MODE_DISTORTION_WAVES || shader == MODE_HIPHOTIC);
     }
     checkWaverly = true;
     std::vector<unsigned> referenceWrites;
-    for (unsigned i = 0; i < WAVERLY_LOOK_COUNT; ++i) {
+    for (unsigned i = 0; i < 12; ++i) {
         makeStream(40);
-        waverlyLook = i;
-        waverlyLookSelected = true;
+        chosen[0] = int8_t(i / 2);
+        chosen[1] = int8_t(i % 2);
         render(&drawWaverly);
         assert(!lineFrames.empty());
         if (i == 0) {
@@ -1047,19 +1028,18 @@ int main() {
             assert(writeCounts == referenceWrites);
         }
     }
-    while (std::strncmp(TestDemo::currentAudioRoutineName(), "Waverly ", 8) != 0) {
+    while (std::strncmp(TestDemo::currentAudioRoutineName(), "Waverly: ", 9) != 0) {
         TestDemo::requestNext(TestDemo::Deck::Audio);
     }
     // Global duration=0 holds an audition beyond its normal 15-second slot.
-    waverlyLook = 0;
-    waverlyLookSelected = true;
+    chosen[0] = chosen[1] = 0;
     TestDemo::audioPlayback().durationMs = 0;
     makeStream(1000);
     render(&TestDemo::runAudio);
     for (const auto &name : routineNames) {
-        assert(name == "Waverly Gradient Cycle Rainbow");
+        assert(name == "Waverly: Gradient Cycle, Rainbow");
     }
-    assert(waverlyLook == 0);
+    assert(chosen[0] == 0 && chosen[1] == 0);
     TestDemo::audioPlayback().durationMs = 30000;
 
     // At modest volume, neighboring depth slices must have distinct lower
@@ -1068,8 +1048,7 @@ int main() {
     for (auto &sample : input) {
         sample.values.volumeSm = 64;
     }
-    waverlyLook = 0;
-    waverlyLookSelected = true;
+    chosen[0] = chosen[1] = 0;
     render(&drawWaverly);
     bool differentDepth = false;
     for (unsigned y = 1; y < RNDR_Y; ++y) {
@@ -1086,8 +1065,7 @@ int main() {
     for (auto &sample : input) {
         sample.values.volumeSm = 0;
     }
-    waverlyLook = 0;
-    waverlyLookSelected = true;
+    chosen[0] = chosen[1] = 0;
     render(&drawWaverly);
     assert(firstExtents[0] == RNDR_X && firstExtents[1] == RNDR_Y);
     assert(firstCount == 2 * RNDR_X * RNDR_Y);
@@ -1095,16 +1073,14 @@ int main() {
     for (unsigned i = 12; i < input.size(); ++i) {
         input[i].values.volumeSm = 0;
     }
-    waverlyLook = 0;
-    waverlyLookSelected = true;
+    chosen[0] = chosen[1] = 0;
     render(&drawWaverly);
     assert(lightTotals.back() > 0);
     assert(getVoxel(0, 0, 1).r == 0);
     assert(*std::max_element(lightTotals.begin(), lightTotals.end()) > 0);
     makeStream(12);
     initialClock = 0xFFFFFFC0u;
-    waverlyLook = 0;
-    waverlyLookSelected = true;
+    chosen[0] = chosen[1] = 0;
     render(&drawWaverly);
     assert(!lineFrames.empty());
     // Duration is also usable by direct calls, independently of the deck.
@@ -1117,8 +1093,7 @@ int main() {
     Audio::controls().midrangeBoostEnabled = false;
     // Same volume/noise trajectory: only accepted non-bass events add reach.
     makeStream(80);
-    waverlyLook = 0;
-    waverlyLookSelected = true;
+    chosen[0] = chosen[1] = 0;
     render(&drawWaverly);
     const auto baseline = writeCounts;
     const uint16_t regions[] = {0x0001, 0x0080, 0x8000};
@@ -1191,7 +1166,7 @@ int main() {
 
     // Table entries 7..12 (Puddles and Puddle Peak are disabled and skipped).
     const char *names[] = {
-        "Puddles", "Puddle Peak", "Puddle Beat", "Breathe Sphere", "Attack Monitor"
+        "Puddles", "Puddle Peak", "Puddle Beat: Across", "Breathe: Sphere", "Attack Monitor"
     };
     constexpr unsigned nameCount = sizeof(names) / sizeof(names[0]);
     while (std::strcmp(TestDemo::currentAudioRoutineName(), names[2]) != 0) {
@@ -1208,7 +1183,7 @@ int main() {
         assert(drawsNoLines ? lineFrames.empty() : !lineFrames.empty());
         TestDemo::requestNext(TestDemo::Deck::Audio);
     }
-    assert(std::strcmp(TestDemo::currentAudioRoutineName(), "Corner Burst") == 0);
+    assert(std::strncmp(TestDemo::currentAudioRoutineName(), "Corner Burst", 12) == 0);
     while (std::strcmp(TestDemo::currentAudioRoutineName(), names[2]) != 0) {
         TestDemo::requestNext(TestDemo::Deck::Audio);
     }
@@ -1219,9 +1194,9 @@ int main() {
     makeStream(32);
     TestDemo::audioPlayback().durationMs = 64;
     render(&TestDemo::runAudio);
-    const auto breathe = [](const std::string &name) { return name.rfind("Breathe ", 0) == 0; };
-    assert(routineNames[0] == "Puddle Beat");
-    assert(routineNames[3] == "Puddle Beat");
+    const auto breathe = [](const std::string &name) { return name.rfind("Breathe: ", 0) == 0; };
+    assert(routineNames[0] == "Puddle Beat: Across");
+    assert(routineNames[3] == "Puddle Beat: Across");
     assert(breathe(routineNames[4]));
     TestDemo::stopPlayback();
     while (std::strcmp(TestDemo::currentAudioRoutineName(), names[2]) != 0) {
@@ -1241,8 +1216,8 @@ int main() {
     TestDemo::audioPlayback().durationMs = 0;
     buttonFrame = 1;
     render(&TestDemo::runAudio);
-    assert(routineNames[0] == "Puddle Beat");
-    assert(routineNames[1] == "Puddle Beat");
+    assert(routineNames[0] == "Puddle Beat: Across");
+    assert(routineNames[1] == "Puddle Beat: Across");
     for (unsigned i = 2; i < routineNames.size(); ++i) {
         assert(breathe(routineNames[i]));
     }

@@ -460,8 +460,8 @@ void Audio::animatePuddlePeak() {
 
 // Alternate: Puddle Peak's burst lands on every beat of the beat clock instead
 // of on detected peaks; size still follows volume.
-void Audio::animatePuddleBeat() {
-    puddles(true, PuddleShape(random(3)), controls().peakAttackSensitivity,
+void Audio::animatePuddleBeat(PuddleShape shape) {
+    puddles(true, shape, controls().peakAttackSensitivity,
             controls().maxCubeEdge, controls().puddlePeakDensity, true);
 }
 

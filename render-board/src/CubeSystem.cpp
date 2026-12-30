@@ -385,6 +385,8 @@ void CubeSystem::frameCheckpoint() {
         if (selectedMenuIndex == AUDIO_APP) {
             if (web.action == WebRemote::Action::Previous) TestDemo::audioStep(-1);
             else if (web.action == WebRemote::Action::Next) TestDemo::audioStep(1);
+            else if (web.action == WebRemote::Action::Remix) TestDemo::audioRemix();
+            else if (web.action == WebRemote::Action::Pick) TestDemo::audioPick(web.pickLine, web.pickIndex);
         }
     }
 #endif
