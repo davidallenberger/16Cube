@@ -138,9 +138,10 @@ Current definitions are in
 Desktop render UART RX/TX defaults are 27/14 on the **other board**. Wire
 command TX27 → render RX27 and share ground; pin numbers repeat because
 these are separate ESP32s. If using a return connection, render TX14 goes to
-command RX14. The return connection carries only
+command RX14. The return connection carries
 [`RenderReport.h`](../../shared/RenderReport.h): what the render board is doing
-(Tetris, an audio animation, or neither), repeated four times a second. The
+(Tetris, an audio animation, or neither), and the sound input chosen on the
+owner's page until the command board confirms it, repeated four times a second. The
 command board plays the DFPlayer during Tetris (trial, 2026-12-25), and starts
 listening when an audio animation is picked on the page (2026-12-29). Serial `link` shows its state. UART2 runs 921,600 baud; USB diagnostics run 115,200.
 

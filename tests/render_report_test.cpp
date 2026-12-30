@@ -42,5 +42,14 @@ int main() {
     assert(r.activity(0xFFFFFF00u + TIMEOUT_MS) == Activity::Tetris);
     assert(!r.linked(0xFFFFFF00u + TIMEOUT_MS + 1));
     assert(r.activity(0xFFFFFF00u + TIMEOUT_MS + 1) == Activity::Other);
+
+    // The sound input the owner's page asks for; one nobody knows is refused.
+    encode(Activity::Other, 1, f, CubinaWire::InputId::Cable);
+    for (uint8_t b : f) r.feed(b, 5000);
+    assert(r.input(5000) == CubinaWire::InputId::Cable && r.input(5000 + TIMEOUT_MS + 1) == CubinaWire::InputId::Unknown);
+    const auto accepted = r.accepted;
+    encode(Activity::Other, 2, f, CubinaWire::InputId::Other);
+    for (uint8_t b : f) r.feed(b, 5000);
+    assert(r.accepted == accepted);
     puts("Return wire report passed.");
 }

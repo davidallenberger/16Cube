@@ -56,6 +56,13 @@ int main () {
     const auto backPacket = makePacket(source, false, false, 2);
     assert(backPacket.flags & CubinaWire::PLAYBACK_BACK);
     assert(CubinaWire::valid(backPacket));
+    source.input = CubinaWire::InputId::Microphone;
+    source.inputMeasured = true;
+    const auto inputPacket = makePacket(source, false, false, 3);
+    assert((inputPacket.flags & CubinaWire::INPUT_BITS) >> CubinaWire::INPUT_SHIFT == 4);
+    assert((inputPacket.flags & CubinaWire::INPUT_MEASURED) && CubinaWire::valid(inputPacket));
+    source.input = CubinaWire::InputId::Unknown;
+    source.inputMeasured = false;
     source.stepBack = false;
     source.playbackHeld = false;
     source.audio.mode = 2;

@@ -26,6 +26,8 @@ struct Preferences {
         auto it = s.find(key);
         return it == s.end() ? fallback : it->second;
     }
+    uint8_t getUChar(const char *key, uint8_t fallback) { return uint8_t(getFloat(key, fallback)); }
+    size_t putUChar(const char *key, uint8_t value) { return putFloat(key, value) ? 1 : 0; }
     size_t putFloat(const char *key, float value) { store()[space][key] = value; return 4; }
     bool clear() { store()[space].clear(); strings()[space].clear(); return true; }
     static std::map<std::string, std::map<std::string, std::string>> &strings() {

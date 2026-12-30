@@ -10,5 +10,6 @@
 #include "Calibration.cpp"
 #include "AudioProcessor.cpp"
 #include "RenderLink.cpp"
+#include "SoundInput.cpp"
 #include "SerialCommands.cpp"
 #include "SignalAcquisition.cpp"

@@ -11,22 +11,27 @@ namespace RenderReport {
     enum class Activity : uint8_t { Other = 0, Tetris = 1, Music = 2 };
     constexpr uint32_t PERIOD_MS = 250;
     constexpr uint32_t TIMEOUT_MS = 2000; // Silence this long: the link is down.
-    constexpr size_t BYTES = 7; // 2 marker, version, activity, count, CRC-16
-    constexpr uint8_t VERSION = 1;
+    constexpr size_t BYTES = 8; // 2 marker, version, activity, input asked for, count, CRC-16
+    constexpr uint8_t VERSION = 2;
 
-    inline void encode(Activity a, uint8_t count, uint8_t (&f)[BYTES]) {
+    // `input`: the sound input the owner's page asks for, repeated until the
+    // command board reports it in use; Unknown: nothing asked.
+    inline void encode(Activity a, uint8_t count, uint8_t (&f)[BYTES],
+                       CubinaWire::InputId input = CubinaWire::InputId::Unknown) {
         f[0] = 0xC5;
         f[1] = 0x3A;
         f[2] = VERSION;
         f[3] = uint8_t(a);
-        f[4] = count;
-        CubinaWire::put16(f + 5, CubinaWire::crc16(f, 5));
+        f[4] = uint8_t(input);
+        f[5] = count;
+        CubinaWire::put16(f + 6, CubinaWire::crc16(f, 6));
     }
 
     // Command board: feed every received byte, then ask for the activity.
     class Receiver {
         uint8_t last[BYTES] = {};
         Activity current = Activity::Other;
+        CubinaWire::InputId asked = CubinaWire::InputId::Unknown;
         uint32_t heardMs = 0;
         bool heard = false;
 
@@ -38,15 +43,18 @@ namespace RenderReport {
             last[BYTES - 1] = b;
             if (last[0] != 0xC5 || last[1] != 0x3A || last[2] != VERSION ||
                 last[3] > uint8_t(Activity::Music) ||
-                CubinaWire::get16(last + 5) != CubinaWire::crc16(last, 5)) {
+                (last[4] && !CubinaWire::choosable(last[4])) ||
+                CubinaWire::get16(last + 6) != CubinaWire::crc16(last, 6)) {
                 return;
             }
             current = Activity(last[3]);
+            asked = CubinaWire::InputId(last[4]);
             heardMs = now;
             heard = true;
             ++accepted;
         }
         bool linked(uint32_t now) const { return heard && uint32_t(now - heardMs) <= TIMEOUT_MS; }
         Activity activity(uint32_t now) const { return linked(now) ? current : Activity::Other; }
+        CubinaWire::InputId input(uint32_t now) const { return linked(now) ? asked : CubinaWire::InputId::Unknown; }
     };
 }

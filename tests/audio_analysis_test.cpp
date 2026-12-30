@@ -88,7 +88,14 @@ esp_err_t i2s_read (int, void *data, size_t requested, size_t *received, int) {
 }
 
 static CubinaWire::Mode lastSelectedMode = CubinaWire::Mode::Animation;
-void CommandState::selectMode(CubinaWire::Mode mode) {
+static CubinaWire::InputId toldInput = CubinaWire::InputId::Unknown;
+static bool toldMeasured = false;
+void CommandState::setInput(CubinaWire::InputId input, bool measured) {
+    toldInput = input;
+    toldMeasured = measured;
+}
+void CommandState::selectMode(CubinaWire::Mode mode, CubinaWire::InputId input, bool measured) {
+    setInput(input, measured);
     ++modeSelections;
     lastSelectedMode = mode;
 }
@@ -599,6 +606,31 @@ int main () {
         handle("mode anim");
         handle("mode adc");                  // The assignment persists.
         assert(strcmp(Calibration::profile(), "dj-pcm1808") == 0 && uiNoiseFloorRMSADC == 0.001f);
+        // The owner's page: input and profile together. Listening, it switches
+        // at once; each input keeps its own measured values.
+        using CubinaWire::InputId;
+        assert(toldInput == InputId::Other && toldMeasured);
+        const int demands = modeSelections;
+        SignalAcquisition::chooseInput(InputId::Bluetooth);
+        assert(modeSelections == demands && toldInput == InputId::Bluetooth && toldMeasured);
+        assert(strcmp(Calibration::profile(), "bt-pcm1808") == 0 && uiNoiseFloorRMSADC == 0.0005f);
+        SignalAcquisition::chooseInput(InputId::Cable);
+        assert(strcmp(Calibration::profile(), "mac-pcm1808") == 0 && toldInput == InputId::Cable && !toldMeasured);
+        SignalAcquisition::chooseInput(InputId::Microphone);
+        assert(modeSelections == demands + 1 && selected == Mode::AudioMic && toldInput == InputId::Microphone);
+        SignalAcquisition::chooseInput(InputId::Unknown);
+        SignalAcquisition::chooseInput(InputId::Other);  // Not inputs: nothing changes.
+        assert(toldInput == InputId::Microphone);
+        // Nothing listens: for later, and remembered over a restart.
+        handle("mode anim");
+        const int before = modeSelections;
+        SignalAcquisition::chooseInput(InputId::Cable);
+        assert(modeSelections == before && !listening && toldInput == InputId::Cable);
+        SoundInput::begin();
+        SignalAcquisition::wantMusic();
+        assert(listening == &AudioSources::LineInput && strcmp(Calibration::profile(), "mac-pcm1808") == 0);
+        handle("profile use dj-pcm1808");
+        assert(toldInput == InputId::Other);
         handle("profile use Bad Name");      // Rejected: invalid characters.
         assert(strcmp(Calibration::profile(), "dj-pcm1808") == 0);
         handle("forget");

@@ -6,9 +6,9 @@
 SerialStub Serial,Serial2;
 unsigned long millis(){return 100;}uint32_t esp_random(){return 123;}
 int main(){
-    using CubinaWire::Mode;CommandState::begin();CommandState::selectMode(Mode::Game);
+    using CubinaWire::Mode;CommandState::begin();CommandState::selectMode(Mode::Game,CubinaWire::InputId::Cable,true);
     CommandState::setReady(true);assert(CommandState::takeForSend().ready);
-    CommandState::selectMode(Mode::AudioLine);assert(!CommandState::snapshot().ready);
+    assert(CommandState::snapshot().input==CubinaWire::InputId::Cable);CommandState::selectMode(Mode::AudioLine,CubinaWire::InputId::Bluetooth,false);assert(!CommandState::snapshot().ready);
     AudioPayload live = {};
     live.mode = 2;
     live.volumeRaw = 80;

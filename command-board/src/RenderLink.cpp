@@ -41,6 +41,13 @@ void RenderLink::poll() {
         wasMusic = music;
         if (music) SignalAcquisition::wantMusic();
     }
+
+    static CubinaWire::InputId wasAsked = CubinaWire::InputId::Unknown;
+    const CubinaWire::InputId asked = report.input(millis());
+    if (asked != wasAsked) {
+        wasAsked = asked;
+        if (asked != CubinaWire::InputId::Unknown) SignalAcquisition::chooseInput(asked);
+    }
 }
 
 void RenderLink::print() {

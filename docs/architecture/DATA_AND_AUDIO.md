@@ -116,6 +116,12 @@ selected; unsaved profiles fall back to compiled per-input values (the mic
 uses no correction). `tools/audio_replay/calibrate.py` measures and saves a
 profile over USB serial (commands listed in `SerialCommands.h`).
 Correct per-profile data is what lets one visual tuning serve every source.
+
+The board cannot detect what is plugged in. The owner chooses it on `/admin`
+("What is plugged in?"), or over USB with `profile use`. A choice is a source
+and its profile together (`SoundInput.cpp`). It is remembered in NVS, and the
+Music app listens to it. To add one, such as the mixer: measure its profile,
+then follow the steps in `SoundInput.h`.
 Expedient phase: profiles live in NVS; when a configuration is final, copy
 its values into the defaults in `AudioSource.cpp`.
 

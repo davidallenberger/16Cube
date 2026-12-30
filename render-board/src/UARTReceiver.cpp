@@ -100,6 +100,10 @@ namespace {
 
 SemaphoreHandle_t mutex = nullptr;
 RemoteInputs::Control ctl;
+// The owner's page asks for a sound input, for this long. Under the mutex.
+constexpr uint32_t INPUT_WAIT_MS = 5000;
+InputId askedInput = InputId::Unknown;
+uint32_t askedMs = 0;
 struct AudioCache {
     bool valid = false;
     AudioPayload values = {};
@@ -176,6 +180,12 @@ void accept(const Packet &p) {
         clearSources();
     }
 
+    const InputId input = InputId((p.flags & INPUT_BITS) >> INPUT_SHIFT);
+    if (!newSession && p.modeRevision != ctl.revision && input != InputId::Unknown && input == askedInput) {
+        ctl.inputRevision = p.modeRevision;
+    } else if (newSession) {
+        ctl.inputRevision = 0;
+    }
     ctl.linked = true;
     ctl.mode = p.mode;
     ctl.session = p.session;
@@ -183,6 +193,8 @@ void accept(const Packet &p) {
     ctl.ready = p.flags & SOURCE_READY;
     ctl.playbackHeld = p.flags & PLAYBACK_HOLD;
     ctl.stepBack = p.flags & PLAYBACK_BACK;
+    ctl.input = input;
+    ctl.inputMeasured = p.flags & INPUT_MEASURED;
     lastPacket = millis();
     lastSequence = p.sequence;
     haveSequence = true;
@@ -244,19 +256,29 @@ void accept(const Packet &p) {
 // Written by the animation task, sent by the receiver task (the UART's owner).
 volatile uint8_t activityToReport = 0;
 
+
 void sendReport() {
     static uint8_t count = 0;
     static uint8_t sent = 0;
     static uint32_t sentMs = 0;
+    static InputId sentInput = InputId::Unknown;
     const uint8_t activity = activityToReport;
+    xSemaphoreTake(mutex, portMAX_DELAY);
+    if (askedInput != InputId::Unknown &&
+        ((ctl.linked && ctl.input == askedInput) || uint32_t(millis() - askedMs) > INPUT_WAIT_MS)) {
+        askedInput = InputId::Unknown;
+    }
+    const InputId input = askedInput;
+    xSemaphoreGive(mutex);
     if (UART_TX_PIN < 0 ||
-        (activity == sent && uint32_t(millis() - sentMs) < RenderReport::PERIOD_MS)) {
+        (activity == sent && input == sentInput && uint32_t(millis() - sentMs) < RenderReport::PERIOD_MS)) {
         return;
     }
     uint8_t frame[RenderReport::BYTES];
-    RenderReport::encode(RenderReport::Activity(activity), ++count, frame);
+    RenderReport::encode(RenderReport::Activity(activity), ++count, frame, input);
     Serial2.write(frame, sizeof(frame));
     sent = activity;
+    sentInput = input;
     sentMs = millis();
 }
 
@@ -328,6 +350,16 @@ void RemoteInputs::setActivity(RenderReport::Activity activity) {
     activityToReport = uint8_t(activity);
 }
 
+void RemoteInputs::requestInput(InputId input) {
+    if (!mutex || !choosable(uint8_t(input))) {
+        return;
+    }
+    xSemaphoreTake(mutex, portMAX_DELAY);
+    askedInput = input;
+    askedMs = millis();
+    xSemaphoreGive(mutex);
+}
+
 RemoteInputs::Control RemoteInputs::control() {
     Control c;
     if (!mutex) {
@@ -336,6 +368,7 @@ RemoteInputs::Control RemoteInputs::control() {
 
     xSemaphoreTake(mutex, portMAX_DELAY);
     c = ctl;
+    c.askedInput = askedInput;
     c.linked = ctl.linked && uint32_t(millis() - lastPacket) <= LINK_TIMEOUT_MS;
     if (!c.linked) {
         c.ready = false;
@@ -372,6 +405,7 @@ RemoteInputs::Control RemoteInputs::beginFrame() {
     // must not appear to come from the future and fail unsigned age checks.
     now = millis();
     controlSnapshot = ctl;
+    controlSnapshot.askedInput = askedInput;
     controlSnapshot.linked = ctl.linked && uint32_t(now - lastPacket) <= LINK_TIMEOUT_MS;
     if (!controlSnapshot.linked) {
         controlSnapshot.ready = false;
@@ -453,6 +487,9 @@ namespace RemoteInputs {
     }
 
     void setActivity(RenderReport::Activity) {
+    }
+
+    void requestInput(CubinaWire::InputId) {
     }
 
     Control control() {

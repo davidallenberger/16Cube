@@ -19,9 +19,11 @@ CommandSnapshot CommandState::snapshot() {
     xSemaphoreGive(mutex);
     return s;
 }
-void CommandState::selectMode(CubinaWire::Mode m) {
+void CommandState::selectMode(CubinaWire::Mode m, CubinaWire::InputId input, bool measured) {
     xSemaphoreTake(mutex, portMAX_DELAY);
     state.mode = m;
+    state.input = input;
+    state.inputMeasured = measured;
     ++state.revision;
     state.stepBack = false;
     state.ready = false;
@@ -81,5 +83,12 @@ CommandSnapshot CommandState::takeForSend(bool consumeAudio) {
 void CommandState::togglePlaybackHold() {
     xSemaphoreTake(mutex, portMAX_DELAY);
     state.playbackHeld = !state.playbackHeld;
+    xSemaphoreGive(mutex);
+}
+
+void CommandState::setInput(CubinaWire::InputId input, bool measured) {
+    xSemaphoreTake(mutex, portMAX_DELAY);
+    state.input = input;
+    state.inputMeasured = measured;
     xSemaphoreGive(mutex);
 }

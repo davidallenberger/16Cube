@@ -104,7 +104,8 @@ esp_err_t i2s_read(int, void *data, size_t requested, size_t *received, int) {
     return ESP_OK;
 }
 
-void CommandState::selectMode(CubinaWire::Mode) {}
+void CommandState::selectMode(CubinaWire::Mode, CubinaWire::InputId, bool) {}
+void CommandState::setInput(CubinaWire::InputId, bool) {}
 void CommandState::repeatModeDemand(bool) {}
 void CommandState::setReady(bool) {}
 

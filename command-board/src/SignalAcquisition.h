@@ -13,4 +13,8 @@ namespace SignalAcquisition {
     void selectMode(CubinaWire::Mode mode); // Animation, Game or Depth.
     // The cube's page started an audio animation: listen, unless it does.
     void wantMusic();
+    // The owner's page: the sound now comes from here. Loads its calibration
+    // at once if something is listening, else when it next does.
+    void chooseInput(CubinaWire::InputId input);
+    void inputChanged(); // After a profile change over serial: tell the page.
 }

@@ -50,8 +50,8 @@ with a drawing and a sentence. The same list and card page serve both apps
 - The list and the page's Next and Previous follow the groups. The audio deck's
   own order (the command board's button) is unchanged.
 - Picking one starts the audio app and reports `Music` on the return wire
-  (`RenderReport.h`); the command board then listens to the line input, or goes
-  on with the DFPlayer's songs. **Both boards need this version.**
+  (`RenderReport.h`); the command board then listens to the sound input
+  chosen on the owner's page. **Both boards need this version.**
 - The card page shows what the cube hears: beats a minute, silence, or that the
   command board does not answer. No Remix, colors or speed: the music decides.
 - A minute with nobody at the page: while music plays, the audio animations go
@@ -60,6 +60,14 @@ with a drawing and a sentence. The same list and card page serve both apps
   stay as before.
 - Leaving a game returns to whichever of the two was on before.
 - A build without the command-board receiver (BurnCube) has no Music tile.
+
+**What is plugged in? (owner, 2026-12-29).** The cube cannot tell, so the
+owner's page has a button each for Bluetooth, Mac cable, DFPlayer and
+microphone (`input:N`, `CubinaWire::InputId`). The command board switches,
+remembers it, and reports what it uses with every packet: only that report
+lights the button. A profile nobody has measured is named as such. Switching
+does not end the animation or game on the cube. The Music card page names the
+input for guests, who cannot change it.
 
 ## Wi-Fi password, PIN and saved messages (owner, 2026-12-23)
 

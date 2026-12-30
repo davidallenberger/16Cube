@@ -50,13 +50,31 @@ namespace {
         apply(v);
         Calibration::print(stored ? "LOADED" : "COMPILED");
     }
-    void assign(const char *name) {
-        Preferences prefs;
-        if (prefs.begin(ASSIGNMENTS, false)) {
-            prefs.putString(shown().profileKey, name);
-            prefs.end();
-        }
+}
+
+void Calibration::assign(const AudioSource &source, const char *name) {
+    Preferences prefs;
+    if (prefs.begin(ASSIGNMENTS, false)) {
+        prefs.putString(source.profileKey, name);
+        prefs.end();
     }
+}
+void Calibration::assigned(const AudioSource &source, char *name, size_t size) {
+    name[0] = '\0';
+    Preferences prefs;
+    if (prefs.begin(ASSIGNMENTS, true)) {
+        prefs.getString(source.profileKey, name, size);
+        prefs.end();
+    }
+    if (!name[0]) snprintf(name, size, "%s", source.defaultProfile);
+}
+
+bool Calibration::measured(const char *name) {
+    Preferences prefs;
+    if (!prefs.begin(ProfileSpace(name).name, true)) return false;
+    const bool found = prefs.getFloat("gate", -1.0f) > 0.0f;
+    prefs.end();
+    return found;
 }
 
 void Calibration::select(const AudioSource *source) {
@@ -65,19 +83,15 @@ void Calibration::select(const AudioSource *source) {
     if (!source) {
         return;
     }
-    char name[PROFILE_NAME_BYTES] = "";
-    Preferences prefs;
-    if (prefs.begin(ASSIGNMENTS, true)) {
-        prefs.getString(source->profileKey, name, sizeof(name));
-        prefs.end();
-    }
-    loadNamed(name[0] ? name : source->defaultProfile);
+    char name[PROFILE_NAME_BYTES];
+    assigned(*source, name, sizeof(name));
+    loadNamed(name);
 }
 bool Calibration::selected() { return current != nullptr; }
 const char *Calibration::profile() { return profileName; }
 
 void Calibration::useProfile(const char *name) {
-    assign(name);
+    assign(shown(), name);
     loadNamed(name);
 }
 void Calibration::load() { loadNamed(profileName); }
@@ -99,7 +113,7 @@ void Calibration::save() {
     prefs.putFloat("agc_ref", v.agcReference);
     prefs.putFloat("kick_min", v.kickMinRms);
     prefs.end();
-    assign(profileName);
+    assign(shown(), profileName);
     print("SAVED");
 }
 

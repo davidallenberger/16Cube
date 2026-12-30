@@ -33,6 +33,10 @@ namespace RemoteInputs {
         CubinaWire::Mode mode = CubinaWire::Mode::Animation;
         uint32_t session = 0;
         uint32_t revision = 0;
+        CubinaWire::InputId input = CubinaWire::InputId::Unknown; // in use, or chosen for later
+        CubinaWire::InputId askedInput = CubinaWire::InputId::Unknown; // waiting for the command board
+        bool inputMeasured = false; // its sound profile was measured, not assumed
+        uint32_t inputRevision = 0; // the demand that only changed the input, as the page asked
     };
 
     // The only audio entry point for animations. The returned frame has flat
@@ -71,6 +75,9 @@ namespace RemoteInputs {
     // What the render board is doing, repeated to the command board over the
     // return wire (RenderReport.h). Does nothing when the receiver is off.
     void setActivity(RenderReport::Activity activity);
+    // The owner's page: ask for this sound input until the command board
+    // reports it, at most 5 s. Any task.
+    void requestInput(CubinaWire::InputId input);
 
     // Copy a fresh 512-byte occupancy grid into the caller's buffer.
     // Returns false if there is no fresh grid for the current mode.

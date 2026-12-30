@@ -49,7 +49,7 @@ stage "$command_src" "$command_include" "$work/command" \
     main.cpp BoardConfig.h CommandState.cpp CommandState.h \
     SignalAcquisition.cpp SignalAcquisition.h AudioProcessor.cpp AudioProcessor.h AudioSource.cpp AudioSource.h \
     I2SInput.cpp I2SInput.h Pcm1808.h Inmp441.h AudioTuning.cpp AudioTuning.h KickBand.h LevelMeter.cpp LevelMeter.h \
-    AudioDebug.cpp AudioDebug.h Calibration.cpp Calibration.h SerialCommands.cpp SerialCommands.h \
+    AudioDebug.cpp AudioDebug.h Calibration.cpp Calibration.h SoundInput.cpp SoundInput.h SerialCommands.cpp SerialCommands.h \
     MusicPlayer.cpp MusicPlayer.h RenderLink.cpp RenderLink.h DepthCamera.cpp DepthCamera.h AudioAnalysis.h BeatTracker.h HitDetector.h AudioFeatures.h StrongBeatTracker.h PhraseTracker.h VoiceTracker.h UARTSender.cpp UARTSender.h SendTiming.h \
     ModeButton.h DfPlayer.h
 stage "$render_src" "$render_include" "$work/render" \

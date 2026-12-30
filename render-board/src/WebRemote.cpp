@@ -1,6 +1,7 @@
 // Phone web remote (CUBINA_WEB_REMOTE=1 only). See WebRemote.h and
 // docs/ideas/WEB_REMOTE.md.
 #include "WebRemote.h"
+#include "UARTReceiver.h"
 #if CUBINA_WEB_REMOTE
 // Real time here: this file runs on core 0 and never touches scene timing.
 #undef millis
@@ -104,7 +105,8 @@ namespace {
         uint8_t ceiling = 0, setBrightness = 0, appliedBrightness = 0;
         float litAmps = 0, darkAmps = 0;
         bool held = false, ambient = true;
-        uint8_t musicCard = 0, bpm = 0;
+        uint8_t musicCard = 0, bpm = 0, input = 0, askedInput = 0;
+        bool inputMeasured = false;
         WebRemote::Heard heard = WebRemote::Heard::NoLink;
         uint16_t fps10 = 0, gapMs = 0;  // frames a second x 10, longest gap; the last second
         uint32_t cardSerial = 0;
@@ -242,7 +244,7 @@ namespace {
 
     // Commands are short text: next, prev, remix, go:<card>, random,
     // music:<card>, musicrandom, hold:0|1,
-    // spd:25..400, use; only the owner's page: manage, guest, bri:0..100,
+    // spd:25..400, use; only the owner's page: manage, guest, input:N, bri:0..100,
     // save:0|1, clearsaved. Every value is clamped here and again where it is
     // used.
     void handleCommand(const char *msg, bool owner) {
@@ -322,6 +324,10 @@ namespace {
             toSaveCount = 0;
             typing.forget();
             portEXIT_CRITICAL(&lock);
+        } else if (owner && !strncmp(msg, "input:", 6)) {
+            // What is plugged in. The command board switches and reports back.
+            const int input = atoi(msg + 6);
+            if (kMusic && input > 0 && input < 8) RemoteInputs::requestInput(CubinaWire::InputId(input));
         } else if (owner && !strncmp(msg, "bri:", 4)) {
             const long v = constrain(atol(msg + 4), 0L, 100L);
             portENTER_CRITICAL(&lock);
@@ -597,14 +603,14 @@ namespace {
             "\"sp\":%d,\"sn\":%d,\"cp\":%d,\"cn\":%d,"
             "\"step\":%d,\"total\":%d,\"left\":%ld,\"dur\":%lu,\"serial\":%lu,"
             "\"held\":%d,\"holdReq\":%d,\"ambient\":%d,\"mode\":%d,\"strip\":\"%s\","
-            "\"music\":%u,\"heard\":%u,\"bpm\":%u,"
+            "\"music\":%u,\"heard\":%u,\"bpm\":%u,\"inp\":%u,\"ask\":%u,\"meas\":%d,"
             "\"ceil\":%u,\"briSet\":%u,\"briApplied\":%u,\"briPct\":%u,"
             "\"supply\":\"" CUBINA_SUPPLY_TEXT "\",\"lit\":%.1f,\"dark\":%.1f,\"spd\":%u,"
             "\"fps\":%.1f,\"gap\":%u,\"heap\":%u,\"heapMin\":%u,\"heapBlock\":%u,\"clients\":%u}",
             s.shaderPos, s.shaderCount, s.colorPos, s.colorCount,
             s.step, s.total, long(leftMs), (unsigned long)s.cardDurationMs,
             (unsigned long)s.cardSerial, s.held, hold, s.ambient, int(mode), s.strip,
-            s.musicCard, unsigned(s.heard), s.bpm,
+            s.musicCard, unsigned(s.heard), s.bpm, s.input, s.askedInput, s.inputMeasured,
             s.ceiling, s.setBrightness, s.appliedBrightness, bri,
             s.litAmps, s.darkAmps, spd, s.fps10 / 10.0f, unsigned(s.gapMs),
             unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
@@ -721,6 +727,7 @@ input[type=range]{width:100%;height:36px}
 #conn.bad{color:#f55}
 textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid #333;border-radius:8px;font:12px ui-monospace,Menlo,monospace}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+.two{grid-template-columns:1fr 1fr}.grid .on{background:#3d5afe}
 .small{flex:0 0 auto;font-size:15px;padding:10px 14px}
 </style></head><body><main>
 <div id="conn">connecting…</div>
@@ -761,6 +768,11 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div class="mono" id="tune"></div>
 </div>
 <div class="row"><button id="save">Save brightness + speed</button></div>
+<div class="card" id="sound" hidden>
+<label><span>What is plugged in?</span><span id="heard"></span></label>
+<div class="grid two" id="inputs"></div>
+<div class="sub" id="inputnote"></div>
+</div>
 <div class="card">
 <label><span>Saved animation settings</span><span></span></label>
 <textarea id="saved" readonly></textarea>
@@ -804,7 +816,7 @@ function show(){
  $('fps').textContent=st.fps?Math.round(st.fps)+' frames a second · longest gap '+st.gap+' ms':'';
  $('fps').style.color=st.fps&&st.fps<20?'#f55':'';
  $('mode').textContent=st.mode==2?'':'Guest mode: '+(st.mode?'someone is using the guest page.':'random play.')+' Tap anything to take over.';
- review();messages();
+ review();messages();sound();
  look('s','shader','Paintbrush: '+paint(st.shader,st.color),st.sp,st.sn);
  look('c','color','Color: '+st.color,st.cp,st.cn);
  $('detail').textContent=st.detail;
@@ -864,6 +876,19 @@ getCards().then(c=>{cards=c;const box=$('list');let g='';
  c.forEach(([group,name],i)=>{if(group!=g){g=group;const h=document.createElement('h2');h.textContent=g;box.append(h)}
   const b=document.createElement('button'),n=document.createElement('b');n.textContent=i+1;b.append(n,name);b.onclick=()=>{go(i+1);$('list').hidden=true;scrollTo(0,0)};box.append(b)});show()});
 let songs=null;fetch('/music.json').then(r=>r.json()).then(c=>songs=c).catch(()=>{});
+// The cube cannot tell what is plugged in, so the owner says. The sound board
+// switches and reports what it uses: only that lights a button.
+const INPUTS=['','Bluetooth','Mac cable','DFPlayer','Microphone'];let want=0,wantAt=0;
+INPUTS.forEach((n,i)=>{if(!i)return;const b=document.createElement('button');b.className='small';b.textContent=n;b.onclick=()=>{want=i;wantAt=Date.now();send('input:'+i);sound()};$('inputs').append(b)});
+function sound(){
+ $('sound').hidden=!songs||!songs.length;const link=st.heard>0,waiting=st.ask||Date.now()-wantAt<1000;
+ [...$('inputs').children].forEach((b,i)=>{b.className='small'+(link&&st.inp==i+1?' on':'');b.disabled=!link});
+ if(link&&st.inp==want||Date.now()-wantAt>15000)want=0;
+ $('heard').textContent=!st.music||!link?'':st.heard==1?'Listening…':st.heard==2?'Hears silence':'Hears music, '+st.bpm+' a minute';
+ $('inputnote').textContent=!link?'The sound board does not answer. Check its power and cable.':
+  want&&waiting?'Switching to '+INPUTS[want]+'…':want?'The sound board did not switch. Try again.':
+  !INPUTS[st.inp]?'Another sound profile is in use, chosen over USB.':
+  'The cube cannot tell by itself.'+(st.meas?'':' '+INPUTS[st.inp]+' has not been measured yet, so it uses standard values.')}
 function go(n){send('go:'+n)}
 const lastCard=()=>localStorage.getItem('cubinaLast')||'';
 function review(){
@@ -1570,6 +1595,14 @@ namespace WebRemote {
         status.musicCard = uint8_t(card);
         status.heard = heard;
         status.bpm = uint8_t(constrain(bpm + 0.5f, 0.0f, 255.0f));
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void publishInput(uint8_t input, uint8_t asked, bool measured) {
+        portENTER_CRITICAL(&lock);
+        status.input = input;
+        status.askedInput = asked;
+        status.inputMeasured = measured;
         portEXIT_CRITICAL(&lock);
     }
 

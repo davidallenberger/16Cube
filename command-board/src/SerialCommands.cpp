@@ -87,6 +87,7 @@ namespace {
         } else if (is(command, "profile") && is(argument, "use") && fields == 3) {
             if (Calibration::validName(third)) {
                 Calibration::useProfile(third);
+                SignalAcquisition::inputChanged();
             } else {
                 reply("ERR profile name (a-z, 0-9, '-', at most 11)", third);
             }
@@ -104,12 +105,14 @@ namespace {
             reply("OK measure", argument);
         } else if (is(command, "save")) {
             Calibration::save();
+            SignalAcquisition::inputChanged();
         } else if (is(command, "load")) {
             Calibration::load();
         } else if (is(command, "defaults")) {
             Calibration::restoreDefaults();
         } else if (is(command, "forget")) {
             Calibration::forget();
+            SignalAcquisition::inputChanged();
             reply("OK forget", Calibration::profile());
         } else {
             reply("ERR unknown", line);

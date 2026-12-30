@@ -45,8 +45,8 @@ namespace CubinaWire {
     // Any change to the packet: raise this, then update and flash both boards.
     // v3 general attacks, v4 SPECTRUM_CORRECTED, v5 PLAYBACK_BACK, v6 strong/weak
     // and structure, v7 beat in phrase, v8 voice, syllables, sections,
-    // v9 no gamepads (games are played from the touch page).
-    constexpr uint8_t VERSION = 9;
+    // v9 no gamepads (games are played from the touch page), v10 sound input.
+    constexpr uint8_t VERSION = 10;
     enum class Mode : uint8_t {
         Animation = 0,
         AudioMic = 1,
@@ -60,6 +60,13 @@ namespace CubinaWire {
     // The latest same-mode demand (revision step) asked for the previous
     // routine rather than the next. Temporary: the Game button sends it.
     constexpr uint8_t PLAYBACK_BACK = 4;
+    // Three more flag bits: the sound input in use, or chosen while nothing
+    // listens. The owner's page asks for one over the return wire.
+    enum class InputId : uint8_t { Unknown = 0, Bluetooth = 1, Cable = 2, Player = 3, Microphone = 4, Other = 7 };
+    constexpr uint8_t INPUT_SHIFT = 3;
+    constexpr uint8_t INPUT_BITS = 7 << INPUT_SHIFT;
+    constexpr uint8_t INPUT_MEASURED = 64; // Its profile was measured and saved, not assumed.
+    inline bool choosable(uint8_t input) { return input >= 1 && input <= uint8_t(InputId::Microphone); }
     constexpr size_t DEPTH_BYTES = 16 * 16 * 16 / 8; // one occupancy bit per voxel
     constexpr size_t HEADER_BYTES = 22;
     constexpr size_t MAX_PAYLOAD = DEPTH_BYTES;
@@ -137,7 +144,7 @@ namespace CubinaWire {
     }
     // Reject inconsistent types, lengths, or field values before publishing input.
     inline bool valid(const Packet &p) {
-        if (!validMode(uint8_t(p.mode)) || (p.flags & ~(SOURCE_READY | PLAYBACK_HOLD | PLAYBACK_BACK))) {
+        if (!validMode(uint8_t(p.mode)) || (p.flags & ~(SOURCE_READY | PLAYBACK_HOLD | PLAYBACK_BACK | INPUT_BITS | INPUT_MEASURED))) {
             return false;
         }
         switch (p.type) {

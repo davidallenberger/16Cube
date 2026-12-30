@@ -132,6 +132,8 @@ namespace WebRemote {
     // (place in the Music app's list, 0 = none), what is heard, and the tempo.
     enum class Heard : uint8_t { NoLink, Starting, Quiet, Music };
     void publishMusic(int card, Heard heard, float bpm);
+    // With it: the sound input in use and the one asked for (CubinaWire::InputId).
+    void publishInput(uint8_t input, uint8_t asked, bool measured);
 
     // Render task, about four times a second.
     void publishFrame(uint8_t ceiling, uint8_t setBrightness, uint8_t appliedBrightness,

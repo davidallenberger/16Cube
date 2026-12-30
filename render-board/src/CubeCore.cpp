@@ -382,7 +382,7 @@ static void logHealth() {
 // Where the time goes (tools/cube_survey.py). A line typed over
 // USB is a command:
 //   time:1, time:0   one time line a second, on or off (off at power-on)
-//   manage, go:<n>, next, guest   as on the owner page; guest = random play
+//   manage, go:<n>, music:<n>, input:<n>, next, guest   as on the owner page; guest = random play
 // A frame is: draw (the card's own work, with any wait of its own), idle (the
 // 60 a second limit) and send (FastLED). worst = the longest frame.
 static struct FrameTimes {
@@ -409,7 +409,7 @@ static void readUsb() {
             frameTimes.since = frameTimes.end = micros();
         }
 #if CUBINA_WEB_REMOTE
-        else if (!strncmp(line, "go:", 3) || !strcmp(line, "manage") || !strcmp(line, "next") ||
+        else if (!strncmp(line, "go:", 3) || !strncmp(line, "music:", 6) || !strncmp(line, "input:", 6) || !strcmp(line, "manage") || !strcmp(line, "next") ||
                  !strcmp(line, "guest")) WebRemote::usbCommand(line);
 #endif
     }

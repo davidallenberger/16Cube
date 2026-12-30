@@ -315,6 +315,35 @@ int main(){
     feed(1);
     assert(RemoteInputs::audio().bpm < 20.0f);
 
+    // The owner's page asks for a sound input. The answer comes with a new
+    // demand, and the animation on the cube is neither ended nor stepped.
+    CubeSystem::frameCheckpoint();
+    const unsigned advances = audioAdvanceRequests;
+    RemoteInputs::requestInput(InputId::Other);
+    assert(RemoteInputs::control().askedInput == InputId::Unknown);
+    RemoteInputs::requestInput(InputId::Cable);
+    assert(RemoteInputs::control().askedInput == InputId::Cable);
+    ++q.modeRevision;
+    q.mode = Mode::AudioLine;
+    q.flags = SOURCE_READY | INPUT_MEASURED | uint8_t(uint8_t(InputId::Cable) << INPUT_SHIFT);
+    feed(1);
+    assert(RemoteInputs::control().input == InputId::Cable && RemoteInputs::control().inputMeasured);
+    sendReport();
+    assert(RemoteInputs::control().askedInput == InputId::Unknown);
+    teleportArmed = true;
+    CubeSystem::frameCheckpoint();
+    assert(teleportArmed && audioAdvanceRequests == advances);
+    // Not asked for by the page: the command board's button, as before.
+    ++q.modeRevision;
+    feed(1);
+    teleportArmed = false;
+    CubeSystem::frameCheckpoint();
+    assert(audioAdvanceRequests == advances + 1);
+    // No answer: given up after a while.
+    RemoteInputs::requestInput(InputId::Bluetooth);
+    clockMs += 5001;
+    sendReport();
+    assert(RemoteInputs::control().askedInput == InputId::Unknown);
     puts("Receiver/OS tests passed: stale input, session reboot, edge latches, beat latches, direct dispatch, one-shot mode tripwire.");
     puts("Audio dispatch tests passed: repeated source advances once; heartbeat, source switch, reboot, menu return, and reconnect preserve selection.");
 }

@@ -22,6 +22,11 @@ namespace Calibration {
     bool selected();
     const char *profile(); // Empty when no source is selected.
 
+    // Any source, selected or not: the profile it will load.
+    void assign(const AudioSource &source, const char *name);
+    void assigned(const AudioSource &source, char *name, size_t size);
+    bool measured(const char *name); // Saved values, not the compiled ones.
+
     // These need a selected source.
     void useProfile(const char *name); // Assign it to the source and load it.
     void load();

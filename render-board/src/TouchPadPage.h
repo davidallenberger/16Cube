@@ -162,7 +162,7 @@ h1{font-size:26px;margin:0 0 6px}
 .vs{display:flex;flex-wrap:wrap;gap:8px}
 .vs button{font-size:18px;padding:11px 15px}
 .vs button.on{background:#3b4a8a;border-color:#7fa0ff}
-#aheard{font-size:21px}#aheard b{font-size:34px;margin-right:8px}
+#aheard{font-size:21px}#aheard small{display:block;font-size:15px;opacity:.7}#aheard b{font-size:34px;margin-right:8px}
 #anone{background:#3a2a10;border-radius:10px;padding:10px 14px;margin:0 14px 10px;font-size:17px}
 #aspd{width:100%;height:40px;margin:0;accent-color:#3b6cff}
 #turn{display:none;position:fixed;inset:0;background:#0b0b0f;font-size:26px;align-items:center;justify-content:center;text-align:center}
@@ -922,12 +922,15 @@ const An=(()=>{
   if(!drag)$('aspd').value=s.spd;$('aspdv').textContent=$('aspd').value+'%';
   const key=JSON.stringify([s.serial,mu?0:s.variants]);if(key!=varKey){varKey=key;versions()}}
  function pos(id,text,at,n){$(id).textContent=text;const x=document.createElement('small');x.textContent=at>=0?at+1+' of '+n:n+' to try';$(id).append(x)}
+ // What the owner says is plugged in (CubinaWire::InputId).
+ const INPUTS=['','Bluetooth','the Mac cable','the DFPlayer','the microphone'];
  // Heard: 0 no command board, 1 starting to listen, 2 quiet, 3 music.
  function hear(quiet){
-  const h=s?s.heard:3,note=!mu||quiet||!s?'':h==0?'The sound board does not answer, so these cannot hear the music. Check its power and cable.':h==2&&s.music?'It is quiet. Play some music and the cube will follow.':'';
+  const h=s?s.heard:3,note=!mu||quiet||!s?'':h==0?'The sound board does not answer, so these cannot hear the music. Check its power and cable.':h==2&&s.music?'It is quiet. Play some music'+(INPUTS[s.inp]?' ('+(s.inp==4?'':'through ')+INPUTS[s.inp]+(s.inp==4?' is listening':'')+')':'')+' and the cube will follow.':'';
   $('anone').hidden=!note;$('anone').textContent=note;if(!mu||!s)return;
-  const box=$('aheard'),text=h==3?s.bpm+'':'';if(box.dataset.t==text+h)return;box.dataset.t=text+h;box.textContent='';
-  if(text){const b=document.createElement('b');b.textContent=text;box.append(b,'beats a minute')}else box.textContent=['Nothing: no sound board','Listening…','Silence'][h]}
+  const box=$('aheard'),text=h==3?s.bpm+'':'',key=text+'|'+h+'|'+s.inp;if(box.dataset.t==key)return;box.dataset.t=key;box.textContent='';
+  if(text){const b=document.createElement('b');b.textContent=text;box.append(b,'beats a minute')}else box.textContent=['Nothing: no sound board','Listening…','Silence'][h];
+  if(h&&INPUTS[s.inp]){const i=document.createElement('small');i.textContent='from '+INPUTS[s.inp];box.append(i)}}
  // The card's own choices: direction, version, motion... Box's textures are
  // the Paintbrush arrows.
  function versions(){const box=$('avars'),serial=s.serial;box.textContent='';if(mu)return;

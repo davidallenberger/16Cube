@@ -14,6 +14,7 @@
 #include "Pcm1808.h"
 #include "RenderLink.h"
 #include "SerialCommands.h"
+#include "SoundInput.h"
 
 // Everything here runs on one task, so nothing below needs a lock. How sound
 // becomes levels and beats is in AudioProcessor.cpp.
@@ -46,7 +47,8 @@ namespace {
         }
         listening = source;
         selected = mode;
-        CommandState::selectMode(mode);
+        const AudioSource &input = source ? *source : SoundInput::chosen();
+        CommandState::selectMode(mode, SoundInput::of(input), SoundInput::measured(input));
         AudioProcessor::stop();
         Calibration::select(source);
         if (source) {
@@ -137,6 +139,7 @@ namespace {
         Pcm1808::startMasterClock();
         LevelMeter::begin();
         MusicPlayer::begin();
+        SoundInput::begin();
         SignalAcquisition::selectMode(Mode::Animation);
         for (;;) {
             MusicPlayer::service(millis());
@@ -157,7 +160,25 @@ namespace {
 void SignalAcquisition::listenTo(const AudioSource &source) { demand(source.mode, &source); }
 void SignalAcquisition::selectMode(Mode mode) { demand(mode, nullptr); }
 void SignalAcquisition::wantMusic() {
-    if (!listening) lineInputButton();
+    if (!listening) listenTo(SoundInput::chosen());
+}
+void SignalAcquisition::chooseInput(CubinaWire::InputId input) {
+    const AudioSource *const source = SoundInput::choose(input);
+    if (!source) return;
+    if (listening && listening != source) {
+        listenTo(*source);
+    } else if (listening) {
+        char profile[Calibration::PROFILE_NAME_BYTES];
+        Calibration::assigned(*source, profile, sizeof(profile));
+        Calibration::useProfile(profile); // The samples keep coming.
+    }
+    inputChanged();
+    AudioDebug::clear();
+    Serial.printf("Sound input %u chosen on the page%s\r\n", unsigned(input), listening ? "" : ", for later");
+}
+void SignalAcquisition::inputChanged() {
+    const AudioSource &input = listening ? *listening : SoundInput::chosen();
+    CommandState::setInput(SoundInput::of(input), SoundInput::measured(input));
 }
 
 void SignalAcquisition::begin() {

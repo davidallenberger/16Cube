@@ -328,6 +328,7 @@ void CubeSystem::frameCheckpoint() {
                                 !CubinaWire::audioMode(c.mode) || !c.ready ? WebRemote::Heard::Starting :
                                 sound.volumeSm < MUSIC_HEARD ? WebRemote::Heard::Quiet : WebRemote::Heard::Music,
                                 sound.bpm);
+        WebRemote::publishInput(uint8_t(c.input), uint8_t(c.askedInput), c.inputMeasured);
     }
 
     // Leave the running app for another within this frame.
@@ -413,6 +414,14 @@ void CubeSystem::frameCheckpoint() {
         appliedControl = true;
         appliedSession = c.session;
         appliedRevision = c.revision;
+        // The owner's page changed what the cube listens to: a game or an
+        // animation is not interrupted, and a music animation hears the new one.
+        const bool inputOnly = c.revision == c.inputRevision && CubinaWire::audioMode(demandedMode) &&
+                               CubinaWire::audioMode(c.mode);
+        if (inputOnly) {
+            demandedMode = c.mode;
+            return;
+        }
 #if CUBINA_WEB_REMOTE
         // The page started the audio animation and the command board now
         // listens for it: the one playing goes on.
