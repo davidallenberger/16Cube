@@ -212,6 +212,9 @@ purposes; don't swap one for another just because all can make light move.
 
 ## Routines
 
+A new or renamed card also needs its line in `AudioCardText.h` and its drawing
+in `MusicArt.h` (the page's Music app); `card_index_test.py` checks both.
+
 In descending play order (the order the deck plays them). Grades are the
 owner's (2026-12-02 unless dated). Off cards are listed where they sit.
 

@@ -193,6 +193,22 @@ static void testShowMode() {
     CHECK(!m.update(100) && m.update(ShowMode::GUEST_MS));
 }
 
+static void testMusicVisit() {
+    MusicVisit v;
+    CHECK(!v.active() && !v.update(900000, false, true));  // the button's: it stays
+    v.start(1000);
+    CHECK(v.active() && !v.update(1000 + MusicVisit::QUIET_MS, false, true));
+    CHECK(!v.update(1001 + MusicVisit::QUIET_MS, false, false));  // someone is here
+    CHECK(v.update(1001 + MusicVisit::QUIET_MS, false, true));
+    CHECK(!v.update(500000, true, true));  // music: it goes on
+    CHECK(!v.update(500000 + MusicVisit::QUIET_MS, false, true));
+    CHECK(v.update(500001 + MusicVisit::QUIET_MS, false, true));
+    v.start(0xfffffff0u);
+    CHECK(!v.update(100, false, true) && v.update(MusicVisit::QUIET_MS, false, true));
+    v.stop();
+    CHECK(!v.active());
+}
+
 static uint32_t testRandom() {
     static uint32_t x = 1;
     x ^= x << 13; x ^= x >> 17; x ^= x << 5;
@@ -229,6 +245,7 @@ int main() {
     testReceiver();
     testSession();
     testShowMode();
+    testMusicVisit();
     testShuffle();
     if (failures) return EXIT_FAILURE;
     std::puts("Touch pad: taps, release on silence, one player, sounds, pause and return to the show, random play: OK");

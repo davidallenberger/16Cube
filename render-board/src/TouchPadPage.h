@@ -23,6 +23,9 @@ button:disabled{opacity:.35}
 h1{font-size:26px;margin:0 0 6px}
 .sub{color:#9a9aa8;min-height:24px;margin-bottom:14px}
 #tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;max-width:1100px}
+/* With Music there are two big tiles: eight across, so it all still fits. */
+#tiles.two{grid-template-columns:repeat(8,minmax(0,1fr));max-width:1240px}
+#tiles.two button{font-size:16px}#tiles.two .hero{font-size:26px}
 #tiles button{padding:8px 8px 10px;font-size:18px;min-width:0}
 /* One sheet of 5 x 2 pictures (web/make_game_icons.py). */
 #tiles i{display:block;width:100%;aspect-ratio:1;border-radius:10px;margin-bottom:8px;background:#15151c url(/icons3.jpg);background-size:500% 200%}
@@ -159,6 +162,8 @@ h1{font-size:26px;margin:0 0 6px}
 .vs{display:flex;flex-wrap:wrap;gap:8px}
 .vs button{font-size:18px;padding:11px 15px}
 .vs button.on{background:#3b4a8a;border-color:#7fa0ff}
+#aheard{font-size:21px}#aheard b{font-size:34px;margin-right:8px}
+#anone{background:#3a2a10;border-radius:10px;padding:10px 14px;margin:0 14px 10px;font-size:17px}
 #aspd{width:100%;height:40px;margin:0;accent-color:#3b6cff}
 #turn{display:none;position:fixed;inset:0;background:#0b0b0f;font-size:26px;align-items:center;justify-content:center;text-align:center}
 /* Horizontal only. */
@@ -169,6 +174,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div id="tiles"></div></div>
 <div id="anim" hidden>
 <div id="abar"><button id="amenu">‹ Menu</button><button id="aall">‹ All animations</button><img id="astar" alt=""><div id="anow"></div><button id="arnd">Surprise me</button></div>
+<div id="anone" hidden></div>
 <div id="aidx"><div id="agr"></div><div id="alist"></div></div>
 <div id="acard" hidden><div><h2 id="aname"></h2><div id="atext"></div><div id="apic"></div>
 <div class="r2"><button id="aprev">◀ Previous</button><button id="anext">Next ▶</button><button id="aremix">Remix</button><button id="aauto"></button></div><div id="aleft"></div></div>
@@ -176,7 +182,8 @@ h1{font-size:26px;margin:0 0 6px}
 <div class="opt" id="acolor"><span>Colors</span><div class="arw"><button id="ac0">◀</button><div><div id="acn"></div><div id="astrip"></div></div><button id="ac1">▶</button></div></div>
 <div class="opt" id="afix"><span>Paint and colors</span>This one always wears its own.</div>
 <div id="avars"></div>
-<div class="opt"><span>Speed <b id="aspdv"></b></span><input type="range" id="aspd" min="25" max="400" step="5" value="100"></div></div></div>
+<div class="opt" id="ahear"><span>What the cube hears</span><div id="aheard"></div></div>
+<div class="opt" id="aspeed"><span>Speed <b id="aspdv"></b></span><input type="range" id="aspd" min="25" max="400" step="5" value="100"></div></div></div>
 </div>
 <div id="pad" hidden>
 <div id="bar"><button id="exit">Exit</button><button id="restart">New game</button><button id="watch" hidden>Watch</button><button id="snd" hidden></button><div id="title"></div>
@@ -190,7 +197,7 @@ h1{font-size:26px;margin:0 0 6px}
 <div id="minfo"></div></div><canvas id="cube" hidden></canvas></div></div>
 <div id="stop" hidden></div><div id="mhold" hidden></div>
 <div id="turn">Turn the screen sideways</div>
-<script src="/names.js"></script><script src="/art.js"></script><script>
+<script src="/names.js"></script><script src="/art.js"></script><script src="/musicart.js"></script><script>
 const $=id=>document.getElementById(id),UP=1,DOWN=2,RIGHT=4,LEFT=8,A=16,B=32,X=64,Y=128,L2=512,R2=2048;
 // Controls per game. mv: how the move area works (stick games have no choice).
 const GAMES={
@@ -614,10 +621,11 @@ function show(){
  const busy=st&&st.busy,on=st&&st.game;
  $('state').textContent=quiet||!st?'Connecting…':busy?'Someone else is playing'+(on?' '+nameOf(on):'')+'.':on?nameOf(on)+(st.paused?' is paused.':' is running.'):'Pick something. The cube switches at once.';
  $('again').hidden=quiet||!on||busy;if(on)$('resume').textContent='Resume '+nameOf(on);
- const key=st?st.games+(quiet||busy?1:0)+An.count():'';
- if(key!=tileKey){tileKey=key;const g=$('tiles');g.innerHTML='';
-  if(st){const b=document.createElement('button'),p=document.createElement('i'),c=document.createElement('small');b.className='hero';p.style.backgroundImage='url("'+STAR+'")';
-   c.textContent=An.count()?An.count()+' to explore':'';b.append(p,'Animations',c);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();An.start()};g.append(b)}
+ const key=st?st.games+(quiet||busy?1:0)+An.count(0)+','+An.count(1):'';
+ if(key!=tileKey){tileKey=key;const g=$('tiles');g.innerHTML='';g.className=An.count(1)?'two':'';
+  if(st)[['Animations',STAR,' to explore'],['Music',NOTE,' that dance to it']].forEach(([title,pic,more],k)=>{if(k&&!An.count(1))return;
+   const b=document.createElement('button'),p=document.createElement('i'),c=document.createElement('small');b.className='hero';p.style.backgroundImage='url("'+pic+'")';
+   c.textContent=An.count(k)?An.count(k)+more:'';b.append(p,title,c);b.disabled=!!(quiet||busy);b.onclick=()=>{wide();An.start(k)};g.append(b)});
   // 2D games and Rubik's on the top row, 3D on the bottom.
   const rank=n=>{const k=MENU.indexOf(n);return k<0?99:k};
   if(st)names.map((n,i)=>[n,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).forEach(([n,i])=>{const b=document.createElement('button');const k=ICONS.indexOf(n);if(k>=0){const p=document.createElement('i');p.style.backgroundPosition=(k%5)*25+'% '+(k/5|0)*100+'%';b.append(p)}
@@ -865,26 +873,33 @@ const STAR=(()=>{
  for(let k=0;k<12;k++){const r=[33,19.05];s+='<polygon points="50,50 '+p(r[k%2],k)+' '+p(r[(k+1)%2],k+1)+'" fill="hsl('+k*30+',100%,52%)" stroke="hsl('+k*30+',100%,52%)" stroke-width=".4"/>'}
  for(const o of[0,2])s+='<polygon points="'+[0,4,8].map(k=>p(33,k+o)).join(' ')+'" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width=".9"/>';
  return'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><radialGradient id="o"><stop offset="0" stop-color="#e06bff"/><stop offset="1" stop-color="#7a12d6"/></radialGradient><rect width="100" height="100" rx="12"/>'+s+'</svg>')})();
+// Music's picture: two notes over rainbow bars.
+const NOTE='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="12"/>'+
+ [30,52,74,60,86,66,42,56,34].map((h,i)=>'<rect x="'+(6+i*10)+'" y="'+(94-h)+'" width="8" height="'+h+'" rx="2" fill="hsl('+i*40+',100%,50%)" opacity=".6"/>').join('')+
+ '<g fill="#fff" stroke="#000" stroke-width="2.500"><path d="M36 26L72 17V64H65V34L43 39.500V72H36Z"/><ellipse cx="33" cy="73" rx="11" ry="8.500" transform="rotate(-18 33 73)"/><ellipse cx="62" cy="65" rx="11" ry="8.500" transform="rotate(-18 62 65)"/></g></svg>');
+// Two apps in one: Animations (0), and Music (1), whose animations follow the
+// sound the command board hears. A cube without one has no Music.
 const An=(()=>{
- // Each animation's own small drawing (AnimationArt.h).
- const art=n=>'<svg viewBox="0 0 100 60">'+(animationArt[n]?animationArt[n]():'')+'</svg>';
- let w=null,s=null,cards=null,open=false,seen=0,used=0,told=0,last=0,drag=0,varKey='',spy=0;
+ let mu=0,cards=null;const lists=[null,null],url=['/cards.json','/music.json'];
+ // Each animation's own small drawing (AnimationArt.h, MusicArt.h).
+ const art=n=>{const a=mu?musicArt:animationArt;return'<svg viewBox="0 0 100 60">'+(a[n]?a[n]():'')+'</svg>'};
+ let w=null,s=null,open=false,seen=0,used=0,told=0,last=0,drag=0,varKey='',spy=0;
  const say=m=>{used=now();if(w&&w.readyState==1)w.send(m)};
  function link(){if(!open||w)return;const x=w=new WebSocket('ws://'+location.host+'/show');seen=now();x.onopen=check;
   x.onmessage=e=>{if(x!=w)return;seen=now();s=JSON.parse(e.data);draw()};
   x.onclose=()=>{if(x==w){w=null;setTimeout(link,500)}}}
- function load(){if(cards)return;get().then(c=>{cards=c;list();draw()}).catch(()=>setTimeout(load,1500))}
- const get=()=>fetch('/cards.json',{cache:'no-store'}).then(r=>r.json());
+ function load(){url.forEach((u,k)=>{if(!lists[k])get(k).then(c=>{lists[k]=c;if(open&&k==mu){cards=c;list();draw()}}).catch(()=>setTimeout(load,1500))})}
+ const get=k=>fetch(url[k],{cache:'no-store'}).then(r=>r.json());
  // Both cubes have the same Wi-Fi name and address, but not the same list (the
  // BurnCube has no Julia). A page left open from the other one would show the
  // wrong animation from there on, so each new link checks the list.
- function check(){if(cards)get().then(c=>{if(''+c!=''+cards)location.reload()}).catch(()=>{})}
+ function check(){const k=mu;if(lists[k])get(k).then(c=>{if(''+c!=''+lists[k])location.reload()}).catch(()=>{})}
  function list(){
   const box=$('alist'),gr=$('agr');box.textContent=gr.textContent='';let g='',grid;
   cards.forEach(([group,name],i)=>{
    if(group!=g){g=group;const h=document.createElement('h2'),b=document.createElement('button');h.textContent=b.textContent=g;h.dataset.g=g;box.append(h);
     b.onclick=()=>{box.scrollTop=h.offsetTop;mark()};gr.append(b);grid=document.createElement('div');grid.className='g';box.append(grid)}
-   const b=document.createElement('button');b.innerHTML=art(name);b.append(name);b.dataset.n=i+1;b.onclick=()=>{buzz();say('go:'+(i+1));last=i+1;spy=now();card(true)};grid.append(b)});
+   const b=document.createElement('button');b.innerHTML=art(name);b.append(name);b.dataset.n=i+1;b.onclick=()=>{buzz();say((mu?'music:':'go:')+(i+1));last=i+1;spy=now();card(true)};grid.append(b)});
   mark()}
  // The group at the top of the list lights up on the left.
  function mark(){const box=$('alist'),h=[...box.querySelectorAll('h2')],at=box.scrollTop+box.clientHeight/4;let g=h[0];for(const x of h)if(x.offsetTop<=at)g=x;
@@ -893,28 +908,34 @@ const An=(()=>{
  function card(on){$('acard').hidden=!on;$('aidx').hidden=on;$('aall').hidden=!on;$('amenu').hidden=on;if(on)$('acard').scrollTop=0;else mark();varKey='';draw()}
  function draw(){
   if(!open)return;
-  const quiet=!w||now()-seen>1500,n=s&&s.ambient?spy&&now()-spy<1200?last:s.step:0;if(!quiet&&now()-spy>1200)last=n;
+  const quiet=!w||now()-seen>1500,on=s&&(mu?s.music:s.ambient&&s.step),n=spy&&now()-spy<1200?last:on||0;if(!quiet&&now()-spy>1200)last=n;
   const c=cards&&cards[n-1],name=c?c[1]:s?s.name:'';
   $('anow').innerHTML='';if(quiet||!s)$('anow').textContent='Connecting…';else if(n){$('anow').append(s.mode?'Now playing: ':'Random play: ');const b=document.createElement('b');b.textContent=name;$('anow').append(b)}
   $('alist').querySelectorAll('.g button').forEach(b=>b.classList.toggle('on',b.dataset.n==n));
-  if($('acard').hidden||!s)return;
+  hear(quiet);if($('acard').hidden||!s)return;
   if($('aname').textContent!=name){$('aname').textContent=name;$('atext').textContent=c?c[2]:'';$('apic').innerHTML=c?art(c[1]):''}
   const auto=!s.holdReq;$('aauto').textContent='Auto-play '+(auto?'On':'Off');$('aauto').className=auto?'on':'';
   $('aleft').textContent=auto?'Next one in '+Math.ceil(s.left/1000)+' s':'Stays on this one until you choose another.';
-  const p=s.sn>1,k=s.cn>1;$('apaint').hidden=!p;$('acolor').hidden=!k;$('afix').hidden=p||k;
+  const p=!mu&&s.sn>1,k=!mu&&s.cn>1;$('apaint').hidden=!p;$('acolor').hidden=!k;$('afix').hidden=mu||p||k;
   if(p)pos('apn',paint(s.shader,s.color),s.sp,s.sn);
   if(k){pos('acn',s.color.replace(/^Solid /,'').replace(/ \(ID \d+\)/g,''),s.cp,s.cn);if($('astrip').dataset.c!=s.strip){$('astrip').dataset.c=s.strip;$('astrip').innerHTML=(s.strip.match(/.{6}/g)||[]).map(h=>'<i style="background:#'+h+'"></i>').join('')}}
   if(!drag)$('aspd').value=s.spd;$('aspdv').textContent=$('aspd').value+'%';
-  const key=JSON.stringify([s.serial,s.variants]);if(key!=varKey){varKey=key;versions()}}
+  const key=JSON.stringify([s.serial,mu?0:s.variants]);if(key!=varKey){varKey=key;versions()}}
  function pos(id,text,at,n){$(id).textContent=text;const x=document.createElement('small');x.textContent=at>=0?at+1+' of '+n:n+' to try';$(id).append(x)}
+ // Heard: 0 no command board, 1 starting to listen, 2 quiet, 3 music.
+ function hear(quiet){
+  const h=s?s.heard:3,note=!mu||quiet||!s?'':h==0?'The sound board does not answer, so these cannot hear the music. Check its power and cable.':h==2&&s.music?'It is quiet. Play some music and the cube will follow.':'';
+  $('anone').hidden=!note;$('anone').textContent=note;if(!mu||!s)return;
+  const box=$('aheard'),text=h==3?s.bpm+'':'';if(box.dataset.t==text+h)return;box.dataset.t=text+h;box.textContent='';
+  if(text){const b=document.createElement('b');b.textContent=text;box.append(b,'beats a minute')}else box.textContent=['Nothing: no sound board','Listening…','Silence'][h]}
  // The card's own choices: direction, version, motion... Box's textures are
  // the Paintbrush arrows.
- function versions(){const box=$('avars'),serial=s.serial;box.textContent='';
+ function versions(){const box=$('avars'),serial=s.serial;box.textContent='';if(mu)return;
   for(const v of s.variants){if(!v.tap||v.label=='Textures')continue;
    const d=document.createElement('div'),t=document.createElement('span'),r=document.createElement('div');d.className='opt';t.textContent=v.label;r.className='vs';d.append(t,r);
    v.options.split('|').forEach((o,i)=>{const b=document.createElement('button');b.textContent=o.replace(/ \d+%$/,'');b.className=i==v.sel?'on':'';b.onclick=()=>{buzz();say('pick:'+v.line+':'+i+':'+serial)};r.append(b)});box.append(d)}}
  $('aprev').onclick=()=>say('prev');$('anext').onclick=()=>say('next');$('aremix').onclick=()=>say('remix');
- $('arnd').onclick=()=>{buzz();say('random');card(true)};
+ $('arnd').onclick=()=>{buzz();say(mu?'musicrandom':'random');card(true)};
  $('aauto').onclick=()=>say('hold:'+(s&&s.holdReq?0:1));
  $('aall').onclick=()=>{used=now();card(false);const b=$('alist').querySelector('.g .on');if(b&&(b.offsetTop<$('alist').scrollTop||b.offsetTop>$('alist').scrollTop+$('alist').clientHeight-60))b.scrollIntoView({block:'center'})};
  $('amenu').onclick=()=>close();
@@ -928,9 +949,11 @@ const An=(()=>{
   // Looking through the list counts as using the cube.
   if(used>told&&now()-told>5000&&w&&w.readyState==1){told=now();w.send('use')}
   if(w&&!document.hidden&&now()-seen>3000){const x=w;w=null;x.onclose=x.onmessage=null;try{x.close()}catch(e){}link()}draw()},500);
- $('astar').src=STAR;const ic=document.createElement('link');ic.rel='icon';ic.href=STAR;document.head.append(ic);
- return{count:()=>cards?cards.length:0,load,
-  start(){if(st&&st.game)send('exit');open=true;used=now();s=null;$('pick').hidden=true;$('anim').hidden=false;card(false);load();link()}}
+ const ic=document.createElement('link');ic.rel='icon';ic.href=STAR;document.head.append(ic);
+ return{count:k=>lists[k]?lists[k].length:0,load,
+  start(k){mu=k;cards=lists[k];spy=last=0;$('astar').src=k?NOTE:STAR;$('aall').textContent=k?'‹ All music animations':'‹ All animations';
+   for(const id of['aremix','aspeed'])$(id).hidden=!!k;$('ahear').hidden=!k;$('aname').textContent='';if(cards)list();
+   if(st&&st.game)send('exit');open=true;used=now();s=null;$('pick').hidden=true;$('anim').hidden=false;card(false);load();link()}}
 })();
 An.load();
 connect();

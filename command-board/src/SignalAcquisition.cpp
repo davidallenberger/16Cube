@@ -156,6 +156,9 @@ namespace {
 
 void SignalAcquisition::listenTo(const AudioSource &source) { demand(source.mode, &source); }
 void SignalAcquisition::selectMode(Mode mode) { demand(mode, nullptr); }
+void SignalAcquisition::wantMusic() {
+    if (!listening) lineInputButton();
+}
 
 void SignalAcquisition::begin() {
     BaseType_t ok = xTaskCreatePinnedToCore(task, "SignalAcquisition", 16384, nullptr, 1, nullptr,

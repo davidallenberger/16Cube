@@ -50,6 +50,30 @@ class ShowMode {
     uint32_t usedMs = 0;
 };
 
+// Audio animations started from the page. While music plays they go on after
+// everyone has left, one after another; once it has been quiet for a minute
+// with nobody at a page, the cube returns to random play. Started with the
+// command board's button instead, they stay.
+class MusicVisit {
+  public:
+    static constexpr uint32_t QUIET_MS = 60000;
+    void start(uint32_t ms) {
+        on = true;
+        heardMs = ms;
+    }
+    void stop() { on = false; }
+    bool active() const { return on; }
+    // Every frame of an audio animation. True: it is over.
+    bool update(uint32_t ms, bool heard, bool nobodyHere) {
+        if (heard) heardMs = ms;
+        return on && nobodyHere && uint32_t(ms - heardMs) > QUIET_MS;
+    }
+
+  private:
+    bool on = false;
+    uint32_t heardMs = 0;
+};
+
 // Random play: every card once, in a new order each time around, and never
 // the one now playing (a guest may have just picked it). Two decks, shuffled
 // apart: all the animations, then all the words and icons, because the two

@@ -1,6 +1,7 @@
 #include "Snake2d.h"
 #include "UARTReceiver.h"
 #include "GameInput.h"
+#include "GameSound.h"
 
 CRGBPalette16 Snake2d::snakePalette;
 
@@ -56,6 +57,8 @@ void Snake2d::resetGame() {
     
     moveInterval = 250; 
     spawnApple();
+    GameSound::play(GameSound::SnakeStart);
+    GameSound::background(GameSound::SnakeMusic);
 
     // Wild mouse random palette injection
     if (random8(2) == 0) {
@@ -66,6 +69,8 @@ void Snake2d::resetGame() {
 }
 
 void Snake2d::playGameOver() {
+    GameSound::background(GameSound::None);
+    GameSound::play(GameSound::SnakeDie);
     for (int i = 0; i < 3; i++) {
         clearAll();
         for (int j = 0; j < snakeLen; j++) {
@@ -104,6 +109,7 @@ void Snake2d::handleInput(GamepadState pad) {
 }
 
 void Snake2d::updatePhysics() {
+    if (pDx != dx || pDz != dz) GameSound::play(GameSound::SnakeTurn);
     dx = pDx; dz = pDz;
 
     int8_t nx = sx[0] + dx;
@@ -135,6 +141,7 @@ void Snake2d::updatePhysics() {
     // Check Apple
     if (nx == ax && nz == az) {
         if (snakeLen < MAX_LEN) snakeLen++;
+        GameSound::snakeAte(snakeLen - 3);
         spawnApple();
         if (moveInterval > 70) moveInterval -= 5;
     }

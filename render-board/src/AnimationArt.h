@@ -4,7 +4,7 @@
 // the tablet from these few lines, so they cost the cube only flash. Keys are
 // the names in CardText.h; card_index_test.py checks that each has one. The
 // canvas is 100 x 60, black.
-static const char ANIMATION_ART_JS[] PROGMEM = R"JS(const animationArt=(()=>{
+static const char ANIMATION_ART_JS[] PROGMEM = R"JS(let artTools;const animationArt=(()=>{
 const PI=Math.PI,S=Math.sin,K=Math.cos,n1=v=>v.toFixed(1),hsl=(h,l=58)=>h<0?'#fff':`hsl(${Math.round(h)},95%,${l}%)`;
 const R=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),pt=a=>a.map(n1).join(' ');
 const rnd=i=>{const v=S(i*127.1+11.7)*43758.5;return v-Math.floor(v)};
@@ -37,6 +37,7 @@ const flame=(x,y,w,h,c,l)=>G(`M${x-w} ${y}C${x-w*1.3} ${y-h*.45} ${x-w*.2} ${y-h
 // gives hue and lightness, or a color, from the height.
 const quads=(n,m,at,tint,kx,ky,kz,t,w=.5)=>{const c=[],p=(i,j)=>{const[x,y,z]=at(i,j),X=x*K(t)-y*S(t),Y=x*S(t)+y*K(t);return[50+X*kx*1.35,30+Y*ky*1.35-z*kz,z,Y]};for(let i=0;i<n;i++)for(let j=0;j<m;j++)c.push([p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),i]);const d=q=>q[0][3]+q[1][3]+q[2][3]+q[3][3];return c.sort((a,b)=>d(a)-d(b)).map(q=>{const v=tint((q[0][2]+q[1][2]+q[2][2]+q[3][2])/4,q[4]),f=v.big?v:hsl(...v),e=poly(q.slice(0,4).map(v=>[v[0],v[1]]));return`<path d="${e}" fill="${f}" stroke="${f}" stroke-width="${w}"/>`}).join('')};
 const blades=(n,r,h)=>R(n,i=>{const a=i*2*PI/n-PI/2,p=(q,b)=>pt([50+q*1.12*K(a+b),30+q*S(a+b)]);return G(`M50 30Q${p(r*.64,-.2)} ${p(r,.45)}Q${p(r*.64,.55)} 50 30Z`,h(i),56)});
+artTools={PI,S,K,n1,R,rnd,L,G,D,E,poly,Q,V,B,ball,star,quads,rose,flame};  // for MusicArt.h
 return{
 'Box':()=>R(9,i=>{const y=i*2.9,a=22.6;return G(poly([[50-a,17+y],[50,30+y],[50,33+y],[50-a,20+y]]),i*40,55)+G(poly([[50+a,17+y],[50,30+y],[50,33+y],[50+a,20+y]]),i*40+20,42)})+R(6,i=>G(poly([[50-22.6+i*3.77,17-i*2.17],[50+i*3.77,30-i*2.17],[50+(i+1)*3.77,30-(i+1)*2.17],[50-22.6+(i+1)*3.77,17-(i+1)*2.17]]),i*50+30,66)),
 'Waving Cell Deep':()=>Q(0,0,100,60,235,50)+R(3,i=>{const e=(t,o)=>[t*100,8+i*20+o+6*S(t*7+i*1.3)],a=R(21,j=>(j?'L':'M')+pt(e(j/20,0))),b=R(21,j=>'L'+pt(e(1-j/20,10)));return G(a+b+'Z',49,54)}),

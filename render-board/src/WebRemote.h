@@ -20,13 +20,13 @@ namespace WebRemote {
     // flash, which must not happen while LED frames are going out.
     void begin();
 
-    enum class Action : uint8_t { None, Next, Previous, Remix, Pick, Look, Go, Random };
+    enum class Action : uint8_t { None, Next, Previous, Remix, Pick, Look, Go, Random, Music, MusicRandom };
 
     struct Controls {
         Action action;              // at most one per frame
         uint8_t pickLine, pickIndex; // Pick: the version tapped (publishVariant)
                                      // Look: 0 shader / 1 color; 0 back / 1 on
-        uint16_t card;              // Go: place in the viewing order, from 1
+        uint16_t card;              // Go, Music: place in that list, from 1
         bool hold;                  // the page's Auto-play is off
         bool show;                  // random play: nobody is using a page
         bool shuffle;               // cards that time out are followed at random
@@ -127,6 +127,11 @@ namespace WebRemote {
 
     // Render task: the game now running (0 = none) and whether it waits.
     void publishPlay(int index, bool paused);
+
+    // Render task, about four times a second: the audio animation now playing
+    // (place in the Music app's list, 0 = none), what is heard, and the tempo.
+    enum class Heard : uint8_t { NoLink, Starting, Quiet, Music };
+    void publishMusic(int card, Heard heard, float bpm);
 
     // Render task, about four times a second.
     void publishFrame(uint8_t ceiling, uint8_t setBrightness, uint8_t appliedBrightness,

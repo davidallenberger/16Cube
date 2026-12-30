@@ -140,8 +140,9 @@ command TX27 → render RX27 and share ground; pin numbers repeat because
 these are separate ESP32s. If using a return connection, render TX14 goes to
 command RX14. The return connection carries only
 [`RenderReport.h`](../../shared/RenderReport.h): what the render board is doing
-(Tetris or not), repeated four times a second; the command board plays the
-DFPlayer during Tetris (trial, 2026-12-25). Serial `link` shows its state. UART2 runs 921,600 baud; USB diagnostics run 115,200.
+(Tetris, an audio animation, or neither), repeated four times a second. The
+command board plays the DFPlayer during Tetris (trial, 2026-12-25), and starts
+listening when an audio animation is picked on the page (2026-12-29). Serial `link` shows its state. UART2 runs 921,600 baud; USB diagnostics run 115,200.
 
 The ADC uses standard I2S (`PCM1808_LEFT_JUSTIFIED=false`), 31,250 Hz frames,
 2 MHz BCK, and the separate 8 MHz SCKI clock. “Bluetooth” in wire audio mode

@@ -1,6 +1,7 @@
 #include "Snake.h"
 #include "UARTReceiver.h"
 #include "GameInput.h"
+#include "GameSound.h"
 
 CRGBPalette16 Snake::snakePalette;
 
@@ -53,6 +54,8 @@ void Snake::resetGame() {
     
     moveInterval = 300; // Start at a comfortable speed
     spawnApple();
+    GameSound::play(GameSound::SnakeStart);
+    GameSound::background(GameSound::SnakeMusic);
 
     // Wild mouse random palette injection 50/50 chance of a solid vibrant color
     // vs a flowing organic gradient
@@ -64,6 +67,8 @@ void Snake::resetGame() {
 }
 
 void Snake::playGameOver() {
+    GameSound::background(GameSound::None);
+    GameSound::play(GameSound::SnakeDie);
     // Flash Red
     for (int i = 0; i < 3; i++) {
         clearAll();
@@ -112,6 +117,7 @@ void Snake::handleInput(GamepadState pad) {
 }
 void Snake::updatePhysics() {
     // Lock in the buffered direction
+    if (pDx != dx || pDy != dy || pDz != dz) GameSound::play(GameSound::SnakeTurn);
     dx = pDx; dy = pDy; dz = pDz;
 
     int8_t nx = sx[0] + dx;
@@ -151,6 +157,7 @@ void Snake::updatePhysics() {
     // Check Apple
     if (nx == ax && ny == ay && nz == az) {
         if (snakeLen < MAX_LEN) snakeLen++;
+        GameSound::snakeAte(snakeLen - 3);
         spawnApple();
         // Speed up slightly as you grow, cap at very fast
         if (moveInterval > 100) moveInterval -= 5; 

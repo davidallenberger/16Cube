@@ -120,6 +120,13 @@ namespace TestDemo {
     void remotePickVersion(uint8_t line, uint8_t index);
     // The card's next/previous shader or color; everything else stays.
     void remoteStepLook(bool color, int direction);
+    // The Music app: the audio routines by their place in the page's list
+    // (AudioCardText.h), from 1. The first is for the web task too.
+    bool audioCardText(int card, const char *&group, const char *&name, const char *&text);
+    int audioCard();                 // the one selected now
+    void audioGoTo(int card);
+    void audioStep(int direction);   // the page's Next and Previous
+    void audioGoRandom();
     // For effects that roll one shader and palette for the whole card
     // (Wobbling Dish, What The Helix): puts the page's choice in its place
     // and reports what plays. Call right after the roll.
@@ -225,6 +232,16 @@ namespace TestDemo {
                         }
                     }
                 }
+            }
+
+            // Go on from this one, in the same order.
+            bool select(uint8_t id) {
+                for (size_t i = 0; i < count; ++i) {
+                    if (items[i] != id) continue;
+                    position = i;
+                    return true;
+                }
+                return false;
             }
 
             // One step back in the current visiting order (no reshuffle).

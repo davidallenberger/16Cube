@@ -6,7 +6,9 @@
 // or damaged message is replaced by the next one. Independent of the
 // command -> render packets and of CubinaWire::VERSION.
 namespace RenderReport {
-    enum class Activity : uint8_t { Other = 0, Tetris = 1 };
+    // Music: an audio animation is on, so sound is wanted. A board that does not
+    // know a number treats the wire as silent, so flash both together.
+    enum class Activity : uint8_t { Other = 0, Tetris = 1, Music = 2 };
     constexpr uint32_t PERIOD_MS = 250;
     constexpr uint32_t TIMEOUT_MS = 2000; // Silence this long: the link is down.
     constexpr size_t BYTES = 7; // 2 marker, version, activity, count, CRC-16
@@ -35,7 +37,7 @@ namespace RenderReport {
             memmove(last, last + 1, BYTES - 1);
             last[BYTES - 1] = b;
             if (last[0] != 0xC5 || last[1] != 0x3A || last[2] != VERSION ||
-                last[3] > uint8_t(Activity::Tetris) ||
+                last[3] > uint8_t(Activity::Music) ||
                 CubinaWire::get16(last + 5) != CubinaWire::crc16(last, 5)) {
                 return;
             }

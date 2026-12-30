@@ -21,7 +21,9 @@
     X(MergeMove) X(Merge4) X(Merge8) X(Merge16) X(Merge32) X(Merge64) X(Merge128) X(Merge256) \
     X(Merge512) X(Merge1024) X(Merge2048) X(Merge4096) X(Merge8192) X(MergeOver) \
     X(RubiksTurn1) X(RubiksTurn2) X(RubiksTurn3) X(RubiksTurn4) X(RubiksTurn5) \
-    X(RubiksTurn6) X(RubiksTurn7) X(RubiksTurn8) X(RubiksTurn9) X(RubiksTurn10)
+    X(RubiksTurn6) X(RubiksTurn7) X(RubiksTurn8) X(RubiksTurn9) X(RubiksTurn10) \
+    X(SnakeStart) X(SnakeMusic) X(SnakeTurn) X(SnakeEat1) X(SnakeEat2) X(SnakeEat3) X(SnakeEat4) \
+    X(SnakeEat5) X(SnakeEat6) X(SnakeEat7) X(SnakeEat8) X(SnakeDie)
 
 namespace GameSound {
     enum Id : uint8_t {
@@ -43,6 +45,9 @@ namespace GameSound {
 #endif
     // One of several takes of the same sound.
     inline Id oneOf(Id first, int count, uint32_t random) { return Id(first + random % uint32_t(count)); }
+
+    // Both Snakes: a higher note for each apple, the top one from the eighth on.
+    inline void snakeAte(int apples) { play(Id(SnakeEat1 + (apples < 1 ? 0 : apples > 8 ? 7 : apples - 1))); }
 
     // Quiet again however the game ends, also by AppExit.
     struct Session {

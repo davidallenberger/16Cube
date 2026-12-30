@@ -153,7 +153,10 @@ plays on the DFPlayer when one is connected; drop one of the two then.
 
 - Opening tunes under 7 seconds play (owner): Pac-Man 4.2 s, Frogger 6.8 s,
   Breakout 2.8 s at each round. The background waits for the tune's end.
-- Snake and Shape Fun have no sounds yet.
+- Snake 3D and 2D (2026-12-29): our own sounds, a snake charmer's reed over a
+  hand drum, a tick for each turn, a crunch that climbs a note per apple.
+  `~/cubina-sounds/make_snake.py` makes them. Shape Fun has none yet.
+- The Tetris song is cut to three of its six rounds (40 s) to save flash.
 - The recordings are not in git (arcade games, a borrowed Rubik's clip).
   `tools/pack_game_sounds.py` packs them from `~/mame` and `~/cubina-sounds`
   into `render-board/web/game_sounds.bin`, which git ignores and the build puts

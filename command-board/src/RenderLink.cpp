@@ -3,6 +3,7 @@
 #include "AudioDebug.h"
 #include "MusicPlayer.h"
 #include "RenderReport.h"
+#include "SignalAcquisition.h"
 
 namespace {
     RenderReport::Receiver report;
@@ -32,6 +33,13 @@ void RenderLink::poll() {
         MusicPlayer::setGameMusic(tetris);
         AudioDebug::clear();
         Serial.printf("Tetris %s, game music %s\r\n", tetris ? "started" : "ended", tetris ? "on" : "off");
+    }
+
+    static bool wasMusic = false;
+    const bool music = report.activity(millis()) == RenderReport::Activity::Music;
+    if (music != wasMusic) {
+        wasMusic = music;
+        if (music) SignalAcquisition::wantMusic();
     }
 }
 

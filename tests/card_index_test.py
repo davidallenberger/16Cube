@@ -43,4 +43,23 @@ assert sorted(drawn) == sorted(r[2] for r in rows), set(drawn) ^ {r[2] for r in 
 # Off on the BurnCube only (owner, 2026-12-21): Julia 3D.
 assert re.findall(r'true && !onBurnCube', block('const SceneRule SCENE_RULES[] = {')) == ['true && !onBurnCube']
 assert '/* Julia */ { true && !onBurnCube, 1 }' in deck
+
+# The Music app: every enabled audio routine once, by group, each drawn once.
+audio = (SRC / 'TestDemoAudio.cpp').read_text()
+at = audio.index('const AudioRoutine audioRoutines[] = {')
+routines = re.findall(r'\{\s*(true|false), "([^"]*)"', strip(audio[at:audio.index('};', at)]))
+songs = re.findall(r'\{"([^"]*)", "([^"]*)", "([^"]*)", "([^"]*)"\}', (SRC / 'AudioCardText.h').read_text())
+live = [name for enabled, name in routines if enabled == 'true']
+assert sorted(r[0] for r in songs) == sorted(live), set(live) ^ {r[0] for r in songs}
+assert len({r[2] for r in songs}) == len(songs), 'two audio animations share a name'
+kinds = []
+for _, group, name, text in songs:
+    assert group and name and text and '\\' not in group + name + text
+    assert len(f',["{group}","{name}","{text}"]') < 200
+    if not kinds or kinds[-1] != group:
+        kinds.append(group)
+assert len(set(kinds)) == len(kinds), 'an audio group is split'
+drawn = re.findall(r"^'([^']+)':\(\)=>", (SRC / 'MusicArt.h').read_text(), flags=re.M)
+assert sorted(drawn) == sorted(r[2] for r in songs), set(drawn) ^ {r[2] for r in songs}
+print(f'Music list: {len(songs)} enabled audio cards in {len(kinds)} groups, each named, described and drawn once')
 print(f'Animation list: {len(rows)} enabled cards in {len(groups)} groups, each named, described and drawn once')

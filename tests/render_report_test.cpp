@@ -28,6 +28,14 @@ int main() {
     for (uint8_t b : f) r.feed(b, 300);
     assert(r.accepted == 2 && r.activity(300) == Activity::Other);
 
+    // An audio animation; a number nobody knows yet is refused.
+    encode(Activity::Music, 10, f);
+    for (uint8_t b : f) r.feed(b, 400);
+    assert(r.activity(400) == Activity::Music);
+    encode(Activity(3), 11, f);
+    for (uint8_t b : f) r.feed(b, 410);
+    assert(r.accepted == 3 && r.activity(410) == Activity::Music);
+
     // Silence: the link drops and Tetris ends, also across the clock wrap.
     encode(Activity::Tetris, 10, f);
     for (uint8_t b : f) r.feed(b, 0xFFFFFF00u);

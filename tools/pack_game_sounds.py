@@ -5,8 +5,8 @@ Run it after changing a recording or the list in render-board/src/GameSound.h.
 Needs ffmpeg and numpy. The recordings and the pack stay out of git.
 
 Every sound is a small MP3. MP3 adds a little silence at both ends, so a
-sound that repeats is stored three times over and the page loops the middle
-one (loop: start and end in seconds).
+sound that repeats is stored longer than one round and the page loops a stretch
+in the middle, exactly one round long (loop: start and end in seconds).
 """
 
 import os
@@ -39,6 +39,7 @@ SOUNDS = {
     "BreakoutStart": (ARK + "round_start_tune.wav", .7, TUNE), "BreakoutPaddle": (ARK + "ball_hits_the_paddle.wav", .7, ONCE),
     "BreakoutBrick": (ARK + "ball_breaks_a_brick.wav", .7, ONCE), "BreakoutLost": (ARK + "ball_lost.wav", .7, ONCE),
     # A copy of dfplayer-card/tetris_folk_tune.mp3, our own (owner's choice, 2026-12-26).
+    # Three of its six rounds (CUT): half the flash, and nothing breaks off.
     "TetrisMusic": (OURS + "/tetris_music.mp3", .35, SONG),
     # The arcade's landing buzz was "terrible"; the owner chose a puff of air (2026-12-26).
     "TetrisLand": (OURS + "/tetris_landing/J_puff_of_air.wav", .6, ONCE), "TetrisRows": (TET + "rows_drop_away.wav", .8, ONCE),
@@ -47,10 +48,20 @@ SOUNDS = {
     "FifteenSolved": (OURS + "/fifteen/solved.wav", .7, ONCE),
     "MergeMove": (OURS + "/2048/tiles_move.wav", .6, ONCE), "MergeOver": (OURS + "/2048/game_over.wav", .7, ONCE),
 }
+SNAKE = OURS + "/snake/"  # make_snake.py there: our own
+SOUNDS.update({
+    "SnakeStart": (SNAKE + "start.wav", .6, TUNE), "SnakeMusic": (SNAKE + "music.wav", .3, SONG),
+    "SnakeTurn": (SNAKE + "turn.wav", .25, ONCE), "SnakeDie": (SNAKE + "die.wav", .7, ONCE),
+})
+SOUNDS.update({"SnakeEat%d" % i: (SNAKE + "eat_%d.wav" % i, .7, ONCE) for i in range(1, 9)})
 SOUNDS.update({"PacSiren%d" % i: (PAC + "siren_%d.wav" % i, .35, LOOP) for i in range(1, 6)})
 SOUNDS.update({"FifteenSlide%d" % i: (OURS + "/fifteen/slide_%d.wav" % i, .7, ONCE) for i in range(1, 6)})
 SOUNDS.update({"Merge%d" % 2 ** p: (OURS + "/2048/merge_%04d.wav" % 2 ** p, .7, ONCE) for p in range(2, 14)})
 SOUNDS.update({"RubiksTurn%d" % i: (OURS + "/rubiks/turn_%02d.wav" % i, .8, ONCE) for i in range(1, 11)})
+
+
+# The part of a song that is used, in seconds.
+CUT = {"TetrisMusic": (80 / 6, 4 * 80 / 6)}
 
 
 def samples(path):
@@ -94,12 +105,15 @@ def main():
     for name in wanted:
         path, level, kind = SOUNDS[name]
         a, rate = samples(path)
+        if name in CUT:
+            a = a[round(CUT[name][0] * rate):round(CUT[name][1] * rate)]
         a = leveled(a, rate, level)
         entry = {"at": len(data)}
         seconds = len(a) / rate
-        if kind == LOOP:
-            a = np.tile(a, 3)
-            entry["loop"] = [round(seconds, 5), round(2 * seconds, 5)]
+        if kind in (LOOP, SONG):
+            extra = min(len(a), round(.3 * rate))
+            a = np.concatenate([a[-extra:], a, a[:extra]])
+            entry["loop"] = [round(extra / rate, 5), round(extra / rate + seconds, 5)]
         if kind == TUNE:
             entry["tune"] = round(seconds, 3)
         clip = mp3(a, rate, 40 if kind == SONG else 56)

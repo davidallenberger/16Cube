@@ -12,6 +12,7 @@
 #include "TouchPadPage.h"
 #include "PageNames.h"
 #include "AnimationArt.h"
+#include "MusicArt.h"
 #include "ShowMode.h"
 #include "TestDemo.h"
 #include "Games/Message.h"
@@ -62,6 +63,9 @@ extern const uint8_t pianoStart[] asm("_binary_web_piano_bin_start");
 extern const uint8_t pianoEnd[] asm("_binary_web_piano_bin_end");
 
 namespace {
+    // Without the command board there is nothing to hear (BurnCube).
+    constexpr bool kMusic = CUBINA_ENABLE_UART_RECEIVER;
+
     portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 
     // ---- Requests: web task writes, render task takes (under lock) ----
@@ -100,6 +104,8 @@ namespace {
         uint8_t ceiling = 0, setBrightness = 0, appliedBrightness = 0;
         float litAmps = 0, darkAmps = 0;
         bool held = false, ambient = true;
+        uint8_t musicCard = 0, bpm = 0;
+        WebRemote::Heard heard = WebRemote::Heard::NoLink;
         uint16_t fps10 = 0, gapMs = 0;  // frames a second x 10, longest gap; the last second
         uint32_t cardSerial = 0;
     } status;
@@ -234,7 +240,8 @@ namespace {
         jumpAtRandom = now;
     }
 
-    // Commands are short text: next, prev, remix, go:<card>, random, hold:0|1,
+    // Commands are short text: next, prev, remix, go:<card>, random,
+    // music:<card>, musicrandom, hold:0|1,
     // spd:25..400, use; only the owner's page: manage, guest, bri:0..100,
     // save:0|1, clearsaved. Every value is clamped here and again where it is
     // used.
@@ -258,6 +265,15 @@ namespace {
             const int total = status.total;
             portEXIT_CRITICAL(&lock);
             if (card >= 1 && card <= total) push(WebRemote::Action::Go, 0, 0, uint32_t(card));
+        }
+        else if (!strncmp(msg, "music:", 6)) {
+            const int card = atoi(msg + 6);
+            const char *group, *name, *text;
+            if (kMusic && TestDemo::audioCardText(card, group, name, text))
+                push(WebRemote::Action::Music, 0, 0, uint32_t(card));
+        }
+        else if (!strcmp(msg, "musicrandom")) {
+            if (kMusic) push(WebRemote::Action::MusicRandom);
         }
         else if (!strcmp(msg, "random")) push(WebRemote::Action::Random);
         else if (!strcmp(msg, "next")) push(WebRemote::Action::Next);
@@ -581,12 +597,14 @@ namespace {
             "\"sp\":%d,\"sn\":%d,\"cp\":%d,\"cn\":%d,"
             "\"step\":%d,\"total\":%d,\"left\":%ld,\"dur\":%lu,\"serial\":%lu,"
             "\"held\":%d,\"holdReq\":%d,\"ambient\":%d,\"mode\":%d,\"strip\":\"%s\","
+            "\"music\":%u,\"heard\":%u,\"bpm\":%u,"
             "\"ceil\":%u,\"briSet\":%u,\"briApplied\":%u,\"briPct\":%u,"
             "\"supply\":\"" CUBINA_SUPPLY_TEXT "\",\"lit\":%.1f,\"dark\":%.1f,\"spd\":%u,"
             "\"fps\":%.1f,\"gap\":%u,\"heap\":%u,\"heapMin\":%u,\"heapBlock\":%u,\"clients\":%u}",
             s.shaderPos, s.shaderCount, s.colorPos, s.colorCount,
             s.step, s.total, long(leftMs), (unsigned long)s.cardDurationMs,
             (unsigned long)s.cardSerial, s.held, hold, s.ambient, int(mode), s.strip,
+            s.musicCard, unsigned(s.heard), s.bpm,
             s.ceiling, s.setBrightness, s.appliedBrightness, bri,
             s.litAmps, s.darkAmps, spd, s.fps10 / 10.0f, unsigned(s.gapMs),
             unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
@@ -781,7 +799,7 @@ function scaled(s,p){
 }
 function show(){
  $('name').textContent=paint(st.name);
- $('step').textContent=st.ambient?('Animation '+st.step+' / '+st.total):'Not playing animations';
+ $('step').textContent=st.ambient?('Animation '+st.step+' / '+st.total):st.music&&songs?'Music: '+(songs[st.music-1]||[])[1]:'Not playing animations';
  // Under about 20 a second, motion looks jerky.
  $('fps').textContent=st.fps?Math.round(st.fps)+' frames a second · longest gap '+st.gap+' ms':'';
  $('fps').style.color=st.fps&&st.fps<20?'#f55':'';
@@ -845,6 +863,7 @@ function check(){if(cards)getCards().then(c=>{if(''+c!=''+cards)location.reload(
 getCards().then(c=>{cards=c;const box=$('list');let g='';
  c.forEach(([group,name],i)=>{if(group!=g){g=group;const h=document.createElement('h2');h.textContent=g;box.append(h)}
   const b=document.createElement('button'),n=document.createElement('b');n.textContent=i+1;b.append(n,name);b.onclick=()=>{go(i+1);$('list').hidden=true;scrollTo(0,0)};box.append(b)});show()});
+let songs=null;fetch('/music.json').then(r=>r.json()).then(c=>songs=c).catch(()=>{});
 function go(n){send('go:'+n)}
 const lastCard=()=>localStorage.getItem('cubinaLast')||'';
 function review(){
@@ -910,9 +929,10 @@ loadSaved();connect();
                       request->client()->remoteIP().toString().c_str());
     }
 
-    // The list of animations: [[group, name, sentence], ...] in viewing order.
+    // A list of animations: [[group, name, sentence], ...] in viewing order.
     // Written a card at a time, so it needs no memory of its own.
-    void sendCards(AsyncWebServerRequest *request) {
+    typedef bool (*CardText)(int, const char *&, const char *&, const char *&);
+    void sendList(AsyncWebServerRequest *request, CardText card) {
         struct {
             int step = 0;
             char line[200];
@@ -920,18 +940,18 @@ loadSaved();connect();
             bool done = false;
         } at;
         request->send(request->beginChunkedResponse("application/json",
-            [at](uint8_t *out, size_t room, size_t) mutable -> size_t {
+            [at, card](uint8_t *out, size_t room, size_t) mutable -> size_t {
                 size_t n = 0;
                 while (n < room) {
                     if (at.sent == at.length) {
                         if (at.done) break;
                         const char *group, *name, *text;
                         at.sent = 0;
-                        if (TestDemo::remoteCardText(++at.step, group, name, text)) {
+                        if (card && card(++at.step, group, name, text)) {
                             at.length = size_t(snprintf(at.line, sizeof(at.line), "%s[\"%s\",\"%s\",\"%s\"]",
                                                         at.step == 1 ? "[" : ",", group, name, text));
                         } else {
-                            at.length = size_t(snprintf(at.line, sizeof(at.line), "]"));
+                            at.length = size_t(snprintf(at.line, sizeof(at.line), at.step > 1 ? "]" : "[]"));
                             at.done = true;
                         }
                     }
@@ -942,6 +962,11 @@ loadSaved();connect();
                 }
                 return n;
             }));
+    }
+
+    void sendCards(AsyncWebServerRequest *request) { sendList(request, TestDemo::remoteCardText); }
+    void sendMusic(AsyncWebServerRequest *request) {
+        sendList(request, kMusic ? TestDemo::audioCardText : nullptr);  // none: the page leaves the app out
     }
 
     // Fetched fresh with each page: both cubes serve these at one address.
@@ -1115,7 +1140,11 @@ namespace WebRemote {
         server.on("/art.js", HTTP_GET, [](AsyncWebServerRequest *request) {
             sendScript(request, ANIMATION_ART_JS);
         });
+        server.on("/musicart.js", HTTP_GET, [](AsyncWebServerRequest *request) {
+            sendScript(request, MUSIC_ART_JS);
+        });
         server.on("/cards.json", HTTP_GET, sendCards);
+        server.on("/music.json", HTTP_GET, sendMusic);
         // The name changes when the picture does, so pages may keep it.
         server.on("/icons3.jpg", HTTP_GET, [](AsyncWebServerRequest *request) {
             AsyncWebServerResponse *r = request->beginResponse(200, "image/jpeg", gameIconsStart,
@@ -1534,6 +1563,14 @@ namespace WebRemote {
         const int shown = v.options[0] && v.tappable ? v.selected : -1;
         portEXIT_CRITICAL(&lock);
         return shown;
+    }
+
+    void publishMusic(int card, Heard heard, float bpm) {
+        portENTER_CRITICAL(&lock);
+        status.musicCard = uint8_t(card);
+        status.heard = heard;
+        status.bpm = uint8_t(constrain(bpm + 0.5f, 0.0f, 255.0f));
+        portEXIT_CRITICAL(&lock);
     }
 
     void publishFrame(uint8_t ceiling, uint8_t setBrightness, uint8_t appliedBrightness,

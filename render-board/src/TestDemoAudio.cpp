@@ -315,6 +315,48 @@ void TestDemo::requestNext(Deck deck) {
     audioAdvanceRequested = true;
 }
 
+#if CUBINA_WEB_REMOTE
+#include "AudioCardText.h"
+#include "ShowMode.h"
+
+bool TestDemo::audioCardText(int card, const char *&group, const char *&name, const char *&text) {
+    if (card < 1 || card > kAudioCardCount) return false;
+    group = kAudioCards[card - 1].group;
+    name = kAudioCards[card - 1].name;
+    text = kAudioCards[card - 1].text;
+    return true;
+}
+
+int TestDemo::audioCard() {
+    ensureAudioDeck();
+    for (int i = 0; i < kAudioCardCount; ++i) {
+        if (!strcmp(kAudioCards[i].routine, audioRoutines[audioDeck.current()].name)) return i + 1;
+    }
+    return 0;
+}
+
+void TestDemo::audioGoTo(int card) {
+    if (card < 1 || card > kAudioCardCount) return;
+    ensureAudioDeck();
+    const auto previous = audioRoutines[audioDeck.current()].draw;
+    for (size_t i = 0; i < AUDIO_ROUTINE_COUNT; ++i) {
+        if (!strcmp(kAudioCards[card - 1].routine, audioRoutines[i].name) && audioDeck.select(uint8_t(i))) {
+            releaseLooks(previous);
+            audioAdvanceRequested = true;
+        }
+    }
+}
+
+void TestDemo::audioStep(int direction) {
+    audioGoTo((audioCard() - 1 + direction + kAudioCardCount) % kAudioCardCount + 1);
+}
+
+void TestDemo::audioGoRandom() {
+    static ShuffleDeal deal;
+    audioGoTo(1 + deal.next(kAudioCardCount, kAudioCardCount, uint8_t(audioCard() - 1), [] { return esp_random(); }));
+}
+#endif
+
 void TestDemo::requestPrevious() {
     retreatAudio();
     audioAdvanceRequested = true;
@@ -353,6 +395,9 @@ void TestDemo::runAudio() {
         const AudioRoutine &routine = audioRoutines[audioDeck.current()];
         clearAll();
         audioStartedMs = millis();
+#if CUBINA_WEB_REMOTE
+        WebRemote::cardStarted(audioStartedMs, audioPlayback().durationMs);
+#endif
         audioAdvanceRequested = false;
         audioRunning = true;
         Serial.printf("Audio routine: %s\r\n", currentAudioRoutineName());
@@ -362,6 +407,12 @@ void TestDemo::runAudio() {
         audioRunning = false;
         audioAdvanceRequested = false;
         if (!manuallyAdvanced) {
+#if CUBINA_WEB_REMOTE
+            if (remoteShuffle()) {
+                audioGoRandom();
+                continue;
+            }
+#endif
             // Expiry or a normal return advances once. No autonomous timing
             // thread exists: everything happens between drawing routines.
             advanceAudio();

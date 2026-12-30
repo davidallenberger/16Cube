@@ -40,6 +40,27 @@ Wi-Fi changes nothing):
   touch while Auto-play is off. With Auto-play on it keeps going in deck
   order (the whole deck takes longer than that on the BurnCube).
 
+## Music app (owner, 2026-12-29)
+
+A second app beside Animations: the 31 enabled audio routines, by group, each
+with a drawing and a sentence. The same list and card page serve both apps
+(`An` in `TouchPadPage.h`); the texts are in `AudioCardText.h`, the drawings in
+`MusicArt.h`, served as `/music.json` and `/musicart.js`.
+
+- The list and the page's Next and Previous follow the groups. The audio deck's
+  own order (the command board's button) is unchanged.
+- Picking one starts the audio app and reports `Music` on the return wire
+  (`RenderReport.h`); the command board then listens to the line input, or goes
+  on with the DFPlayer's songs. **Both boards need this version.**
+- The card page shows what the cube hears: beats a minute, silence, or that the
+  command board does not answer. No Remix, colors or speed: the music decides.
+- A minute with nobody at the page: while music plays, the audio animations go
+  on, a new one every 30 s; after a minute of quiet, random play returns
+  (`MusicVisit` in `ShowMode.h`). Started with the command board's button, they
+  stay as before.
+- Leaving a game returns to whichever of the two was on before.
+- A build without the command-board receiver (BurnCube) has no Music tile.
+
 ## Wi-Fi password, PIN and saved messages (owner, 2026-12-23)
 
 **Private file.** `render-board/cube_secrets.ini` holds the Wi-Fi password and

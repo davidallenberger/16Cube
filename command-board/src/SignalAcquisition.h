@@ -11,4 +11,6 @@ namespace SignalAcquisition {
     // The same source again means "next visual": the audio keeps running.
     void listenTo(const AudioSource &source);
     void selectMode(CubinaWire::Mode mode); // Animation, Game or Depth.
+    // The cube's page started an audio animation: listen, unless it does.
+    void wantMusic();
 }

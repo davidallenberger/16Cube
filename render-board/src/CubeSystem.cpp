@@ -28,6 +28,7 @@
 #include "WebRemote.h"
 #include "RemoteLimits.h"
 #include "TouchPad.h"
+#include "ShowMode.h"
 #endif
 
 SystemState CubeSystem::currentState = SYS_STATE_RUN_APP;
@@ -64,6 +65,10 @@ namespace {
     // The running game's pad watch (TouchPad.h). Render task only.
     PlaySession playSession;
     bool startedFromPage = false;  // the next launch came from /play
+    // Where leaving a game goes, unless that is the game menu: the last
+    // choice made on a page or on the command board.
+    int16_t homeApp = 0;
+    MusicVisit musicVisit;         // audio animations started from the page
 #endif
 
     void renderAmbientIcon(TextureState &) {
@@ -140,6 +145,9 @@ static constexpr int DEPTH_APP = 17;
 static constexpr int FIRST_GAME = 1;
 static constexpr int LAST_GAME = 14;
 static constexpr int LAST_MENU = 15;  // Diagnostics
+#if CUBINA_WEB_REMOTE
+static constexpr uint8_t MUSIC_HEARD = 8;  // smoothed volume, of 255
+#endif
 
 void CubeSystem::setup() {
     // The render board consumes UART input; all input acquisition belongs to
@@ -193,10 +201,9 @@ void CubeSystem::touchCheckpoint(RemoteInputs::Control &c) {
         } else if (demandedMode == CubinaWire::Mode::Game) {
             changeState(SYS_STATE_MENU);
         } else {
-            // Back to whatever the command board last asked for; without one
-            // (BurnCube) that is the ambient deck, on the card it was on.
-            selectedMenuIndex = CubinaWire::audioMode(demandedMode) ? AUDIO_APP :
-                                demandedMode == CubinaWire::Mode::Depth ? DEPTH_APP : 0;
+            // Back to what was on before; at first that is the ambient deck,
+            // on the card it was on.
+            selectedMenuIndex = homeApp;
             changeState(SYS_STATE_RUN_APP);
         }
         if (teleportArmed) {
@@ -293,7 +300,7 @@ void CubeSystem::frameCheckpoint() {
     else SceneClock::syncToWall();
     applyRemoteBrightnessPercent(web.brightnessPercent);  // clamped to BRIGHTNESS
     // Audio routines keep waiting for Next while nobody uses a page.
-    const bool hold = playlist && ((c.linked && c.playbackHeld) || web.hold || (web.show && !ambient));
+    const bool hold = playlist && ((c.linked && c.playbackHeld) || web.hold || (web.show && !ambient && !musicVisit.active()));
     TestDemo::remoteShuffle() = web.shuffle;
 #else
     const bool hold = c.linked && c.playbackHeld && currentState == SYS_STATE_RUN_APP &&
@@ -314,15 +321,52 @@ void CubeSystem::frameCheckpoint() {
         // Held: by the Hold button, or a card that stays until Next.
         WebRemote::publishFrame(ceiling, set, applied, lit, dark,
                                 hold || TestDemo::Detail::animationDurationHeld(), ambient);
+        const bool audio = playlist && !ambient;
+        const RemoteInputs::AudioFrame sound = RemoteInputs::audio();
+        WebRemote::publishMusic(audio ? TestDemo::audioCard() : 0,
+                                !c.linked ? WebRemote::Heard::NoLink :
+                                !CubinaWire::audioMode(c.mode) || !c.ready ? WebRemote::Heard::Starting :
+                                sound.volumeSm < MUSIC_HEARD ? WebRemote::Heard::Quiet : WebRemote::Heard::Music,
+                                sound.bpm);
+    }
+
+    // Leave the running app for another within this frame.
+    const auto switchTo = [](int16_t app) {
+        selectedMenuIndex = homeApp = app;
+        changeState(SYS_STATE_RUN_APP);
+        if (teleportArmed) {
+            teleportArmed = false;
+            throw AppExit::ModeChanged;
+        }
+    };
+    // Audio animations nobody has left on for, with nothing to hear.
+    if (playlist && !ambient &&
+        musicVisit.update(millis(), RemoteInputs::audio().volumeSm >= MUSIC_HEARD, web.show)) {
+        musicVisit.stop();
+        TestDemo::remoteGoRandom();
+        switchTo(0);
+        return;
+    }
+    if ((web.action == WebRemote::Action::Music || web.action == WebRemote::Action::MusicRandom) &&
+        currentState == SYS_STATE_RUN_APP) {
+        if (web.action == WebRemote::Action::Music) TestDemo::audioGoTo(web.card);
+        else TestDemo::audioGoRandom();
+        if (selectedMenuIndex == AUDIO_APP) return;  // the old one ends at its next loop
+        musicVisit.start(millis());
+        switchTo(AUDIO_APP);
+        return;
     }
     // An animation picked from a page's list also ends a game or audio.
-    const bool jump = web.action == WebRemote::Action::Go;
+    // So does Surprise me; not the random play that starts when nobody is here.
+    const bool jump = web.action == WebRemote::Action::Go ||
+                      (web.action == WebRemote::Action::Random && !web.show);
     if (web.action != WebRemote::Action::None && currentState == SYS_STATE_RUN_APP) {
         if (selectedMenuIndex == 0 || jump) {
-            selectedMenuIndex = 0;
+            selectedMenuIndex = homeApp = 0;
+            musicVisit.stop();
             // Same escape as a command-board Animation press: move the deck
             // cursor, then unwind the running card within this frame.
-            if (jump) TestDemo::remoteGoTo(web.card);
+            if (web.action == WebRemote::Action::Go) TestDemo::remoteGoTo(web.card);
             else if (web.action == WebRemote::Action::Random) TestDemo::remoteGoRandom();
             else if (web.action == WebRemote::Action::Pick) TestDemo::remotePickVersion(web.pickLine, web.pickIndex);
             else if (web.action == WebRemote::Action::Look)
@@ -338,8 +382,8 @@ void CubeSystem::frameCheckpoint() {
             return;
         }
         if (selectedMenuIndex == AUDIO_APP) {
-            if (web.action == WebRemote::Action::Previous) TestDemo::requestPrevious();
-            else if (web.action == WebRemote::Action::Next) TestDemo::requestNext(TestDemo::Deck::Audio);
+            if (web.action == WebRemote::Action::Previous) TestDemo::audioStep(-1);
+            else if (web.action == WebRemote::Action::Next) TestDemo::audioStep(1);
         }
     }
 #endif
@@ -369,7 +413,19 @@ void CubeSystem::frameCheckpoint() {
         appliedControl = true;
         appliedSession = c.session;
         appliedRevision = c.revision;
+#if CUBINA_WEB_REMOTE
+        // The page started the audio animation and the command board now
+        // listens for it: the one playing goes on.
+        const bool answered = musicVisit.active() && !CubinaWire::audioMode(demandedMode) &&
+                              CubinaWire::audioMode(c.mode) && currentState == SYS_STATE_RUN_APP &&
+                              selectedMenuIndex == AUDIO_APP;
         demandedMode = c.mode;
+        if (answered) return;
+        homeApp = CubinaWire::audioMode(c.mode) ? AUDIO_APP : c.mode == CubinaWire::Mode::Depth ? DEPTH_APP : 0;
+        if (!advanceAudioRoutine) musicVisit.stop();
+#else
+        demandedMode = c.mode;
+#endif
 
         // Command-board mode buttons have authority over the current app.
         // All audio sources share the Audio app; acquisition chooses which
@@ -503,8 +559,9 @@ void CubeSystem::handleApp() {
         Serial.printf("Launching %s\n", appRegistry[selectedMenuIndex].name);
         const auto app = appRegistry[selectedMenuIndex].run;
         const bool tetris = app == Tetris::run || app == Tetris2d::run;
-        RemoteInputs::setActivity(tetris ? RenderReport::Activity::Tetris
-                                         : RenderReport::Activity::Other);
+        RemoteInputs::setActivity(tetris ? RenderReport::Activity::Tetris :
+                                  selectedMenuIndex == AUDIO_APP ? RenderReport::Activity::Music
+                                                                 : RenderReport::Activity::Other);
         const GameSound::Session sound(selectedMenuIndex >= FIRST_GAME && selectedMenuIndex <= LAST_GAME);
         app();
     } catch (AppExit) {
