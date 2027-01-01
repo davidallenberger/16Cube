@@ -82,6 +82,7 @@ namespace {
     bool jumpAtRandom = false;    // random play took over: start a new card
     uint8_t reqBrightness = 100;
     uint16_t reqSpeed = 100;
+    ShowSettings settings;        // the owner's, until the cube is switched off
 
     // ---- Status: render task writes, web task reads (under lock) ----
     struct Status {
@@ -245,7 +246,7 @@ namespace {
     // Commands are short text: next, prev, remix, go:<card>, random,
     // music:<card>, musicrandom, hold:0|1,
     // spd:25..400, use; only the owner's page: manage, guest, input:N, bri:0..100,
-    // save:0|1, clearsaved. Every value is clamped here and again where it is
+    // save:0|1, clearsaved, and order:, secs:, laps:, usual (ShowSettings). Every value is clamped here and again where it is
     // used.
     void handleCommand(const char *msg, bool owner) {
         const uint32_t now = millis();
@@ -333,7 +334,15 @@ namespace {
             portENTER_CRITICAL(&lock);
             reqBrightness = uint8_t(v);
             portEXIT_CRITICAL(&lock);
-        } else if (!strncmp(msg, "spd:", 4)) {
+        } else if (owner) {
+            portENTER_CRITICAL(&lock);
+            const bool changed = settings.command(msg);
+            const ShowSettings set = settings;
+            portEXIT_CRITICAL(&lock);
+            if (changed) Serial.printf("Show: %s, %u s each, words and icons %u times around\n",
+                                       set.inOrder ? "in order" : "random", set.seconds, set.laps);
+        }
+        if (!strncmp(msg, "spd:", 4)) {
             const long v = constrain(atol(msg + 4), 25L, 400L);
             portENTER_CRITICAL(&lock);
             reqSpeed = uint16_t(v);
@@ -560,7 +569,9 @@ namespace {
         uint8_t bri;
         uint16_t spd;
         ShowMode::Mode mode;
+        ShowSettings set;
         portENTER_CRITICAL(&lock);
+        set = settings;
         s = status;
         hold = show.held();
         mode = show.mode();
@@ -605,6 +616,7 @@ namespace {
             "\"held\":%d,\"holdReq\":%d,\"ambient\":%d,\"mode\":%d,\"strip\":\"%s\","
             "\"music\":%u,\"heard\":%u,\"bpm\":%u,\"inp\":%u,\"ask\":%u,\"meas\":%d,\"remix\":%d,"
             "\"ceil\":%u,\"briSet\":%u,\"briApplied\":%u,\"briPct\":%u,"
+            "\"ord\":%d,\"secs\":%u,\"secs0\":%u,\"laps\":%u,\"laps0\":%u,"
             "\"supply\":\"" CUBINA_SUPPLY_TEXT "\",\"lit\":%.1f,\"dark\":%.1f,\"spd\":%u,"
             "\"fps\":%.1f,\"gap\":%u,\"heap\":%u,\"heapMin\":%u,\"heapBlock\":%u,\"clients\":%u}",
             s.shaderPos, s.shaderCount, s.colorPos, s.colorCount,
@@ -612,6 +624,7 @@ namespace {
             (unsigned long)s.cardSerial, s.held, hold, s.ambient, int(mode), s.strip,
             s.musicCard, unsigned(s.heard), s.bpm, s.input, s.askedInput, s.inputMeasured, s.remix,
             s.ceiling, s.setBrightness, s.appliedBrightness, bri,
+            set.inOrder, set.seconds, unsigned(ShowSettings::SECONDS), set.laps, unsigned(ShowSettings::LAPS),
             s.litAmps, s.darkAmps, spd, s.fps10 / 10.0f, unsigned(s.gapMs),
             unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
             unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
@@ -649,7 +662,7 @@ namespace {
 
     // Core 0: captive DNS, sounds, status four times a second, socket cleanup.
     void statusTask(void *) {
-        static char buf[2304];
+        static char buf[2400];
         uint32_t lastSend = 0;
         for (;;) {
             dns.processNextRequest();
@@ -746,6 +759,18 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div class="row"><button id="remix">Remix</button></div>
 <div class="sub">Remix: next version of this animation, new random choices. Or tap a version above.</div>
 <div class="card">
+<label><span>When the cube plays by itself</span><span></span></label>
+<div class="sub" id="usualn"></div>
+<div class="grid two" id="order"></div>
+<div class="sub" id="ordern"></div>
+<div class="sub">Each animation, in seconds</div>
+<div class="grid" id="secs"></div>
+<div class="sub">Words and icons, times around the cube</div>
+<div class="grid" id="laps"></div>
+<div class="sub" id="shown"></div>
+<div class="row"><button class="small" id="usual">Back to the default</button></div>
+</div>
+<div class="card">
 <label><span>Brightness</span><span id="briv"></span></label>
 <input type="range" id="bri" min="0" max="100" value="100">
 <div class="sub" id="brin"></div>
@@ -816,13 +841,13 @@ function show(){
  $('fps').textContent=st.fps?Math.round(st.fps)+' frames a second · longest gap '+st.gap+' ms':'';
  $('fps').style.color=st.fps&&st.fps<20?'#f55':'';
  $('mode').textContent=st.mode==2?'':'Guest mode: '+(st.mode?'someone is using the guest page.':'random play.')+' Tap anything to take over.';
- review();messages();sound();
+ review();messages();sound();plays();
  look('s','shader',st.music?'':'Paintbrush: '+paint(st.shader,st.color),st.sp,st.sn);
  look('c','color',st.music?'':'Color: '+st.color,st.cp,st.cn);$('remix').disabled=!!st.music&&!st.remix;
  $('detail').textContent=st.detail;
  const key=JSON.stringify([st.serial,st.variants]);
  if(key!=varKey){varKey=key;showVariants()}
- $('left').textContent=st.held?'Stays on this one until you press Next':('Next one in '+Math.ceil(st.left/1000)+' s');
+ $('left').textContent=st.held?'Stays on this one until you press Next':!st.dur?'Next one after '+st.laps+' times around':('Next one in '+Math.ceil(st.left/1000)+' s');
  $('left').className=st.held?'sub':'big';
  $('hold').className=st.holdReq?'':'on';
  $('hold').textContent='Auto-play '+(st.holdReq?'Off':'On');
@@ -891,6 +916,20 @@ function sound(){
   !INPUTS[st.inp]?'Another sound profile is in use, chosen over USB.':
   'The cube cannot tell by itself.'+(st.meas?'':' '+INPUTS[st.inp]+' has not been measured yet, so it uses standard values.')}
 function go(n){send('go:'+n)}
+// How the cube plays by itself: kept until it is switched off.
+function choices(box,cmd,list){list.forEach(([v,t])=>{const b=document.createElement('button');b.className='small';b.textContent=t;b.value=v;b.onclick=()=>send(cmd+v);$(box).append(b)})}
+choices('order','order:',[[0,'Random'],[1,'In order']]);
+choices('secs','secs:',[10,15,20,30,45,60,90,120].map(v=>[v,v]));
+choices('laps','laps:',[1,2,3,4].map(v=>[v,v]));
+function plays(){
+ // The default is marked on its button too.
+ const mark=(box,v,usual)=>[...$(box).children].forEach(b=>{b.className='small'+(b.value==v?' on':'');if(b.value==usual&&!b.firstElementChild){const d=document.createElement('div');d.style.fontSize='11px';d.textContent='default';b.append(d)}});
+ mark('order',st.ord,0);mark('secs',st.secs,st.secs0);mark('laps',st.laps,st.laps0);
+ $('usualn').textContent='Default: random, '+st.secs0+' seconds each, words and icons '+st.laps0+' times around.';
+ $('ordern').textContent=st.ord?'The list from top to bottom, starting from this one: all 9 Boxes and every version of each shape.':'Every animation, a few of them twice, and all 9 Boxes, in a new order each round. Words and icons come after them.';
+ const usual=!st.ord&&st.secs==st.secs0&&st.laps==st.laps0;$('usual').disabled=usual;
+ $('shown').textContent=(usual?'Now: the default. ':'Changed until the cube is switched off, then the default again. ')+'A new time starts with the next animation. To let it play: Auto-play On, or Back to guest mode.'}
+$('usual').onclick=()=>send('usual');
 const lastCard=()=>localStorage.getItem('cubinaLast')||'';
 function review(){
  if(!cards||!st.ambient)return;
@@ -1346,6 +1385,7 @@ namespace WebRemote {
         c.hold = show.held();
         c.show = show.mode() == ShowMode::Mode::Show;
         c.shuffle = show.mode() != ShowMode::Mode::Manage;
+        c.settings = settings;
         c.brightnessPercent = reqBrightness;
         c.speedPercent = reqSpeed;
         portEXIT_CRITICAL(&lock);

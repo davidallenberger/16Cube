@@ -13,6 +13,9 @@
 #include <stdint.h>
 #include "Games/PianoLogic.h"
 #include "GamepadState.h"
+#if CUBINA_WEB_REMOTE
+#include "ShowMode.h"
+#endif
 
 #if CUBINA_WEB_REMOTE
 namespace WebRemote {
@@ -29,7 +32,8 @@ namespace WebRemote {
         uint16_t card;              // Go, Music: place in that list, from 1
         bool hold;                  // the page's Auto-play is off
         bool show;                  // random play: nobody is using a page
-        bool shuffle;               // cards that time out are followed at random
+        bool shuffle;               // music that times out is followed at random
+        ShowSettings settings;      // how animations follow each other
         uint8_t brightnessPercent;  // 0..100 of the build's ceiling
         uint16_t speedPercent;      // 25..400, 100 = tuned speed
     };

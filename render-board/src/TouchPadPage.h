@@ -925,7 +925,7 @@ const An=(()=>{
   hear(quiet);if($('acard').hidden||!s)return;
   if($('aname').textContent!=name){$('aname').textContent=name;$('atext').textContent=c?c[2]:'';$('apic').innerHTML=c?art(c[1]):''}
   const auto=!s.holdReq;$('aauto').textContent='Auto-play '+(auto?'On':'Off');$('aauto').className=auto?'on':'';
-  $('aleft').textContent=auto?'Next one in '+Math.ceil(s.left/1000)+' s':'Stays on this one until you choose another.';
+  $('aleft').textContent=auto&&!s.dur?'Next one when the words have gone around.':auto?'Next one in '+Math.ceil(s.left/1000)+' s':'Stays on this one until you choose another.';
   const p=!mu&&s.sn>1,k=!mu&&s.cn>1;$('apaint').hidden=!p;$('acolor').hidden=!k;$('afix').hidden=mu||p||k;$('aremix').hidden=!!mu&&!s.remix;
   if(p)pos('apn',paint(s.shader,s.color),s.sp,s.sn);
   if(k){pos('acn',s.color.replace(/^Solid /,'').replace(/ \(ID \d+\)/g,''),s.cp,s.cn);if($('astrip').dataset.c!=s.strip){$('astrip').dataset.c=s.strip;$('astrip').innerHTML=(s.strip.match(/.{6}/g)||[]).map(h=>'<i style="background:#'+h+'"></i>').join('')}}

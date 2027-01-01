@@ -955,24 +955,45 @@ namespace {
 
     // Random play (ShowMode.h deals; the list holds deck indexes).
     int remoteShuffledIndex() {
-        static uint8_t cards[TOTAL_CONCEPTS];
+        static uint8_t cards[ShuffleDeal::MAX];
         static ShuffleDeal deal;
+        static uint8_t dealt = 0;
         uint8_t count = 0, art = 0;
         for (const bool words : {false, true}) {
-            for (int i = 0; i < TOTAL_CONCEPTS; ++i)
-                if (remoteCardEnabled(i) && billboardCard(orderedConcepts[i]) == words) cards[count++] = uint8_t(i);
+            for (int i = 0; i < TOTAL_CONCEPTS; ++i) {
+                if (!remoteCardEnabled(i) || billboardCard(orderedConcepts[i]) != words) continue;
+                // demoBoost: how often a round plays it (owner, 2026-12-31).
+                // Box has a place for each texture: they show the whole volume
+                // filled, and each visit brings the next.
+                const uint8_t concept = orderedConcepts[i];
+                const uint8_t places = concept < NUM_SHAPES ? SHAPE_RULES[concept].demoBoost :
+                                                              SCENE_RULES[concept - NUM_SHAPES].demoBoost;
+                for (uint8_t n = 0; n < places && count < ShuffleDeal::MAX; ++n) cards[count++] = uint8_t(i);
+            }
             if (!words) art = count;
         }
         uint8_t current = 255;
         for (uint8_t i = 0; i < count; ++i)
-            if (cards[i] == seqIndex) current = i;
-        return cards[deal.next(count, art, current, esp_random)];
+            if (cards[i] == seqIndex && (current == 255 || i == dealt)) current = i;
+        dealt = deal.next(count, art, current, esp_random,
+                          [](uint8_t a, uint8_t b) { return cards[a] == cards[b]; });
+        return cards[dealt];
+    }
+
+    // In order, a card starts with its first Box texture or motion; at random,
+    // each visit brings its next one.
+    void remoteEnter(int index) {
+        seqIndex = index;
+        if (!TestDemo::showSettings().inOrder) return;
+        const uint8_t concept = orderedConcepts[index];
+        if (concept == CONCEPT_SHAPE_BOX) orderedBoxStep = 0;
+        states[concept].motionMask = 0;
     }
 
     // A card chosen outright: it follows the current one in the history.
     void remoteJump(int index) {
         if (remoteCount) remoteCount = remoteCursor + 1;
-        seqIndex = index;
+        remoteEnter(index);
         remoteStart = RemoteStart::NewCard;
     }
 
@@ -1016,10 +1037,24 @@ namespace {
             seqIndex = remoteHistory[++remoteCursor].seqIndex;
             remoteStart = RemoteStart::Replay;
         } else {
-            seqIndex = remoteNeighbor(seqIndex, direction);
+            remoteEnter(remoteNeighbor(seqIndex, direction));
         }
     }
+
+    bool remoteMoreVersions() {
+        const uint8_t concept = orderedConcepts[seqIndex];
+        return concept == CONCEPT_SHAPE_BOX ? orderedBoxStep != 0 :
+               concept < NUM_SHAPES && states[concept].motionMask != 0;
+    }
 #endif
+
+    uint16_t textPasses() {
+#if CUBINA_WEB_REMOTE
+        return TestDemo::showSettings().laps;
+#else
+        return TEXT_CYCLES;
+#endif
+    }
 
     uint16_t pickNormalDeckIndex(uint16_t limit) {
         // Keep FastLED's existing random generator for the normal decks.
@@ -1534,21 +1569,21 @@ namespace {
 
                 // --- Billboard deck ---
                 case CONCEPT_SCENE_TEXT_FYB: 
-                    Letters::scrollTextCycles("Fuck Yer `C27` Burn", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, true, 75); break;
+                    Letters::scrollTextCycles("Fuck Yer `C27` Burn", textPasses(), 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, true, 75); break;
                 case CONCEPT_SCENE_ICONS_CCW: 
                     Icons::scrollIcons("{(1.2.3),(4.5.6),(7.8.9.10),(11.12.13.14),(15.16.17.18),(19.20),21,22,23,24,25,26,27,28,30,31,32}", durationMs, FRAME_WAIT_MS_TEXT_ICONS, 120, false); break;
                 case CONCEPT_SCENE_ICONS_CW: 
                     Icons::scrollIcons("{(1.2.3),(4.5.6),(7.8.9.10),(11.12.13.14),(15.16.17.18),(19.20),21,22,23,24,25,26,27,28,30,31,32}", durationMs, FRAME_WAIT_MS_TEXT_ICONS, 120, true); break;
                 case CONCEPT_SCENE_TEXT_PIZZA: 
-                    Letters::scrollTextCycles("`R30` KINKY PIZZA `R30`", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Gold, OceanColors_p, MODE_NOISE_FIELD, false, 75); break;
+                    Letters::scrollTextCycles("`R30` KINKY PIZZA `R30`", textPasses(), 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Gold, OceanColors_p, MODE_NOISE_FIELD, false, 75); break;
                 case CONCEPT_SCENE_TEXT_CUBINA: 
-                    Letters::scrollTextCycles("`(4.5.6)` CUBINA `C27`", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Gold, OceanColors_p, MODE_NOISE_FIELD, false, 75); break;
+                    Letters::scrollTextCycles("`(4.5.6)` CUBINA `C27`", textPasses(), 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Gold, OceanColors_p, MODE_NOISE_FIELD, false, 75); break;
                 case CONCEPT_SCENE_TEXT_YES: 
-                    Letters::scrollTextCycles("`25` Just Say Yes `24`", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::White, ForestColors_p, MODE_NOISE_FIELD, false, 85); break;
+                    Letters::scrollTextCycles("`25` Just Say Yes `24`", textPasses(), 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::White, ForestColors_p, MODE_NOISE_FIELD, false, 85); break;
                 case CONCEPT_SCENE_TEXT_YEAH: 
-                    Letters::scrollTextCycles("`C27` FUCK `23` YEAH! `28`", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, false, 75); break;
+                    Letters::scrollTextCycles("`C27` FUCK `23` YEAH! `28`", textPasses(), 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::Yellow, LavaColors_p, MODE_NOISE_FIELD, false, 75); break;
                 case CONCEPT_SCENE_TEXT_ISRAEL: 
-                    Letters::scrollTextCycles("`HeM` `HySral` `HHy` `29`", TEXT_CYCLES, 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::White, OceanColors_p, MODE_LINEAR_FLOW, false, 75, true); 
+                    Letters::scrollTextCycles("`HeM` `HySral` `HHy` `29`", textPasses(), 1.0f, 1.0f, FRAME_WAIT_MS_TEXT_ICONS, CRGB::White, OceanColors_p, MODE_LINEAR_FLOW, false, 75, true); 
                     break;
                             
                 // --- Games ---
@@ -1661,6 +1696,12 @@ namespace TestDemo {
     }
 
     void remoteGoRandom() { remoteJump(remoteShuffledIndex()); }
+
+    void remoteGoOn() {
+        if (!showSettings().inOrder || remoteCount == 0) remoteGoRandom();
+        else if (remoteMoreVersions()) remoteStart = RemoteStart::NewVersion;
+        else remoteNextCard(animationOrder() == PlaybackOrder::Descending ? -1 : 1);
+    }
 
     bool remoteCardText(int step, const char *&group, const char *&name, const char *&text) {
         const int index = remoteIndexOfStep(step);
@@ -1837,7 +1878,7 @@ namespace TestDemo {
         if (isTestMode) {
             const int direction = animationOrder() == PlaybackOrder::Descending ? -1 : 1;
 #if CUBINA_WEB_REMOTE
-            if (seqIndex < 0 && remoteShuffle()) seqIndex = remoteShuffledIndex();
+            if (seqIndex < 0 && !showSettings().inOrder) seqIndex = remoteShuffledIndex();
 #endif
             // Signed cursor wraps in either direction and skips disabled cards.
             // Shape motion exhaustion still happens before moving to a card.
@@ -1857,7 +1898,12 @@ namespace TestDemo {
 #if CUBINA_WEB_REMOTE
             remoteRecordStart(concept);
 #endif
-#ifdef HARDWARE_BURNCUBE
+#if CUBINA_WEB_REMOTE
+            // The owner's page sets these. Each Box texture and shape motion
+            // has the whole time.
+            durationMs = billboardCard(concept) ? uint32_t(showSettings().laps) * ShowSettings::ICON_LAP_MS :
+                                                  uint32_t(showSettings().seconds) * 1000;
+#elif defined(HARDWARE_BURNCUBE)
             // BurnCube: 30 s per animation and 20 s of icons (two laps of the
             // cube), as in July. Messages count passes instead (TEXT_CYCLES).
             // Each Box texture and shape motion is its own step.
@@ -2132,7 +2178,9 @@ namespace TestDemo {
             card.active = true;
             card.startMs = SceneClock::wallMillis();
             card.durationMs = durationMs;
-            WebRemote::cardStarted(card.startMs, durationMs);
+            // Words count times around instead of seconds: 0 on the pages.
+            const bool words = billboardCard(concept) && concept != CONCEPT_SCENE_ICONS_CCW && concept != CONCEPT_SCENE_ICONS_CW;
+            WebRemote::cardStarted(card.startMs, words ? 0 : durationMs);
         }
 #endif
         // Finite shows (for example Rubiks) may return without a duration
@@ -2148,8 +2196,7 @@ namespace TestDemo {
 
 #if CUBINA_WEB_REMOTE
         if (isTestMode) {
-            if (remoteShuffle()) remoteGoRandom();
-            else remoteNextCard(animationOrder() == PlaybackOrder::Descending ? -1 : 1);
+            remoteGoOn();
             return;
         }
 #endif

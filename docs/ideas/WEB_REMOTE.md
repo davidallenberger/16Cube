@@ -21,7 +21,7 @@ desktop). Env
 | Address | http://192.168.4.1 (any unknown address, and the older `/play`, lands here) | http://192.168.4.1/admin, then the PIN |
 | For | One tablet, held sideways: Animations first, then the games | Review and tuning: everything described below |
 | List | Every animation as a tile, by group; **Surprise me** | Every animation by number, in deck order; **Continue from** the last one reviewed on this tablet |
-| Order | Next and Previous follow the deck; Auto-play is random | All of it follows the deck |
+| Order | Next and Previous follow the deck; Auto-play follows the owner's setting | The same |
 | Left out | Brightness, amps, memory, odds, code values, saved settings, speed buttons | - |
 | Speed | Back to 100 % with each new animation | Stays where it is set |
 
@@ -39,6 +39,20 @@ Wi-Fi changes nothing):
   **Back to guest mode** returns to random play; so do 30 minutes without a
   touch while Auto-play is off. With Auto-play on it keeps going in deck
   order (the whole deck takes longer than that on the BurnCube).
+
+## How the cube plays by itself (owner, 2026-12-31)
+
+The owner's page sets it in one group, for random play and for Auto-play on
+either page. Kept until the cube is switched off (`ShowSettings`, `ShowMode.h`).
+
+| Setting | Default | Choices |
+| --- | --- | --- |
+| Order | Random: every animation in a new order each round, as often as its `demoBoost` says (once or twice; Box 9 times, once per texture), then words and icons | In order: the list from where it is, all 9 Box textures and every shape motion |
+| Each animation | 30 s on the BurnCube, 10 s on the desktop | 10 to 120 s, from the next animation on |
+| Words and icons | 2 times around the cube | 1 to 4 |
+
+Next and Previous always move one whole card. The Music app keeps its own order
+and times.
 
 ## Music app (owner, 2026-12-29)
 

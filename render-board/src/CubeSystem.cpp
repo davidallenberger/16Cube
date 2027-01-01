@@ -302,6 +302,7 @@ void CubeSystem::frameCheckpoint() {
     // Audio routines keep waiting for Next while nobody uses a page.
     const bool hold = playlist && ((c.linked && c.playbackHeld) || web.hold || (web.show && !ambient && !musicVisit.active()));
     TestDemo::remoteShuffle() = web.shuffle;
+    TestDemo::showSettings() = web.settings;
 #else
     const bool hold = c.linked && c.playbackHeld && currentState == SYS_STATE_RUN_APP &&
                       (selectedMenuIndex == 0 || selectedMenuIndex == AUDIO_APP);
@@ -344,7 +345,7 @@ void CubeSystem::frameCheckpoint() {
     if (playlist && !ambient &&
         musicVisit.update(millis(), RemoteInputs::audio().volumeSm >= MUSIC_HEARD, web.show)) {
         musicVisit.stop();
-        TestDemo::remoteGoRandom();
+        TestDemo::remoteGoOn();
         switchTo(0);
         return;
     }
@@ -368,6 +369,7 @@ void CubeSystem::frameCheckpoint() {
             // Same escape as a command-board Animation press: move the deck
             // cursor, then unwind the running card within this frame.
             if (web.action == WebRemote::Action::Go) TestDemo::remoteGoTo(web.card);
+            else if (web.action == WebRemote::Action::Random && web.show) TestDemo::remoteGoOn();
             else if (web.action == WebRemote::Action::Random) TestDemo::remoteGoRandom();
             else if (web.action == WebRemote::Action::Pick) TestDemo::remotePickVersion(web.pickLine, web.pickIndex);
             else if (web.action == WebRemote::Action::Look)

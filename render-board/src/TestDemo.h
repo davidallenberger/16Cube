@@ -4,6 +4,7 @@
 #include <stdint.h>
 #if CUBINA_WEB_REMOTE
 #include "SceneClock.h"
+#include "ShowMode.h"
 #include "WebRemote.h"
 #endif
 
@@ -111,8 +112,16 @@ namespace TestDemo {
     void remoteGoTo(int step);
     // A card picked at random: each one once before any repeats.
     void remoteGoRandom();
-    // Random play: what follows when a card's time runs out, and the first
-    // card after power-on. Next and Previous always follow the deck.
+    // The owner's settings: what follows when a card's time runs out, and how
+    // long it has. Next and Previous always follow the deck, card by card.
+    inline ShowSettings &showSettings() {
+        static ShowSettings settings;
+        return settings;
+    }
+    // What follows by itself: at random, or in order with every Box texture
+    // and shape motion before the next card.
+    void remoteGoOn();
+    // Music: a routine that ends is followed at random, not by the list.
     inline bool &remoteShuffle() {
         static bool on = true;
         return on;

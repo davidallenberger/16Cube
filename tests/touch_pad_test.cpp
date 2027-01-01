@@ -209,6 +209,16 @@ static void testMusicVisit() {
     CHECK(!v.active());
 }
 
+static void testSettings() {
+    ShowSettings s;
+    CHECK(!s.inOrder && s.seconds == ShowSettings::SECONDS && s.laps == 2);  // at power-on
+    CHECK(s.command("order:1") && s.inOrder && s.command("secs:45") && s.seconds == 45 && s.command("laps:3") && s.laps == 3);
+    CHECK(s.command("secs:0") && s.seconds == 10 && s.command("secs:99999") && s.seconds == 600);
+    CHECK(s.command("laps:-1") && s.laps == 1 && s.command("laps:999") && s.laps == 10);
+    CHECK(!s.command("bri:10") && !s.command("") && !s.command("order") && s.inOrder);
+    CHECK(s.command("usual") && !s.inOrder && s.seconds == ShowSettings::SECONDS && s.laps == 2);
+}
+
 static uint32_t testRandom() {
     static uint32_t x = 1;
     x ^= x << 13; x ^= x >> 17; x ^= x << 5;
@@ -230,6 +240,24 @@ static void testShuffle() {
         }
     }
     CHECK(first[0] != first[1]);
+    // Places 0-8 hold one animation, 9 and 10 another: all dealt, and the same
+    // one never twice running while another is left.
+    ShuffleDeal repeats;
+    const auto animation = [](uint8_t place) { return place < 9 ? 0 : place < 11 ? 1 : int(place); };
+    const auto same = [animation](uint8_t a, uint8_t b) { return animation(a) == animation(b); };
+    int running = 0;
+    current = 255;
+    for (int round = 0; round < 500; ++round) {
+        bool seen[80] = {};
+        for (int i = 0; i < 80; ++i) {
+            const uint8_t card = repeats.next(80, 74, current, testRandom, same);
+            CHECK(card < 80 && !seen[card] && (card < 74) == (i < 74));
+            seen[card] = true;
+            if (current < 80 && same(card, current)) ++running;
+            current = card;
+        }
+    }
+    CHECK(running < 50);
     // Guests pick cards in between: still never the one now playing.
     for (int i = 0; i < 100000; ++i) {
         if (testRandom() % 3 == 0) current = uint8_t(testRandom() % 80);
@@ -246,6 +274,7 @@ int main() {
     testSession();
     testShowMode();
     testMusicVisit();
+    testSettings();
     testShuffle();
     if (failures) return EXIT_FAILURE;
     std::puts("Touch pad: taps, release on silence, one player, sounds, pause and return to the show, random play: OK");

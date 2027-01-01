@@ -11,6 +11,8 @@
 //           follows deck order. Half an hour held without a touch returns to
 //           Show, in case it was forgotten; with Auto-play on it goes on.
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 class ShowMode {
   public:
@@ -50,6 +52,36 @@ class ShowMode {
     uint32_t usedMs = 0;
 };
 
+// How the ambient deck plays by itself, set on the owner's page until the cube
+// is switched off (owner, 2026-12-31). One set of rules for random play and for
+// Auto-play on either page.
+struct ShowSettings {
+#ifdef HARDWARE_BURNCUBE
+    static constexpr uint16_t SECONDS = 30;
+    static constexpr uint16_t ICON_LAP_MS = 10000;  // once around, about
+#else
+    static constexpr uint16_t SECONDS = 10;
+    static constexpr uint16_t ICON_LAP_MS = 5000;
+#endif
+    static constexpr uint8_t LAPS = 2;
+    bool inOrder = false;        // the deck's order, every version; else random
+    uint16_t seconds = SECONDS;  // each animation
+    uint8_t laps = LAPS;         // words and icons: times around the cube
+
+    // order:0|1, secs:N, laps:N, usual. False: not one of these.
+    bool command(const char *msg) {
+        if (!strcmp(msg, "usual")) *this = ShowSettings();
+        else if (!strncmp(msg, "order:", 6)) inOrder = msg[6] == '1';
+        else if (!strncmp(msg, "secs:", 5)) seconds = uint16_t(within(atol(msg + 5), 10, 600));
+        else if (!strncmp(msg, "laps:", 5)) laps = uint8_t(within(atol(msg + 5), 1, 10));
+        else return false;
+        return true;
+    }
+
+  private:
+    static long within(long v, long low, long high) { return v < low ? low : v > high ? high : v; }
+};
+
 // Audio animations started from the page. While music plays they go on after
 // everyone has left, one after another; once it has been quiet for a minute
 // with nobody at a page, the cube returns to random play. Started with the
@@ -74,8 +106,9 @@ class MusicVisit {
     uint32_t heardMs = 0;
 };
 
-// Random play: every card once, in a new order each time around, and never
-// the one now playing (a guest may have just picked it). Two decks, shuffled
+// Random play: every place once, in a new order each time around, and never
+// the one now playing (a guest may have just picked it). An animation with
+// several places comes that often, but not twice running if it can be helped. Two decks, shuffled
 // apart: all the animations, then all the words and icons, because the two
 // are best seen from different distances.
 class ShuffleDeal {
@@ -83,8 +116,13 @@ class ShuffleDeal {
     static constexpr uint8_t MAX = 128;
     // count cards, 0..count-1, of which the first `art` are animations;
     // current = the one playing, 255 for none.
+    // same(a, b): places a and b hold the same animation.
     template <typename Random>
     uint8_t next(uint8_t count, uint8_t art, uint8_t current, Random random) {
+        return next(count, art, current, random, [](uint8_t a, uint8_t b) { return a == b; });
+    }
+    template <typename Random, typename Same>
+    uint8_t next(uint8_t count, uint8_t art, uint8_t current, Random random, Same same) {
         if (count > MAX) count = MAX;
         if (count < 2) return 0;
         if (art < 2 || art > count) art = count;  // one deck
@@ -97,6 +135,14 @@ class ShuffleDeal {
             dealt = 0;
             // Later in this round instead of right away.
             if (order[0] == current) swap(0, uint8_t(1 + random() % (art - 1)));
+        }
+        if (current < size && same(order[dealt], current)) {
+            const uint8_t end = dealt < art ? art : size;
+            for (uint8_t i = dealt + 1; i < end; ++i) {
+                if (same(order[i], current)) continue;
+                swap(dealt, i);
+                break;
+            }
         }
         return order[dealt++];
     }
