@@ -52,9 +52,9 @@ class ShowMode {
     uint32_t usedMs = 0;
 };
 
-// How the ambient deck plays by itself, set on the owner's page until the cube
-// is switched off (owner, 2026-12-31). One set of rules for random play and for
-// Auto-play on either page.
+// How the animations, and apart from them the music animations, play by
+// themselves: set on the owner's page until the cube is switched off (owner,
+// 2026-12-31). One set of rules for random play and for Auto-play on either page.
 struct ShowSettings {
 #ifdef HARDWARE_BURNCUBE
     static constexpr uint16_t SECONDS = 30;
@@ -67,10 +67,23 @@ struct ShowSettings {
     bool inOrder = false;        // the deck's order, every version; else random
     uint16_t seconds = SECONDS;  // each animation
     uint8_t laps = LAPS;         // words and icons: times around the cube
+    static constexpr uint16_t MUSIC_SECONDS = 30;
+    bool musicInOrder = false;   // the Music app's list; else random
+    uint16_t musicSeconds = MUSIC_SECONDS;
 
-    // order:0|1, secs:N, laps:N, usual. False: not one of these.
+    // order:0|1, secs:N, laps:N, usual; for music morder:, msecs:, musual.
+    // False: not one of these.
     bool command(const char *msg) {
-        if (!strcmp(msg, "usual")) *this = ShowSettings();
+        if (!strcmp(msg, "usual")) {
+            inOrder = false;
+            seconds = SECONDS;
+            laps = LAPS;
+        } else if (!strcmp(msg, "musual")) {
+            musicInOrder = false;
+            musicSeconds = MUSIC_SECONDS;
+        }
+        else if (!strncmp(msg, "morder:", 7)) musicInOrder = msg[7] == '1';
+        else if (!strncmp(msg, "msecs:", 6)) musicSeconds = uint16_t(within(atol(msg + 6), 10, 600));
         else if (!strncmp(msg, "order:", 6)) inOrder = msg[6] == '1';
         else if (!strncmp(msg, "secs:", 5)) seconds = uint16_t(within(atol(msg + 5), 10, 600));
         else if (!strncmp(msg, "laps:", 5)) laps = uint8_t(within(atol(msg + 5), 1, 10));

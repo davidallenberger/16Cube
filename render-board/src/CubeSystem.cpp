@@ -75,6 +75,15 @@ namespace {
         Shapes::animateStatic(SHAPE_MERKABA, 10, RENDER_SOLID, MODE_SPATIAL_GRADIENT);
     }
 
+#if CUBINA_WEB_REMOTE
+    // The startup pattern, held for photos. Only the owner's page starts it.
+    bool patternSweep = false;
+    void runPattern() {
+        WebRemote::publishMusicCard(patternSweep ? "Test pattern, sequence" : "Test pattern", false);
+        TestDemo::runTestPattern(patternSweep);
+    }
+#endif
+
     void runDiagnostics() {
         for (;;) {
             CubeSystem::handlePairingSandbox();
@@ -136,11 +145,17 @@ static const CubeApp appRegistry[] = {
     {"Piano", Piano::renderIcon, Piano::run},
     {"Diagnostics", renderDiagIcon, runDiagnostics},
     {"Audio", Audio::renderIcon, TestDemo::runAudio},
-    {"Depth Occupancy", Depth::renderIcon, Depth::run}
+    {"Depth Occupancy", Depth::renderIcon, Depth::run},
+#if CUBINA_WEB_REMOTE
+    {"Test Pattern", renderDiagIcon, runPattern},
+#endif
 };
 
 static constexpr int AUDIO_APP = 16;
 static constexpr int DEPTH_APP = 17;
+#if CUBINA_WEB_REMOTE
+static constexpr int PATTERN_APP = 18;
+#endif
 // Tetris 3D to Piano: what the touch page offers and what pauses.
 static constexpr int FIRST_GAME = 1;
 static constexpr int LAST_GAME = 14;
@@ -291,6 +306,7 @@ void CubeSystem::frameCheckpoint() {
     // here, on the render task, once per frame.
     const WebRemote::Controls web = WebRemote::takeControls(teleportArmed);
     const bool ambient = currentState == SYS_STATE_RUN_APP && selectedMenuIndex == 0;
+    const bool pattern = currentState == SYS_STATE_RUN_APP && selectedMenuIndex == PATTERN_APP;
     // Speed scales the ambient deck only; games, menus and audio stay real time.
     // Leaving the deck for audio or a menu snaps the scene clock back to
     // wall time. A game runs at real speed but keeps its own offset, so time
@@ -301,7 +317,6 @@ void CubeSystem::frameCheckpoint() {
     applyRemoteBrightnessPercent(web.brightnessPercent);  // clamped to BRIGHTNESS
     // Audio routines keep waiting for Next while nobody uses a page.
     const bool hold = playlist && ((c.linked && c.playbackHeld) || web.hold || (web.show && !ambient && !musicVisit.active()));
-    TestDemo::remoteShuffle() = web.shuffle;
     TestDemo::showSettings() = web.settings;
 #else
     const bool hold = c.linked && c.playbackHeld && currentState == SYS_STATE_RUN_APP &&
@@ -321,7 +336,8 @@ void CubeSystem::frameCheckpoint() {
         estimateRemotePower(ceiling, set, applied, lit, dark);
         // Held: by the Hold button, or a card that stays until Next.
         WebRemote::publishFrame(ceiling, set, applied, lit, dark,
-                                hold || TestDemo::Detail::animationDurationHeld(), ambient);
+                                hold || pattern || TestDemo::Detail::animationDurationHeld(), ambient);
+        WebRemote::publishPattern(pattern ? (patternSweep ? 2 : 1) : 0);
         const bool audio = playlist && !ambient;
         const RemoteInputs::AudioFrame sound = RemoteInputs::audio();
         WebRemote::publishMusic(audio ? TestDemo::audioCard() : 0,
@@ -334,7 +350,8 @@ void CubeSystem::frameCheckpoint() {
 
     // Leave the running app for another within this frame.
     const auto switchTo = [](int16_t app) {
-        selectedMenuIndex = homeApp = app;
+        selectedMenuIndex = app;
+        homeApp = app == PATTERN_APP ? 0 : app;  // leaving a game goes to the animations
         changeState(SYS_STATE_RUN_APP);
         if (teleportArmed) {
             teleportArmed = false;
@@ -358,9 +375,16 @@ void CubeSystem::frameCheckpoint() {
         switchTo(AUDIO_APP);
         return;
     }
+    if (web.action == WebRemote::Action::Pattern && currentState == SYS_STATE_RUN_APP) {
+        patternSweep = web.pickIndex;
+        musicVisit.stop();
+        switchTo(PATTERN_APP);
+        return;
+    }
     // An animation picked from a page's list also ends a game or audio.
     // So does Surprise me; not the random play that starts when nobody is here.
-    const bool jump = web.action == WebRemote::Action::Go ||
+    // The test pattern ends with any of them: Next, or nobody here for long.
+    const bool jump = pattern || web.action == WebRemote::Action::Go ||
                       (web.action == WebRemote::Action::Random && !web.show);
     if (web.action != WebRemote::Action::None && currentState == SYS_STATE_RUN_APP) {
         if (selectedMenuIndex == 0 || jump) {

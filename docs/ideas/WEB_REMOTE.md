@@ -51,8 +51,25 @@ either page. Kept until the cube is switched off (`ShowSettings`, `ShowMode.h`).
 | Each animation | 30 s on the BurnCube, 10 s on the desktop | 10 to 120 s, from the next animation on |
 | Words and icons | 2 times around the cube | 1 to 4 |
 
-Next and Previous always move one whole card. The Music app keeps its own order
-and times.
+Next and Previous always move one whole card.
+
+Music animations have a group of their own (not on the BurnCube, which has no
+music): random or in order (the Music app's list, each once), and 10 to 120 s
+each; default random, 30 s. The command board's button keeps its own order.
+
+**One set of controls at a time (owner, 2027-01-01).** The owner's page shows the
+animation controls while an animation plays and the music controls (with **What
+is plugged in?**) while a music animation plays. **All animations** and **All
+music animations** open the other list and its controls. Speed does not change
+music animations, so there it is only a line saying so.
+
+**Test pattern, for photos:** the picture the cube starts with, held still or as
+a repeating sequence (all 16 color sheets, then one at a time). It is in no
+deck and not in the game menu. Next, or any animation, ends it; so does half an
+hour without a touch.
+
+**Start** in either group begins with Auto-play on: the first one in order, or
+a random one. For videos.
 
 ## Music app (owner, 2026-12-29)
 
@@ -75,7 +92,7 @@ with a drawing and a sentence. The same list and card page serve both apps
   the buttons. Remix shows the next version, or new colors where they vary.
   Routines that are always the same have no Remix (owner, 2026-12-30).
 - A minute with nobody at the page: while music plays, the audio animations go
-  on, a new one every 30 s; after a minute of quiet, random play returns
+  on by the owner's settings (a new one every 30 s); after a minute of quiet, random play returns
   (`MusicVisit` in `ShowMode.h`). Started with the command board's button, they
   stay as before.
 - Leaving a game returns to whichever of the two was on before.

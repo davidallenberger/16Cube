@@ -216,7 +216,11 @@ static void testSettings() {
     CHECK(s.command("secs:0") && s.seconds == 10 && s.command("secs:99999") && s.seconds == 600);
     CHECK(s.command("laps:-1") && s.laps == 1 && s.command("laps:999") && s.laps == 10);
     CHECK(!s.command("bri:10") && !s.command("") && !s.command("order") && s.inOrder);
+    // Music has its own; each goes back to its default alone.
+    CHECK(!s.musicInOrder && s.musicSeconds == 30 && s.command("morder:1") && s.command("msecs:15"));
     CHECK(s.command("usual") && !s.inOrder && s.seconds == ShowSettings::SECONDS && s.laps == 2);
+    CHECK(s.musicInOrder && s.musicSeconds == 15 && s.command("msecs:1") && s.musicSeconds == 10);
+    CHECK(s.command("order:1") && s.command("musual") && !s.musicInOrder && s.musicSeconds == 30 && s.inOrder);
 }
 
 static uint32_t testRandom() {

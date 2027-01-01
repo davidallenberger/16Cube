@@ -121,11 +121,6 @@ namespace TestDemo {
     // What follows by itself: at random, or in order with every Box texture
     // and shape motion before the next card.
     void remoteGoOn();
-    // Music: a routine that ends is followed at random, not by the list.
-    inline bool &remoteShuffle() {
-        static bool on = true;
-        return on;
-    }
     // The page's list, by the same number; false past the end. Reads only
     // constant tables, so the web task may call it.
     bool remoteCardText(int step, const char *&group, const char *&name, const char *&text);
@@ -156,6 +151,9 @@ namespace TestDemo {
     void stopPlayback();
 
     void runHardwareWiringTest();
+    // The same picture for as long as wanted, for photos (the owner's page):
+    // all 16 color sheets at once; sweep: then one at a time, over and over.
+    void runTestPattern(bool sweep);
     // Existing entry point retained for deliberate ordered regression runs.
     // false uses the normal weighted decks; true uses ordered ten-second tests.
     void runEngine(bool isTestMode);

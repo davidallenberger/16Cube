@@ -106,7 +106,7 @@ namespace {
         uint8_t ceiling = 0, setBrightness = 0, appliedBrightness = 0;
         float litAmps = 0, darkAmps = 0;
         bool held = false, ambient = true;
-        uint8_t musicCard = 0, bpm = 0, input = 0, askedInput = 0;
+        uint8_t musicCard = 0, bpm = 0, input = 0, askedInput = 0, pattern = 0;
         bool inputMeasured = false, remix = false;
         WebRemote::Heard heard = WebRemote::Heard::NoLink;
         uint16_t fps10 = 0, gapMs = 0;  // frames a second x 10, longest gap; the last second
@@ -246,7 +246,7 @@ namespace {
     // Commands are short text: next, prev, remix, go:<card>, random,
     // music:<card>, musicrandom, hold:0|1,
     // spd:25..400, use; only the owner's page: manage, guest, input:N, bri:0..100,
-    // save:0|1, clearsaved, and order:, secs:, laps:, usual (ShowSettings). Every value is clamped here and again where it is
+    // save:0|1, clearsaved, pattern:1|2, and how the cube plays by itself (ShowSettings). Every value is clamped here and again where it is
     // used.
     void handleCommand(const char *msg, bool owner) {
         const uint32_t now = millis();
@@ -329,6 +329,8 @@ namespace {
             // What is plugged in. The command board switches and reports back.
             const int input = atoi(msg + 6);
             if (kMusic && input > 0 && input < 8) RemoteInputs::requestInput(CubinaWire::InputId(input));
+        } else if (owner && !strncmp(msg, "pattern:", 8)) {
+            push(WebRemote::Action::Pattern, 0, msg[8] == '2');
         } else if (owner && !strncmp(msg, "bri:", 4)) {
             const long v = constrain(atol(msg + 4), 0L, 100L);
             portENTER_CRITICAL(&lock);
@@ -339,8 +341,9 @@ namespace {
             const bool changed = settings.command(msg);
             const ShowSettings set = settings;
             portEXIT_CRITICAL(&lock);
-            if (changed) Serial.printf("Show: %s, %u s each, words and icons %u times around\n",
-                                       set.inOrder ? "in order" : "random", set.seconds, set.laps);
+            if (changed) Serial.printf("Show: %s, %u s each, words and icons %u times around; music %s, %u s each\n",
+                                       set.inOrder ? "in order" : "random", set.seconds, set.laps,
+                                       set.musicInOrder ? "in order" : "random", set.musicSeconds);
         }
         if (!strncmp(msg, "spd:", 4)) {
             const long v = constrain(atol(msg + 4), 25L, 400L);
@@ -617,6 +620,7 @@ namespace {
             "\"music\":%u,\"heard\":%u,\"bpm\":%u,\"inp\":%u,\"ask\":%u,\"meas\":%d,\"remix\":%d,"
             "\"ceil\":%u,\"briSet\":%u,\"briApplied\":%u,\"briPct\":%u,"
             "\"ord\":%d,\"secs\":%u,\"secs0\":%u,\"laps\":%u,\"laps0\":%u,"
+            "\"mord\":%d,\"msecs\":%u,\"msecs0\":%u,\"pat\":%u,"
             "\"supply\":\"" CUBINA_SUPPLY_TEXT "\",\"lit\":%.1f,\"dark\":%.1f,\"spd\":%u,"
             "\"fps\":%.1f,\"gap\":%u,\"heap\":%u,\"heapMin\":%u,\"heapBlock\":%u,\"clients\":%u}",
             s.shaderPos, s.shaderCount, s.colorPos, s.colorCount,
@@ -625,6 +629,7 @@ namespace {
             s.musicCard, unsigned(s.heard), s.bpm, s.input, s.askedInput, s.inputMeasured, s.remix,
             s.ceiling, s.setBrightness, s.appliedBrightness, bri,
             set.inOrder, set.seconds, unsigned(ShowSettings::SECONDS), set.laps, unsigned(ShowSettings::LAPS),
+            set.musicInOrder, set.musicSeconds, unsigned(ShowSettings::MUSIC_SECONDS), s.pattern,
             s.litAmps, s.darkAmps, spd, s.fps10 / 10.0f, unsigned(s.gapMs),
             unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()),
             unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
@@ -662,7 +667,7 @@ namespace {
 
     // Core 0: captive DNS, sounds, status four times a second, socket cleanup.
     void statusTask(void *) {
-        static char buf[2400];
+        static char buf[2460];
         uint32_t lastSend = 0;
         for (;;) {
             dns.processNextRequest();
@@ -730,9 +735,9 @@ input[type=range]{width:100%;height:36px}
 #vars button{flex:none;font-size:15px;padding:9px 12px;margin:4px 6px 2px 0;border-radius:9px;color:#b8b8c8}
 #vars button.on{background:#3d5afe;color:#fff;font-weight:700}
 .top{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 8px}
-#list{margin:8px 0}#list h2{font-size:14px;color:#9a9aa8;margin:14px 0 4px}
-#list button{display:block;width:100%;text-align:left;font-size:17px;padding:11px 14px;margin:4px 0;border-radius:9px}
-#list b{display:inline-block;width:34px;color:#9a9aa8;font-weight:400}#list button.on{background:#3d5afe}#list button.on b{color:#fff}
+:is(#list,#mlist){margin:8px 0}:is(#list,#mlist) h2{font-size:14px;color:#9a9aa8;margin:14px 0 4px}
+:is(#list,#mlist) button{display:block;width:100%;text-align:left;font-size:17px;padding:11px 14px;margin:4px 0;border-radius:9px}
+:is(#list,#mlist) b{display:inline-block;width:34px;color:#9a9aa8;font-weight:400}:is(#list,#mlist) button.on{background:#3d5afe}:is(#list,#mlist) button.on b{color:#fff}
 [hidden]{display:none!important}
 #msglist div{padding:7px 0;border-top:1px solid #2a2a38;overflow-wrap:anywhere}#msglist small{display:block;color:#9a9aa8}
 #msgsave.on{background:#3d5afe}
@@ -740,13 +745,14 @@ input[type=range]{width:100%;height:36px}
 #conn.bad{color:#f55}
 textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid #333;border-radius:8px;font:12px ui-monospace,Menlo,monospace}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
-.two{grid-template-columns:1fr 1fr}.grid .on{background:#3d5afe}
+.two{grid-template-columns:1fr 1fr}.grid .on,.row .on,.top .on{background:#3d5afe}
 .small{flex:0 0 auto;font-size:15px;padding:10px 14px}
 </style></head><body><main>
 <div id="conn">connecting…</div>
-<div class="top"><button class="small" id="all">All animations</button><button class="small" id="cont" hidden></button><button class="small" id="guest">Back to guest mode</button></div>
+<div class="top"><button class="small" id="all">All animations</button><button class="small" id="mall" hidden>All music animations</button><button class="small" id="cont" hidden></button><button class="small" id="guest">Back to guest mode</button></div>
 <div class="sub" id="mode"></div>
 <div id="list" hidden></div>
+<div id="mlist" hidden></div>
 <h1 id="name">—</h1>
 <div class="sub" id="step"></div>
 <div class="sub" id="fps"></div>
@@ -759,7 +765,12 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div class="row"><button id="remix">Remix</button></div>
 <div class="sub">Remix: next version of this animation, new random choices. Or tap a version above.</div>
 <div class="card">
-<label><span>When the cube plays by itself</span><span></span></label>
+<label><span>Test pattern, for photos</span><span></span></label>
+<div class="row"><button class="small" id="pat1">All colors, still</button><button class="small" id="pat2">Sequence</button></div>
+<div class="sub">All colors: the full cube, 16 sheets of color, as when it starts. Sequence: that, then one sheet at a time, repeating. Next goes back to the animations.</div>
+</div>
+<div class="card" id="aplay">
+<label><span>Animations: how they play by themselves</span><span></span></label>
 <div class="sub" id="usualn"></div>
 <div class="grid two" id="order"></div>
 <div class="sub" id="ordern"></div>
@@ -768,17 +779,28 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div class="sub">Words and icons, times around the cube</div>
 <div class="grid" id="laps"></div>
 <div class="sub" id="shown"></div>
-<div class="row"><button class="small" id="usual">Back to the default</button></div>
+<div class="row"><button class="small" id="start"></button><button class="small" id="usual">Back to the default</button></div>
 </div>
-<div class="card">
-<label><span>Brightness</span><span id="briv"></span></label>
-<input type="range" id="bri" min="0" max="100" value="100">
-<div class="sub" id="brin"></div>
-<div class="row"><button class="small" id="b50">50%</button><button class="small" id="b100">100%</button></div>
-<div class="sub" id="amps"></div>
+<div class="card" id="mplay" hidden>
+<label><span>Music animations: how they play by themselves</span><span></span></label>
+<div class="sub" id="musualn"></div>
+<div class="grid two" id="morder"></div>
+<div class="sub" id="mordern"></div>
+<div class="sub">Each music animation, in seconds</div>
+<div class="grid" id="msecs"></div>
+<div class="sub" id="mshown"></div>
+<div class="row"><button class="small" id="mstart"></button><button class="small" id="musual">Back to the default</button></div>
+<div class="sub">To start from another one: All music animations, at the top of the page.</div>
+</div>
+<div class="card" id="sound" hidden>
+<label><span>What is plugged in?</span><span id="heard"></span></label>
+<div class="grid two" id="inputs"></div>
+<div class="sub" id="inputnote"></div>
 </div>
 <div class="card">
 <label><span>Speed</span><span id="spdv"></span></label>
+<div class="sub" id="nospeed" hidden>Music animations follow the music. Speed only changes the other animations.</div>
+<div id="speeds">
 <input type="range" id="spd" min="25" max="400" step="5" value="100">
 <div class="grid">
 <button class="small" id="s100">100%</button>
@@ -792,12 +814,15 @@ textarea{width:100%;height:110px;background:#0b0b0f;color:#ddd;border:1px solid 
 <div class="sub" id="native"></div>
 <div class="mono" id="tune"></div>
 </div>
-<div class="row"><button id="save">Save brightness + speed</button></div>
-<div class="card" id="sound" hidden>
-<label><span>What is plugged in?</span><span id="heard"></span></label>
-<div class="grid two" id="inputs"></div>
-<div class="sub" id="inputnote"></div>
 </div>
+<div class="card">
+<label><span>Brightness</span><span id="briv"></span></label>
+<input type="range" id="bri" min="0" max="100" value="100">
+<div class="sub" id="brin"></div>
+<div class="row"><button class="small" id="b50">50%</button><button class="small" id="b100">100%</button></div>
+<div class="sub" id="amps"></div>
+</div>
+<div class="row"><button id="save">Save brightness + speed</button></div>
 <div class="card">
 <label><span>Saved animation settings</span><span></span></label>
 <textarea id="saved" readonly></textarea>
@@ -836,12 +861,13 @@ function scaled(s,p){
 }
 function show(){
  $('name').textContent=paint(st.name);
- $('step').textContent=st.ambient?('Animation '+st.step+' / '+st.total):st.music&&songs?'Music: '+(songs[st.music-1]||[])[1]:'Not playing animations';
+ $('step').textContent=st.ambient?('Animation '+st.step+' / '+st.total):st.music&&songs?'Music: '+(songs[st.music-1]||[])[1]:st.pat?'For photos':'Not playing animations';
  // Under about 20 a second, motion looks jerky.
  $('fps').textContent=st.fps?Math.round(st.fps)+' frames a second · longest gap '+st.gap+' ms':'';
  $('fps').style.color=st.fps&&st.fps<20?'#f55':'';
  $('mode').textContent=st.mode==2?'':'Guest mode: '+(st.mode?'someone is using the guest page.':'random play.')+' Tap anything to take over.';
- review();messages();sound();plays();
+ review();messages();sound();plays();modes();
+ [1,2].forEach(n=>$('pat'+n).className='small'+(st.pat==n?' on':''));
  look('s','shader',st.music?'':'Paintbrush: '+paint(st.shader,st.color),st.sp,st.sn);
  look('c','color',st.music?'':'Color: '+st.color,st.cp,st.cn);$('remix').disabled=!!st.music&&!st.remix;
  $('detail').textContent=st.detail;
@@ -901,13 +927,14 @@ function check(){if(cards)getCards().then(c=>{if(''+c!=''+cards)location.reload(
 getCards().then(c=>{cards=c;const box=$('list');let g='';
  c.forEach(([group,name],i)=>{if(group!=g){g=group;const h=document.createElement('h2');h.textContent=g;box.append(h)}
   const b=document.createElement('button'),n=document.createElement('b');n.textContent=i+1;b.append(n,name);b.onclick=()=>{go(i+1);$('list').hidden=true;scrollTo(0,0)};box.append(b)});show()});
-let songs=null;fetch('/music.json').then(r=>r.json()).then(c=>songs=c).catch(()=>{});
+// Asked again if it did not arrive: without it the music group stays hidden.
+let songs=null;const getSongs=()=>fetch('/music.json',{cache:'no-store'}).then(r=>r.json()).then(c=>{songs=c}).catch(()=>setTimeout(getSongs,2000));getSongs();
 // The cube cannot tell what is plugged in, so the owner says. The sound board
 // switches and reports what it uses: only that lights a button.
 const INPUTS=['','Bluetooth','Mac cable','DFPlayer','Microphone'];let want=0,wantAt=0;
 INPUTS.forEach((n,i)=>{if(!i)return;const b=document.createElement('button');b.className='small';b.textContent=n;b.onclick=()=>{want=i;wantAt=Date.now();send('input:'+i);sound()};$('inputs').append(b)});
 function sound(){
- $('sound').hidden=!songs||!songs.length;const link=st.heard>0,waiting=st.ask||Date.now()-wantAt<1000;
+ const link=st.heard>0,waiting=st.ask||Date.now()-wantAt<1000;
  [...$('inputs').children].forEach((b,i)=>{b.className='small'+(link&&st.inp==i+1?' on':'');b.disabled=!link});
  if(link&&st.inp==want||Date.now()-wantAt>15000)want=0;
  $('heard').textContent=!st.music||!link?'':st.heard==1?'Listening…':st.heard==2?'Hears silence':'Hears music, '+st.bpm+' a minute';
@@ -916,20 +943,48 @@ function sound(){
   !INPUTS[st.inp]?'Another sound profile is in use, chosen over USB.':
   'The cube cannot tell by itself.'+(st.meas?'':' '+INPUTS[st.inp]+' has not been measured yet, so it uses standard values.')}
 function go(n){send('go:'+n)}
+// One set of controls at a time, animations or music (owner, 2027-01-01): that
+// of what the cube plays, until a list button at the top asks for the other.
+let view=0,was=-1;
+function modes(){
+ const has=!!songs&&songs.length>0,now=st.music?1:st.ambient?0:was;
+ if(now!=was){was=now;view=now}
+ const m=has&&view==1;
+ $('mall').hidden=!has;$('all').className='small'+(has&&!m?' on':'');$('mall').className='small'+(m?' on':'');
+ $('aplay').hidden=m;$('mplay').hidden=$('sound').hidden=!m;
+ $('speeds').hidden=$('spdv').hidden=m;$('nospeed').hidden=!m;
+ if(m)$('cont').hidden=true;
+}
 // How the cube plays by itself: kept until it is switched off.
 function choices(box,cmd,list){list.forEach(([v,t])=>{const b=document.createElement('button');b.className='small';b.textContent=t;b.value=v;b.onclick=()=>send(cmd+v);$(box).append(b)})}
 choices('order','order:',[[0,'Random'],[1,'In order']]);
 choices('secs','secs:',[10,15,20,30,45,60,90,120].map(v=>[v,v]));
 choices('laps','laps:',[1,2,3,4].map(v=>[v,v]));
+choices('morder','morder:',[[0,'Random'],[1,'In order']]);
+choices('msecs','msecs:',[10,15,20,30,45,60,90,120].map(v=>[v,v]));
 function plays(){
  // The default is marked on its button too.
  const mark=(box,v,usual)=>[...$(box).children].forEach(b=>{b.className='small'+(b.value==v?' on':'');if(b.value==usual&&!b.firstElementChild){const d=document.createElement('div');d.style.fontSize='11px';d.textContent='default';b.append(d)}});
  mark('order',st.ord,0);mark('secs',st.secs,st.secs0);mark('laps',st.laps,st.laps0);
  $('usualn').textContent='Default: random, '+st.secs0+' seconds each, words and icons '+st.laps0+' times around.';
  $('ordern').textContent=st.ord?'The list from top to bottom, starting from this one: all 9 Boxes and every version of each shape.':'Every animation, a few of them twice, and all 9 Boxes, in a new order each round. Words and icons come after them.';
- const usual=!st.ord&&st.secs==st.secs0&&st.laps==st.laps0;$('usual').disabled=usual;
- $('shown').textContent=(usual?'Now: the default. ':'Changed until the cube is switched off, then the default again. ')+'A new time starts with the next animation. To let it play: Auto-play On, or Back to guest mode.'}
-$('usual').onclick=()=>send('usual');
+ const note=(id,out,usual)=>{$(id).disabled=usual;$(out).textContent=(usual?'Now: the default. ':'Changed until the cube is switched off, then the default again. ')+'A new time starts with the next animation.'};
+ note('usual','shown',!st.ord&&st.secs==st.secs0&&st.laps==st.laps0);
+ $('start').textContent=st.ord?'Start from the first':'Start playing';
+ [...$('mlist').querySelectorAll('button')].forEach((b,i)=>b.className=i+1==st.music?'on':'');
+ mark('morder',st.mord,0);mark('msecs',st.msecs,st.msecs0);
+ $('musualn').textContent='Default: random, '+st.msecs0+' seconds each.';
+ $('mordern').textContent=st.mord?'The Music app\'s list from top to bottom, each one once.':'Every music animation once, in a new order each round.';
+ note('musual','mshown',!st.mord&&st.msecs==st.msecs0);
+ $('mstart').textContent=st.mord?'Start from the first':'Start playing'}
+$('usual').onclick=()=>send('usual');$('musual').onclick=()=>send('musual');
+// One tap for a demo: it starts, with Auto-play on.
+const begin=m=>{send(m);send('hold:0');scrollTo(0,0)};
+$('start').onclick=()=>begin(st.ord?'go:1':'random');
+$('mstart').onclick=()=>begin(st.mord?'music:1':'musicrandom');
+$('mall').onclick=()=>{view=1;modes();const l=$('mlist');l.hidden=!l.hidden;$('list').hidden=true;if(l.hidden||l.firstChild)return;let g='';
+ (songs||[]).forEach(([group,name],i)=>{if(group!=g){g=group;const h=document.createElement('h2');h.textContent=g;l.append(h)}
+  const b=document.createElement('button'),n=document.createElement('b');n.textContent=i+1;b.append(n,name);b.onclick=()=>{send('music:'+(i+1));l.hidden=true;scrollTo(0,0)};l.append(b)})};
 const lastCard=()=>localStorage.getItem('cubinaLast')||'';
 function review(){
  if(!cards||!st.ambient)return;
@@ -939,7 +994,8 @@ function review(){
  $('cont').hidden=!n||n==st.step;$('cont').textContent='Continue from '+n+' · '+(n?cards[n-1][1]:'');$('cont').onclick=()=>go(n);
  if(!$('list').hidden)[...$('list').querySelectorAll('button')].forEach((b,i)=>b.className=i+1==st.step?'on':'');
 }
-$('all').onclick=()=>{const l=$('list');l.hidden=!l.hidden;if(!l.hidden){review();const b=l.querySelector('.on');if(b)b.scrollIntoView({block:'center'})}};
+$('all').onclick=()=>{view=0;show();const l=$('list');l.hidden=!l.hidden;$('mlist').hidden=true;if(!l.hidden){review();const b=l.querySelector('.on');if(b)b.scrollIntoView({block:'center'})}};
+[1,2].forEach(n=>{$('pat'+n).onclick=()=>send('pattern:'+n)});
 $('guest').onclick=()=>{send('guest');setTimeout(()=>location.href='/',300)};
 {let t=0;addEventListener('pointerdown',()=>{if(Date.now()-t>10000){t=Date.now();send('use')}})}
 $('next').onclick=()=>send('next');$('prev').onclick=()=>send('prev');
@@ -1384,7 +1440,6 @@ namespace WebRemote {
         }
         c.hold = show.held();
         c.show = show.mode() == ShowMode::Mode::Show;
-        c.shuffle = show.mode() != ShowMode::Mode::Manage;
         c.settings = settings;
         c.brightnessPercent = reqBrightness;
         c.speedPercent = reqSpeed;
@@ -1585,6 +1640,12 @@ namespace WebRemote {
         status.shaderCount = status.colorCount = 0;
         status.step = int16_t(step);
         status.total = int16_t(total);
+        portEXIT_CRITICAL(&lock);
+    }
+
+    void publishPattern(uint8_t which) {
+        portENTER_CRITICAL(&lock);
+        status.pattern = which;
         portEXIT_CRITICAL(&lock);
     }
 

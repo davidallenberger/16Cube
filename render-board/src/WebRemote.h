@@ -23,16 +23,16 @@ namespace WebRemote {
     // flash, which must not happen while LED frames are going out.
     void begin();
 
-    enum class Action : uint8_t { None, Next, Previous, Remix, Pick, Look, Go, Random, Music, MusicRandom };
+    enum class Action : uint8_t { None, Next, Previous, Remix, Pick, Look, Go, Random, Music, MusicRandom, Pattern };
 
     struct Controls {
         Action action;              // at most one per frame
         uint8_t pickLine, pickIndex; // Pick: the version tapped (publishVariant)
+                                     // Pattern: 1 = one sheet at a time too
                                      // Look: 0 shader / 1 color; 0 back / 1 on
         uint16_t card;              // Go, Music: place in that list, from 1
         bool hold;                  // the page's Auto-play is off
         bool show;                  // random play: nobody is using a page
-        bool shuffle;               // music that times out is followed at random
         ShowSettings settings;      // how animations follow each other
         uint8_t brightnessPercent;  // 0..100 of the build's ceiling
         uint16_t speedPercent;      // 25..400, 100 = tuned speed
@@ -141,6 +141,8 @@ namespace WebRemote {
     void publishMusic(int card, Heard heard, float bpm);
     // With it: the sound input in use and the one asked for (CubinaWire::InputId).
     void publishInput(uint8_t input, uint8_t asked, bool measured);
+    // The startup pattern is on: 0 no, 1 all colors, 2 the sequence.
+    void publishPattern(uint8_t which);
 
     // Render task, about four times a second.
     void publishFrame(uint8_t ceiling, uint8_t setBrightness, uint8_t appliedBrightness,

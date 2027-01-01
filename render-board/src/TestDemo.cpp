@@ -1820,42 +1820,54 @@ namespace TestDemo {
     }
 #endif
 
-  void runHardwareWiringTest() {
-        Serial.println("\n--- Starting fast boot diagnostic ---");
-        
-        // 16 distinct colors wrapping the hue wheel
-        CRGB testColors[16] = { 
-            CRGB::Red, CRGB::OrangeRed, CRGB::Orange, CRGB::Gold, 
-            CRGB::Yellow, CRGB::Chartreuse, CRGB::Green, CRGB::MediumSpringGreen, 
-            CRGB::Cyan, CRGB::DeepSkyBlue, CRGB::Blue, CRGB::Indigo, 
+    // One X sheet of the startup test: 16 colors around the hue wheel, then white.
+    static void testSheet(uint8_t x) {
+        static const CRGB colors[16] = {
+            CRGB::Red, CRGB::OrangeRed, CRGB::Orange, CRGB::Gold,
+            CRGB::Yellow, CRGB::Chartreuse, CRGB::Green, CRGB::MediumSpringGreen,
+            CRGB::Cyan, CRGB::DeepSkyBlue, CRGB::Blue, CRGB::Indigo,
             CRGB::DarkViolet, CRGB::Magenta, CRGB::DeepPink, CRGB::White
         };
-
-        Serial.println("Test 1: Rainbow hold (5 s)...");
-        clearAll(); 
-        for (uint8_t x = 0; x < RNDR_X; x++) {
-            CRGB planeColor = testColors[x % 16]; 
-            for (uint8_t y = 0; y < RNDR_Y; y++) {
-                for (uint8_t z = 0; z < RNDR_Z; z++) setVoxel(x, y, z, planeColor); 
-            }
+        for (uint8_t y = 0; y < RNDR_Y; y++) {
+            for (uint8_t z = 0; z < RNDR_Z; z++) setVoxel(x, y, z, colors[x % 16]);
         }
-        showCube(); 
-        Serial.println("Test 1: Showcube rainbow hold start");
-        
+    }
+
+    void runHardwareWiringTest() {
+        Serial.println("\n--- Starting fast boot diagnostic ---");
+        Serial.println("Test 1: Rainbow hold (5 s)...");
+        clearAll();
+        for (uint8_t x = 0; x < RNDR_X; x++) testSheet(x);
+        showCube();
         delay(5000);
-        Serial.println("Test 1: End Rainbow hold...");
 
         Serial.println("Test 2: Sweeping X-Planes (Left to Right)...");
         for (uint8_t x = 0; x < RNDR_X; x++) {
             clearAll();
-            CRGB planeColor = testColors[x % 16];
-            for (uint8_t y = 0; y < RNDR_Y; y++) {
-                for (uint8_t z = 0; z < RNDR_Z; z++) setVoxel(x, y, z, planeColor); 
-            }
-            showCube(); delay(600); 
+            testSheet(x);
+            showCube(); delay(600);
         }
         clearAll(); showCube();
         Serial.println("--- Boot diagnostic complete ---\n");
+    }
+
+    void runTestPattern(bool sweep) {
+        // Shown again and again: showCube() is where another choice ends this.
+        const auto hold = [](uint32_t ms) {
+            const uint32_t start = millis();
+            do showCube(); while (uint32_t(millis() - start) < ms);
+        };
+        for (;;) {
+            clearAll();
+            for (uint8_t x = 0; x < RNDR_X; x++) testSheet(x);
+            hold(5000);
+            if (!sweep) continue;
+            for (uint8_t x = 0; x < RNDR_X; x++) {
+                clearAll();
+                testSheet(x);
+                hold(600);
+            }
+        }
     }
 
     void runEngine(bool isTestMode) {

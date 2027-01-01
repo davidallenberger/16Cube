@@ -409,7 +409,7 @@ static void readUsb() {
             frameTimes.since = frameTimes.end = micros();
         }
 #if CUBINA_WEB_REMOTE
-        else if (!strncmp(line, "go:", 3) || !strncmp(line, "music:", 6) || !strncmp(line, "input:", 6) || !strcmp(line, "manage") || !strcmp(line, "next") || !strcmp(line, "remix") ||
+        else if (!strncmp(line, "go:", 3) || !strncmp(line, "music:", 6) || !strncmp(line, "input:", 6) || !strncmp(line, "pattern:", 8) || !strcmp(line, "manage") || !strcmp(line, "next") || !strcmp(line, "remix") ||
                  !strcmp(line, "guest")) WebRemote::usbCommand(line);
 #endif
     }

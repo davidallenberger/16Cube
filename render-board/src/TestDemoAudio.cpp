@@ -403,6 +403,7 @@ void TestDemo::runAudio() {
         clearAll();
         audioStartedMs = millis();
 #if CUBINA_WEB_REMOTE
+        audioPlayback().durationMs = uint32_t(showSettings().musicSeconds) * 1000;
         {
             const int card = audioCard();
             const char *group, *title = routine.name, *text;
@@ -425,10 +426,10 @@ void TestDemo::runAudio() {
         audioAdvanceRequested = false;
         if (!manuallyAdvanced) {
 #if CUBINA_WEB_REMOTE
-            if (remoteShuffle()) {
-                audioGoRandom();
-                continue;
-            }
+            // The owner's page: at random, or down the Music app's list.
+            if (showSettings().musicInOrder) audioStep(1);
+            else audioGoRandom();
+            continue;
 #endif
             // Expiry or a normal return advances once. No autonomous timing
             // thread exists: everything happens between drawing routines.
