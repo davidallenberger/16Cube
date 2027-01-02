@@ -67,6 +67,8 @@ music animations, so there it is only a line saying so.
 a repeating sequence (all 16 color sheets, then one at a time). It is in no
 deck and not in the game menu. Next, or any animation, ends it; so does half an
 hour without a touch.
+On the BurnCube it is turned 180 degrees from the startup picture, so red faces
+the owner's camera side; the startup test keeps the wiring order.
 
 **Start** in either group begins with Auto-play on: the first one in order, or
 a random one. For videos.
