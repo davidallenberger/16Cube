@@ -1821,7 +1821,8 @@ namespace TestDemo {
 #endif
 
     // One X sheet of the startup test: 16 colors around the hue wheel, then white.
-    static void testSheet(uint8_t x) {
+    // at: the X position it is drawn at.
+    static void testSheet(uint8_t x, uint8_t at) {
         static const CRGB colors[16] = {
             CRGB::Red, CRGB::OrangeRed, CRGB::Orange, CRGB::Gold,
             CRGB::Yellow, CRGB::Chartreuse, CRGB::Green, CRGB::MediumSpringGreen,
@@ -1829,7 +1830,7 @@ namespace TestDemo {
             CRGB::DarkViolet, CRGB::Magenta, CRGB::DeepPink, CRGB::White
         };
         for (uint8_t y = 0; y < RNDR_Y; y++) {
-            for (uint8_t z = 0; z < RNDR_Z; z++) setVoxel(x, y, z, colors[x % 16]);
+            for (uint8_t z = 0; z < RNDR_Z; z++) setVoxel(at, y, z, colors[x % 16]);
         }
     }
 
@@ -1837,14 +1838,14 @@ namespace TestDemo {
         Serial.println("\n--- Starting fast boot diagnostic ---");
         Serial.println("Test 1: Rainbow hold (5 s)...");
         clearAll();
-        for (uint8_t x = 0; x < RNDR_X; x++) testSheet(x);
+        for (uint8_t x = 0; x < RNDR_X; x++) testSheet(x, x);
         showCube();
         delay(5000);
 
         Serial.println("Test 2: Sweeping X-Planes (Left to Right)...");
         for (uint8_t x = 0; x < RNDR_X; x++) {
             clearAll();
-            testSheet(x);
+            testSheet(x, x);
             showCube(); delay(600);
         }
         clearAll(); showCube();
@@ -1857,14 +1858,24 @@ namespace TestDemo {
             const uint32_t start = millis();
             do showCube(); while (uint32_t(millis() - start) < ms);
         };
+        // The BurnCube's pattern is turned 180 degrees about the vertical axis
+        // (owner, 2027-01-01). Each sheet is one solid color, so that is X
+        // reversed. The startup test keeps the wiring order on both cubes.
+        const auto place = [](uint8_t x) -> uint8_t {
+#ifdef HARDWARE_BURNCUBE
+            return RNDR_X - 1 - x;
+#else
+            return x;
+#endif
+        };
         for (;;) {
             clearAll();
-            for (uint8_t x = 0; x < RNDR_X; x++) testSheet(x);
+            for (uint8_t x = 0; x < RNDR_X; x++) testSheet(x, place(x));
             hold(5000);
             if (!sweep) continue;
             for (uint8_t x = 0; x < RNDR_X; x++) {
                 clearAll();
-                testSheet(x);
+                testSheet(x, place(x));
                 hold(600);
             }
         }
